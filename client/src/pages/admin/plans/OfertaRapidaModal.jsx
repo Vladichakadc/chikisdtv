@@ -13,12 +13,12 @@ import {
   Image as ImageIcon, AlignLeft, Wrench, MonitorSmartphone, Zap,
   Gift, Smartphone, KeyRound, Globe, RotateCcw,
 } from 'lucide-react'
-import * as htmlToImage from 'html-to-image'
 import { cn } from '../../../utils/cn'
 import { useUi } from '../../../context/UiContext'
 import { formatCurrency, formatUSD } from '../../../utils/excelUtils'
 import { MARCA_CLIENTE, PAGO_NEQUI, PAGO_LLAVE } from '../../../config/negocio'
-import { abrirWhatsApp, reservarVentanaWhatsApp, cerrarVentanaVacia, esDispositivoMovil } from '../../../utils/telefono'
+import { abrirWhatsApp, esDispositivoMovil } from '../../../utils/telefono'
+import { useImagenPrecargada } from '../../../hooks/useImagenPrecargada'
 
 const TRM_POR_DEFECTO = 3700
 
@@ -147,15 +147,13 @@ export function OfertaRapidaModal({ plan, planes = [], trmInicial, onClose }) {
   const cambiarFormato = (f) => { setFormato(f); setCopiado(false) }
 
   // ── Acciones formato imagen ──────────────────────────────────────────────
-  const capturar = () => htmlToImage.toBlob(cardRef.current, {
-    pixelRatio: 2, backgroundColor: '#ffffff', cacheBust: true,
-  })
+  // La imagen de la oferta se prepara en segundo plano mientras se ve
+  const capturar = useImagenPrecargada(cardRef, formato === 'imagen')
 
   const handleCopiarImagen = async () => {
     setTrabajando(true)
     try {
-      const blob = await capturar()
-      await navigator.clipboard.write([new window.ClipboardItem({ 'image/png': blob })])
+      await navigator.clipboard.write([new window.ClipboardItem({ 'image/png': capturar() })])
       setCopiado(true)
       setTimeout(() => setCopiado(false), 2200)
       showToast('Oferta copiada como imagen — pégala en el chat del cliente.', 'success')
@@ -172,19 +170,19 @@ export function OfertaRapidaModal({ plan, planes = [], trmInicial, onClose }) {
     // (dentro del gesto del usuario) para esquivar el bloqueador de popups
     const probe = new File([''], 'probe.png', { type: 'image/png' })
     const puedeCompartir = esDispositivoMovil() && typeof navigator.canShare === 'function' && navigator.canShare({ files: [probe] })
-    const ventana = puedeCompartir ? null : reservarVentanaWhatsApp()
     try {
-      const blob = await capturar()
-      const file = new File([blob], `oferta-${MARCA_CLIENTE.toLowerCase()}.png`, { type: 'image/png' })
       if (puedeCompartir) {
+        const blob = await capturar()
+        const file = new File([blob], `oferta-${MARCA_CLIENTE.toLowerCase()}.png`, { type: 'image/png' })
         await navigator.share({ files: [file], title: `Oferta ${MARCA_CLIENTE}` })
         return
       }
-      await navigator.clipboard.write([new window.ClipboardItem({ 'image/png': blob })])
-      abrirWhatsApp('', '', { ventana })
-      showToast('Imagen copiada — pégala en el chat de WhatsApp con Ctrl+V.', 'success')
+      await navigator.clipboard.write([new window.ClipboardItem({ 'image/png': capturar() })])
+      const { abierta } = abrirWhatsApp('', '')
+      showToast(abierta
+        ? 'Imagen copiada — pégala en el chat de WhatsApp con Ctrl+V.'
+        : 'Imagen copiada, pero el navegador bloqueó la ventana de WhatsApp: permite las ventanas emergentes de este sitio.', abierta ? 'success' : 'warning')
     } catch (e) {
-      cerrarVentanaVacia(ventana)
       if (e?.name !== 'AbortError') showToast(`No se pudo preparar el envío: ${e.message || e}`, 'error')
     } finally {
       setTrabajando(false)

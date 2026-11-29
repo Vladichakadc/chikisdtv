@@ -71,32 +71,17 @@ export function urlWhatsAppTexto(numero, texto, { movil = esDispositivoMovil() }
   return `https://web.whatsapp.com/send?${params}`
 }
 
-// Reserva la pestaña de WhatsApp dentro del clic (para usarla después de un
-// await): si se abre más tarde, el bloqueador de ventanas la frena.
-export function reservarVentanaWhatsApp() {
-  return window.open('', '_blank')
-}
-
-// Abre WhatsApp. En el computador sin número, el mensaje se copia al
-// portapapeles para pegarlo en el chat que se elija en WhatsApp Web.
-// Devuelve { copiado } para que la pantalla lo avise.
-export function abrirWhatsApp(numero, texto, { ventana } = {}) {
+// Abre WhatsApp en una pestaña nueva, directo en la dirección final (nunca
+// una pestaña en blanco que se llena después). Debe llamarse dentro del clic
+// o pocos segundos después, si no el navegador la bloquea.
+// En el computador sin número, el mensaje se copia al portapapeles para
+// pegarlo en el chat que se elija en WhatsApp Web.
+// Devuelve { copiado, abierta } para que la pantalla lo avise.
+export function abrirWhatsApp(numero, texto) {
   const movil = esDispositivoMovil()
   const url = urlWhatsAppTexto(numero, texto, { movil })
-  if (ventana && !ventana.closed) {
-    ventana.location.href = url
-  } else {
-    window.open(url, '_blank')
-  }
+  const ventana = window.open(url, '_blank')
   const copiado = !movil && !numero && !!texto
   if (copiado) navigator.clipboard?.writeText(texto).catch(() => {})
-  return { copiado }
-}
-// Si hubo un error después de reservar la pestaña, se cierra solo si quedó en
-// blanco (nunca la pestaña de WhatsApp Web que el usuario ya tenía abierta).
-export function cerrarVentanaVacia(ventana) {
-  if (!ventana || ventana.closed) return
-  try {
-    if (ventana.location.href === 'about:blank') ventana.close()
-  } catch { /* otra página (p. ej. WhatsApp Web): se deja abierta */ }
+  return { copiado, abierta: !!ventana, url }
 }
