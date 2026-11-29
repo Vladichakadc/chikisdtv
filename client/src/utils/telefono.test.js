@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest'
-import { normalizarTelefono, urlWhatsAppTexto, esDispositivoMovil } from './telefono'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { normalizarTelefono, urlWhatsAppTexto, esDispositivoMovil, abrirWhatsApp, avisoWhatsApp, modoWhatsApp, guardarModoWhatsApp, urlWhatsAppApp } from './telefono'
 
 describe('normalizarTelefono', () => {
   it('celular colombiano sin indicativo → 57', () => {
@@ -52,5 +52,37 @@ describe('esDispositivoMovil', () => {
     expect(esDispositivoMovil({ userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', maxTouchPoints: 5 })).toBe(true)
     expect(esDispositivoMovil({ userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131' })).toBe(false)
     expect(esDispositivoMovil({ userAgentData: { mobile: false }, userAgent: 'x' })).toBe(false)
+  })
+})
+
+describe('modos de WhatsApp en el computador', () => {
+  let open, writeText
+  beforeEach(() => {
+    const store = {}
+    open = vi.fn(() => ({}))
+    writeText = vi.fn(() => Promise.resolve())
+    vi.stubGlobal('window', { open, location: {} })
+    vi.stubGlobal('navigator', { userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', maxTouchPoints: 0, clipboard: { writeText } })
+    vi.stubGlobal('localStorage', { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = String(v) } })
+  })
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('por defecto usa la pestaña ya abierta: copia y no abre ventanas', () => {
+    expect(modoWhatsApp()).toBe('abierta')
+    const r = abrirWhatsApp('573001112233', 'Hola')
+    expect(open).not.toHaveBeenCalled()
+    expect(writeText).toHaveBeenCalledWith('Hola')
+    expect(r).toMatchObject({ modo: 'abierta', copiado: true, abierta: false })
+    expect(avisoWhatsApp(r, { numero: '573001112233' }).texto).toMatch(/\+573001112233/)
+  })
+
+  it('modo web abre una pestaña con el chat directo', () => {
+    guardarModoWhatsApp('web')
+    abrirWhatsApp('573001112233', 'Hola')
+    expect(open.mock.calls[0][0]).toMatch(/^https:\/\/web\.whatsapp\.com\/send\?phone=573001112233/)
+  })
+
+  it('arma el enlace de la app de escritorio', () => {
+    expect(urlWhatsAppApp('573001112233', 'Hola mundo')).toBe('whatsapp://send?phone=573001112233&text=Hola%20mundo')
   })
 })

@@ -71,17 +71,68 @@ export function urlWhatsAppTexto(numero, texto, { movil = esDispositivoMovil() }
   return `https://web.whatsapp.com/send?${params}`
 }
 
-// Abre WhatsApp en una pestaña nueva, directo en la dirección final (nunca
-// una pestaña en blanco que se llena después). Debe llamarse dentro del clic
-// o pocos segundos después, si no el navegador la bloquea.
-// En el computador sin número, el mensaje se copia al portapapeles para
-// pegarlo en el chat que se elija en WhatsApp Web.
-// Devuelve { copiado, abierta } para que la pantalla lo avise.
-export function abrirWhatsApp(numero, texto) {
+// ── Cómo abrir WhatsApp en el computador (preferencia de este navegador) ──
+// El navegador NO deja que una página use una pestaña que el usuario abrió
+// por su cuenta, así que hay tres caminos:
+//  · abierta → no se abre nada: el mensaje/imagen queda copiado para pegarlo
+//              en la pestaña de WhatsApp Web que ya está abierta (lo más rápido).
+//  · web     → pestaña nueva de WhatsApp Web directo en el chat del cliente
+//              (WhatsApp Web carga de nuevo en esa pestaña).
+//  · app     → la app de WhatsApp para computador (whatsapp://), directo en
+//              el chat, sin pestañas. Requiere tener la app instalada.
+// En el celular siempre se abre la app de WhatsApp.
+export const MODOS_WHATSAPP = {
+  abierta: 'Mi pestaña de WhatsApp ya abierta',
+  web: 'Pestaña nueva de WhatsApp Web',
+  app: 'App de WhatsApp del computador',
+}
+const CLAVE_MODO = 'whatsapp.modo'
+export function modoWhatsApp() {
+  try { const m = localStorage.getItem(CLAVE_MODO); return MODOS_WHATSAPP[m] ? m : 'abierta' } catch { return 'web' }
+}
+export function guardarModoWhatsApp(m) {
+  try { localStorage.setItem(CLAVE_MODO, m) } catch { /* sin almacenamiento: se usa el modo por defecto */ }
+}
+
+// Enlace whatsapp:// para la app del computador
+export function urlWhatsAppApp(numero, texto) {
+  const params = [numero ? `phone=${numero}` : null, texto ? `text=${encodeURIComponent(texto)}` : null].filter(Boolean).join('&')
+  return `whatsapp://send${params ? `?${params}` : ''}`
+}
+
+// Abre WhatsApp según el modo elegido. Debe llamarse dentro del clic (o pocos
+// segundos después), si no el navegador bloquea la ventana.
+// Devuelve { modo, copiado, abierta } para que la pantalla lo avise.
+export function abrirWhatsApp(numero, texto, { modo = modoWhatsApp() } = {}) {
   const movil = esDispositivoMovil()
-  const url = urlWhatsAppTexto(numero, texto, { movil })
-  const ventana = window.open(url, '_blank')
-  const copiado = !movil && !numero && !!texto
+  if (movil) {
+    const ventana = window.open(urlWhatsAppTexto(numero, texto, { movil: true }), '_blank')
+    return { modo: 'movil', copiado: false, abierta: !!ventana }
+  }
+  if (modo === 'abierta') {
+    if (texto) navigator.clipboard?.writeText(texto).catch(() => {})
+    return { modo, copiado: !!texto, abierta: false }
+  }
+  if (modo === 'app') {
+    // Abre el protocolo sin dejar la página (la app toma el enlace)
+    window.location.href = urlWhatsAppApp(numero, texto)
+    return { modo, copiado: false, abierta: true }
+  }
+  const ventana = window.open(urlWhatsAppTexto(numero, texto, { movil: false }), '_blank')
+  const copiado = !numero && !!texto
   if (copiado) navigator.clipboard?.writeText(texto).catch(() => {})
-  return { copiado, abierta: !!ventana, url }
+  return { modo, copiado, abierta: !!ventana }
+}
+
+// Texto del aviso después de abrirWhatsApp (imagen = se copió una imagen)
+export function avisoWhatsApp(r, { numero, imagen = false } = {}) {
+  const que = imagen ? 'Imagen copiada' : 'Mensaje copiado'
+  const chat = numero ? `el chat de +${numero}` : 'el chat del cliente'
+  if (r.modo === 'abierta') return { tipo: 'success', texto: `${que} — ve a tu pestaña de WhatsApp, abre ${chat} y ${imagen ? "pégala" : "pégalo"} con Ctrl+V.` }
+  if (r.modo === 'app') return { tipo: 'success', texto: imagen ? `${que} — WhatsApp se abre en ${chat}: pégala con Ctrl+V.` : 'Abriendo la app de WhatsApp con el mensaje listo.' }
+  if (r.modo === 'movil') return { tipo: 'success', texto: 'WhatsApp abierto.' }
+  if (!r.abierta) return { tipo: 'warning', texto: `${imagen || r.copiado ? `${que}, pero el` : 'El'} navegador bloqueó la ventana de WhatsApp: permite las ventanas emergentes de este sitio.` }
+  if (imagen) return { tipo: 'success', texto: `${que} — pégala en el chat de WhatsApp con Ctrl+V.` }
+  if (r.copiado) return { tipo: 'success', texto: `${que} — abre ${chat} en WhatsApp Web y ${imagen ? "pégala" : "pégalo"} con Ctrl+V.` }
+  return { tipo: 'success', texto: 'WhatsApp abierto con el mensaje listo — solo dale enviar.' }
 }

@@ -17,7 +17,8 @@ import { cn } from '../../../utils/cn'
 import { useUi } from '../../../context/UiContext'
 import { formatCurrency, formatUSD } from '../../../utils/excelUtils'
 import { MARCA_CLIENTE, PAGO_NEQUI, PAGO_LLAVE } from '../../../config/negocio'
-import { abrirWhatsApp, esDispositivoMovil } from '../../../utils/telefono'
+import { abrirWhatsApp, avisoWhatsApp, esDispositivoMovil } from '../../../utils/telefono'
+import { ModoWhatsApp } from '../../../components/ui/ModoWhatsApp'
 import { useImagenPrecargada } from '../../../hooks/useImagenPrecargada'
 
 const TRM_POR_DEFECTO = 3700
@@ -178,10 +179,8 @@ export function OfertaRapidaModal({ plan, planes = [], trmInicial, onClose }) {
         return
       }
       await navigator.clipboard.write([new window.ClipboardItem({ 'image/png': capturar() })])
-      const { abierta } = abrirWhatsApp('', '')
-      showToast(abierta
-        ? 'Imagen copiada — pégala en el chat de WhatsApp con Ctrl+V.'
-        : 'Imagen copiada, pero el navegador bloqueó la ventana de WhatsApp: permite las ventanas emergentes de este sitio.', abierta ? 'success' : 'warning')
+      const aviso = avisoWhatsApp(abrirWhatsApp('', ''), { imagen: true })
+      showToast(aviso.texto, aviso.tipo)
     } catch (e) {
       if (e?.name !== 'AbortError') showToast(`No se pudo preparar el envío: ${e.message || e}`, 'error')
     } finally {
@@ -203,10 +202,8 @@ export function OfertaRapidaModal({ plan, planes = [], trmInicial, onClose }) {
 
   const handleWhatsAppTexto = () => {
     // Computador → WhatsApp Web; celular → app (ver utils/telefono.js)
-    const { copiado } = abrirWhatsApp('', mensaje)
-    showToast(copiado
-      ? 'Oferta copiada — abre el chat del cliente en WhatsApp Web y pégala con Ctrl+V.'
-      : 'WhatsApp abierto — elige el chat del cliente; la oferta va prellenada.', 'success')
+    const aviso = avisoWhatsApp(abrirWhatsApp('', mensaje), {})
+    showToast(aviso.texto, aviso.tipo)
   }
 
   return (
@@ -476,6 +473,7 @@ export function OfertaRapidaModal({ plan, planes = [], trmInicial, onClose }) {
               Se copia y se envía como imagen, con el diseño de la tarjeta.
               {enUSD ? ' Cotizada en dólares con la TRM indicada.' : negociado ? ' Con el precio negociado.' : ''}
             </p>
+            <ModoWhatsApp className="justify-center mt-1.5" />
           </>
         ) : (
           <>
@@ -507,9 +505,10 @@ export function OfertaRapidaModal({ plan, planes = [], trmInicial, onClose }) {
               </button>
             </div>
             <p className="text-[11px] text-slate-400 text-center mt-2.5">
-              Va como texto prellenado en WhatsApp; los *asteriscos* se ven en negrita.
+              Los *asteriscos* se ven en negrita.
               {enUSD ? ' Cotizada en dólares con la TRM indicada.' : negociado ? ' Con el precio negociado.' : ' Precio del Catálogo de venta.'}
             </p>
+            <ModoWhatsApp className="justify-center mt-1.5" />
           </>
         )}
       </div>

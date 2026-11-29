@@ -17,7 +17,8 @@ import { useCredenciales } from '../../../hooks/useCredenciales'
 import { formatDate, formatCurrency } from '../../../utils/excelUtils'
 import { diasLabel, haceTexto } from './rowHelpers'
 import { esRenovable, tipoPlanDe, diasRestantesDe, mesRestanteDe, prepararRenovacion, etapaSugerida, ETAPAS_COBRO } from './renovacion'
-import { normalizarTelefono, abrirWhatsApp, esDispositivoMovil } from '../../../utils/telefono'
+import { normalizarTelefono, abrirWhatsApp, avisoWhatsApp, esDispositivoMovil } from '../../../utils/telefono'
+import { ModoWhatsApp } from '../../../components/ui/ModoWhatsApp'
 import { useImagenPrecargada } from '../../../hooks/useImagenPrecargada'
 
 const ESTADO_STYLE = {
@@ -197,10 +198,8 @@ export function ComprobanteModal({ row, onClose, onRegistrado, ultimoRecordatori
       // ClipboardItem acepta la promesa: se copia mientras la página aún tiene
       // el foco, y WhatsApp se abre justo después, todavía dentro del clic
       await navigator.clipboard.write([new window.ClipboardItem({ 'image/png': capturar() })])
-      const { abierta } = abrirWhatsApp(numeroWhatsApp(), '')
-      showToast(abierta
-        ? 'Imagen copiada — pégala en el chat de WhatsApp con Ctrl+V.'
-        : 'Imagen copiada, pero el navegador bloqueó la ventana de WhatsApp: permite las ventanas emergentes de este sitio.', abierta ? 'success' : 'warning')
+      const aviso = avisoWhatsApp(abrirWhatsApp(numeroWhatsApp(), ''), { numero: numeroWhatsApp(), imagen: true })
+      showToast(aviso.texto, aviso.tipo)
       registrar('comprobante', 'whatsapp')
     } catch (e) {
       if (e?.name !== 'AbortError') showToast(`No se pudo preparar el envío: ${e.message || e}`, 'error')
@@ -226,13 +225,9 @@ export function ComprobanteModal({ row, onClose, onRegistrado, ultimoRecordatori
     // Sin await antes de window.open: se mantiene dentro del gesto del usuario.
     // Computador → WhatsApp Web; celular → app (ver utils/telefono.js)
     const numero = numeroWhatsApp()
-    const { copiado } = abrirWhatsApp(numero, mensaje)
+    const aviso = avisoWhatsApp(abrirWhatsApp(numero, mensaje), { numero })
     registrar('renovacion', 'whatsapp')
-    showToast(copiado
-      ? 'Mensaje copiado — abre el chat del cliente en WhatsApp Web y pégalo con Ctrl+V.'
-      : numero
-        ? 'WhatsApp abierto con el mensaje listo — solo dale enviar.'
-        : 'WhatsApp abierto — elige el chat del cliente; el mensaje va prellenado.', 'success')
+    showToast(aviso.texto, aviso.tipo)
   }
 
   const estado = row.estadoReal || '—'
@@ -386,8 +381,9 @@ export function ComprobanteModal({ row, onClose, onRegistrado, ultimoRecordatori
             </div>
             <p className="text-[11px] text-slate-400 text-center mt-2.5">
               Va como texto prellenado en WhatsApp; los *asteriscos* se ven en negrita.
-              {tel.numero ? ` Chat directo: +${tel.numero}.` : ' Sin teléfono registrado: el mensaje se copia y se abre WhatsApp para que lo pegues en su chat.'}
+              {tel.numero ? ` Chat: +${tel.numero}.` : ' Sin teléfono registrado: el mensaje se copia para que lo pegues en su chat.'}
             </p>
+            <ModoWhatsApp className="justify-center mt-1.5" />
             {!cargando && tel.origen === 'sin_indicativo' && (
               <p className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5 mt-2">
                 El teléfono {telefono} no tiene indicativo de país y el cliente no tiene país registrado: WhatsApp podría no encontrar el chat. Corrígelo en Clientes (ej. +34…).
@@ -610,8 +606,9 @@ export function ComprobanteModal({ row, onClose, onRegistrado, ultimoRecordatori
             </div>
             <p className="text-[11px] text-slate-400 text-center mt-2.5">
               Se copia y se envía como imagen, con el mismo formato del comprobante.
-              {tel.numero ? ` Chat directo: +${tel.numero}.` : ''}
+              {tel.numero ? ` Chat: +${tel.numero}.` : ''}
             </p>
+            <ModoWhatsApp className="justify-center mt-1.5" />
           </>
         )}
       </div>
