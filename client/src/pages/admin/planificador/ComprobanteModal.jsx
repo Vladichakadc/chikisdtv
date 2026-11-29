@@ -10,7 +10,6 @@
 //    (antes / día / +3 días); se envía como TEXTO prellenado o se copia.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { X, Copy, Check, Tv, Loader2, MessageCircle, Megaphone, Receipt, Eye, EyeOff, KeyRound, Building2, SlidersHorizontal } from 'lucide-react'
-import * as htmlToImage from 'html-to-image'
 import api from '../../../config/api'
 import { cn } from '../../../utils/cn'
 import { useUi } from '../../../context/UiContext'
@@ -18,7 +17,8 @@ import { useCredenciales } from '../../../hooks/useCredenciales'
 import { formatDate, formatCurrency } from '../../../utils/excelUtils'
 import { diasLabel, haceTexto } from './rowHelpers'
 import { esRenovable, tipoPlanDe, diasRestantesDe, mesRestanteDe, prepararRenovacion, etapaSugerida, ETAPAS_COBRO } from './renovacion'
-import { normalizarTelefono, abrirWhatsApp, reservarVentanaWhatsApp, cerrarVentanaVacia, esDispositivoMovil } from '../../../utils/telefono'
+import { normalizarTelefono, abrirWhatsApp, esDispositivoMovil } from '../../../utils/telefono'
+import { useImagenPrecargada } from '../../../hooks/useImagenPrecargada'
 
 const ESTADO_STYLE = {
   VIGENTE:  { bg: '#dcfce7', text: '#15803d' },
@@ -160,15 +160,14 @@ export function ComprobanteModal({ row, onClose, onRegistrado, ultimoRecordatori
   const cambiarVista = (v) => { setVista(v); setCopiado(false) }
 
   // ── Acciones del comprobante (imagen) ────────────────────────────────────
-  const capturar = () => htmlToImage.toBlob(receiptRef.current, {
-    pixelRatio: 2, backgroundColor: '#ffffff', cacheBust: true,
-  })
+  // La imagen del comprobante se prepara en segundo plano mientras se ve,
+  // así WhatsApp y Copiar responden al instante
+  const capturar = useImagenPrecargada(receiptRef, vista === 'comprobante' && !cargando)
 
   const handleCopiarImagen = async () => {
     setTrabajando(true)
     try {
-      const blob = await capturar()
-      await navigator.clipboard.write([new window.ClipboardItem({ 'image/png': blob })])
+      await navigator.clipboard.write([new window.ClipboardItem({ 'image/png': capturar() })])
       setCopiado(true)
       setTimeout(() => setCopiado(false), 2200)
       showToast('Comprobante copiado como imagen — pégalo donde lo necesites.', 'success')
@@ -182,32 +181,28 @@ export function ComprobanteModal({ row, onClose, onRegistrado, ultimoRecordatori
 
   const handleWhatsAppImagen = async () => {
     setTrabajando(true)
-    // La capacidad de compartir archivos se detecta de forma síncrona (con un
-    // File de prueba); si no existe, la pestaña de WhatsApp se abre YA, dentro
-    // del gesto del usuario — abrirla después de los await la bloquearía el
-    // bloqueador de popups del navegador.
-    // Solo en celular se usa "compartir" (abre la app de WhatsApp). En el
-    // computador la imagen va al portapapeles y se abre WhatsApp Web: en
-    // Windows "compartir" abría la hoja del sistema en vez de WhatsApp Web.
+    // Celular: hoja de compartir nativa con la imagen (WhatsApp como destino).
+    // Computador: la imagen va al portapapeles y se abre WhatsApp Web directo
+    // en el chat del cliente (sin pestaña en blanco intermedia).
     const probe = new File([''], 'probe.png', { type: 'image/png' })
     const puedeCompartir = esDispositivoMovil() && typeof navigator.canShare === 'function' && navigator.canShare({ files: [probe] })
-    const ventana = puedeCompartir ? null : reservarVentanaWhatsApp()
     try {
-      const blob = await capturar()
-      const file = new File([blob], `comprobante-${row.nickname || row.idPantalla}.png`, { type: 'image/png' })
-      // Móvil / navegadores con Web Share: hoja nativa con WhatsApp como destino
       if (puedeCompartir) {
+        const blob = await capturar()
+        const file = new File([blob], `comprobante-${row.nickname || row.idPantalla}.png`, { type: 'image/png' })
         await navigator.share({ files: [file], title: 'Comprobante de renovación' })
         registrar('comprobante', 'whatsapp')
         return
       }
-      // Escritorio sin share: imagen al portapapeles + chat del cliente para pegarla
-      await navigator.clipboard.write([new window.ClipboardItem({ 'image/png': blob })])
-      abrirWhatsApp(numeroWhatsApp(), '', { ventana })
-      showToast('Imagen copiada — pégala en el chat de WhatsApp con Ctrl+V.', 'success')
+      // ClipboardItem acepta la promesa: se copia mientras la página aún tiene
+      // el foco, y WhatsApp se abre justo después, todavía dentro del clic
+      await navigator.clipboard.write([new window.ClipboardItem({ 'image/png': capturar() })])
+      const { abierta } = abrirWhatsApp(numeroWhatsApp(), '')
+      showToast(abierta
+        ? 'Imagen copiada — pégala en el chat de WhatsApp con Ctrl+V.'
+        : 'Imagen copiada, pero el navegador bloqueó la ventana de WhatsApp: permite las ventanas emergentes de este sitio.', abierta ? 'success' : 'warning')
       registrar('comprobante', 'whatsapp')
     } catch (e) {
-      cerrarVentanaVacia(ventana)
       if (e?.name !== 'AbortError') showToast(`No se pudo preparar el envío: ${e.message || e}`, 'error')
     } finally {
       setTrabajando(false)
