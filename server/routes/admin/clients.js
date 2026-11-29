@@ -7,6 +7,7 @@ const path = require('path');
 const XLSX = require('xlsx');
 const { Client, TablaCliente } = require('../../models');
 const asyncHandler = require('../../middleware/asyncHandler');
+const { renombrarCliente, impactoRenombrar, ErrorRenombrar } = require('../../services/renombrarCliente');
 const { leerExcelOrigen, autoImportarSiDisponible } = require('../../utils/excelOrigen');
 
 // ─── Tabla Clientes (DB + Excel import) ──────────────────────────────────────
@@ -74,6 +75,19 @@ router.put('/clients/tabla-clientes/:customerId', asyncHandler(async (req, res) 
   await TablaCliente.update(req.body, { where: { customerId: req.params.customerId } });
   const record = await TablaCliente.findByPk(req.params.customerId);
   res.json(record);
+}));
+
+// Renombrar un cliente en todos los módulos (Clientes, Pagos, Equipos, Bajas, Planificador)
+router.get('/clients/renombrar/:customerId', asyncHandler(async (req, res) => {
+  try { res.json(await impactoRenombrar(req.params.customerId)); }
+  catch (e) { if (e instanceof ErrorRenombrar) return res.status(e.status).json({ error: e.message }); throw e; }
+}));
+
+router.put('/clients/renombrar/:customerId', asyncHandler(async (req, res) => {
+  try {
+    const r = await renombrarCliente({ customerId: req.params.customerId, nombre: req.body?.nombre, apellido: req.body?.apellido, usuarioEmail: req.user?.email });
+    res.json(r);
+  } catch (e) { if (e instanceof ErrorRenombrar) return res.status(e.status).json({ error: e.message }); throw e; }
 }));
 
 router.delete('/clients/tabla-clientes/:customerId', asyncHandler(async (req, res) => {

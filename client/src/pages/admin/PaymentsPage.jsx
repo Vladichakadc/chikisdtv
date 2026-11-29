@@ -2,7 +2,7 @@ import { useEffect, useState, useMemo, useRef } from 'react'
 import { todayStr } from '../../utils/dateUtils'
 import { useLocation, useNavigate } from 'react-router-dom'
 import {
-  Search, Plus, Pencil, Trash2, X,
+  Search, Plus, Pencil, Trash2, X, UserCog,
   DollarSign,
   ChevronUp, ChevronDown, ChevronsUpDown, Sparkles, Calendar,
   Wallet, Tag, Layers, SlidersHorizontal, CircleDot, BadgeDollarSign
@@ -18,6 +18,7 @@ import { cn } from '../../utils/cn'
 import { DASH_TIPOS } from './dashboard/AlAire'
 import { TarjetasPagos } from './pagos/TarjetasPagos'
 import { FiltroMultiple } from './pagos/FiltroMultiple'
+import { RenombrarClienteModal } from './pagos/RenombrarClienteModal'
 import { resumenPagos, mesEnCurso, tipoDe, medioDe, mesBonito, etiquetaTipoPago, TIPOS } from './pagos/resumenPagos'
 
 
@@ -89,7 +90,7 @@ const COLS = [
 
 // ─── Render celda ─────────────────────────────────────────────────────────────
 
-function renderCell(row, key, onEdit, onDelete) {
+function renderCell(row, key, onEdit, onDelete, onRenombrar) {
   const v = row[key]
   switch (key) {
     case 'acciones':
@@ -102,6 +103,16 @@ function renderCell(row, key, onEdit, onDelete) {
           >
             <Pencil size={14} />
           </button>
+          {row.customerId && (
+            <button
+              onClick={() => onRenombrar(row.customerId)}
+              className="p-1.5 rounded-lg text-slate-600 hover:bg-slate-100 transition-colors"
+              title="Editar nombre y apellido del cliente (en todos los pagos)"
+              aria-label={`Editar nombre del cliente ${row.customerId}`}
+            >
+              <UserCog size={14} />
+            </button>
+          )}
           <button
             onClick={() => onDelete(row.idVM)}
             className="p-1.5 rounded-lg text-red-500 hover:bg-red-50 transition-colors"
@@ -229,6 +240,7 @@ export default function PaymentsPage() {
   const [form, setForm]         = useState(EMPTY)
   const [prefillNote, setPrefillNote] = useState(null)
 
+  const [renombrar, setRenombrar] = useState(null)   // customerId a renombrar
   const [nicknames, setNicknames] = useState([])
   const [clientesTabla, setClientesTabla] = useState([])
   const [promosPlanificador, setPromosPlanificador] = useState([])
@@ -677,6 +689,10 @@ export default function PaymentsPage() {
       </div>
 
       <KpiExplainModal info={explain} onClose={() => setExplain(null)} />
+      {renombrar && <RenombrarClienteModal customerId={renombrar} onClose={() => setRenombrar(null)} onGuardado={d => {
+        load()
+        setForm(prev => prev.customerId === d.customerId ? { ...prev, nombre: d.nombre, apellido: d.apellido } : prev)
+      }} />}
 
       {/* Tarjetas: reflejan el filtro de la tabla y filtran al tocarlas */}
       {!loading && !error && (
@@ -887,7 +903,7 @@ export default function PaymentsPage() {
                       >
                       {COLS.map(col => (
                         <td key={col.key} className={`px-3 py-2 whitespace-nowrap ${col.key === 'acciones' ? 'sticky right-0 z-[5] bg-white shadow-[-8px_0_10px_-8px_rgba(15,23,42,0.25)]' : ''}`}>
-                          {renderCell(row, col.key, openEdit, handleDelete)}
+                          {renderCell(row, col.key, openEdit, handleDelete, setRenombrar)}
                         </td>
                       ))}
                     </tr>
@@ -1012,6 +1028,12 @@ export default function PaymentsPage() {
                 <section>
                   <h3 className="text-sm font-semibold text-emerald-700 flex items-center gap-2 border-b border-emerald-100 pb-1 mb-4">
                     👤 Cliente
+                    {editing && form.customerId && (
+                      <button type="button" onClick={() => setRenombrar(form.customerId)}
+                        className="ml-auto inline-flex items-center gap-1 text-xs font-semibold text-orange-600 hover:text-orange-700 hover:underline">
+                        <UserCog size={13} /> Cambiar nombre en todos los pagos
+                      </button>
+                    )}
                   </h3>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
