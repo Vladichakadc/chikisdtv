@@ -6,7 +6,8 @@ import { X, MessageCircle, Copy, Check, Gift, Star, ChevronDown, AlertTriangle, 
 import { cn } from '../../../utils/cn'
 import { useUi } from '../../../context/UiContext'
 import { CurrencyInput } from '../../../components/ui/CurrencyInput'
-import { normalizarTelefono, abrirWhatsApp, esDispositivoMovil } from '../../../utils/telefono'
+import { normalizarTelefono, abrirWhatsApp, avisoWhatsApp, esDispositivoMovil } from '../../../utils/telefono'
+import { ModoWhatsApp } from '../../../components/ui/ModoWhatsApp'
 import { formatDate } from '../../../utils/excelUtils'
 import { construirOferta, preciosBase, estrategiaDe, MODALIDADES } from './ofertaRetencion'
 import { COLORES_MOTIVO } from './lecturas'
@@ -69,8 +70,8 @@ export function RetencionModal({ candidato, planes, onClose, onEnviada }) {
 
   const enviar = () => {
     if (!oferta.opciones.length) return
-    const { copiado } = abrirWhatsApp(tel.numero, oferta.mensaje)
-    if (copiado) showToast('Sin teléfono: oferta copiada — abre el chat del cliente en WhatsApp Web y pégala con Ctrl+V.', 'info')
+    const r = abrirWhatsApp(tel.numero, oferta.mensaje)
+    if (r.copiado || !r.abierta) { const aviso = avisoWhatsApp(r, { numero: tel.numero }); showToast(aviso.texto, aviso.tipo) }
     onEnviada?.(candidato)
   }
   const copiar = async () => {
@@ -194,6 +195,7 @@ export function RetencionModal({ candidato, planes, onClose, onEnviada }) {
                 {copiado ? <Check size={15} /> : <Copy size={15} />} {copiado ? 'Copiado' : 'Copiar mensaje'}
               </button>
             </div>
+            <ModoWhatsApp className="justify-center" />
             <p className="text-[11px] text-slate-400">
               <span className="inline-block w-2 h-2 rounded-full mr-1 align-middle" style={{ background: COLORES_MOTIVO[candidato.categoria] || '#94a3b8' }} />
               El descuento aplica al primer pago del plan que elija el cliente. Al registrar su pago en Pagos, el cliente sale de esta lista.

@@ -24,7 +24,7 @@ import {
 import { KpiExplainModal } from '../../components/ui/KpiExplainModal'
 import { cn } from '../../utils/cn'
 import { formatDate } from '../../utils/excelUtils'
-import { normalizarTelefono, abrirWhatsApp } from '../../utils/telefono'
+import { normalizarTelefono, abrirWhatsApp, modoWhatsApp, esDispositivoMovil } from '../../utils/telefono'
 import { DASH_TIPOS } from './dashboard/AlAire'
 import { FiltroMultiple } from './pagos/FiltroMultiple'
 import { TarjetasClientes } from './clientes/TarjetasClientes'
@@ -728,7 +728,13 @@ export default function ClientsPage() {
                                 <td className="px-2 py-3 whitespace-nowrap text-center sticky right-0 bg-white shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.05)] z-10 group-hover:bg-slate-50 transition-colors">
                                   <div className="flex items-center justify-center gap-1">
                                     {normalizarTelefono(row.movil, row.pais).conIndicativo && (
-                                      <button onClick={() => abrirWhatsApp(normalizarTelefono(row.movil, row.pais).numero, '')}
+                                      <button onClick={() => {
+                                        const num = normalizarTelefono(row.movil, row.pais).numero
+                                        if (!esDispositivoMovil() && modoWhatsApp() === 'abierta') {
+                                          navigator.clipboard?.writeText('+' + num).catch(() => {})
+                                          showToast(`Número +${num} copiado — búscalo en tu pestaña de WhatsApp (Ctrl+V en el buscador).`, 'success')
+                                        } else abrirWhatsApp(num, '')
+                                      }}
                                         className="cl-action-btn w-7 h-7 rounded-lg flex items-center justify-center text-emerald-600 hover:bg-emerald-50" title="Abrir chat de WhatsApp" aria-label={`WhatsApp de ${row.nombre || row.customerId}`}>
                                         <MessageCircle size={13} />
                                       </button>
