@@ -1,12 +1,12 @@
 # nixpacks.toml — Configuración de build/start para Railway
-# Fuerza Node 20 LTS (requerido por Vite 8 y @vitejs/plugin-react 6)
+# Fuerza Node 22 LTS (Node 20 llegó a fin de soporte; tar 8 y vitest 5 piden >=22)
 
 [variables]
-NODE_VERSION = "20"
+NODE_VERSION = "22"
 NPM_CONFIG_PRODUCTION = "false"
 
 [phases.setup]
-nixPkgs = ["nodejs_20"]
+nixPkgs = ["nodejs_22"]
 
 [start]
 cmd = "node server/server.js"
