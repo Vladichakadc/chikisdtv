@@ -145,3 +145,21 @@ export function siguienteOrden(actual, key) {
   if (actual.dir === 'asc') return { key, dir: 'desc' }
   return VISTA_INICIAL.orden
 }
+
+// Opciones de orden para el celular, donde no hay encabezados de tabla que
+// tocar. El valor es "columna:dirección".
+export const ORDENES_MOVIL = [
+  { value: 'dias:asc',     label: 'Vence primero' },
+  { value: 'cliente:asc',  label: 'Cliente (A a Z)' },
+  { value: 'pantalla:asc', label: 'Pantalla' },
+  { value: 'plan:asc',     label: 'Tipo de plan' },
+  { value: 'deuda:desc',   label: 'Mayor deuda' },
+]
+
+export const claveOrden = (orden) => (orden ? `${orden.key}:${orden.dir}` : '')
+
+export function ordenDesdeValor(valor) {
+  const [key, dir] = String(valor || '').split(':')
+  if (!key || (dir !== 'asc' && dir !== 'desc')) return VISTA_INICIAL.orden
+  return { key, dir }
+}
