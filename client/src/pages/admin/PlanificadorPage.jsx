@@ -25,6 +25,7 @@ import { HistorialPanel, ACCIONES, puedeDeshacer, deshacerCambioApi } from './pl
 import { CSS } from './planificador/planificadorStyles'
 import { CuentasPadreAlertPanel } from './planificador/CuentasPadreAlertPanel'
 import { EstatusClientePanel } from './planificador/EstatusClientePanel'
+import { VISTA_INICIAL as ESTATUS_VISTA_INICIAL } from './planificador/estatusVista'
 import { usePlanificadorVista } from './planificador/usePlanificadorVista'
 import { SyncDiffModal } from './planificador/SyncDiffModal'
 
@@ -60,6 +61,14 @@ export default function PlanificadorPage() {
   const [activePanel, setActivePanel]     = useState(null)
   const [explain, setExplain]             = useState(null)
   const [showEstatusPanel, setShowEstatusPanel] = useState(false)
+  // Búsqueda, filtro y orden del panel Estatus Cliente. Viven aquí para que
+  // no se pierdan cuando la página recarga los datos (p. ej. tras renovar).
+  const [estatusVista, setEstatusVista] = useState(ESTATUS_VISTA_INICIAL)
+  // Al abrir el panel se parte de la búsqueda y el filtro de la tabla principal
+  const abrirEstatus = () => {
+    setEstatusVista(v => ({ ...v, busqueda: search, estado: filterStatus, soloDeben: false }))
+    setShowEstatusPanel(true)
+  }
   const [comprobanteRow, setComprobanteRow] = useState(null)
   const [showCpPanel, setShowCpPanel]           = useState(false)
   const [cpPanelVariante, setCpPanelVariante]   = useState('vencida')
@@ -169,7 +178,7 @@ export default function PlanificadorPage() {
   useEffect(() => {
     if (loading || !location.state) return
     const { openEstatusPanel, abrirCategoria, buscar } = location.state
-    if (openEstatusPanel) setShowEstatusPanel(true)
+    if (openEstatusPanel) abrirEstatus()
     // Desde el Dashboard ("Hoy al aire" / "Guía de renovaciones")
     if (abrirCategoria) setActivePanel(abrirCategoria)
     if (buscar) setSearch(buscar)
@@ -547,7 +556,7 @@ export default function PlanificadorPage() {
           </select>
           <span className="text-sm text-purple-400 whitespace-nowrap font-semibold">{rows.length} filas</span>
           <button
-            onClick={() => setShowEstatusPanel(p => !p)}
+            onClick={() => (showEstatusPanel ? setShowEstatusPanel(false) : abrirEstatus())}
             className={cn(
               'flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all whitespace-nowrap',
               showEstatusPanel
@@ -610,13 +619,17 @@ export default function PlanificadorPage() {
       {/* Panel Estatus Cliente — overlay flotante */}
       {showEstatusPanel && (
         <EstatusClientePanel
-          rows={rows}
-          stats={stats}
-          filterStatus={filterStatus}
+          pantallas={data?.pantallas || []}
+          diasAlerta={stats.diasAlerta}
+          vista={estatusVista}
+          onVistaChange={setEstatusVista}
           passwords={passwords}
           revelar={revelar}
+          enPausa={!!(comprobanteRow || renovarRow || editRow || bajaRow)}
           onClose={() => setShowEstatusPanel(false)}
           onComprobante={(row) => setComprobanteRow(row)}
+          onRenovar={(row) => setRenovarRow(row)}
+          onEdit={(row) => setEditRow(row)}
         />
       )}
 
