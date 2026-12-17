@@ -1,43 +1,212 @@
-// Panel "Estatus Cliente" del Planificador: tabla de clientes con datos de
-// cuenta opcionales, copiable como imagen y con acceso al comprobante.
-import { useEffect, useRef, useState } from 'react'
+// Panel "Estatus Cliente" del Planificador: vista de trabajo de todos los
+// clientes con búsqueda propia, filtros por estado con contadores, orden por
+// columna, barra de vigencia del plan y acciones directas (comprobante,
+// renovar, editar). Se puede copiar como imagen para compartir el estatus.
+//
+// El estado de la vista (búsqueda, filtro, orden, columnas) vive en
+// PlanificadorPage: así se conserva cuando la página recarga los datos, por
+// ejemplo después de renovar un plan desde aquí.
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import {
   Users, X, Copy, Check, Loader2, KeyRound, Eye, EyeOff, Maximize2, Minimize2, Receipt,
+  Search, RefreshCcw, Pencil, ChevronUp, ChevronDown, ChevronsUpDown, Wallet,
 } from 'lucide-react'
 import * as htmlToImage from 'html-to-image'
 import { cn } from '../../../utils/cn'
 import { useUi } from '../../../context/UiContext'
 import { Badge } from '../../../components/ui/Badge'
 import { formatDate, formatCurrency } from '../../../utils/excelUtils'
-import { calcDias, getRowVariant, ROW_BG, estadoBadgeVariant } from './rowHelpers'
-import { MonthsChip } from './TableBits'
+import { getPlanSortVal, diasLabel, diasLabelClass, ROW_BG, DIAS_ALERTA_DEFAULT } from './rowHelpers'
+import {
+  ESTADOS_ESTATUS, ESTADO_INFO, VISTA_INICIAL, calcularEstatus, progresoPlan, siguienteOrden, nombreCompleto,
+} from './estatusVista'
 
-export function EstatusClientePanel({ rows, stats, filterStatus, passwords, revelar, onClose, onComprobante }) {
+// Color de cada estado: botón de filtro activo, punto del botón inactivo y
+// barra de vigencia de la fila
+const TONO = {
+  ALL:      { activo: 'bg-slate-800 text-white border-slate-800',      punto: 'bg-slate-400',   barra: 'bg-slate-400' },
+  vencido:  { activo: 'bg-red-600 text-white border-red-600',          punto: 'bg-red-500',     barra: 'bg-red-500' },
+  alerta:   { activo: 'bg-amber-500 text-white border-amber-500',      punto: 'bg-amber-400',   barra: 'bg-amber-500' },
+  vigente:  { activo: 'bg-emerald-600 text-white border-emerald-600',  punto: 'bg-emerald-500', barra: 'bg-emerald-500' },
+  cortesia: { activo: 'bg-orange-500 text-white border-orange-500',    punto: 'bg-orange-400',  barra: 'bg-orange-400' },
+  libre:    { activo: 'bg-slate-500 text-white border-slate-500',      punto: 'bg-slate-300',   barra: 'bg-slate-300' },
+}
+
+const PLAN_VARIANTE = { 'Plan Anual': 'success', 'Plan Semestral': 'warning', 'Plan Mensual': 'neutral', REVISAR: 'error' }
+
+function TipoPlan({ p }) {
+  if (!p.tipoPlan && p.duracionPlan == null) return <span className="text-gray-300">—</span>
+  const label = getPlanSortVal(p, 'tipoPlan')
+  return <Badge variant={p.tipoPlan ? 'orange' : PLAN_VARIANTE[label]}>{label}</Badge>
+}
+
+function Deuda({ p }) {
+  if (!p.debe) return <span className="text-emerald-600 font-medium">Al día</span>
+  return (
+    <div className="flex flex-col items-start gap-0.5">
+      {!p.montoDebe && !p.montoDebeUSD && <Badge variant="error">Debe</Badge>}
+      {p.montoDebe > 0 && <Badge variant="error">{formatCurrency(p.montoDebe)}</Badge>}
+      {p.montoDebeUSD > 0 && <Badge variant="error">US${Number(p.montoDebeUSD).toLocaleString('en-US')}</Badge>}
+    </div>
+  )
+}
+
+// Fechas del plan real con una barra que muestra cuánto se ha consumido
+function Vigencia({ p }) {
+  const pct = progresoPlan(p)
+  if (!p.inicioReal && !p.duracionReal) return <span className="text-gray-300">Sin plan</span>
+  return (
+    <div className="min-w-[150px]">
+      <div className="flex items-center justify-between gap-2 text-[11px] text-gray-600 tabular-nums">
+        <span>{p.inicioReal ? formatDate(p.inicioReal) : '—'}</span>
+        <span className="text-gray-300">a</span>
+        <span className="font-medium text-gray-800">{p.duracionReal ? formatDate(p.duracionReal) : '—'}</span>
+      </div>
+      {pct != null && (
+        <div
+          className="mt-1 h-1.5 rounded-full bg-gray-100 overflow-hidden"
+          role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}
+          aria-label={`Plan consumido al ${pct}%`}
+        >
+          <div className={cn('h-full rounded-full', TONO[p._estado]?.barra)} style={{ width: `${pct}%` }} />
+        </div>
+      )}
+    </div>
+  )
+}
+
+function ThOrden({ colKey, label, orden, onOrden, className }) {
+  const activo = orden?.key === colKey
+  const Icono = !activo ? ChevronsUpDown : orden.dir === 'asc' ? ChevronUp : ChevronDown
+  return (
+    <th
+      aria-sort={activo ? (orden.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+      className={cn('sticky top-0 z-10 bg-slate-50 px-3 py-2 text-left font-semibold text-slate-600 whitespace-nowrap border-b border-slate-200', className)}
+    >
+      <button
+        type="button"
+        onClick={() => onOrden(colKey)}
+        className={cn('inline-flex items-center gap-1 rounded hover:text-purple-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-purple-500', activo && 'text-purple-700')}
+      >
+        {label}
+        <Icono size={12} className={activo ? 'text-purple-600' : 'text-slate-300'} />
+      </button>
+    </th>
+  )
+}
+
+function Th({ children, className, ...rest }) {
+  return (
+    <th {...rest} className={cn('sticky top-0 z-10 bg-slate-50 px-3 py-2 text-left font-semibold text-slate-600 whitespace-nowrap border-b border-slate-200', className)}>
+      {children}
+    </th>
+  )
+}
+
+// Botones de acción de una fila (tabla y tarjetas móviles)
+function Acciones({ p, onComprobante, onRenovar, onEdit, compacto }) {
+  const puedeRenovar = (p._estado === 'vencido' || p._estado === 'alerta') && !!onRenovar
+  const base = 'inline-flex items-center gap-1 rounded-lg border text-[11px] font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-purple-500'
+  const tam = compacto ? 'px-2 py-1' : 'px-2.5 py-1.5'
+  return (
+    <div className="flex items-center gap-1.5 justify-end">
+      <button
+        type="button"
+        onClick={() => onComprobante(p)}
+        disabled={!p.nickname}
+        title={p.nickname ? 'Comprobante y mensaje de renovación para WhatsApp' : 'Sin nickname: no hay pagos que consultar'}
+        className={cn(base, tam, p.nickname
+          ? 'bg-white text-slate-700 border-slate-200 hover:border-purple-300 hover:text-purple-700'
+          : 'bg-gray-50 text-gray-300 border-gray-100 cursor-not-allowed')}
+      >
+        <Receipt size={12} /> Comprobante
+      </button>
+      {puedeRenovar && (
+        <button
+          type="button"
+          onClick={() => onRenovar(p)}
+          title="Registrar la venta y extender el plan en un paso"
+          className={cn(base, tam, 'text-white border-transparent bg-gradient-to-r from-purple-500 to-fuchsia-500 hover:from-purple-600 hover:to-fuchsia-600')}
+        >
+          <RefreshCcw size={12} /> Renovar
+        </button>
+      )}
+      {onEdit && (
+        <button
+          type="button"
+          onClick={() => onEdit(p)}
+          title="Editar pantalla"
+          aria-label={`Editar pantalla ${p.idPantalla}`}
+          className={cn(base, 'p-1.5 bg-white text-slate-500 border-slate-200 hover:text-purple-700 hover:border-purple-300')}
+        >
+          <Pencil size={12} />
+        </button>
+      )}
+    </div>
+  )
+}
+
+export function EstatusClientePanel({
+  pantallas, diasAlerta = DIAS_ALERTA_DEFAULT, vista = VISTA_INICIAL, onVistaChange,
+  passwords, revelar, enPausa = false, onClose, onComprobante, onRenovar, onEdit,
+}) {
   const { showToast } = useUi()
-  const [showCuentaData, setShowCuentaData] = useState(false)
-  const [estatusExpanded, setEstatusExpanded] = useState(false)
-  const [showEstatusPwd, setShowEstatusPwd] = useState(false)
+  const [showPwd, setShowPwd] = useState(false)
   const [copied, setCopied] = useState(false)
   const [copiandoImg, setCopiandoImg] = useState(false)
-  const estatusTablaRef = useRef(null)
+  const tablaRef = useRef(null)
+  const buscarRef = useRef(null)
+  const tituloId = useId()
 
-  // Si el Planificador se recarga, la página descarta las contraseñas reveladas
-  // (el mapa queda vacío): entonces se vuelven a ocultar aquí también
+  const set = (patch) => onVistaChange(v => ({ ...v, ...patch }))
+  const mostrarCuenta = !!vista.cuenta
+  const expandido = !!vista.expandido
+
+  const { filas, conteos, totales } = useMemo(
+    () => calcularEstatus(pantallas, vista, diasAlerta),
+    [pantallas, vista, diasAlerta],
+  )
+  const total = pantallas?.length || 0
+  const hayFiltros = !!vista.busqueda || vista.estado !== 'ALL' || vista.soloDeben
+  const limpiarFiltros = () => onVistaChange(v => ({ ...v, busqueda: '', estado: 'ALL', soloDeben: false }))
+  const ordenarPor = (k) => set({ orden: siguienteOrden(vista.orden, k) })
+
+  // Si el Planificador se recarga, la página descarta las contraseñas
+  // reveladas (el mapa queda vacío): entonces se vuelven a ocultar aquí
   const sinClaves = Object.keys(passwords || {}).length === 0
-  useEffect(() => { if (sinClaves) setShowEstatusPwd(false) }, [sinClaves])
+  useEffect(() => { if (sinClaves) setShowPwd(false) }, [sinClaves])
+
+  // Al abrir, el cursor queda en la búsqueda
+  useEffect(() => { buscarRef.current?.focus() }, [])
+
+  // Teclado: Esc cierra el panel (o primero borra la búsqueda si se está
+  // escribiendo en ella), "/" lleva a la búsqueda. Mientras hay un modal
+  // abierto encima (comprobante, renovar, editar) el panel no responde.
+  useEffect(() => {
+    if (enPausa) return
+    const onKey = (e) => {
+      if (e.key === 'Escape') {
+        if (document.activeElement === buscarRef.current && vista.busqueda) onVistaChange(v => ({ ...v, busqueda: '' }))
+        else onClose()
+        return
+      }
+      const escribiendo = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)
+      if (e.key === '/' && !escribiendo) { e.preventDefault(); buscarRef.current?.focus() }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [enPausa, vista.busqueda, onClose, onVistaChange])
 
   // "Mostrar claves": pide las contraseñas de las filas visibles (queda registrado)
-  const toggleEstatusPwd = async () => {
-    if (showEstatusPwd) { setShowEstatusPwd(false); return }
-    if (await revelar(rows.map(r => r.idPantalla), 'estatus')) setShowEstatusPwd(true)
+  const togglePwd = async () => {
+    if (showPwd) { setShowPwd(false); return }
+    if (await revelar(filas.map(r => r.idPantalla), 'estatus')) setShowPwd(true)
   }
 
-  // Copia el Estatus Cliente como IMAGEN (mismo comportamiento que el botón
-  // Copiar del comprobante de renovación): captura la tabla completa —
-  // incluidas las filas fuera del scroll — y la deja en el portapapeles.
-  // La columna Comprobante (botones "Generar") se excluye de la captura.
-  const handleCopiarImagenEstatus = async () => {
-    const el = estatusTablaRef.current
+  // Copia la vista actual como IMAGEN: captura la tabla completa, incluidas
+  // las filas fuera del scroll, sin la columna de acciones.
+  const copiarImagen = async () => {
+    const el = tablaRef.current
     if (!el || copiandoImg) return
     setCopiandoImg(true)
     try {
@@ -56,7 +225,7 @@ export function EstatusClientePanel({ rows, stats, filterStatus, passwords, reve
       await navigator.clipboard.write([new window.ClipboardItem({ 'image/png': blob })])
       setCopied(true)
       setTimeout(() => setCopied(false), 2200)
-      showToast('Estatus copiado como imagen — pégalo donde lo necesites.', 'success')
+      showToast('Estatus copiado como imagen. Pégalo donde lo necesites.', 'success')
     } catch (e) {
       showToast(`No se pudo copiar la imagen: ${e.message || e}`, 'error')
     } finally {
@@ -64,193 +233,276 @@ export function EstatusClientePanel({ rows, stats, filterStatus, passwords, reve
     }
   }
 
+  const resumen = [
+    conteos.vencido > 0 && `${conteos.vencido} ${conteos.vencido === 1 ? 'vencido' : 'vencidos'}`,
+    conteos.alerta > 0 && `${conteos.alerta} por vencer`,
+    conteos.deben > 0 && `${conteos.deben} con deuda`,
+  ].filter(Boolean)
+
+  const btnHeader = 'flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-white'
+  const chip = 'inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 rounded-full border text-xs font-semibold transition-colors disabled:opacity-40 disabled:cursor-default focus-visible:outline focus-visible:outline-2 focus-visible:outline-purple-500'
+  const colSpan = (mostrarCuenta ? 3 : 0) + 8
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/55 backdrop-blur-sm overflow-auto"
+      className="pl-overlay fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/55 backdrop-blur-sm overflow-auto"
       onClick={e => { if (e.target === e.currentTarget) onClose() }}
     >
-      <div className={cn(
-        'relative flex flex-col my-auto rounded-xl shadow-2xl bg-white transition-all duration-300',
-        estatusExpanded
-          ? 'w-[calc(100vw-2rem)]'
-          : 'w-max max-w-[calc(100vw-2rem)]'
-      )}>
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 bg-brand-accent flex-shrink-0">
-        <div className="flex items-center gap-2">
-          <Users size={15} className="text-white/80" />
-          <span className="font-semibold text-white text-sm tracking-wide">Estatus Cliente</span>
-          <span className="bg-white/20 text-white text-xs px-2 py-0.5 rounded-full font-medium">
-            {rows.length} {rows.length === 1 ? 'registro' : 'registros'}
-          </span>
+      <div
+        role="dialog" aria-modal="true" aria-labelledby={tituloId}
+        className={cn(
+          'pl-confirm relative flex flex-col my-auto rounded-2xl shadow-2xl bg-white overflow-hidden transition-[width] duration-300',
+          expandido ? 'w-[calc(100vw-1rem)] sm:w-[calc(100vw-2rem)]' : 'w-full max-w-[1180px]',
+        )}
+      >
+        {/* Encabezado */}
+        <div className="px-4 sm:px-5 pt-4 pb-3 text-white" style={{ background: 'linear-gradient(135deg,#4a044e 0%,#2e1065 100%)' }}>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-10 h-10 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center flex-shrink-0">
+                <Users size={18} className="text-fuchsia-200" />
+              </div>
+              <div className="min-w-0">
+                <h2 id={tituloId} className="font-bold text-base leading-tight">Estatus de clientes</h2>
+                <p className="text-xs text-fuchsia-100/70 mt-0.5">
+                  {total} pantallas{resumen.length > 0 ? `: ${resumen.join(', ')}` : ', todo al día'}
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={copiarImagen}
+                disabled={copiandoImg || filas.length === 0}
+                className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-800 hover:bg-fuchsia-50 transition-colors disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
+                title="Copiar la vista actual como imagen"
+              >
+                {copiandoImg
+                  ? <Loader2 size={13} className="animate-spin" />
+                  : copied ? <Check size={13} className="text-emerald-600" /> : <Copy size={13} />}
+                {copied ? 'Copiado' : 'Copiar imagen'}
+              </button>
+              <button
+                type="button"
+                aria-pressed={mostrarCuenta}
+                onClick={() => { set({ cuenta: !mostrarCuenta }); if (mostrarCuenta) setShowPwd(false) }}
+                className={cn(btnHeader, mostrarCuenta
+                  ? 'bg-fuchsia-500/90 border-fuchsia-400 text-white'
+                  : 'bg-white/10 border-white/15 text-white/85 hover:bg-white/20')}
+              >
+                <KeyRound size={12} /> Datos de cuenta
+              </button>
+              {mostrarCuenta && (
+                <button
+                  type="button"
+                  onClick={togglePwd}
+                  title={showPwd ? 'Ocultar claves' : 'Mostrar claves de las filas visibles. El acceso queda registrado.'}
+                  className={cn(btnHeader, 'bg-white/10 border-white/15 text-white/85 hover:bg-white/20')}
+                >
+                  {showPwd ? <EyeOff size={12} /> : <Eye size={12} />}
+                  {showPwd ? 'Ocultar claves' : 'Mostrar claves'}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => set({ expandido: !expandido })}
+                className={cn(btnHeader, 'hidden sm:flex bg-white/10 border-white/15 text-white/85 hover:bg-white/20')}
+              >
+                {expandido ? <Minimize2 size={12} /> : <Maximize2 size={12} />}
+                {expandido ? 'Comprimir' : 'Expandir'}
+              </button>
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Cerrar estatus de clientes"
+                title="Cerrar (Esc)"
+                className="ml-0.5 p-1.5 rounded-lg text-white/70 hover:text-white hover:bg-white/15 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
+              >
+                <X size={16} />
+              </button>
+            </div>
+          </div>
         </div>
-        <div className="flex items-center gap-1.5">
-          <button
-            onClick={handleCopiarImagenEstatus}
-            disabled={copiandoImg}
-            className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 hover:border-slate-300 transition-all shadow-sm disabled:opacity-50"
-            title="Copiar como imagen — mismo formato del panel"
-          >
-            {copiandoImg
-              ? <Loader2 size={15} className="animate-spin" />
-              : copied ? <Check size={15} className="text-emerald-600" /> : <Copy size={15} />}
-            {copied ? 'Copiado' : 'Copiar'}
-          </button>
-          <button
-            onClick={() => { setShowCuentaData(p => !p); if (showCuentaData) setShowEstatusPwd(false) }}
-            className={cn(
-              'flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors',
-              showCuentaData
-                ? 'bg-brand-primary text-white'
-                : 'bg-white/10 text-white/80 hover:bg-white/20 border border-white/20'
-            )}
-          >
-            <KeyRound size={12} />
-            Datos de cuenta
-          </button>
-          {showCuentaData && (
-            <button
-              onClick={toggleEstatusPwd}
-              title={showEstatusPwd ? 'Ocultar claves' : 'Mostrar claves — el acceso queda registrado'}
-              className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs text-white/80 hover:bg-white/20 border border-white/20 transition-colors"
-            >
-              {showEstatusPwd ? <EyeOff size={12} /> : <Eye size={12} />}
-              {showEstatusPwd ? 'Ocultar' : 'Mostrar'} claves
-            </button>
-          )}
-          <button
-            onClick={() => setEstatusExpanded(p => !p)}
-            className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs text-white/80 hover:bg-white/20 border border-white/20 transition-colors"
-          >
-            {estatusExpanded ? <Minimize2 size={12} /> : <Maximize2 size={12} />}
-            {estatusExpanded ? 'Comprimir' : 'Expandir'}
-          </button>
-          <button
-            onClick={() => onClose()}
-            className="ml-1 text-white/70 hover:text-white p-1.5 rounded-lg hover:bg-white/20 transition-colors"
-          >
-            <X size={15} />
-          </button>
-        </div>
-      </div>
 
-      {/* Tabla */}
-      <div ref={estatusTablaRef} className={cn(
-        'overflow-auto [&::-webkit-scrollbar]:h-2.5 [&::-webkit-scrollbar]:w-2.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-ui-border hover:[&::-webkit-scrollbar-thumb]:bg-brand-light',
-        estatusExpanded ? 'max-h-[80dvh]' : 'max-h-[58dvh]'
-      )}>
-        <table className="w-full text-xs border-separate border-spacing-0">
-          <thead>
-            <tr className="text-white text-left">
-              {showCuentaData && (<>
-                <th className="sticky top-0 z-10 bg-blue-700 px-3 py-2.5 font-semibold whitespace-nowrap shadow-[0_1px_0_0_rgba(0,0,0,0.1)]">ID Cuenta</th>
-                <th className="sticky top-0 z-10 bg-blue-700 px-3 py-2.5 font-semibold whitespace-nowrap shadow-[0_1px_0_0_rgba(0,0,0,0.1)]">Cuenta</th>
-                <th className="sticky top-0 z-10 bg-blue-700 px-3 py-2.5 font-semibold whitespace-nowrap shadow-[0_1px_0_0_rgba(0,0,0,0.1)]">Contraseña</th>
-              </>)}
-              <th className="sticky top-0 z-10 bg-emerald-700 px-3 py-2.5 font-semibold whitespace-nowrap shadow-[0_1px_0_0_rgba(0,0,0,0.1)]">Nombre</th>
-              <th className="sticky top-0 z-10 bg-emerald-700 px-3 py-2.5 font-semibold whitespace-nowrap shadow-[0_1px_0_0_rgba(0,0,0,0.1)]">Apellido</th>
-              <th className="sticky top-0 z-10 bg-emerald-700 px-3 py-2.5 font-semibold whitespace-nowrap shadow-[0_1px_0_0_rgba(0,0,0,0.1)]">Pantalla</th>
-              <th className="sticky top-0 z-10 bg-emerald-700 px-3 py-2.5 font-semibold whitespace-nowrap shadow-[0_1px_0_0_rgba(0,0,0,0.1)]">Customer ID</th>
-              <th className="sticky top-0 z-10 bg-emerald-700 px-3 py-2.5 font-semibold whitespace-nowrap shadow-[0_1px_0_0_rgba(0,0,0,0.1)]">Nickname</th>
-              <th className="sticky top-0 z-10 bg-purple-700 px-3 py-2.5 font-semibold whitespace-nowrap shadow-[0_1px_0_0_rgba(0,0,0,0.1)]">Tipo Plan</th>
-              <th className="sticky top-0 z-10 bg-purple-700 px-3 py-2.5 font-semibold whitespace-nowrap shadow-[0_1px_0_0_rgba(0,0,0,0.1)]">Ini. Real</th>
-              <th className="sticky top-0 z-10 bg-purple-700 px-3 py-2.5 font-semibold whitespace-nowrap shadow-[0_1px_0_0_rgba(0,0,0,0.1)]">Fin Real</th>
-              <th className="sticky top-0 z-10 bg-purple-700 px-3 py-2.5 font-semibold whitespace-nowrap shadow-[0_1px_0_0_rgba(0,0,0,0.1)]">Mes R.</th>
-              <th className="sticky top-0 z-10 bg-purple-700 px-3 py-2.5 font-semibold whitespace-nowrap shadow-[0_1px_0_0_rgba(0,0,0,0.1)]">Estado R.</th>
-              <th className="sticky top-0 z-10 bg-purple-700 px-3 py-2.5 font-semibold whitespace-nowrap shadow-[0_1px_0_0_rgba(0,0,0,0.1)]">Alerta R.</th>
-              <th className="sticky top-0 z-10 bg-slate-600 px-3 py-2.5 font-semibold whitespace-nowrap shadow-[0_1px_0_0_rgba(0,0,0,0.1)]">Debe</th>
-              <th data-nocapture className="sticky top-0 right-0 z-20 bg-orange-600 px-3 py-2.5 font-semibold whitespace-nowrap shadow-[0_1px_0_0_rgba(0,0,0,0.1)]">Comprobante</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row, i) => {
-              const rv = getRowVariant(row, stats.diasAlerta)
-              const diasR = calcDias(row.duracionReal) ?? row.diasVencimientoReal
-              const tipoPlan = (() => {
-                if (row.tipoPlan) return { label: row.tipoPlan, variant: 'orange' }
-                const d = row.duracionPlan != null ? Math.floor(Number(row.duracionPlan)) : null
-                if (d === 14) return { label: 'Plan Anual', variant: 'success' }
-                if (d === 7)  return { label: 'Plan Semestral', variant: 'warning' }
-                if (d === 1)  return { label: 'Plan Mensual', variant: 'neutral' }
-                return d != null ? { label: 'REVISAR', variant: 'error' } : null
-              })()
+        {/* Búsqueda y filtros */}
+        <div className="px-4 sm:px-5 py-3 border-b border-slate-200 bg-white flex flex-col lg:flex-row lg:items-center gap-3">
+          <div className="relative lg:w-72 flex-shrink-0">
+            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-purple-400 pointer-events-none" />
+            <input
+              ref={buscarRef}
+              type="search"
+              value={vista.busqueda}
+              onChange={e => set({ busqueda: e.target.value })}
+              placeholder="Buscar cliente, nickname, pantalla o cuenta"
+              aria-label="Buscar en el estatus de clientes"
+              className="pl-search w-full pl-9 pr-8 py-2 rounded-xl text-sm"
+            />
+            {!vista.busqueda && (
+              <kbd className="hidden sm:block absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] text-slate-400 border border-slate-200 rounded px-1">/</kbd>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filtrar por estado">
+            {ESTADOS_ESTATUS.map(({ key, label }) => {
+              const activo = vista.estado === key
+              const n = conteos[key] || 0
               return (
-                <tr key={`es-${row.idPantalla}-${i}`} className={cn(ROW_BG[rv], 'transition-colors')}>
-                  {showCuentaData && (<>
-                    <td className="px-3 py-2 font-mono font-bold text-brand-accent whitespace-nowrap border-b border-gray-100">{row.cuentaId}</td>
-                    <td className="px-3 py-2 font-mono text-gray-700 whitespace-nowrap border-b border-gray-100">{row.cuenta}</td>
-                    <td className="px-3 py-2 whitespace-nowrap border-b border-gray-100">
-                      {showEstatusPwd
-                        ? <span className="font-mono text-gray-700">{passwords[row.idPantalla] ?? '—'}</span>
+                <button
+                  key={key}
+                  type="button"
+                  aria-pressed={activo}
+                  onClick={() => set({ estado: activo && key !== 'ALL' ? 'ALL' : key })}
+                  disabled={!activo && n === 0 && key !== 'ALL'}
+                  className={cn(chip, activo ? TONO[key].activo : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300')}
+                >
+                  {!activo && <span className={cn('w-1.5 h-1.5 rounded-full', TONO[key].punto)} />}
+                  {label}
+                  <span className={cn('min-w-[1.5rem] text-center rounded-full px-1.5 tabular-nums', activo ? 'bg-white/25' : 'bg-slate-100 text-slate-500')}>{n}</span>
+                </button>
+              )
+            })}
+            <span className="w-px h-5 bg-slate-200 mx-1" aria-hidden="true" />
+            <button
+              type="button"
+              aria-pressed={!!vista.soloDeben}
+              onClick={() => set({ soloDeben: !vista.soloDeben })}
+              disabled={!vista.soloDeben && conteos.deben === 0}
+              className={cn(chip, vista.soloDeben
+                ? 'bg-rose-600 text-white border-rose-600'
+                : 'bg-white text-rose-700 border-rose-200 hover:border-rose-300')}
+            >
+              <Wallet size={12} /> Con deuda
+              <span className={cn('min-w-[1.5rem] text-center rounded-full px-1.5 tabular-nums', vista.soloDeben ? 'bg-white/25' : 'bg-rose-50')}>{conteos.deben}</span>
+            </button>
+            {hayFiltros && (
+              <button
+                type="button"
+                onClick={limpiarFiltros}
+                className="text-xs text-purple-600 hover:text-purple-800 font-medium px-2 py-1 rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-purple-500"
+              >
+                Limpiar filtros
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Tabla (escritorio) */}
+        <div
+          ref={tablaRef}
+          className={cn(
+            'hidden sm:block overflow-auto [&::-webkit-scrollbar]:h-2.5 [&::-webkit-scrollbar]:w-2.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-ui-border',
+            expandido ? 'max-h-[70dvh]' : 'max-h-[52dvh]',
+          )}
+        >
+          <table className="w-full text-xs border-separate border-spacing-0">
+            <thead>
+              <tr>
+                {mostrarCuenta && (<>
+                  <Th>ID cuenta</Th>
+                  <Th>Cuenta</Th>
+                  <Th>Contraseña</Th>
+                </>)}
+                <ThOrden colKey="cliente" label="Cliente" orden={vista.orden} onOrden={ordenarPor} />
+                <ThOrden colKey="pantalla" label="Pantalla" orden={vista.orden} onOrden={ordenarPor} />
+                <ThOrden colKey="plan" label="Plan" orden={vista.orden} onOrden={ordenarPor} />
+                <Th>Vigencia</Th>
+                <ThOrden colKey="dias" label="Vence" orden={vista.orden} onOrden={ordenarPor} />
+                <Th>Estado</Th>
+                <ThOrden colKey="deuda" label="Deuda" orden={vista.orden} onOrden={ordenarPor} />
+                <Th data-nocapture className="right-0 z-20 text-right">Acciones</Th>
+              </tr>
+            </thead>
+            <tbody>
+              {filas.map(p => (
+                <tr key={p.idPantalla} className={cn('group transition-colors', ROW_BG[p._estado])}>
+                  {mostrarCuenta && (<>
+                    <td className="px-3 py-2.5 font-mono font-bold text-brand-accent whitespace-nowrap border-b border-slate-100">{p.cuentaId}</td>
+                    <td className="px-3 py-2.5 font-mono text-gray-700 whitespace-nowrap border-b border-slate-100">{p.cuenta}</td>
+                    <td className="px-3 py-2.5 whitespace-nowrap border-b border-slate-100">
+                      {showPwd && passwords?.[p.idPantalla] != null
+                        ? <span className="font-mono text-gray-700">{passwords[p.idPantalla]}</span>
                         : <span className="text-gray-400 tracking-widest select-none">••••••</span>}
                     </td>
                   </>)}
-                  <td className="px-3 py-2 font-medium text-brand-accent whitespace-nowrap border-b border-gray-100">{row.nombre || <span className="text-gray-400 italic">—</span>}</td>
-                  <td className="px-3 py-2 text-gray-700 whitespace-nowrap border-b border-gray-100">{row.apellido || <span className="text-gray-400 italic">—</span>}</td>
-                  <td className="px-3 py-2 font-mono font-bold text-brand-primary whitespace-nowrap border-b border-gray-100">{row.idPantalla}</td>
-                  <td className="px-3 py-2 text-gray-600 whitespace-nowrap border-b border-gray-100">{row.customerId || '—'}</td>
-                  <td className="px-3 py-2 text-gray-700 whitespace-nowrap border-b border-gray-100">{row.nickname || '—'}</td>
-                  <td className="px-3 py-2 whitespace-nowrap border-b border-gray-100">
-                    {tipoPlan ? <Badge variant={tipoPlan.variant}>{tipoPlan.label}</Badge> : <span className="text-gray-400">—</span>}
+                  <td className="px-3 py-2.5 border-b border-slate-100 min-w-[180px]">
+                    <div className="font-semibold text-slate-800">{nombreCompleto(p) || <span className="text-gray-400 italic font-normal">Sin titular</span>}</div>
+                    <div className="text-[11px] text-slate-500">
+                      {[p.nickname, p.customerId && `ID ${p.customerId}`].filter(Boolean).join(', ') || '—'}
+                    </div>
                   </td>
-                  <td className="px-3 py-2 text-gray-700 whitespace-nowrap border-b border-gray-100">{row.inicioReal ? formatDate(row.inicioReal) : '—'}</td>
-                  <td className="px-3 py-2 text-gray-700 whitespace-nowrap border-b border-gray-100">{row.duracionReal ? formatDate(row.duracionReal) : '—'}</td>
-                  <td className="px-3 py-2 whitespace-nowrap border-b border-gray-100"><MonthsChip dias={diasR} /></td>
-                  <td className="px-3 py-2 whitespace-nowrap border-b border-gray-100">
-                    {row.estadoReal ? <Badge variant={estadoBadgeVariant(row.estadoReal)}>{row.estadoReal}</Badge> : <span className="text-gray-300">—</span>}
+                  <td className="px-3 py-2.5 whitespace-nowrap border-b border-slate-100">
+                    <div className="font-mono font-bold text-purple-700">{p.idPantalla}</div>
+                    {!mostrarCuenta && p.cuentaId && <div className="text-[11px] text-slate-400">Cuenta {p.cuentaId}</div>}
                   </td>
-                  <td className="px-3 py-2 whitespace-nowrap border-b border-gray-100">
-                    {row.alertaReal ? <Badge variant={estadoBadgeVariant(row.alertaReal)}>{row.alertaReal}</Badge> : <span className="text-gray-300">—</span>}
+                  <td className="px-3 py-2.5 whitespace-nowrap border-b border-slate-100"><TipoPlan p={p} /></td>
+                  <td className="px-3 py-2.5 border-b border-slate-100"><Vigencia p={p} /></td>
+                  <td className={cn('px-3 py-2.5 whitespace-nowrap border-b border-slate-100', diasLabelClass(p._dias))}>{diasLabel(p._dias)}</td>
+                  <td className="px-3 py-2.5 whitespace-nowrap border-b border-slate-100">
+                    <Badge variant={ESTADO_INFO[p._estado]?.badge}>{ESTADO_INFO[p._estado]?.label}</Badge>
                   </td>
-                  <td className="px-3 py-2 whitespace-nowrap border-b border-gray-100">
-                    {row.debe
-                      ? (
-                        <div className="flex flex-col items-start gap-0.5">
-                          {!row.montoDebe && !row.montoDebeUSD && <Badge variant="error">Debe</Badge>}
-                          {row.montoDebe > 0 && <Badge variant="error">{formatCurrency(row.montoDebe)}</Badge>}
-                          {row.montoDebeUSD > 0 && <Badge variant="error">US${Number(row.montoDebeUSD).toLocaleString('en-US')}</Badge>}
-                        </div>
-                      )
-                      : <span className="text-gray-300">—</span>}
-                  </td>
-                  <td data-nocapture className="px-3 py-2 whitespace-nowrap border-b border-gray-100 text-center sticky right-0 z-[5] bg-white shadow-[-8px_0_10px_-8px_rgba(15,23,42,0.25)]">
-                    <button
-                      onClick={() => onComprobante(row)}
-                      disabled={!row.nickname}
-                      title={row.nickname ? 'Generar comprobante — si está vencido o próximo a vencer incluye el mensaje de renovación para WhatsApp' : 'Sin nickname — no hay pagos que consultar'}
-                      className={cn(
-                        'inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold transition-all',
-                        row.nickname
-                          ? 'bg-orange-50 text-orange-700 border border-orange-200 hover:bg-orange-100 hover:border-orange-300'
-                          : 'bg-gray-50 text-gray-300 border border-gray-100 cursor-not-allowed'
-                      )}
-                    >
-                      <Receipt size={12} />
-                      Generar
-                    </button>
+                  <td className="px-3 py-2.5 whitespace-nowrap border-b border-slate-100"><Deuda p={p} /></td>
+                  <td data-nocapture className="px-3 py-2 whitespace-nowrap border-b border-slate-100 sticky right-0 z-[5] bg-white group-hover:bg-slate-50 shadow-[-8px_0_10px_-8px_rgba(15,23,42,0.2)]">
+                    <Acciones p={p} onComprobante={onComprobante} onRenovar={onRenovar} onEdit={onEdit} compacto />
                   </td>
                 </tr>
-              )
-            })}
-            {rows.length === 0 && (
-              <tr><td colSpan={showCuentaData ? 16 : 13} className="px-4 py-10 text-center text-gray-400">Sin resultados con el filtro actual</td></tr>
-            )}
-          </tbody>
-        </table>
-      </div>
+              ))}
+              {filas.length === 0 && (
+                <tr>
+                  <td colSpan={colSpan} className="px-4 py-12 text-center text-slate-500">
+                    <p>Ningún cliente coincide con esta búsqueda o filtro.</p>
+                    {hayFiltros && (
+                      <button type="button" onClick={limpiarFiltros} className="mt-2 text-purple-600 hover:text-purple-800 font-semibold">
+                        Ver todos los clientes
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
 
-      {/* Pie del panel */}
-      <div className="flex items-center justify-between px-4 py-2 border-t border-ui-border bg-slate-50 text-xs text-gray-500 flex-shrink-0">
-        <span>{rows.length} registro{rows.length !== 1 ? 's' : ''} · filtro: <strong className="text-brand-accent">{filterStatus === 'ALL' ? 'todos los estados' : filterStatus}</strong></span>
-        <button
-          onClick={() => setEstatusExpanded(p => !p)}
-          className="flex items-center gap-1 text-gray-400 hover:text-brand-accent transition-colors"
-        >
-          {estatusExpanded ? <><Minimize2 size={11} /> Vista compacta</> : <><Maximize2 size={11} /> Pantalla completa</>}
-        </button>
+        {/* Tarjetas (móvil) */}
+        <ul className="sm:hidden max-h-[60dvh] overflow-auto divide-y divide-slate-100">
+          {filas.map(p => (
+            <li key={p.idPantalla} className={cn('px-4 py-3', ROW_BG[p._estado])}>
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="font-semibold text-slate-800 truncate">{nombreCompleto(p) || p.nickname || 'Sin titular'}</div>
+                  <div className="text-[11px] text-slate-500">
+                    Pantalla <span className="font-mono font-bold text-purple-700">{p.idPantalla}</span>
+                    {p.nickname && nombreCompleto(p) ? `, ${p.nickname}` : ''}
+                  </div>
+                </div>
+                <Badge variant={ESTADO_INFO[p._estado]?.badge}>{ESTADO_INFO[p._estado]?.label}</Badge>
+              </div>
+              <div className="mt-2"><Vigencia p={p} /></div>
+              <div className="mt-2 flex items-center justify-between gap-2 text-xs">
+                <span className={diasLabelClass(p._dias)}>{diasLabel(p._dias)}</span>
+                <Deuda p={p} />
+              </div>
+              <div className="mt-2.5"><Acciones p={p} onComprobante={onComprobante} onRenovar={onRenovar} onEdit={onEdit} /></div>
+            </li>
+          ))}
+          {filas.length === 0 && (
+            <li className="px-4 py-10 text-center text-sm text-slate-500">Ningún cliente coincide con esta búsqueda o filtro.</li>
+          )}
+        </ul>
+
+        {/* Pie: lo que se ve y la cartera pendiente de esa vista */}
+        <div className="flex flex-wrap items-center justify-between gap-2 px-4 sm:px-5 py-2.5 border-t border-slate-200 bg-slate-50 text-xs text-slate-500">
+          <span>
+            Mostrando <strong className="text-slate-700">{filas.length}</strong> de {total} pantallas
+          </span>
+          {(totales.cop > 0 || totales.usd > 0) && (
+            <span className="flex items-center gap-1.5">
+              <Wallet size={12} className="text-rose-500" />
+              Por cobrar en esta vista:
+              {totales.cop > 0 && <strong className="text-rose-700">{formatCurrency(totales.cop)}</strong>}
+              {totales.usd > 0 && <strong className="text-rose-700">US${totales.usd.toLocaleString('en-US')}</strong>}
+            </span>
+          )}
+        </div>
       </div>
-      </div>{/* cierre .relative.flex-col */}
     </div>
   )
 }
