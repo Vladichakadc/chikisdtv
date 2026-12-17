@@ -9,7 +9,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import {
   Users, X, Copy, Check, Loader2, KeyRound, Eye, EyeOff, Maximize2, Minimize2, Receipt,
-  Search, RefreshCcw, Pencil, ChevronUp, ChevronDown, ChevronsUpDown, Wallet,
+  Search, RefreshCcw, Pencil, ChevronUp, ChevronDown, ChevronsUpDown, Wallet, ArrowDownUp,
 } from 'lucide-react'
 import * as htmlToImage from 'html-to-image'
 import { cn } from '../../../utils/cn'
@@ -19,7 +19,11 @@ import { formatDate, formatCurrency } from '../../../utils/excelUtils'
 import { getPlanSortVal, diasLabel, diasLabelClass, ROW_BG, DIAS_ALERTA_DEFAULT } from './rowHelpers'
 import {
   ESTADOS_ESTATUS, ESTADO_INFO, VISTA_INICIAL, calcularEstatus, progresoPlan, siguienteOrden, nombreCompleto,
+  ORDENES_MOVIL, claveOrden, ordenDesdeValor,
 } from './estatusVista'
+
+// Ancho desde el que se usa la tabla (breakpoint "sm" de Tailwind)
+const esEscritorio = () => typeof window !== 'undefined' && window.matchMedia?.('(min-width: 640px)').matches
 
 // Color de cada estado: botón de filtro activo, punto del botón inactivo y
 // barra de vigencia de la fila
@@ -30,6 +34,12 @@ const TONO = {
   vigente:  { activo: 'bg-emerald-600 text-white border-emerald-600',  punto: 'bg-emerald-500', barra: 'bg-emerald-500' },
   cortesia: { activo: 'bg-orange-500 text-white border-orange-500',    punto: 'bg-orange-400',  barra: 'bg-orange-400' },
   libre:    { activo: 'bg-slate-500 text-white border-slate-500',      punto: 'bg-slate-300',   barra: 'bg-slate-300' },
+}
+
+// Borde izquierdo de cada tarjeta en el celular, con el color de su estado
+const BORDE_ESTADO = {
+  vencido: 'border-l-red-500', alerta: 'border-l-amber-400', vigente: 'border-l-emerald-500',
+  cortesia: 'border-l-orange-400', libre: 'border-l-slate-300',
 }
 
 const PLAN_VARIANTE = { 'Plan Anual': 'success', 'Plan Semestral': 'warning', 'Plan Mensual': 'neutral', REVISAR: 'error' }
@@ -103,13 +113,22 @@ function Th({ children, className, ...rest }) {
   )
 }
 
+function Clave({ p, showPwd, passwords }) {
+  return showPwd && passwords?.[p.idPantalla] != null
+    ? <span className="font-mono text-gray-700">{passwords[p.idPantalla]}</span>
+    : <span className="text-gray-400 tracking-widest select-none" aria-label="Clave oculta">••••••</span>
+}
+
 // Botones de acción de una fila (tabla y tarjetas móviles)
-function Acciones({ p, onComprobante, onRenovar, onEdit, compacto }) {
+function Acciones({ p, onComprobante, onRenovar, onEdit, movil }) {
   const puedeRenovar = (p._estado === 'vencido' || p._estado === 'alerta') && !!onRenovar
-  const base = 'inline-flex items-center gap-1 rounded-lg border text-[11px] font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-purple-500'
-  const tam = compacto ? 'px-2 py-1' : 'px-2.5 py-1.5'
+  const base = cn(
+    'inline-flex items-center justify-center gap-1.5 rounded-lg border font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-purple-500',
+    movil ? 'text-xs min-h-[40px]' : 'text-[11px]',
+  )
+  const tam = movil ? 'flex-1 px-3' : 'px-2 py-1'
   return (
-    <div className="flex items-center gap-1.5 justify-end">
+    <div className={cn('flex items-center', movil ? 'gap-2' : 'gap-1.5 justify-end')}>
       <button
         type="button"
         onClick={() => onComprobante(p)}
@@ -119,7 +138,7 @@ function Acciones({ p, onComprobante, onRenovar, onEdit, compacto }) {
           ? 'bg-white text-slate-700 border-slate-200 hover:border-purple-300 hover:text-purple-700'
           : 'bg-gray-50 text-gray-300 border-gray-100 cursor-not-allowed')}
       >
-        <Receipt size={12} /> Comprobante
+        <Receipt size={movil ? 14 : 12} /> Comprobante
       </button>
       {puedeRenovar && (
         <button
@@ -128,7 +147,7 @@ function Acciones({ p, onComprobante, onRenovar, onEdit, compacto }) {
           title="Registrar la venta y extender el plan en un paso"
           className={cn(base, tam, 'text-white border-transparent bg-gradient-to-r from-purple-500 to-fuchsia-500 hover:from-purple-600 hover:to-fuchsia-600')}
         >
-          <RefreshCcw size={12} /> Renovar
+          <RefreshCcw size={movil ? 14 : 12} /> Renovar
         </button>
       )}
       {onEdit && (
@@ -137,9 +156,9 @@ function Acciones({ p, onComprobante, onRenovar, onEdit, compacto }) {
           onClick={() => onEdit(p)}
           title="Editar pantalla"
           aria-label={`Editar pantalla ${p.idPantalla}`}
-          className={cn(base, 'p-1.5 bg-white text-slate-500 border-slate-200 hover:text-purple-700 hover:border-purple-300')}
+          className={cn(base, movil ? 'w-10' : 'p-1.5', 'bg-white text-slate-500 border-slate-200 hover:text-purple-700 hover:border-purple-300')}
         >
-          <Pencil size={12} />
+          <Pencil size={movil ? 15 : 12} />
         </button>
       )}
     </div>
@@ -156,6 +175,7 @@ export function EstatusClientePanel({
   const [copiandoImg, setCopiandoImg] = useState(false)
   const tablaRef = useRef(null)
   const buscarRef = useRef(null)
+  const listaRef = useRef(null)
   const tituloId = useId()
 
   const set = (patch) => onVistaChange(v => ({ ...v, ...patch }))
@@ -176,8 +196,21 @@ export function EstatusClientePanel({
   const sinClaves = Object.keys(passwords || {}).length === 0
   useEffect(() => { if (sinClaves) setShowPwd(false) }, [sinClaves])
 
-  // Al abrir, el cursor queda en la búsqueda
-  useEffect(() => { buscarRef.current?.focus() }, [])
+  // Al abrir en escritorio, el cursor queda en la búsqueda. En el celular no,
+  // para que el teclado no tape la lista apenas se abre el panel.
+  useEffect(() => { if (esEscritorio()) buscarRef.current?.focus() }, [])
+
+  // Mientras el panel está abierto, la página de atrás no se desplaza (en el
+  // iPhone el dedo arrastraba el Planificador detrás del panel)
+  useEffect(() => {
+    const previo = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => { document.body.style.overflow = previo }
+  }, [])
+
+  // Al cambiar búsqueda, filtro u orden, las tarjetas vuelven al inicio
+  const ordenValor = claveOrden(vista.orden)
+  useEffect(() => { if (listaRef.current) listaRef.current.scrollTop = 0 }, [vista.busqueda, vista.estado, vista.soloDeben, ordenValor])
 
   // Teclado: Esc cierra el panel (o primero borra la búsqueda si se está
   // escribiendo en ella), "/" lleva a la búsqueda. Mientras hay un modal
@@ -239,27 +272,30 @@ export function EstatusClientePanel({
     conteos.deben > 0 && `${conteos.deben} con deuda`,
   ].filter(Boolean)
 
-  const btnHeader = 'flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-white'
-  const chip = 'inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 rounded-full border text-xs font-semibold transition-colors disabled:opacity-40 disabled:cursor-default focus-visible:outline focus-visible:outline-2 focus-visible:outline-purple-500'
+  const btnHeader = 'flex items-center justify-center gap-1.5 px-3 sm:px-2.5 py-2 sm:py-1.5 min-h-[40px] sm:min-h-0 rounded-lg text-xs font-medium border transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-white'
+  const chip = 'flex-shrink-0 inline-flex items-center gap-1.5 pl-3 sm:pl-2.5 pr-1.5 py-1.5 sm:py-1 rounded-full border text-xs font-semibold whitespace-nowrap transition-colors disabled:opacity-40 disabled:cursor-default focus-visible:outline focus-visible:outline-2 focus-visible:outline-purple-500'
   const colSpan = (mostrarCuenta ? 3 : 0) + 8
 
   return (
     <div
-      className="pl-overlay fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/55 backdrop-blur-sm overflow-auto"
+      className="pl-overlay fixed inset-0 z-50 flex items-stretch sm:items-center justify-center p-0 sm:p-4 bg-black/55 backdrop-blur-sm overflow-hidden sm:overflow-auto"
       onClick={e => { if (e.target === e.currentTarget) onClose() }}
     >
       <div
         role="dialog" aria-modal="true" aria-labelledby={tituloId}
         className={cn(
-          'pl-confirm relative flex flex-col my-auto rounded-2xl shadow-2xl bg-white overflow-hidden transition-[width] duration-300',
-          expandido ? 'w-[calc(100vw-1rem)] sm:w-[calc(100vw-2rem)]' : 'w-full max-w-[1180px]',
+          'pl-confirm relative flex flex-col sm:my-auto h-[100dvh] sm:h-auto rounded-none sm:rounded-2xl shadow-2xl bg-white overflow-hidden transition-[width] duration-300',
+          expandido ? 'w-full sm:w-[calc(100vw-2rem)]' : 'w-full sm:max-w-[1180px]',
         )}
       >
         {/* Encabezado */}
-        <div className="px-4 sm:px-5 pt-4 pb-3 text-white" style={{ background: 'linear-gradient(135deg,#4a044e 0%,#2e1065 100%)' }}>
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="w-10 h-10 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center flex-shrink-0">
+        <div
+          className="flex-shrink-0 px-4 sm:px-5 pt-[max(0.875rem,env(safe-area-inset-top))] sm:pt-4 pb-3 text-white"
+          style={{ background: 'linear-gradient(135deg,#4a044e 0%,#2e1065 100%)' }}
+        >
+          <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2.5">
+            <div className="flex flex-1 items-center gap-3 min-w-0">
+              <div className="hidden sm:flex w-10 h-10 rounded-xl bg-white/10 border border-white/15 items-center justify-center flex-shrink-0">
                 <Users size={18} className="text-fuchsia-200" />
               </div>
               <div className="min-w-0">
@@ -269,7 +305,7 @@ export function EstatusClientePanel({
                 </p>
               </div>
             </div>
-            <div className="flex flex-wrap items-center gap-1.5">
+            <div className="order-last sm:order-none w-full sm:w-auto flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
                 onClick={copiarImagen}
@@ -286,7 +322,7 @@ export function EstatusClientePanel({
                 type="button"
                 aria-pressed={mostrarCuenta}
                 onClick={() => { set({ cuenta: !mostrarCuenta }); if (mostrarCuenta) setShowPwd(false) }}
-                className={cn(btnHeader, mostrarCuenta
+                className={cn(btnHeader, 'flex-1 sm:flex-none', mostrarCuenta
                   ? 'bg-fuchsia-500/90 border-fuchsia-400 text-white'
                   : 'bg-white/10 border-white/15 text-white/85 hover:bg-white/20')}
               >
@@ -297,7 +333,7 @@ export function EstatusClientePanel({
                   type="button"
                   onClick={togglePwd}
                   title={showPwd ? 'Ocultar claves' : 'Mostrar claves de las filas visibles. El acceso queda registrado.'}
-                  className={cn(btnHeader, 'bg-white/10 border-white/15 text-white/85 hover:bg-white/20')}
+                  className={cn(btnHeader, 'flex-1 sm:flex-none bg-white/10 border-white/15 text-white/85 hover:bg-white/20')}
                 >
                   {showPwd ? <EyeOff size={12} /> : <Eye size={12} />}
                   {showPwd ? 'Ocultar claves' : 'Mostrar claves'}
@@ -311,37 +347,56 @@ export function EstatusClientePanel({
                 {expandido ? <Minimize2 size={12} /> : <Maximize2 size={12} />}
                 {expandido ? 'Comprimir' : 'Expandir'}
               </button>
-              <button
-                type="button"
-                onClick={onClose}
-                aria-label="Cerrar estatus de clientes"
-                title="Cerrar (Esc)"
-                className="ml-0.5 p-1.5 rounded-lg text-white/70 hover:text-white hover:bg-white/15 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
-              >
-                <X size={16} />
-              </button>
             </div>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Cerrar estatus de clientes"
+              title="Cerrar (Esc)"
+              className="sm:order-last -mr-1 sm:mr-0 p-2 sm:p-1.5 rounded-lg text-white/70 hover:text-white hover:bg-white/15 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
+            >
+              <X size={18} className="sm:w-4 sm:h-4" />
+            </button>
           </div>
         </div>
 
         {/* Búsqueda y filtros */}
-        <div className="px-4 sm:px-5 py-3 border-b border-slate-200 bg-white flex flex-col lg:flex-row lg:items-center gap-3">
-          <div className="relative lg:w-72 flex-shrink-0">
-            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-purple-400 pointer-events-none" />
-            <input
-              ref={buscarRef}
-              type="search"
-              value={vista.busqueda}
-              onChange={e => set({ busqueda: e.target.value })}
-              placeholder="Buscar cliente, nickname, pantalla o cuenta"
-              aria-label="Buscar en el estatus de clientes"
-              className="pl-search w-full pl-9 pr-8 py-2 rounded-xl text-sm"
-            />
-            {!vista.busqueda && (
-              <kbd className="hidden sm:block absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] text-slate-400 border border-slate-200 rounded px-1">/</kbd>
-            )}
+        <div className="flex-shrink-0 px-4 sm:px-5 py-3 border-b border-slate-200 bg-white flex flex-col lg:flex-row lg:items-center gap-2.5 sm:gap-3">
+          <div className="flex gap-2 lg:w-72 flex-shrink-0">
+            <div className="relative flex-1 min-w-0">
+              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-purple-400 pointer-events-none" />
+              <input
+                ref={buscarRef}
+                type="search"
+                value={vista.busqueda}
+                onChange={e => set({ busqueda: e.target.value })}
+                placeholder={esEscritorio() ? 'Buscar cliente, nickname, pantalla o cuenta' : 'Buscar cliente o pantalla'}
+                aria-label="Buscar en el estatus de clientes"
+                enterKeyHint="search"
+                className="pl-search w-full pl-9 pr-8 py-2 min-h-[42px] sm:min-h-0 rounded-xl text-base sm:text-sm"
+              />
+              {!vista.busqueda && (
+                <kbd className="hidden sm:block absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] text-slate-400 border border-slate-200 rounded px-1">/</kbd>
+              )}
+            </div>
+            {/* Orden en el celular: no hay encabezados de tabla que tocar */}
+            <label className="sm:hidden relative flex-shrink-0">
+              <span className="sr-only">Ordenar por</span>
+              <ArrowDownUp size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-purple-500 pointer-events-none" />
+              <select
+                value={ordenValor}
+                onChange={e => set({ orden: ordenDesdeValor(e.target.value) })}
+                className="pl-search h-full min-h-[42px] max-w-[9.5rem] pl-8 pr-2 rounded-xl text-base text-slate-700 appearance-none truncate"
+              >
+                {!ORDENES_MOVIL.some(o => o.value === ordenValor) && <option value={ordenValor} disabled>Orden de la tabla</option>}
+                {ORDENES_MOVIL.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+              </select>
+            </label>
           </div>
-          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filtrar por estado">
+          <div
+            className="flex flex-nowrap sm:flex-wrap items-center gap-1.5 -mx-4 px-4 sm:mx-0 sm:px-0 overflow-x-auto sm:overflow-visible [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            role="group" aria-label="Filtrar por estado"
+          >
             {ESTADOS_ESTATUS.map(({ key, label }) => {
               const activo = vista.estado === key
               const n = conteos[key] || 0
@@ -352,7 +407,7 @@ export function EstatusClientePanel({
                   aria-pressed={activo}
                   onClick={() => set({ estado: activo && key !== 'ALL' ? 'ALL' : key })}
                   disabled={!activo && n === 0 && key !== 'ALL'}
-                  className={cn(chip, activo ? TONO[key].activo : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300')}
+                  className={cn(chip, activo ? TONO[key].activo : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300', !activo && n === 0 && key !== 'ALL' && 'hidden sm:inline-flex')}
                 >
                   {!activo && <span className={cn('w-1.5 h-1.5 rounded-full', TONO[key].punto)} />}
                   {label}
@@ -360,7 +415,7 @@ export function EstatusClientePanel({
                 </button>
               )
             })}
-            <span className="w-px h-5 bg-slate-200 mx-1" aria-hidden="true" />
+            <span className="flex-shrink-0 w-px h-5 bg-slate-200 mx-1" aria-hidden="true" />
             <button
               type="button"
               aria-pressed={!!vista.soloDeben}
@@ -368,7 +423,8 @@ export function EstatusClientePanel({
               disabled={!vista.soloDeben && conteos.deben === 0}
               className={cn(chip, vista.soloDeben
                 ? 'bg-rose-600 text-white border-rose-600'
-                : 'bg-white text-rose-700 border-rose-200 hover:border-rose-300')}
+                : 'bg-white text-rose-700 border-rose-200 hover:border-rose-300',
+              !vista.soloDeben && conteos.deben === 0 && 'hidden sm:inline-flex')}
             >
               <Wallet size={12} /> Con deuda
               <span className={cn('min-w-[1.5rem] text-center rounded-full px-1.5 tabular-nums', vista.soloDeben ? 'bg-white/25' : 'bg-rose-50')}>{conteos.deben}</span>
@@ -377,7 +433,7 @@ export function EstatusClientePanel({
               <button
                 type="button"
                 onClick={limpiarFiltros}
-                className="text-xs text-purple-600 hover:text-purple-800 font-medium px-2 py-1 rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-purple-500"
+                className="flex-shrink-0 whitespace-nowrap text-xs text-purple-600 hover:text-purple-800 font-medium px-2 py-1.5 sm:py-1 rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-purple-500"
               >
                 Limpiar filtros
               </button>
@@ -418,9 +474,7 @@ export function EstatusClientePanel({
                     <td className="px-3 py-2.5 font-mono font-bold text-brand-accent whitespace-nowrap border-b border-slate-100">{p.cuentaId}</td>
                     <td className="px-3 py-2.5 font-mono text-gray-700 whitespace-nowrap border-b border-slate-100">{p.cuenta}</td>
                     <td className="px-3 py-2.5 whitespace-nowrap border-b border-slate-100">
-                      {showPwd && passwords?.[p.idPantalla] != null
-                        ? <span className="font-mono text-gray-700">{passwords[p.idPantalla]}</span>
-                        : <span className="text-gray-400 tracking-widest select-none">••••••</span>}
+                      <Clave p={p} showPwd={showPwd} passwords={passwords} />
                     </td>
                   </>)}
                   <td className="px-3 py-2.5 border-b border-slate-100 min-w-[180px]">
@@ -441,7 +495,7 @@ export function EstatusClientePanel({
                   </td>
                   <td className="px-3 py-2.5 whitespace-nowrap border-b border-slate-100"><Deuda p={p} /></td>
                   <td data-nocapture className="px-3 py-2 whitespace-nowrap border-b border-slate-100 sticky right-0 z-[5] bg-white group-hover:bg-slate-50 shadow-[-8px_0_10px_-8px_rgba(15,23,42,0.2)]">
-                    <Acciones p={p} onComprobante={onComprobante} onRenovar={onRenovar} onEdit={onEdit} compacto />
+                    <Acciones p={p} onComprobante={onComprobante} onRenovar={onRenovar} onEdit={onEdit} />
                   </td>
                 </tr>
               ))}
@@ -461,42 +515,78 @@ export function EstatusClientePanel({
           </table>
         </div>
 
-        {/* Tarjetas (móvil) */}
-        <ul className="sm:hidden max-h-[60dvh] overflow-auto divide-y divide-slate-100">
-          {filas.map(p => (
-            <li key={p.idPantalla} className={cn('px-4 py-3', ROW_BG[p._estado])}>
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <div className="font-semibold text-slate-800 truncate">{nombreCompleto(p) || p.nickname || 'Sin titular'}</div>
-                  <div className="text-[11px] text-slate-500">
-                    Pantalla <span className="font-mono font-bold text-purple-700">{p.idPantalla}</span>
-                    {p.nickname && nombreCompleto(p) ? `, ${p.nickname}` : ''}
+        {/* Tarjetas (móvil): ocupan todo el alto libre y se desplazan solas */}
+        <ul ref={listaRef} className="sm:hidden flex-1 min-h-0 overflow-y-auto overscroll-contain bg-slate-50 px-3 py-3 space-y-2.5">
+          {filas.map(p => {
+            const nombre = nombreCompleto(p)
+            return (
+              <li
+                key={p.idPantalla}
+                className={cn('rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden border-l-4', BORDE_ESTADO[p._estado])}
+              >
+                <div className="px-3.5 pt-3 pb-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="font-semibold text-[15px] leading-snug text-slate-800 truncate">
+                        {nombre || p.nickname || <span className="text-gray-400 italic font-normal">Sin titular</span>}
+                      </div>
+                      <div className="mt-0.5 text-xs text-slate-500 truncate">
+                        <span className="font-mono font-bold text-purple-700">{p.idPantalla}</span>
+                        {[nombre && p.nickname, p.customerId && `ID ${p.customerId}`].filter(Boolean).map(t => `, ${t}`).join('')}
+                      </div>
+                    </div>
+                    <div className="flex flex-col items-end gap-1 flex-shrink-0">
+                      <Badge variant={ESTADO_INFO[p._estado]?.badge}>{ESTADO_INFO[p._estado]?.label}</Badge>
+                      <span className={cn('text-xs', diasLabelClass(p._dias))}>{diasLabel(p._dias)}</span>
+                    </div>
+                  </div>
+
+                  <div className="mt-2.5"><Vigencia p={p} /></div>
+
+                  <div className="mt-2.5 flex items-center justify-between gap-2 text-xs">
+                    <TipoPlan p={p} />
+                    <Deuda p={p} />
+                  </div>
+
+                  {mostrarCuenta && (
+                    <dl className="mt-2.5 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 rounded-xl bg-slate-50 px-3 py-2 text-xs">
+                      <dt className="text-slate-500">Cuenta</dt>
+                      <dd className="font-mono text-slate-700 truncate">
+                        {p.cuentaId ? <strong className="text-brand-accent">{p.cuentaId}</strong> : '—'}{p.cuenta ? `, ${p.cuenta}` : ''}
+                      </dd>
+                      <dt className="text-slate-500">Clave</dt>
+                      <dd><Clave p={p} showPwd={showPwd} passwords={passwords} /></dd>
+                    </dl>
+                  )}
+
+                  <div className="mt-3">
+                    <Acciones p={p} onComprobante={onComprobante} onRenovar={onRenovar} onEdit={onEdit} movil />
                   </div>
                 </div>
-                <Badge variant={ESTADO_INFO[p._estado]?.badge}>{ESTADO_INFO[p._estado]?.label}</Badge>
-              </div>
-              <div className="mt-2"><Vigencia p={p} /></div>
-              <div className="mt-2 flex items-center justify-between gap-2 text-xs">
-                <span className={diasLabelClass(p._dias)}>{diasLabel(p._dias)}</span>
-                <Deuda p={p} />
-              </div>
-              <div className="mt-2.5"><Acciones p={p} onComprobante={onComprobante} onRenovar={onRenovar} onEdit={onEdit} /></div>
-            </li>
-          ))}
+              </li>
+            )
+          })}
           {filas.length === 0 && (
-            <li className="px-4 py-10 text-center text-sm text-slate-500">Ningún cliente coincide con esta búsqueda o filtro.</li>
+            <li className="px-4 py-12 text-center text-sm text-slate-500">
+              <p>Ningún cliente coincide con esta búsqueda o filtro.</p>
+              {hayFiltros && (
+                <button type="button" onClick={limpiarFiltros} className="mt-3 min-h-[40px] px-4 rounded-lg text-purple-700 font-semibold bg-white border border-purple-200">
+                  Ver todos los clientes
+                </button>
+              )}
+            </li>
           )}
         </ul>
 
         {/* Pie: lo que se ve y la cartera pendiente de esa vista */}
-        <div className="flex flex-wrap items-center justify-between gap-2 px-4 sm:px-5 py-2.5 border-t border-slate-200 bg-slate-50 text-xs text-slate-500">
+        <div className="flex-shrink-0 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 sm:px-5 pt-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] sm:pb-2.5 border-t border-slate-200 bg-white sm:bg-slate-50 text-xs text-slate-500">
           <span>
             Mostrando <strong className="text-slate-700">{filas.length}</strong> de {total} pantallas
           </span>
           {(totales.cop > 0 || totales.usd > 0) && (
             <span className="flex items-center gap-1.5">
               <Wallet size={12} className="text-rose-500" />
-              Por cobrar en esta vista:
+              Por cobrar<span className="hidden sm:inline"> en esta vista</span>:
               {totales.cop > 0 && <strong className="text-rose-700">{formatCurrency(totales.cop)}</strong>}
               {totales.usd > 0 && <strong className="text-rose-700">US${totales.usd.toLocaleString('en-US')}</strong>}
             </span>

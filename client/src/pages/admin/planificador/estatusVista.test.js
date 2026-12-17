@@ -1,7 +1,9 @@
 // Pruebas de la lógica del panel Estatus Cliente (filtros, contadores, orden y
 // barra de vigencia). Correr con: cd client && npm test
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { calcularEstatus, progresoPlan, siguienteOrden, VISTA_INICIAL } from './estatusVista'
+import {
+  calcularEstatus, progresoPlan, siguienteOrden, VISTA_INICIAL, ORDENES_MOVIL, claveOrden, ordenDesdeValor,
+} from './estatusVista'
 
 // Hoy fijo: 17-12-2026 (mediodía local, para no depender de la zona horaria)
 beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(new Date(2026, 11, 17, 12, 0, 0)) })
@@ -85,5 +87,23 @@ describe('siguienteOrden', () => {
     const b = siguienteOrden(a, 'cliente')
     expect(b).toEqual({ key: 'cliente', dir: 'desc' })
     expect(siguienteOrden(b, 'cliente')).toEqual(VISTA_INICIAL.orden)
+  })
+})
+
+describe('orden en el celular', () => {
+  it('cada opción va y vuelve entre el valor del selector y el orden', () => {
+    for (const { value } of ORDENES_MOVIL) expect(claveOrden(ordenDesdeValor(value))).toBe(value)
+    expect(claveOrden(VISTA_INICIAL.orden)).toBe('dias:asc')
+  })
+
+  it('un valor desconocido vuelve al orden por urgencia', () => {
+    expect(ordenDesdeValor('')).toEqual(VISTA_INICIAL.orden)
+    expect(ordenDesdeValor('cliente:lado')).toEqual(VISTA_INICIAL.orden)
+  })
+
+  it('"Mayor deuda" pone primero a quien más debe', () => {
+    const { filas } = calcularEstatus(PANTALLAS, { ...VISTA_INICIAL, orden: ordenDesdeValor('deuda:desc') })
+    const deudas = filas.map(f => f.montoDebe || 0)
+    expect(deudas[0]).toBe(Math.max(...deudas))
   })
 })
