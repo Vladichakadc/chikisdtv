@@ -311,7 +311,7 @@ function ClientDrawer({ editing, form, f, rows, onSubmit, onClose }) {
                 <FieldLabel>Referido por</FieldLabel>
                 <select value={form.referido || ''} onChange={e => f('referido')(e.target.value)} className={selectCls}>
                   <option value="">-- Sin referido --</option>
-                  {[...rows].sort((a, b) => Number(a.customerId) - Number(b.customerId)).map(r => (
+                  {[...rows].filter(r => r.customerId !== form.customerId).sort((a, b) => Number(a.customerId) - Number(b.customerId)).map(r => (
                     <option key={r.customerId} value={r.customerId}>{r.customerId} — {r.nombre} {r.apellido}</option>
                   ))}
                 </select>
@@ -471,7 +471,10 @@ export default function ClientsPage() {
     try {
       const { data } = await api.get('/admin/clients/tabla-clientes/next-id')
       setForm(prev => ({ ...prev, customerId: data.nextId }))
-    } catch (e) { console.error(e) }
+    } catch (e) {
+      console.error(e)
+      showToast('No se pudo generar el ID del cliente. Vuelve a abrir el formulario.', 'error')
+    }
   }
   const openEdit = (r) => { setEditing(r); setForm({ ...r }); setShowForm(true) }
 
@@ -495,6 +498,15 @@ export default function ClientsPage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault()
+    // Sin ID (el siguiente no llegó) o con nombre en blanco no se guarda
+    if (!String(form.customerId || '').trim()) {
+      showToast('Falta el ID del cliente. Cierra y vuelve a abrir el formulario para generarlo.', 'error')
+      return
+    }
+    if (!String(form.nombre || '').trim()) {
+      showToast('El nombre del cliente es obligatorio.', 'error')
+      return
+    }
     try {
       if (editing) {
         await api.put(`/admin/clients/tabla-clientes/${editing.customerId}`, form)

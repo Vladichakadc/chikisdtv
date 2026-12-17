@@ -198,6 +198,11 @@ describe('registrar renovación: sugerencias del formulario', () => {
   it('fechas iguales a las del servidor', () => {
     expect(sumarMeses('2026-01-15', 1)).toBe('2026-02-15')
     expect(sumarMeses('2026-11-18', 14)).toBe('2028-01-18')
+    // fin de mes: último día del mes de llegada (como EDATE y el servidor)
+    expect(sumarMeses('2027-01-31', 1)).toBe('2027-02-28')
+    expect(sumarMeses('2028-01-31', 1)).toBe('2028-02-29')
+    expect(sumarMeses('2026-08-31', 1)).toBe('2026-09-30')
+    expect(sumarMeses('2026-12-31', 6)).toBe('2027-06-30')
     expect(inicioSugerido('2026-11-23', '2026-11-18')).toBe('2026-11-23') // vigente
     expect(inicioSugerido('2026-11-10', '2026-11-18')).toBe('2026-11-10') // vencido: desde el vencimiento
     expect(inicioSugerido(null, '2026-11-18')).toBe('2026-11-18')        // sin fecha de fin

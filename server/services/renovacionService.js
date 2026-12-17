@@ -13,16 +13,11 @@ const { sanitizeVentaBody, siguienteIdVenta } = require('./ventasService');
 const { registrarCambio } = require('./historialPlanificador');
 const { conCuentaPadre } = require('./cuentaPadreDatos');
 const { todayStr } = require('../utils/dateUtils');
+const { sumarMeses } = require('../utils/validaciones');
 
 const FECHA = /^\d{4}-\d{2}-\d{2}$/;
 
-function sumarMeses(fecha, meses) {
-  const m = String(fecha || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
-  if (!m) return null;
-  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
-  d.setMonth(d.getMonth() + Math.trunc(Number(meses)));
-  return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');
-}
+// sumarMeses vive en utils/validaciones (tope de fin de mes, como EDATE de Excel)
 
 // Inicio por defecto del nuevo período: la fecha de vencimiento actual
 function inicioSugerido(finActual, fechaPago) {

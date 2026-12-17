@@ -14,6 +14,7 @@ import { Badge } from '../../components/ui/Badge'
 import { formatDate } from '../../utils/excelUtils'
 import { todayStr } from '../../utils/dateUtils'
 
+const ANIO_ACTUAL = new Date().getFullYear()
 const MESES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre']
 
 const EMPTY = {
@@ -158,6 +159,16 @@ export default function BajasPage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault()
+    // Igual que la baja desde el Planificador: sin motivo no se puede analizar
+    // por qué se van los clientes; con "Otro motivo" hay que explicarlo
+    if (!editing && !String(form.motivo || '').trim()) {
+      showToast('Elige el motivo de la baja.', 'error')
+      return
+    }
+    if (form.motivo === 'Otro motivo' && !String(form.observaciones || '').trim()) {
+      showToast('Con "Otro motivo", escribe en las observaciones cuál fue.', 'error')
+      return
+    }
     try {
       if (editing) {
         await api.put(`/admin/bajas/${editing.id}`, form)
@@ -201,7 +212,8 @@ export default function BajasPage() {
     const meses = {}
     bajas.forEach(b => { if (b.mes) meses[b.mes] = (meses[b.mes] || 0) + 1 })
     const mesMasAlto = Object.entries(meses).sort((a, b) => b[1] - a[1])[0]
-    const anioActual = bajas.filter(b => b.anio === 2026).length
+    // Año en curso (antes fijo en 2026); anio puede venir como número o texto
+    const anioActual = bajas.filter(b => Number(b.anio) === ANIO_ACTUAL).length
     return { total, devueltos, cortesias, mesMasAlto, anioActual }
   }, [bajas])
 
@@ -314,9 +326,9 @@ export default function BajasPage() {
             comoSeCalcula: 'Conteo simple de los registros de este módulo. Es la misma cifra que el Dashboard usaba como "bajas históricas".',
             origen: 'Tabla de bajas de este módulo (importada del Excel original y alimentada con cada baja nueva).',
           })} />
-        <BajaCard icon={Calendar} label="Bajas 2026" value={stats.anioActual} variant="light" sub="Año en curso"
+        <BajaCard icon={Calendar} label={`Bajas ${ANIO_ACTUAL}`} value={stats.anioActual} variant="light" sub="Año en curso"
           onClick={() => setExplain({
-            title: 'Bajas 2026', value: stats.anioActual, icon: Calendar,
+            title: `Bajas ${ANIO_ACTUAL}`, value: stats.anioActual, icon: Calendar,
             queEs: 'Cancelaciones registradas en lo corrido del año actual — el pulso reciente del churn.',
             comoSeCalcula: 'Se cuentan los registros cuyo campo **Año** es el año en curso. Compárala contra el mismo punto del año pasado (no contra el año completo) para saber si el churn mejora o empeora.',
             origen: 'Campo Año de cada registro de este módulo.',
@@ -537,7 +549,12 @@ export default function BajasPage() {
                   <div className="sm:col-span-2 text-sm font-semibold text-rose-700 border-b border-rose-100 pb-1 flex items-center gap-2">
                     <span>📅 Fechas</span>
                   </div>
-                  <Input label="Fecha de Baja" type="date" value={form.fechaBaja || ''} onChange={(e) => setForm({ ...form, fechaBaja: e.target.value })} />
+                  <Input label="Fecha de Baja" type="date" value={form.fechaBaja || ''} onChange={(e) => {
+                    // Año y Mes siguen a la fecha de baja (antes quedaban los de hoy)
+                    const val = e.target.value
+                    const m = val.match(/^(\d{4})-(\d{2})/)
+                    setForm({ ...form, fechaBaja: val, ...(m ? { anio: Number(m[1]), mes: MESES[Number(m[2]) - 1] } : {}) })
+                  }} />
                   <Input label="Fecha Inicial" type="date" value={form.fecha || ''} onChange={(e) => setForm({ ...form, fecha: e.target.value })} />
                   <Input label="Año" type="number" value={form.anio || ''} onChange={(e) => setForm({ ...form, anio: e.target.value })} />
                   <Select label="Mes" value={form.mes || ''} onChange={(e) => setForm({ ...form, mes: e.target.value })}>

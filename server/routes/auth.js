@@ -19,7 +19,9 @@ const authLimiter = rateLimit({
 // POST /api/auth/login
 router.post('/login', authLimiter, async (req, res) => {
   try {
-    const { email, password } = req.body;
+    const { password } = req.body;
+    // Un espacio al copiar/pegar el correo no debe dar "Credenciales incorrectas"
+    const email = String(req.body.email ?? '').trim();
     if (!email || !password) return res.status(400).json({ error: 'Email y contraseña requeridos' });
 
     const client = await Client.findOne({ where: { email } });
@@ -68,7 +70,7 @@ router.post('/change-password', async (req, res) => {
     const decoded = jwt2.verify(token, JWT_SECRET);
 
     const { newPassword } = req.body;
-    if (!newPassword || newPassword.length < 6) return res.status(400).json({ error: 'La contraseña debe tener al menos 6 caracteres' });
+    if (!newPassword || String(newPassword).length < 8) return res.status(400).json({ error: 'La contraseña debe tener al menos 8 caracteres' });
 
     const hashed = await bcrypt.hash(newPassword, 10);
     await Client.update({ password: hashed, mustChangePassword: false, passwordLastChanged: new Date() }, { where: { id: decoded.id } });
@@ -83,7 +85,8 @@ router.post('/change-password', async (req, res) => {
 // POST /api/auth/public-change-password
 router.post('/public-change-password', authLimiter, async (req, res) => {
   try {
-    const { email, currentPassword, newPassword } = req.body;
+    const { currentPassword, newPassword } = req.body;
+    const email = String(req.body.email ?? '').trim();
     if (!email || !currentPassword || !newPassword) {
       return res.status(400).json({ error: 'Todos los campos son requeridos' });
     }
@@ -94,8 +97,8 @@ router.post('/public-change-password', authLimiter, async (req, res) => {
     const valid = await bcrypt.compare(currentPassword, client.password);
     if (!valid) return res.status(401).json({ error: 'Credenciales incorrectas' });
 
-    if (newPassword.length < 6) {
-      return res.status(400).json({ error: 'La nueva contraseña debe tener al menos 6 caracteres' });
+    if (String(newPassword).length < 8) {
+      return res.status(400).json({ error: 'La nueva contraseña debe tener al menos 8 caracteres' });
     }
 
     const hashed = await bcrypt.hash(newPassword, 10);

@@ -7,6 +7,7 @@ const asyncHandler = require('../../middleware/asyncHandler');
 const { analisisPagos } = require('../../services/analisisPagos');
 const { leerExcelOrigen, autoImportarSiDisponible } = require('../../utils/excelOrigen');
 const { normalizeTipoPago, sanitizeVentaBody, siguienteIdVenta } = require('../../services/ventasService');
+const { errorVenta } = require('../../utils/validaciones');
 
 function excelSerial(n) {
   if (typeof n !== 'number') return n || null;
@@ -115,6 +116,11 @@ router.get('/payments/ventas-dispositivos', asyncHandler(async (_req, res) => {
 router.post('/payments/ventas-licencia', asyncHandler(async (req, res) => {
   const data = sanitizeVentaBody(req.body);
   if (!data.idVM) return res.status(400).json({ error: 'El ID de Venta (idVM) es obligatorio' });
+  const errorValidacion = errorVenta(data, { nueva: true });
+  if (errorValidacion) return res.status(400).json({ error: errorValidacion });
+  if (await Venta.findByPk(data.idVM)) {
+    return res.status(409).json({ error: `Ya existe una venta con el ID "${data.idVM}"` });
+  }
   const venta = await Venta.create(data);
 
   if ((data.tipoPago === 'Activacion Pantalla' || data.tipoPago === 'Activacion') && data.customerId) {
@@ -142,6 +148,11 @@ router.put('/payments/ventas-licencia/:idVM', asyncHandler(async (req, res) => {
   if (!venta) return res.status(404).json({ error: 'No encontrado' });
   const data = sanitizeVentaBody(req.body);
   delete data.idVM; // la PK no se modifica desde el formulario de edición
+  // Solo se revisa lo que cambió: registros viejos del Excel con datos raros
+  // se pueden seguir editando en otros campos
+  const cambiados = Object.fromEntries(Object.entries(data).filter(([k, v]) => String(v ?? '') !== String(venta.get(k) ?? '')));
+  const errorValidacion = errorVenta(cambiados);
+  if (errorValidacion) return res.status(400).json({ error: errorValidacion });
   await venta.update(data);
   res.json(venta);
 }));

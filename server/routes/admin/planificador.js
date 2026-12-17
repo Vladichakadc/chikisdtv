@@ -8,6 +8,7 @@ const { registrarRenovacion, inicioSugerido, ErrorRenovacion } = require('../../
 const { conCuentaPadre, guardarDatosCuenta, mapaCuentas } = require('../../services/cuentaPadreDatos');
 const { buscarUltimosPagos } = require('../../utils/ultimosPagos');
 const asyncHandler = require('../../middleware/asyncHandler');
+const { fechaValida, errorEdicionPlanificador } = require('../../utils/validaciones');
 const { importFromExcel, autoFixCuentaIdMismatches } = require('../../services/planificadorImportService');
 const { autoImportarSiDisponible } = require('../../utils/excelOrigen');
 const { sincronizarCuentasPadre, syncPendiente } = require('../../services/sincronizarCuentasPadre');
@@ -719,6 +720,20 @@ router.put('/planificador/:idPantalla', asyncHandler(async (req, res) => {
 
   // Si se desactiva "Debe", los montos adeudados (COP y USD) no deben persistir
   if (update.debe === false) { update.montoDebe = null; update.montoDebeUSD = null; }
+
+  // Formatos y rangos: pantallas >= 1, meses >= 0, deuda >= 0, fechas reales y
+  // fin no anterior al inicio (comparando con lo guardado si solo llega una fecha)
+  // Solo lo que cambió: un dato viejo del Excel no debe impedir guardar otros campos
+  const cambiados = Object.fromEntries(Object.entries(update).filter(([k, v]) => String(v ?? '') !== String(pantalla.get(k) ?? '')));
+  let errorValidacion = errorEdicionPlanificador(cambiados);
+  if (!errorValidacion && (cambiados.inicioReal || cambiados.duracionReal)) {
+    const inicio = update.inicioReal !== undefined ? update.inicioReal : String(pantalla.inicioReal || '').slice(0, 10);
+    const fin = update.duracionReal !== undefined ? update.duracionReal : String(pantalla.duracionReal || '').slice(0, 10);
+    if (fechaValida(inicio) && fechaValida(fin) && fin < inicio) {
+      errorValidacion = 'La fecha de fin no puede ser anterior a la fecha de inicio';
+    }
+  }
+  if (errorValidacion) return res.status(400).json({ error: errorValidacion });
 
   // Reasignar la pantalla a otra cuenta padre (cuentaId no admite null — es la clave de agrupación)
   if (req.body.cuentaId !== undefined && req.body.cuentaId && req.body.cuentaId !== pantalla.cuentaId) {

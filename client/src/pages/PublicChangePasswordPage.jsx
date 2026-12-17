@@ -70,8 +70,8 @@ export default function PublicChangePasswordPage() {
     e.preventDefault()
     setError('')
     
-    if (newPassword.length < 6) {
-      return setError('La nueva contraseña debe tener al menos 6 caracteres')
+    if (newPassword.length < 8) {
+      return setError('La nueva contraseña debe tener al menos 8 caracteres')
     }
     if (newPassword !== confirmPassword) {
       return setError('Las contraseñas nuevas no coinciden')
@@ -201,7 +201,7 @@ export default function PublicChangePasswordPage() {
                       onFocus={() => setFocusedField('newPassword')}
                       onBlur={() => setFocusedField(null)}
                       required
-                      placeholder="Mínimo 6 caracteres"
+                      placeholder="Mínimo 8 caracteres"
                       className="pl-10 pr-10 relative z-0"
                       style={{
                         transition: 'all 0.3s ease',
@@ -231,7 +231,7 @@ export default function PublicChangePasswordPage() {
                       onFocus={() => setFocusedField('confirmPassword')}
                       onBlur={() => setFocusedField(null)}
                       required
-                      placeholder="Mínimo 6 caracteres"
+                      placeholder="Mínimo 8 caracteres"
                       className="pl-10 pr-10 relative z-0"
                       style={{
                         transition: 'all 0.3s ease',

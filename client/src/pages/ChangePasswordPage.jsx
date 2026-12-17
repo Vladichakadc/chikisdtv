@@ -256,14 +256,14 @@ export default function ChangePasswordPage() {
   const submit = async (e) => {
     e.preventDefault()
     if (newPassword !== confirm) return setError('Las contraseñas no coinciden')
-    if (newPassword.length < 6)  return setError('Mínimo 6 caracteres')
+    if (newPassword.length < 8)  return setError('Mínimo 8 caracteres')
     setError(''); setLoading(true)
     try {
       await api.post('/auth/change-password', { newPassword })
       setSuccess(true)
       setTimeout(() => {
-        const role = localStorage.getItem('role')
-        navigate(role === 'admin' ? '/admin' : '/dashboard')
+        // Solo el equipo administrador entra al panel (no existe /dashboard)
+        navigate('/admin')
       }, 1600)
     } catch (err) {
       setError(err.response?.data?.error || 'Error al cambiar contraseña')
