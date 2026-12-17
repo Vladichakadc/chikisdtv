@@ -4,6 +4,7 @@ const { Plan, Venta, Planificador, CostoPantalla } = require('../../models');
 const { getPeriodoActual } = require('../../utils/dateUtils');
 const asyncHandler = require('../../middleware/asyncHandler');
 const { conCuentaPadre } = require('../../services/cuentaPadreDatos');
+const { errorPlan } = require('../../utils/validaciones');
 
 // ============ PLANS CRUD ============
 router.get('/plans', asyncHandler(async (_req, res) => {
@@ -239,13 +240,20 @@ router.get('/plans/performance', asyncHandler(async (_req, res) => {
 }));
 
 router.post('/plans', asyncHandler(async (req, res) => {
-  const plan = await Plan.create(req.body);
+  const errorValidacion = errorPlan(req.body || {}, { nuevo: true });
+  if (errorValidacion) return res.status(400).json({ error: errorValidacion });
+  const { id, ...datos } = req.body;
+  const plan = await Plan.create(datos);
   res.status(201).json(plan);
 }));
 
 router.put('/plans/:id', asyncHandler(async (req, res) => {
-  await Plan.update(req.body, { where: { id: req.params.id } });
   const plan = await Plan.findByPk(req.params.id);
+  if (!plan) return res.status(404).json({ error: 'Plan no encontrado' });
+  const { id, ...datos } = req.body || {};
+  const errorValidacion = errorPlan(datos);
+  if (errorValidacion) return res.status(400).json({ error: errorValidacion });
+  await plan.update(datos);
   res.json(plan);
 }));
 

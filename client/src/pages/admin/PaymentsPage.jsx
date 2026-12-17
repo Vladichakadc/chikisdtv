@@ -451,10 +451,6 @@ export default function PaymentsPage() {
         }
       }
 
-      if (field === 'fecha' && val) {
-        next.anio = val.slice(0, 4)
-        next.mes = MESES[parseInt(val.slice(5, 7), 10) - 1] || ''
-      }
       return next
     })
   }
@@ -1132,8 +1128,8 @@ export default function PaymentsPage() {
                   </h3>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">Fecha</label>
-                      <input type="date" value={form.fecha} onChange={f('fecha')}
+                      <label className="block text-sm font-medium text-gray-700 mb-1">Fecha <span className="text-red-500">*</span></label>
+                      <input type="date" value={form.fecha} onChange={f('fecha')} required
                         className="w-full px-3 py-2.5 border border-gray-200 rounded-xl bg-white focus:ring-2 focus:ring-emerald-400 focus:border-emerald-400 outline-none transition-all" />
                     </div>
                     <div>
@@ -1192,7 +1188,6 @@ export default function PaymentsPage() {
                         <option value="Activacion">Activación</option>
                         <option value="Activacion Pantalla">Activación pantalla</option>
                         <option value="Cortesia">Cortesía</option>
-                        <option value="Cambio de Plan">Cambio de plan</option>
                       </select>
                     </div>
                     <div>

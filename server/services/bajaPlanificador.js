@@ -8,6 +8,7 @@ const { buscarUltimosPagos } = require('../utils/ultimosPagos');
 const { registrarCambio } = require('./historialPlanificador');
 const { todayStr } = require('../utils/dateUtils');
 const { MOTIVOS_BAJA } = require('../utils/motivosBaja');
+const { fechaValida } = require('../utils/validaciones');
 
 const FECHA = /^\d{4}-\d{2}-\d{2}$/;
 const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
@@ -83,7 +84,7 @@ async function registrarBaja(idPantalla, datos = {}, usuarioEmail = null) {
   if (!motivo) throw new ErrorBaja('Elige el motivo de la baja: sin él no se puede analizar por qué se van los clientes.');
   if (motivo === 'Otro motivo' && !texto(datos.observaciones)) throw new ErrorBaja('Con "Otro motivo", escribe en las observaciones cuál fue.');
   const fechaBaja = String(datos.fechaBaja || todayStr()).trim();
-  if (!FECHA.test(fechaBaja)) throw new ErrorBaja('La fecha de baja no es válida (AAAA-MM-DD).');
+  if (!fechaValida(fechaBaja)) throw new ErrorBaja('La fecha de baja no es válida (AAAA-MM-DD).');
   const devolucion = String(datos.devolucion || 'NO').toUpperCase() === 'SI' ? 'SI' : 'NO';
 
   return sequelize.transaction(async (transaction) => {

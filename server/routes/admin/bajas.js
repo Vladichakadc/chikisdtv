@@ -10,6 +10,7 @@ const { analisisBajas } = require('../../services/analisisBajas');
 const { retencionBajas } = require('../../services/retencionBajas');
 const { enCache } = require('../../utils/cacheDashboard');
 const { MOTIVOS_BAJA } = require('../../utils/motivosBaja');
+const { errorBaja } = require('../../utils/validaciones');
 const nombresMotivos = MOTIVOS_BAJA.map(m => m.nombre);
 
 // ============ BAJAS CRUD ============
@@ -142,13 +143,27 @@ router.get('/bajas/:id', asyncHandler(async (req, res) => {
 }));
 
 router.post('/bajas', asyncHandler(async (req, res) => {
-  const baja = await Baja.create(req.body);
+  const errorValidacion = errorBaja(req.body || {}, { nueva: true });
+  if (errorValidacion) return res.status(400).json({ error: errorValidacion });
+  const { id, ...datos } = req.body; // el id lo asigna la base
+  const baja = await Baja.create(datos);
   res.status(201).json(baja);
 }));
 
 router.put('/bajas/:id', asyncHandler(async (req, res) => {
-  await Baja.update(req.body, { where: { id: req.params.id } });
   const baja = await Baja.findByPk(req.params.id);
+  if (!baja) return res.status(404).json({ error: 'Baja no encontrada' });
+  // Solo se revisa lo que cambió: bajas viejas del Excel se siguen pudiendo editar
+  const { id, ...datos } = req.body || {};
+  const cambiados = Object.fromEntries(Object.entries(datos).filter(([k, v]) => String(v ?? '') !== String(baja.get(k) ?? '')));
+  // "Otro motivo" necesita observaciones: se revisan los valores finales de ambos
+  if (cambiados.motivo !== undefined || cambiados.observaciones !== undefined) {
+    cambiados.motivo = cambiados.motivo !== undefined ? cambiados.motivo : baja.motivo;
+    cambiados.observaciones = cambiados.observaciones !== undefined ? cambiados.observaciones : baja.observaciones;
+  }
+  const errorValidacion = errorBaja(cambiados);
+  if (errorValidacion) return res.status(400).json({ error: errorValidacion });
+  await baja.update(datos);
   res.json(baja);
 }));
 

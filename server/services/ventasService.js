@@ -3,6 +3,7 @@
 // Las usan "Nueva Venta" (routes/admin/ventasLicencia.js) y "Registrar
 // renovación" del Planificador (services/renovacionService.js).
 const { Venta } = require('../models');
+const { anioMesVenta } = require('../utils/validaciones');
 
 const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 
@@ -47,20 +48,10 @@ function sanitizeVentaBody(body) {
   }
   if (out.tipoPago) out.tipoPago = normalizeTipoPago(out.tipoPago);
 
-  // Auto-calcular año desde la fecha siempre que venga; mes solo si el usuario
-  // no lo eligió explícitamente (el formulario permite que fecha y mes sean independientes,
-  // p.ej. cuando un socio paga en diciembre pero el mes facturado es enero).
-  if (out.fecha) {
-    const parts = out.fecha.split('-');
-    if (parts.length === 3) {
-      out.anio = parts[0];
-      const mesExplicito = (body.mes || '').toString().trim();
-      if (!mesExplicito) {
-        const monthIndex = parseInt(parts[1], 10) - 1;
-        if (monthIndex >= 0 && monthIndex < 12) out.mes = MESES[monthIndex];
-      }
-    }
-  }
+  // Año y mes salen de la fecha del pago salvo que el formulario los traiga:
+  // un socio que paga el 28-dic puede estar pagando Enero del año siguiente.
+  // Antes el año se pisaba siempre con el de la fecha (Enero quedaba en el año anterior).
+  if (out.fecha) Object.assign(out, anioMesVenta(out.fecha, body.anio, body.mes));
 
   return out;
 }

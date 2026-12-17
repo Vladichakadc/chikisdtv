@@ -224,9 +224,13 @@ export function sumarMeses(fecha, meses) {
   const m = String(fecha || '').match(/^(\d{4})-(\d{2})-(\d{2})/)
   const n = Math.trunc(Number(meses))
   if (!m || !Number.isFinite(n)) return ''
-  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]))
-  d.setMonth(d.getMonth() + n)
-  return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-')
+  // Como EDATE de Excel: si el día no existe en el mes de llegada se usa el
+  // último día (31-ene + 1 mes = 28/29-feb; Date.setMonth daba 3-mar)
+  const total = Number(m[1]) * 12 + (Number(m[2]) - 1) + n
+  const anio = Math.floor(total / 12)
+  const mes = total - anio * 12
+  const dia = Math.min(Number(m[3]), new Date(anio, mes + 1, 0).getDate())
+  return [anio, String(mes + 1).padStart(2, '0'), String(dia).padStart(2, '0')].join('-')
 }
 
 // El nuevo período arranca en la fecha de vencimiento actual (vigente o ya

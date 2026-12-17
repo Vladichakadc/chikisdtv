@@ -9,6 +9,7 @@ const { Client, TablaCliente } = require('../../models');
 const asyncHandler = require('../../middleware/asyncHandler');
 const { renombrarCliente, impactoRenombrar, ErrorRenombrar } = require('../../services/renombrarCliente');
 const { leerExcelOrigen, autoImportarSiDisponible } = require('../../utils/excelOrigen');
+const { errorTablaCliente } = require('../../utils/validaciones');
 
 // ─── Tabla Clientes (DB + Excel import) ──────────────────────────────────────
 async function importTablaClientes() {
@@ -66,14 +67,35 @@ router.post('/clients/tabla-clientes/import', asyncHandler(async (_req, res) => 
   res.json({ message: `${count} clientes importados desde Excel` });
 }));
 
+const CAMPOS_TABLA_CLIENTE = ['customerId', 'nombre', 'apellido', 'genero', 'pais', 'ciudad', 'tipoCliente', 'concatenar', 'referido', 'movil'];
+const camposTablaCliente = (body = {}) => {
+  const out = {};
+  for (const f of CAMPOS_TABLA_CLIENTE) {
+    if (body[f] === undefined) continue;
+    out[f] = body[f] == null ? null : String(body[f]).trim();
+  }
+  return out;
+};
+
 router.post('/clients/tabla-clientes', asyncHandler(async (req, res) => {
-  const record = await TablaCliente.create(req.body);
+  const data = camposTablaCliente(req.body);
+  const errorValidacion = errorTablaCliente(data, { nueva: true });
+  if (errorValidacion) return res.status(400).json({ error: errorValidacion });
+  if (await TablaCliente.findByPk(data.customerId)) {
+    return res.status(409).json({ error: `Ya existe un cliente con el ID "${data.customerId}". Recarga el formulario para tomar el siguiente.` });
+  }
+  const record = await TablaCliente.create(data);
   res.status(201).json(record);
 }));
 
 router.put('/clients/tabla-clientes/:customerId', asyncHandler(async (req, res) => {
-  await TablaCliente.update(req.body, { where: { customerId: req.params.customerId } });
   const record = await TablaCliente.findByPk(req.params.customerId);
+  if (!record) return res.status(404).json({ error: 'Cliente no encontrado' });
+  const data = camposTablaCliente(req.body);
+  delete data.customerId; // el ID es la clave: no se cambia desde la edición
+  const errorValidacion = errorTablaCliente(data, { customerId: req.params.customerId });
+  if (errorValidacion) return res.status(400).json({ error: errorValidacion });
+  await record.update(data);
   res.json(record);
 }));
 

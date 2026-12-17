@@ -10,6 +10,8 @@ import { Button } from '../../../components/ui/Button'
 import { cn } from '../../../utils/cn'
 import { formatDate } from '../../../utils/excelUtils'
 import { calcDias, diasLabel, diasLabelClass, getRowVariant } from './rowHelpers'
+import { sumarMeses } from './renovacion'
+import { errorEdicion } from './validarEdicion'
 
 const CSS = `
   @keyframes em-reveal { from { opacity:0; transform:translateY(-4px) } to { opacity:1; transform:translateY(0) } }
@@ -202,22 +204,9 @@ export function EditModal({ row, allPantallas, onClose, onSaved, onCreated, onSw
   const [creating, setCreating] = useState(false)
   const [error, setError]   = useState(null)
 
-  // Suma una cantidad entera de meses a una fecha (YYYY-MM-DD) y devuelve YYYY-MM-DD.
-  // Se formatea con componentes locales — toISOString() convierte a UTC y puede
-  // correr la fecha un día según la zona horaria del navegador.
-  const addMonths = (dateStr, months) => {
-    if (!dateStr) return ''
-    const d = new Date(dateStr + 'T00:00:00')
-    if (isNaN(d.getTime())) return ''
-    const m = Math.trunc(Number(months))
-    if (!Number.isFinite(m)) return ''
-    d.setMonth(d.getMonth() + m)
-    return [
-      d.getFullYear(),
-      String(d.getMonth() + 1).padStart(2, '0'),
-      String(d.getDate()).padStart(2, '0'),
-    ].join('-')
-  }
+  // Fin real = Inicio real + meses, con tope de fin de mes (renovacion.js,
+  // misma regla que el servidor: 31-ene + 1 mes = 28/29-feb)
+  const addMonths = (dateStr, months) => sumarMeses(String(dateStr || '').slice(0, 10), months)
 
   const set = (field) => (val) => setForm(f => {
     const next = { ...f, [field]: val }
@@ -326,6 +315,8 @@ export function EditModal({ row, allPantallas, onClose, onSaved, onCreated, onSw
   }
 
   const handleSave = async () => {
+    const invalido = errorEdicion(form, row)
+    if (invalido) { setError(invalido); showToast(invalido, 'error'); return }
     setSaving(true); setError(null)
     try {
       // Sin cargar ni escribir la contraseña no se envía: así no se borra la guardada
