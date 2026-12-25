@@ -1,5 +1,6 @@
 import { useEffect, useState, useMemo } from 'react'
 import { Plus, Pencil, Trash2, X, Search, Tv, CheckCircle, XCircle, Package, Upload, Wallet, TrendingUp, ChevronDown, Banknote, PiggyBank, Tag, Percent } from 'lucide-react'
+import { BotonExcel } from '../../components/ui/BotonExcel'
 import api from '../../config/api'
 import { useUi } from '../../context/UiContext'
 import { estadoVisible, resumenInventario, resumenDispositivos } from './inventario/resumenInventario'
@@ -501,12 +502,13 @@ export default function DevicesPage() {
                 : 'Gestión de dispositivos físicos por cliente'}
             </p>
           </div>
-          <div className="flex gap-3">
+          <div className="flex flex-wrap gap-3">
             {tab === 'inventario' ? (
               <>
                 <button onClick={() => setShowExcel(true)} className="px-4 py-2.5 rounded-2xl bg-white/10 hover:bg-white/20 border border-white/10 text-sm font-bold text-white transition-all flex items-center gap-2">
                   <Upload size={16} /> Subir Excel
                 </button>
+                <BotonExcel modulo="inventario" nombre="Inventario" hojas={[filteredInventario.map(r => ({ ...r, estado: estadoVisible(r) }))]} total={inventario.length} />
                 <button onClick={openNewInv} className="dev-cta px-5 py-2.5 rounded-2xl text-sm font-bold text-white flex items-center gap-2">
                   <Plus size={18} /> Nuevo Equipo
                 </button>

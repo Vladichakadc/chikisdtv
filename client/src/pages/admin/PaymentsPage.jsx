@@ -7,6 +7,7 @@ import {
   ChevronUp, ChevronDown, ChevronsUpDown, Sparkles, Calendar,
   Wallet, Tag, Layers, SlidersHorizontal, CircleDot, BadgeDollarSign
 } from 'lucide-react'
+import { BotonExcel } from '../../components/ui/BotonExcel'
 import api from '../../config/api'
 import { SKU_TIPO_FIRE, MESES } from '../../config/equipos'
 import { useUi } from '../../context/UiContext'
@@ -678,9 +679,12 @@ export default function PaymentsPage() {
               Ventas de licencias IPTV · {stats.total.toLocaleString('es-CO')} registros
             </p>
           </div>
+          <div className="flex items-center gap-2 flex-wrap">
+          <BotonExcel modulo="pagos" nombre="Pagos" hojas={[filtered]} total={rows.length} />
           <button onClick={() => openNew()} className="pg-cta px-5 py-2.5 rounded-2xl text-sm font-bold text-white flex items-center gap-2">
             <Plus size={18} /> Nueva Venta
           </button>
+          </div>
         </div>
       </div>
 

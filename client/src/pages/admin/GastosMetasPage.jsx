@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { ChevronDown, Info, Loader2, Pencil, Plus, Trash2 } from 'lucide-react'
+import { BotonExcel } from '../../components/ui/BotonExcel'
 import api from '../../config/api'
 import { useUi } from '../../context/UiContext'
 import { cn } from '../../utils/cn'
@@ -45,7 +46,10 @@ function ListaGastos({ data, onEditar, onBorrar, onNuevo }) {
   )
   return (
     <Panel titulo="Gastos" detalle={data.gastoMensual ? `En promedio ${fmtPesos(data.gastoMensual)} al mes` : 'Lo que pagas además de las recargas y los equipos'}
-      accion={<Button size="sm" onClick={onNuevo}><Plus size={15} /> Agregar</Button>}>
+      accion={<div className="flex flex-wrap gap-2">
+        <BotonExcel modulo="gastos" nombre="Gastos" hojas={[data.gastos, data.meses]} className="px-3 py-2 md:py-1.5 rounded-lg text-sm font-medium text-brand-accent bg-white hover:bg-gray-50 border border-ui-border" />
+        <Button size="sm" onClick={onNuevo}><Plus size={15} /> Agregar</Button>
+      </div>}>
       {vigentes.length ? <ul className="divide-y divide-slate-100">{vigentes.map(fila)}</ul>
         : <p className="py-6 text-sm text-slate-600">Agrega lo que pagas cada mes: internet, publicidad, sueldos, contador. Las recargas y los equipos ya se descuentan solos.</p>}
       {data.equilibrio && (

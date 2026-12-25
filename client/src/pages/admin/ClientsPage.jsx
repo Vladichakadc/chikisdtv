@@ -29,6 +29,7 @@ import { DASH_TIPOS } from './dashboard/AlAire'
 import { FiltroMultiple } from './pagos/FiltroMultiple'
 import { TarjetasClientes } from './clientes/TarjetasClientes'
 import { unirConServicio, resumenClientes, faltantes, formatoTelefono, ESTADOS, CAMPOS_CLAVE } from './clientes/resumenClientes'
+import { BotonExcel } from '../../components/ui/BotonExcel'
 import api from '../../config/api'
 import { useApiResource } from '../../hooks/useApiResource'
 import { useUi } from '../../context/UiContext'
@@ -643,6 +644,7 @@ export default function ClientsPage() {
                            flex items-center gap-2 transition-colors">
                 <Upload size={15} /> Importar Excel
               </button>
+              <BotonExcel modulo="clientes" nombre="Clientes" hojas={[filtered.map(r => ({ ...r, referidoNombre: nombrePorId.get(String(r.referido)) }))]} total={rows.length} />
               <button onClick={openNew}
                 className="cl-cta shrink-0 px-5 py-3 rounded-2xl text-sm font-bold text-white flex items-center gap-2">
                 <Plus size={17} /> Nuevo Cliente

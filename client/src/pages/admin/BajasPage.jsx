@@ -5,6 +5,7 @@ import { Plus, Pencil, Trash2, X, Search, UserX, Tv, ArrowDownCircle, BarChart3,
 
 import { KpiExplainModal } from '../../components/ui/KpiExplainModal'
 import { KpiCard } from '../../components/ui/KpiCard'
+import { BotonExcel } from '../../components/ui/BotonExcel'
 import api from '../../config/api'
 import { useApiResource } from '../../hooks/useApiResource'
 import { Button } from '../../components/ui/Button'
@@ -309,9 +310,12 @@ export default function BajasPage() {
               Registro de cancelaciones y bajas de servicio
             </p>
           </div>
+          <div className="flex items-center gap-2 flex-wrap">
+          <BotonExcel modulo="bajas" nombre="Bajas" hojas={[filtered]} total={bajas.length} />
           <button onClick={openNew} className="bj-cta px-5 py-2.5 rounded-2xl text-sm font-bold text-white flex items-center gap-2">
             <Plus size={18} /> Nueva Baja
           </button>
+          </div>
         </div>
       </div>
 

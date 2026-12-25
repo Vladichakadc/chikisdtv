@@ -23,6 +23,7 @@ import {
   Shield, ShieldOff, CheckCircle2, XCircle,
   Wallet, PiggyBank, Receipt,
 } from 'lucide-react'
+import { BotonExcel } from '../../components/ui/BotonExcel'
 import api from '../../config/api'
 import { useUi } from '../../context/UiContext'
 import { CurrencyInput } from '../../components/ui/CurrencyInput'
@@ -897,6 +898,7 @@ export default function VentaDispositivosPage() {
                            flex items-center gap-2 transition-colors">
                 <RotateCcw size={15} /> Importar del Excel
               </button>
+              <BotonExcel modulo="ventas-dispositivos" nombre="VentaEquipos" hojas={[filtered]} total={rows.length} />
               <button onClick={openNew} id="new-equipo-btn" data-testid="new-equipo-btn"
                 className="iv-cta shrink-0 px-5 py-3 rounded-2xl text-sm font-bold text-white flex items-center gap-2">
                 <Plus size={17} /> Nueva Venta de Equipo

@@ -62,7 +62,7 @@ export function IngresoPorClientePanel({ onClose }) {
   const handleExport = async () => {
     setExporting(true)
     try {
-      await descargarExcel('/admin/dashboard-bi/ingresos-por-cliente/export', 'IngresoPorCliente', { q: search.trim() || undefined })
+      await descargarExcel('/admin/dashboard-bi/ingresos-por-cliente/export', 'IngresoPorCliente', { params: { q: search.trim() || undefined } })
     } catch (e) {
       showToast(e.message, 'error')
     } finally {
