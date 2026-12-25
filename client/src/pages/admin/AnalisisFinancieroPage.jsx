@@ -67,7 +67,7 @@ function Metodologia() {
       </button>
       {abierta && (
         <ul className="px-5 pb-5 space-y-1.5 text-sm text-slate-600 list-disc pl-9">
-          <li><strong>Ingresos:</strong> ventas de licencias (sin cortesías ni cambios de plan, igual que en Análisis de Pagos) más ventas de equipos.</li>
+          <li><strong>Ingresos:</strong> todo lo registrado en Pagos, sin importar el tipo de pago, más las ventas de equipos.</li>
           <li><strong>Costos:</strong> recargas y 4x1000 para las licencias; el costo de cada equipo vendido para los equipos.</li>
           <li><strong>Ganancia (EBITDA):</strong> ingresos menos costos. La app no registra nómina, gastos administrativos ni inversiones, así que no se descuentan.</li>
           <li><strong>Por qué no hay filtro por plan:</strong> las recargas no se registran por plan, y el margen saldría falso. El margen estimado por plan está en Análisis Costo Pantalla.</li>

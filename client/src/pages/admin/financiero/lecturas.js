@@ -39,7 +39,7 @@ export function tarjetas(d) {
       clave: 'ingresos', titulo: 'Ingresos', valor: fmtPesosCorto(t.ingresos), completo: fmtPesos(t.ingresos), cambio: cambio('ingresos'),
       nota: t.ingLicencias && t.ingEquipos ? `${fmtPct((t.ingEquipos / t.ingresos) * 100)} viene de equipos` : 'entraron en el período',
       queEs: 'Todo lo que entró por licencias y venta de equipos.',
-      comoSeCalcula: `${partes([['Licencias', t.ingLicencias], ['Equipos', t.ingEquipos]])}. No cuenta cortesías ni cambios de plan.${contra('ingresos')}`,
+      comoSeCalcula: `${partes([['Licencias', t.ingLicencias], ['Equipos', t.ingEquipos]])}. Suma todo lo registrado en Pagos y en Venta Dispositivos.${contra('ingresos')}`,
     },
     {
       // La flecha verde significa "mejor": aquí se muestra el cambio en la nota

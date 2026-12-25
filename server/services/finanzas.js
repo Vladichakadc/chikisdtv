@@ -1,8 +1,8 @@
 // Análisis Financiero: ¿cuánto entra, cuánto cuesta y cuánto queda?
 //
 // Reglas:
-//   · Ingresos  → ventas de licencias (sin cortesías ni cambios de plan, igual
-//                 que Análisis de Pagos) + ventas de equipos.
+//   · Ingresos  → todo lo registrado en Pagos (utils/ingresos.js) + ventas de
+//                 equipos.
 //   · Costos    → licencias: recargas de créditos + 4x1000 (Costo Pantalla);
 //                 equipos: lo que costó cada equipo vendido.
 //   · Ganancia  → ingresos − costos (EBITDA). No hay nómina ni gastos
@@ -15,10 +15,10 @@ const { Venta, VentaEquipo, CostoPantalla } = require('../models');
 const { getPeriodoActual, esMesParcial } = require('../utils/dateUtils');
 const { leerFiltros: leer } = require('../utils/leerFiltros');
 const { enCache } = require('../utils/cacheDashboard');
+const { esPago } = require('../utils/ingresos');
 
 const LINEAS = { licencias: 'Licencias TV', equipos: 'Equipos' };
 const MESES = ['ENERO', 'FEBRERO', 'MARZO', 'ABRIL', 'MAYO', 'JUNIO', 'JULIO', 'AGOSTO', 'SEPTIEMBRE', 'OCTUBRE', 'NOVIEMBRE', 'DICIEMBRE'];
-const NO_ES_INGRESO = new Set(['Cortesia', 'Cambio de Plan']);
 const leerFiltros = (texto) => leer(texto, ['lineas', 'anios', 'meses']);
 
 const num = (v) => Number(v) || 0;
@@ -60,7 +60,7 @@ function calcularFinanzas({ ventas, equipos, costos }, filtros = {}, periodo = g
   const elegido = (k, v) => !filtros[k]?.length || filtros[k].includes(v);
   const conMes = (filas) => filas.map(f => ({ ...f, ym: claveMes(f) })).filter(f => f.ym);
   // Solo la línea elegida; el período se aplica después (hace falta el año anterior para comparar)
-  const lic = elegido('lineas', LINEAS.licencias) ? conMes(ventas).filter(v => !NO_ES_INGRESO.has(v.tipoPago)) : [];
+  const lic = elegido('lineas', LINEAS.licencias) ? conMes(ventas).filter(esPago) : [];
   const equ = elegido('lineas', LINEAS.equipos) ? conMes(equipos) : [];
   const rec = elegido('lineas', LINEAS.licencias) ? conMes(costos) : [];
 

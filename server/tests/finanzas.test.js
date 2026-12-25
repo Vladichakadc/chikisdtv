@@ -9,7 +9,7 @@ const datos = {
   ventas: [
     v('2025', 'ENERO', 100), v('2025', 'FEBRERO', 200), v('2025', 'MARZO', 900),
     v('2026', 'ENERO', 300, { customerId: '2', tipoPlan: 'Plan Anual' }), v('2026', 'FEBRERO', 300), v('2026', 'MARZO', 50),
-    v('2026', 'ENERO', 999, { tipoPago: 'Cambio de Plan' }), v('2026', 'ENERO', 999, { tipoPago: 'Cortesia' }), v('2026', '', 999),
+    v('2026', 'ENERO', 0, { tipoPago: 'Cambio de Plan' }), v('2026', 'ENERO', 0, { tipoPago: 'Cortesia' }), v('2026', '', 999),
   ],
   equipos: [
     { anio: '2026', mes: 'ENERO', precioVenta: 500, costo: 400, tipoFire: 'ONN 4K', itemQuantity: 1, customerId: '2' },
@@ -24,7 +24,7 @@ const datos = {
 const calc = (f) => calcularFinanzas(datos, f, hoy);
 
 describe('Análisis Financiero', () => {
-  test('sin filtros suma las dos líneas y deja fuera cortesías y cambios de plan', () => {
+  test('sin filtros suma las dos líneas', () => {
     const r = calc();
     assert.equal(r.totales.ingLicencias, 1850);
     assert.equal(r.totales.ingEquipos, 600);
@@ -34,6 +34,14 @@ describe('Análisis Financiero', () => {
     assert.equal(r.serie.find(m => m.mes === '2026-01').trm, 4300);
     assert.deepEqual(r.opciones.anios, ['2026', '2025']);
     assert.deepEqual(r.equiposSinCosto, { total: 2, sinCosto: 1 });
+  });
+
+  test('todo lo registrado con valor suma, sin importar el tipo; en $0 no cuenta como venta', () => {
+    assert.equal(calc().serie.find(m => m.mes === '2026-01').ventas, 1);
+    const extra = [v('2026', 'ENERO', 70, { tipoPago: 'Cambio de Plan' }), v('2026', 'ENERO', 30, { tipoPago: 'Cortesia' })];
+    const r = calcularFinanzas({ ...datos, ventas: [...datos.ventas, ...extra] }, {}, hoy);
+    assert.equal(r.totales.ingLicencias, 1950);
+    assert.equal(r.serie.find(m => m.mes === '2026-01').ventas, 3);
   });
 
   test('cada línea lleva solo sus propios costos', () => {
