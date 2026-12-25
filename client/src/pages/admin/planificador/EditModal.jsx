@@ -11,6 +11,7 @@ import { cn } from '../../../utils/cn'
 import { formatDate } from '../../../utils/excelUtils'
 import { calcDias, diasLabel, diasLabelClass, getRowVariant } from './rowHelpers'
 import { sumarMeses } from './renovacion'
+import { todayStr } from '../../../utils/dateUtils'
 import { errorEdicion } from './validarEdicion'
 
 const CSS = `
@@ -196,6 +197,7 @@ export function EditModal({ row, allPantallas, onClose, onSaved, onCreated, onSw
     debe:         row.debe         ?? false,
     montoDebe:    row.montoDebe    ?? '',
     montoDebeUSD: row.montoDebeUSD ?? '',
+    debeDesde:    (row.debe && row.debeDesde) || '',
     tipoPlan:     row.tipoPlan     || '',
   })
   const [promo, setPromo] = useState(!!row.tipoPlan)
@@ -216,7 +218,8 @@ export function EditModal({ row, allPantallas, onClose, onSaved, onCreated, onSw
       if (computed) next.duracionReal = computed
     }
     // Al desactivar "Debe" desaparecen ambos montos (COP y USD)
-    if (field === 'debe' && !val) { next.montoDebe = ''; next.montoDebeUSD = '' }
+    if (field === 'debe' && !val) { next.montoDebe = ''; next.montoDebeUSD = ''; next.debeDesde = '' }
+    if (field === 'debe' && val && !f.debe) next.debeDesde = todayStr()
     return next
   })
 
@@ -674,6 +677,11 @@ export function EditModal({ row, allPantallas, onClose, onSaved, onCreated, onSw
                         className="border-emerald-200 focus:ring-emerald-400"
                       />
                     </div>
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label htmlFor="debe-desde" className="block text-xs font-semibold text-gray-600 mb-1">Debe desde</label>
+                    <Input id="debe-desde" type="date" value={form.debeDesde} max={todayStr()} onChange={set('debeDesde')} />
+                    {!form.debeDesde && <p className="text-xs text-amber-700 mt-1">Esta deuda no tiene fecha. Si la recuerdas, escríbela aquí.</p>}
                   </div>
                 </div>
               )}

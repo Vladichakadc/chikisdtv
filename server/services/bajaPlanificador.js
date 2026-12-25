@@ -19,7 +19,7 @@ const PLAN_POR_DURACION = { 1: 'Plan Mensual', 7: 'Plan Semestral', 14: 'Plan An
 const PANTALLA_LIBRE = {
   nombre: null, apellido: null, customerId: null, nickname: 'Libre',
   duracionPlan: null, inicioReal: null, duracionReal: null, alertaReal: null, porcentaje: null,
-  tipoPlan: null, cortesia: false, debe: false, montoDebe: null, montoDebeUSD: null,
+  tipoPlan: null, cortesia: false, debe: false, montoDebe: null, montoDebeUSD: null, debeDesde: null,
 };
 
 class ErrorBaja extends Error {

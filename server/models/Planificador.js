@@ -22,6 +22,7 @@ const Planificador = sequelize.define('Planificador', {
   debe:         { type: DataTypes.BOOLEAN, defaultValue: false },
   montoDebe:    DataTypes.FLOAT,   // deuda en pesos colombianos (COP)
   montoDebeUSD: DataTypes.FLOAT,   // deuda en dólares (USD) — cartera independiente
+  debeDesde:    DataTypes.DATEONLY, // desde cuándo debe (null = no se sabe)
   tipoPlan:     DataTypes.STRING,
   // Cortesía (no se cobra): dato propio. Antes iba como texto "CORTESIA"
   // dentro de alertaReal, mezclado con un valor que el sistema recalcula.

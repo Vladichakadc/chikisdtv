@@ -14,7 +14,7 @@ const CAMPOS = [
   'idPantalla', 'cuentaId',
   'nombre', 'apellido', 'customerId', 'nickname', 'pantallas', 'duracionPlan',
   'inicioReal', 'duracionReal', 'alertaReal', 'cortesia', 'porcentaje', 'tipoPlan',
-  'debe', 'montoDebe', 'montoDebeUSD',
+  'debe', 'montoDebe', 'montoDebeUSD', 'debeDesde',
 ];
 
 const ETIQUETAS = {
@@ -22,7 +22,7 @@ const ETIQUETAS = {
   inicio: 'Inicio cuenta', finalizacion: 'Fin cuenta', nombre: 'Nombre', apellido: 'Apellido',
   customerId: 'Customer ID', nickname: 'Nickname', pantallas: 'Pantallas', duracionPlan: 'Duración (meses)',
   inicioReal: 'Inicio real', duracionReal: 'Fin real', alertaReal: 'Alerta', cortesia: 'Cortesía',
-  porcentaje: 'Porcentaje', tipoPlan: 'Tipo de plan', debe: 'Debe', montoDebe: 'Debe (COP)', montoDebeUSD: 'Debe (USD)',
+  porcentaje: 'Porcentaje', tipoPlan: 'Tipo de plan', debe: 'Debe', montoDebe: 'Debe (COP)', montoDebeUSD: 'Debe (USD)', debeDesde: 'Debe desde',
 };
 
 const nuevoLote = () => crypto.randomUUID();
