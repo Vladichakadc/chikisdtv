@@ -13,7 +13,6 @@
  */
 
 import { useState, useMemo, useEffect } from 'react'
-import { todayStr } from '../../utils/dateUtils'
 import {
   Search, Plus, Pencil, Trash2, X,
   Server, ShieldCheck, Monitor, Clock,
@@ -22,6 +21,7 @@ import {
   FileSpreadsheet, CheckCircle2, AlertCircle, Undo2,
   Layers, TrendingUp, Percent, Lightbulb, Sparkles, AlertTriangle, Megaphone, Unplug
 } from 'lucide-react'
+import { descargarExcel } from '../../utils/descargarExcel'
 import api from '../../config/api'
 import { useApiResource } from '../../hooks/useApiResource'
 import { useUi } from '../../context/UiContext'
@@ -116,8 +116,8 @@ const DIAS_ALERTA = 30
 function diasHasta(fecha) {
   if (!fecha) return null
   const today = new Date(); today.setHours(0, 0, 0, 0)
-  const d = new Date(fecha); if (isNaN(d)) return null
-  d.setHours(0, 0, 0, 0)
+  // Con la hora local: "2026-12-31" solo se lee en UTC y restaba un día
+  const d = new Date(`${String(fecha).slice(0, 10)}T00:00:00`); if (isNaN(d)) return null
   return Math.round((d - today) / 86400000)
 }
 
@@ -533,10 +533,7 @@ export default function CuentasPadrePage() {
   const handleExport = async () => {
     setExporting(true)
     try {
-      const r = await api.get('/admin/cuentas-padre/export', { responseType: 'blob' })
-      const url = URL.createObjectURL(new Blob([r.data]))
-      const a = document.createElement('a'); a.href = url; a.download = `CuentasPadre_${todayStr()}.xlsx`
-      document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url)
+      await descargarExcel('/admin/cuentas-padre/export', 'CuentasPadre')
       showToast('Excel exportado', 'success')
     } catch (e) { showToast(e.response?.data?.error || e.message, 'error') }
     finally { setExporting(false) }

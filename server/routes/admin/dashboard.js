@@ -3,7 +3,8 @@ const router = express.Router();
 const { Op } = require('sequelize');
 const { Client, Plan, Baja, Venta, VentaEquipo, CostoPantalla, Planificador, TablaCliente, CuentaPadre } = require('../../models');
 const { calcDias, alertaFromDias, varianteDe } = require('../../utils/planificadorAlerta');
-const { getPeriodoActual, esMesParcial, esAnioParcial } = require('../../utils/dateUtils');
+const { crearExcel, enviarExcel, fechaCorta } = require('../../utils/excelCorporativo');
+const { todayStr, getPeriodoActual, esMesParcial, esAnioParcial } = require('../../utils/dateUtils');
 const { esPago } = require('../../utils/ingresos');
 const asyncHandler = require('../../middleware/asyncHandler');
 const { enCache } = require('../../utils/cacheDashboard');
@@ -710,7 +711,7 @@ router.get('/dashboard-bi/retencion', asyncHandler(async (req, res) => {
 }));
 
 // ============ INGRESO POR CLIENTE (detalle de ARPU) ============
-router.get('/dashboard-bi/ingresos-por-cliente', asyncHandler(async (_req, res) => {
+async function ingresosPorCliente() {
   const ventas = await Venta.findAll({
     attributes: ['customerId', 'nombre', 'apellido', 'nickname', 'precioVenta', 'fecha'],
     raw: true,
@@ -748,12 +749,41 @@ router.get('/dashboard-bi/ingresos-por-cliente', asyncHandler(async (_req, res) 
     }))
     .sort((a, b) => b.totalIngresos - a.totalIngresos);
 
-  res.json({
+  return {
     totalIngresos: Math.round(totalIngresos),
     numClientes: clientes.length,
     arpu: clientes.length > 0 ? Math.round(totalIngresos / clientes.length) : 0,
     clientes,
+  };
+}
+
+router.get('/dashboard-bi/ingresos-por-cliente', asyncHandler(async (_req, res) => {
+  res.json(await ingresosPorCliente());
+}));
+
+// Excel del listado; ?q= aplica la misma búsqueda del panel (IngresoPorClientePanel.jsx)
+router.get('/dashboard-bi/ingresos-por-cliente/export', asyncHandler(async (req, res) => {
+  const q = String(req.query.q || '').trim().toLowerCase();
+  const filas = (await ingresosPorCliente()).clientes
+    .filter(c => !q || [c.cliente, c.customerId, c.nickname].some(t => (t || '').toLowerCase().includes(q)));
+  const total = filas.reduce((s, c) => s + c.totalIngresos, 0);
+  const ventas = filas.reduce((s, c) => s + c.numVentas, 0);
+  const pesos = (v) => `$${Math.round(v).toLocaleString('es-CO')}`;
+  const hoy = todayStr();
+  const libro = crearExcel({
+    hoja: 'Ingreso por cliente', titulo: 'Ingreso por cliente', filas,
+    subtitulo: [`Generado ${fechaCorta(hoy)}`, q && `Búsqueda: ${q}`, `${filas.length} clientes`, `Ingreso total ${pesos(total)}`, `Promedio por cliente ${pesos(filas.length ? total / filas.length : 0)}`].filter(Boolean).join(' · '),
+    columnas: [
+      { titulo: 'Cliente', ancho: 32, valor: c => c.cliente },
+      { titulo: 'ID Cliente', ancho: 14, valor: c => c.customerId },
+      { titulo: 'Ventas', ancho: 11, tipo: 'entero', total: 'suma', valor: c => c.numVentas },
+      { titulo: 'Ingreso total', ancho: 18, tipo: 'cop', total: 'suma', valor: c => c.totalIngresos },
+      { titulo: '% del total', ancho: 13, tipo: 'pct', total: 'suma', valor: c => c.pctTotal },
+      { titulo: 'Promedio por venta', ancho: 20, tipo: 'cop', total: ventas ? total / ventas : 0, valor: c => c.ticketPromedio },
+      { titulo: 'Última compra', ancho: 16, tipo: 'fecha', valor: c => c.ultimaCompra },
+    ],
   });
+  await enviarExcel(res, libro, `IngresoPorCliente_${hoy}`);
 }));
 
 // ============ DETALLE DE VENTAS DE UN CLIENTE (drill-down de ARPU) ============
