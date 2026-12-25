@@ -2,13 +2,15 @@ const express = require('express');
 const router = express.Router();
 const path = require('path');
 const XLSX = require('xlsx');
-const ExcelJS = require('exceljs');
 const { Op } = require('sequelize');
 const multer = require('multer');
 const { CuentaPadre, AccesoCredencial } = require('../../models');
 const { datosAvisoCredenciales } = require('../../services/avisoCredenciales');
 const asyncHandler = require('../../middleware/asyncHandler');
 const { leerExcelOrigen, autoImportarSiDisponible } = require('../../utils/excelOrigen');
+const { crearExcel, enviarExcel, fechaISO, fechaCorta } = require('../../utils/excelCorporativo');
+const { calcDias } = require('../../utils/planificadorAlerta');
+const { todayStr } = require('../../utils/dateUtils');
 const { ensurePantallasCuentasPadre } = require('../../services/planificadorImportService');
 
 // Toda cuenta padre nueva debe tener sus pantallas libres en el Planificador.
@@ -21,54 +23,30 @@ async function asegurarPantallas() {
 
 const upload = multer({ storage: multer.memoryStorage() });
 
-// ─── Helpers de exportación a Excel ────────────────────────────────────────
-// Replican CuentasPadrePage.jsx para que el archivo exportado tenga el mismo
-// encabezado, color de fila por estado y badge de "Estado" que se ve en pantalla
+// ─── Exportación a Excel ───────────────────────────────────────────────────
 
 const DIAS_ALERTA_CP = 30;
 
-function diasHastaExport(fecha) {
-  if (!fecha) return null;
-  const today = new Date(); today.setHours(0, 0, 0, 0);
-  const d = new Date(fecha); if (isNaN(d.getTime())) return null;
-  d.setHours(0, 0, 0, 0);
-  return Math.round((d - today) / 86400000);
-}
-
-function getVarianteExport(dias) {
-  if (dias === null) return 'sin_fecha';
-  if (dias <= 0) return 'vencida';
-  if (dias <= DIAS_ALERTA_CP) return 'alerta';
-  return 'valida';
-}
-
-const ROW_FILL_CP = {
-  valida:    'FFF0FDF4', // green-50
-  alerta:    'FFFFFBEB', // amber-50
-  vencida:   'FFFEF2F2', // red-50
-  sin_fecha: 'FFF9FAFB', // gray-50
+const estadoDias = (dias) => (dias == null ? null : dias <= 0 ? 'mal' : dias <= DIAS_ALERTA_CP ? 'alerta' : 'bien');
+const estadoCuenta = (estado) => {
+  const v = (estado || '').trim();
+  if (!v) return null;
+  return v === 'Válido' ? 'bien' : ['Vencido', 'Inactivo'].includes(v) ? 'mal' : 'neutro';
 };
 
-function diasFontColorCP(dias) {
-  if (dias == null) return 'FF9CA3AF';        // gray-400
-  if (dias <= 0) return 'FFDC2626';           // red-600
-  if (dias <= DIAS_ALERTA_CP) return 'FFD97706'; // amber-600
-  return 'FF374151';                          // gray-700
-}
-
-function estadoBadgeCP(estado) {
-  const v = (estado || '').trim();
-  if (v === 'Válido') return ['FFDCFCE7', 'FF15803D'];                       // verde
-  if (v === 'Vencido' || v === 'Inactivo') return ['FFFEE2E2', 'FFB91C1C'];  // rojo
-  return ['FFF3F4F6', 'FF6B7280'];                                           // gris
-}
-
-// fechaInicio/fechaFin llegan como "YYYY-MM-DD"; se muestran como en la tabla (DD-MM-YYYY)
-function fmtDateDMYCP(d) {
-  if (!d) return '';
-  const m = String(d).match(/^(\d{4})-(\d{2})-(\d{2})/);
-  return m ? `${m[3]}-${m[2]}-${m[1]}` : String(d);
-}
+// Los títulos de las columnas los reconoce también /cuentas-padre/upload: este
+// archivo se puede editar en Excel y volver a cargar.
+const COLUMNAS_CP = [
+  { titulo: 'ID Cuenta', ancho: 12, valor: r => r.cuentaId },
+  { titulo: 'Usuario', ancho: 24, valor: r => r.nombreUsuario },
+  { titulo: 'Contraseña', ancho: 20, valor: r => r.contrasena },
+  { titulo: 'Crédito', ancho: 11, tipo: 'entero', total: 'suma', valor: r => r.credito },
+  { titulo: 'Inicio', ancho: 13, tipo: 'fecha', valor: r => r.fechaInicio },
+  { titulo: 'Fin', ancho: 13, tipo: 'fecha', valor: r => r.fechaFin },
+  { titulo: 'Días', ancho: 10, tipo: 'dias', valor: r => r.dias, estado: r => estadoDias(r.dias) },
+  { titulo: 'SmartTV', ancho: 13, tipo: 'centro', valor: r => r.smartTv },
+  { titulo: 'Estado', ancho: 13, tipo: 'centro', valor: r => r.estado, estado: r => estadoCuenta(r.estado) },
+];
 
 // ============ CUENTAS PADRE CRUD ============
 
@@ -105,68 +83,17 @@ router.get('/cuentas-padre', asyncHandler(async (_req, res) => {
   res.json(rows);
 }));
 
-// GET /cuentas-padre/export — exporta todos los campos de la tabla a Excel,
-// con el mismo encabezado naranja, color de fila por estado y badge de
-// "Estado" que se ve en la página Cuentas Padre
+// GET /cuentas-padre/export — todas las cuentas en Excel
 router.get('/cuentas-padre/export', asyncHandler(async (_req, res) => {
   const rows = await CuentaPadre.findAll({ order: [['cuentaId', 'ASC']] });
-
-  const workbook = new ExcelJS.Workbook();
-  const sheet = workbook.addWorksheet('Cuentas Padre');
-
-  const HEADERS = ['ID Cuenta', 'Usuario', 'Contraseña', 'Crédito', 'Inicio', 'Fin', 'Días', 'SmartTV', 'Estado'];
-  const WIDTHS  = [12, 22, 18, 10, 12, 12, 10, 12, 12];
-  sheet.columns = WIDTHS.map(width => ({ width }));
-
-  const headerRow = sheet.getRow(1);
-  HEADERS.forEach((label, i) => {
-    const cell = headerRow.getCell(i + 1);
-    cell.value = label;
-    cell.font = { bold: true, color: { argb: 'FFFFFFFF' } };
-    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEA580C' } }; // orange-600
-    cell.alignment = { horizontal: 'center', vertical: 'middle' };
+  const filas = rows.map(r => { const d = r.toJSON(); return { ...d, dias: calcDias(fechaISO(d.fechaFin)) }; });
+  const hoy = todayStr();
+  const vencidas = filas.filter(f => f.dias != null && f.dias <= 0).length;
+  const libro = crearExcel({
+    hoja: 'Cuentas Padre', titulo: 'Cuentas Padre', columnas: COLUMNAS_CP, filas,
+    subtitulo: `Generado ${fechaCorta(hoy)} · ${filas.length} cuentas · ${vencidas} vencidas`,
   });
-  headerRow.height = 22;
-  sheet.views = [{ state: 'frozen', ySplit: 1 }];
-
-  rows.forEach((r, idx) => {
-    const data    = r.toJSON();
-    const dias    = diasHastaExport(data.fechaFin);
-    const variant = getVarianteExport(dias);
-    const row     = sheet.getRow(idx + 2);
-
-    const values = [
-      data.cuentaId, data.nombreUsuario || '', data.contrasena || '', data.credito ?? '',
-      fmtDateDMYCP(data.fechaInicio), fmtDateDMYCP(data.fechaFin),
-      dias != null ? (dias <= 0 ? 'VENCIDA' : `${dias}d`) : '',
-      data.smartTv || '', data.estado || '',
-    ];
-
-    values.forEach((val, i) => {
-      const cell = row.getCell(i + 1);
-      cell.value = val;
-      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: ROW_FILL_CP[variant] } };
-      cell.alignment = { vertical: 'middle', horizontal: (i === 1 || i === 2) ? 'left' : 'center' };
-    });
-
-    // Fin / Días — color de fuente según vencimiento (igual que la tabla)
-    row.getCell(6).font = { color: { argb: diasFontColorCP(dias) }, bold: dias != null && dias <= DIAS_ALERTA_CP };
-    row.getCell(7).font = { color: { argb: diasFontColorCP(dias) }, bold: true };
-
-    // Badge Estado
-    if (data.estado) {
-      const [bg, fg] = estadoBadgeCP(data.estado);
-      const cell = row.getCell(9);
-      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bg } };
-      cell.font = { bold: true, color: { argb: fg } };
-    }
-  });
-
-  const fecha = new Date().toISOString().split('T')[0];
-  res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-  res.setHeader('Content-Disposition', `attachment; filename="CuentasPadre_${fecha}.xlsx"`);
-  await workbook.xlsx.write(res);
-  res.end();
+  await enviarExcel(res, libro, `CuentasPadre_${hoy}`);
 }));
 
 const DIFF_FIELDS = ['nombreUsuario', 'contrasena', 'credito', 'fechaInicio', 'fechaFin', 'smartTv', 'estado'];
@@ -268,8 +195,8 @@ router.post('/cuentas-padre/upload', upload.single('file'), asyncHandler(async (
       nombreUsuario,
       contrasena:  contrasena  != null ? String(contrasena).trim()        : null,
       credito:     credito     != null ? Number(credito)                  : null,
-      fechaInicio: fechaInicio != null ? String(fechaInicio).split(' ')[0] : null,
-      fechaFin:    fechaFin    != null ? String(fechaFin).split(' ')[0]    : null,
+      fechaInicio: fechaInicio != null ? fechaISO(fechaInicio) || String(fechaInicio).split(' ')[0] : null,
+      fechaFin: fechaFin != null ? fechaISO(fechaFin) || String(fechaFin).split(' ')[0] : null,
       smartTv:     smartTv     != null ? String(smartTv).trim()           : null,
       estado:      estado      != null ? String(estado).trim()            : null,
     });

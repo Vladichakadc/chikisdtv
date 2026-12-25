@@ -2,13 +2,14 @@ const express = require('express');
 const router = express.Router();
 const { debeDesdeAlEditar } = require('../../services/fechaDeuda');
 const { Op } = require('sequelize');
-const ExcelJS = require('exceljs');
 const { Planificador, CuentaPadre, Venta, Client, Plan, Recordatorio, AccesoCredencial, TablaCliente, PlanificadorCambio } = require('../../models');
 const { registrarCambio, presentar, deshacerCambio, deshacerLote, ConflictoDeshacer } = require('../../services/historialPlanificador');
 const { registrarRenovacion, inicioSugerido, ErrorRenovacion } = require('../../services/renovacionService');
 const { conCuentaPadre, guardarDatosCuenta, mapaCuentas } = require('../../services/cuentaPadreDatos');
 const { buscarUltimosPagos } = require('../../utils/ultimosPagos');
 const asyncHandler = require('../../middleware/asyncHandler');
+const { crearExcel, enviarExcel, fechaCorta } = require('../../utils/excelCorporativo');
+const { todayStr } = require('../../utils/dateUtils');
 const { fechaValida, errorEdicionPlanificador } = require('../../utils/validaciones');
 const { importFromExcel, autoFixCuentaIdMismatches } = require('../../services/planificadorImportService');
 const { autoImportarSiDisponible } = require('../../utils/excelOrigen');
@@ -82,173 +83,49 @@ function enrichPantalla(raw) {
   };
 }
 
-// ─── Helpers de exportación a Excel (recuadro CUENTA) ──────────────────────
-// Replican rowHelpers.js (cliente) para que el archivo exportado tenga el
-// mismo color de fila y de badges "Estado"/"Alerta" que se ve en la tabla.
-
 // Misma regla que la UI (utils/planificadorAlerta.varianteDe)
 const getRowVariantExport = (p, diasAlerta) => varianteDe(p, diasAlerta);
 
-const ROW_FILL = {
-  vigente:  'FFF0FDF4', // green-50
-  alerta:   'FFFFFBEB', // amber-50
-  vencido:  'FFFEF2F2', // red-50
-  cortesia: 'FFFFF7ED', // orange-50
-  libre:    'FFF9FAFB', // gray-50
-};
+// ─── Exportación a Excel ───────────────────────────────────────────────────
 
-const BADGE_COLORS = {
-  success: ['FFDCFCE7', 'FF15803D'], // verde
-  error:   ['FFFEE2E2', 'FFB91C1C'], // rojo
-  warning: ['FFFEF3C7', 'FFB45309'], // ámbar
-  orange:  ['FFFFEDD5', 'FFC2410C'], // naranja (cortesía)
-  neutral: ['FFF3F4F6', 'FF374151'], // gris
-};
+const ESTADO_EXCEL = { VIGENTE: 'bien', VENCIDO: 'mal', CORTESIA: 'marca', ALERTA: 'alerta', 'PROXIMO A VENCER': 'alerta' };
+const estadoExcel = (v) => (v ? ESTADO_EXCEL[String(v).toUpperCase()] || 'neutro' : null);
+const diasExcel = (dias) => (dias == null ? null : dias <= 0 ? 'mal' : dias <= DIAS_ALERTA ? 'alerta' : 'bien');
+const mesesPlan = (p) => (p.duracionPlan != null ? Math.floor(Number(p.duracionPlan)) : null);
 
-function estadoBadgeVariantExport(estado) {
-  switch ((estado || '').toUpperCase()) {
-    case 'VIGENTE':  return 'success';
-    case 'VENCIDO':  return 'error';
-    case 'CORTESIA': return 'orange';
-    case 'ALERTA':
-    case 'PROXIMO A VENCER': return 'warning';
-    default: return 'neutral';
-  }
+// Misma lógica de "Tipo Plan" de la tabla (rowHelpers.js: getPlanSortVal)
+function tipoPlanExcel(p) {
+  if (p.tipoPlan) return p.tipoPlan;
+  const d = mesesPlan(p);
+  return d == null ? '' : { 14: 'Plan Anual', 7: 'Plan Semestral', 1: 'Plan Mensual' }[d] || 'REVISAR';
 }
 
-// Replica la lógica de "Tipo Plan" de la tabla (rowHelpers.js: getPlanSortVal)
-function tipoPlanBadgeExport(p) {
-  if (p.tipoPlan) return { text: p.tipoPlan, variant: 'orange' };
-  const d = p.duracionPlan != null ? Math.floor(Number(p.duracionPlan)) : null;
-  if (d === 14)  return { text: 'Plan Anual', variant: 'success' };
-  if (d === 7)   return { text: 'Plan Semestral', variant: 'warning' };
-  if (d === 1)   return { text: 'Plan Mensual', variant: 'neutral' };
-  if (d != null) return { text: 'REVISAR', variant: 'error' };
-  return null;
-}
-
-function diasFontColor(dias, diasAlerta) {
-  if (dias == null) return 'FF9CA3AF'; // gray-400
-  if (dias <= 0) return 'FFDC2626';    // red-600
-  if (dias <= diasAlerta) return 'FFD97706'; // amber-600
-  return 'FF15803D'; // green-700
-}
-
-// Las fechas DATEONLY llegan como "YYYY-MM-DD"; se muestran como en la tabla (DD-MM-YYYY)
-function fmtDateDMY(d) {
-  if (!d) return '';
-  const m = String(d).match(/^(\d{4})-(\d{2})-(\d{2})/);
-  return m ? `${m[3]}-${m[2]}-${m[1]}` : String(d);
-}
-
-// Construye el workbook ExcelJS del Planificador (usado por /export)
-function buildPlanificadorWorkbook(pantallas) {
-  const workbook = new ExcelJS.Workbook();
-  const sheet = workbook.addWorksheet('Planificador');
-
-  const HEADERS = [
-    'ID Cuenta', 'Cuenta', 'Contraseña', 'Crédito', 'Inicio', 'Fin', 'Días', 'Estado', 'Alerta',
-    'Nombre', 'Apellido', 'Pantalla', 'Customer ID', 'Nickname',
-    '#', 'Duración', 'Tipo Plan', 'Ini. Real', 'Fin Real', 'Días R.', 'Estado R.', 'Alerta R.', 'Debe',
-  ];
-  const WIDTHS = [
-    10, 18, 16, 10, 12, 12, 8, 13, 13,
-    16, 16, 11, 12, 18,
-    6, 10, 16, 12, 12, 8, 13, 13, 16,
-  ];
-  sheet.columns = WIDTHS.map(width => ({ width }));
-
-  // Bandas de grupo CUENTA / CLIENTE / PLAN (mismos colores que el encabezado de la tabla)
-  const GROUPS = [
-    { label: 'CUENTA',  from: 1,  to: 9,  color: 'FF1D4ED8' },
-    { label: 'CLIENTE', from: 10, to: 14, color: 'FF047857' },
-    { label: 'PLAN',    from: 15, to: 23, color: 'FF7E22CE' },
-  ];
-  GROUPS.forEach(g => {
-    sheet.mergeCells(1, g.from, 1, g.to);
-    const cell = sheet.getCell(1, g.from);
-    cell.value = g.label;
-    cell.font = { bold: true, color: { argb: 'FFFFFFFF' }, size: 12 };
-    cell.alignment = { horizontal: 'center', vertical: 'middle' };
-    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: g.color } };
-  });
-  sheet.getRow(1).height = 22;
-
-  // Encabezados de columna
-  const headerRow = sheet.getRow(2);
-  HEADERS.forEach((label, i) => {
-    const cell = headerRow.getCell(i + 1);
-    cell.value = label;
-    cell.font = { bold: true, color: { argb: 'FF4B5563' } };
-    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF3F4F6' } };
-    cell.alignment = { horizontal: 'center', vertical: 'middle' };
-  });
-  sheet.views = [{ state: 'frozen', ySplit: 2 }];
-
-  // Filas de datos, con el color según el estado de la pantalla (igual que la tabla)
-  pantallas.forEach((p, idx) => {
-    const variant  = getRowVariantExport(p, DIAS_ALERTA);
-    const row      = sheet.getRow(idx + 3);
-    const tipoPlan = tipoPlanBadgeExport(p);
-
-    const values = [
-      p.cuentaId, p.cuenta || '', p.password || '', p.credito ?? '',
-      fmtDateDMY(p.inicio), fmtDateDMY(p.finalizacion),
-      p.diasVencimiento != null ? `${p.diasVencimiento}d` : '', p.estado || '', p.alerta || '',
-      p.nombre || '', p.apellido || '', p.idPantalla || '', p.customerId || '', p.nickname || '',
-      p.pantallas ?? '', p.duracionPlan != null ? Math.floor(Number(p.duracionPlan)) : '',
-      tipoPlan ? tipoPlan.text : '',
-      fmtDateDMY(p.inicioReal), fmtDateDMY(p.duracionReal),
-      p.diasVencimientoReal != null ? `${p.diasVencimientoReal}d` : '',
-      p.estadoReal || '', p.alertaReal || '',
-      p.debe
-        ? [
-            'Debe',
-            p.montoDebe    ? `$${Number(p.montoDebe).toLocaleString('es-CO')} COP` : '',
-            p.montoDebeUSD ? `US$${Number(p.montoDebeUSD).toLocaleString('en-US')}` : '',
-          ].filter(Boolean).join(' · ')
-        : '',
-    ];
-
-    values.forEach((val, i) => {
-      const cell = row.getCell(i + 1);
-      cell.value = val;
-      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: ROW_FILL[variant] } };
-      cell.alignment = { vertical: 'middle', horizontal: (i < 3 || (i >= 9 && i <= 13)) ? 'left' : 'center' };
-    });
-
-    // Días / Días R. — color de fuente según vencimiento (igual que la tabla)
-    row.getCell(7).font  = { color: { argb: diasFontColor(p.diasVencimiento, DIAS_ALERTA) }, bold: true };
-    row.getCell(20).font = { color: { argb: diasFontColor(p.diasVencimientoReal, DIAS_ALERTA) }, bold: true };
-
-    // Badges: Estado, Alerta, Estado R., Alerta R.
-    [[8, p.estado], [9, p.alerta], [21, p.estadoReal], [22, p.alertaReal]].forEach(([col, val]) => {
-      if (!val) return;
-      const [bg, fg] = BADGE_COLORS[estadoBadgeVariantExport(val)];
-      const cell = row.getCell(col);
-      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bg } };
-      cell.font = { bold: true, color: { argb: fg } };
-    });
-
-    // Badge Tipo Plan
-    if (tipoPlan) {
-      const [bg, fg] = BADGE_COLORS[tipoPlan.variant];
-      const cell = row.getCell(17);
-      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bg } };
-      cell.font = { bold: true, color: { argb: fg } };
-    }
-
-    // Badge Debe
-    if (p.debe) {
-      const [bg, fg] = BADGE_COLORS.error;
-      const cell = row.getCell(23);
-      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bg } };
-      cell.font = { bold: true, color: { argb: fg } };
-    }
-  });
-
-  return workbook;
-}
+const COLUMNAS_PLANIFICADOR = [
+  { grupo: 'CUENTA', titulo: 'ID Cuenta', ancho: 11, valor: p => p.cuentaId },
+  { grupo: 'CUENTA', titulo: 'Cuenta', ancho: 20, valor: p => p.cuenta },
+  { grupo: 'CUENTA', titulo: 'Contraseña', ancho: 17, valor: p => p.password },
+  { grupo: 'CUENTA', titulo: 'Crédito', ancho: 10, tipo: 'entero', valor: p => p.credito },
+  { grupo: 'CUENTA', titulo: 'Inicio', ancho: 13, tipo: 'fecha', valor: p => p.inicio },
+  { grupo: 'CUENTA', titulo: 'Fin', ancho: 13, tipo: 'fecha', valor: p => p.finalizacion },
+  { grupo: 'CUENTA', titulo: 'Días', ancho: 10, tipo: 'dias', valor: p => p.diasVencimiento, estado: p => diasExcel(p.diasVencimiento) },
+  { grupo: 'CUENTA', titulo: 'Estado', ancho: 13, tipo: 'centro', valor: p => p.estado, estado: p => estadoExcel(p.estado) },
+  { grupo: 'CLIENTE', titulo: 'Nombre', ancho: 18, valor: p => p.nombre },
+  { grupo: 'CLIENTE', titulo: 'Apellido', ancho: 24, valor: p => p.apellido },
+  { grupo: 'CLIENTE', titulo: 'Pantalla', ancho: 12, valor: p => p.idPantalla },
+  { grupo: 'CLIENTE', titulo: 'ID Cliente', ancho: 12, valor: p => p.customerId },
+  { grupo: 'CLIENTE', titulo: 'Nickname', ancho: 20, valor: p => p.nickname },
+  { grupo: 'PLAN', titulo: 'Pantallas', ancho: 12, tipo: 'entero', total: 'suma', valor: p => p.pantallas },
+  { grupo: 'PLAN', titulo: 'Meses', ancho: 9, tipo: 'entero', valor: mesesPlan },
+  { grupo: 'PLAN', titulo: 'Tipo Plan', ancho: 24, valor: tipoPlanExcel, estado: p => (tipoPlanExcel(p) === 'REVISAR' ? 'mal' : null) },
+  { grupo: 'PLAN', titulo: 'Inicio Real', ancho: 13, tipo: 'fecha', valor: p => p.inicioReal },
+  { grupo: 'PLAN', titulo: 'Fin Real', ancho: 13, tipo: 'fecha', valor: p => p.duracionReal },
+  { grupo: 'PLAN', titulo: 'Días Real', ancho: 11, tipo: 'dias', valor: p => p.diasVencimientoReal, estado: p => diasExcel(p.diasVencimientoReal) },
+  { grupo: 'PLAN', titulo: 'Estado Real', ancho: 13, tipo: 'centro', valor: p => p.estadoReal, estado: p => estadoExcel(p.estadoReal) },
+  { grupo: 'PLAN', titulo: 'Alerta Real', ancho: 19, tipo: 'centro', valor: p => p.alertaReal, estado: p => estadoExcel(p.alertaReal) },
+  { grupo: 'DEUDA', titulo: 'Debe', ancho: 9, tipo: 'centro', valor: p => (p.debe ? 'Sí' : ''), estado: p => (p.debe ? 'mal' : null) },
+  { grupo: 'DEUDA', titulo: 'Debe COP', ancho: 14, tipo: 'cop', total: 'suma', valor: p => (p.debe ? p.montoDebe || null : null) },
+  { grupo: 'DEUDA', titulo: 'Debe USD', ancho: 13, tipo: 'usd', total: 'suma', valor: p => (p.debe ? p.montoDebeUSD || null : null) },
+];
 
 // ============ PLANIFICADOR (DB + Excel import) ============
 
@@ -649,12 +526,12 @@ router.get('/planificador/export', asyncHandler(async (req, res) => {
   // El Excel incluye contraseñas: queda constancia en la bitácora
   await registrarAccesoCredencial(req, 'exportar_excel', records.map(r => r.idPantalla));
   const pantallas = (await conCuentaPadre(records.map(r => r.toJSON()))).map(enrichPantalla);
-  const workbook  = buildPlanificadorWorkbook(pantallas);
-  const fecha = new Date().toISOString().split('T')[0];
-  res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-  res.setHeader('Content-Disposition', `attachment; filename="Planificador_${fecha}.xlsx"`);
-  await workbook.xlsx.write(res);
-  res.end();
+  const hoy = todayStr();
+  const libro = crearExcel({
+    hoja: 'Planificador', titulo: 'Planificador', columnas: COLUMNAS_PLANIFICADOR, filas: pantallas,
+    subtitulo: `Generado ${fechaCorta(hoy)} · ${pantallas.length} registros · ${pantallas.filter(p => p.debe).length} con deuda`,
+  });
+  await enviarExcel(res, libro, `Planificador_${hoy}`);
 }));
 
 // POST /planificador — crea una pantalla adicional dentro de una cuenta padre

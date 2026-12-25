@@ -2,6 +2,8 @@ import { Fragment, useEffect, useMemo, useState } from 'react'
 import { X, UserCheck, Search, FileSpreadsheet, Loader2, ChevronDown, ChevronRight, Receipt } from 'lucide-react'
 import api from '../../../config/api'
 import { formatCurrency, formatDate } from '../../../utils/excelUtils'
+import { descargarExcel } from '../../../utils/descargarExcel'
+import { useUi } from '../../../context/UiContext'
 import { Badge } from '../../../components/ui/Badge'
 import { cn } from '../../../utils/cn'
 
@@ -14,104 +16,6 @@ function tipoPagoBadgeVariant(tipoPago) {
   return 'neutral'
 }
 
-// Colores de marca (ver client/tailwind.config.js) en ARGB para exceljs.
-const BRAND = {
-  primary: 'FFF97316', // brand.primary (orange-500) — encabezados
-  dark:    'FFC2410C', // brand.dark (orange-700) — bordes/acentos
-  light:   'FFFED7AA', // brand.light (orange-200) — fila de totales
-  accent:  'FF1E293B', // brand.accent (slate-800) — título
-  stripe:  'FFFFF7ED', // orange-50 — filas alternas
-  border:  'FFE2E8F0', // ui.border
-}
-
-// Genera el .xlsx con el listado de ingreso por cliente usando los colores
-// corporativos de la app, y dispara su descarga en el navegador.
-async function exportIngresoPorClienteExcel(clientes, resumen) {
-  // exceljs pesa ~940KB — se carga bajo demanda solo cuando el usuario exporta,
-  // para no penalizar la carga inicial de la app (crítico en móviles).
-  const { default: ExcelJS } = await import('exceljs')
-  const workbook = new ExcelJS.Workbook()
-  workbook.creator = 'ChikidsTV'
-  workbook.created = new Date()
-
-  const sheet = workbook.addWorksheet('Ingreso por cliente')
-  sheet.columns = [
-    { width: 30 }, { width: 16 }, { width: 10 }, { width: 16 }, { width: 12 }, { width: 16 }, { width: 14 },
-  ]
-
-  sheet.mergeCells('A1:G1')
-  const title = sheet.getCell('A1')
-  title.value = 'ChikidsTV · ARPU — Ingreso por cliente'
-  title.font = { name: 'Calibri', size: 14, bold: true, color: { argb: 'FFFFFFFF' } }
-  title.alignment = { vertical: 'middle' }
-  title.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: BRAND.accent } }
-  sheet.getRow(1).height = 26
-
-  sheet.mergeCells('A2:G2')
-  const subtitle = sheet.getCell('A2')
-  subtitle.value = `Generado ${new Date().toLocaleDateString('es-CO')} · ${resumen.numClientes} clientes · Ingreso total ${formatCurrency(resumen.totalIngresos)} · ARPU ${formatCurrency(resumen.arpu)}`
-  subtitle.font = { name: 'Calibri', size: 10, italic: true, color: { argb: BRAND.dark } }
-  subtitle.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: BRAND.light } }
-  subtitle.alignment = { vertical: 'middle' }
-  sheet.getRow(2).height = 20
-
-  sheet.addRow([])
-
-  const headerRow = sheet.addRow(['Cliente', 'ID Cliente', '# Ventas', 'Ingreso total', '% del total', 'Ticket promedio', 'Última compra'])
-  headerRow.eachCell((cell) => {
-    cell.font = { name: 'Calibri', bold: true, color: { argb: 'FFFFFFFF' } }
-    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: BRAND.primary } }
-    cell.alignment = { vertical: 'middle', horizontal: 'center' }
-    cell.border = { bottom: { style: 'medium', color: { argb: BRAND.dark } } }
-  })
-  headerRow.height = 22
-
-  clientes.forEach((c, i) => {
-    const row = sheet.addRow([
-      c.cliente,
-      c.customerId,
-      c.numVentas,
-      c.totalIngresos,
-      c.pctTotal / 100,
-      c.ticketPromedio,
-      c.ultimaCompra ? formatDate(c.ultimaCompra) : '—',
-    ])
-    const fillColor = i % 2 === 0 ? 'FFFFFFFF' : BRAND.stripe
-    row.eachCell((cell, colNumber) => {
-      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: fillColor } }
-      cell.border = { bottom: { style: 'hairline', color: { argb: BRAND.border } } }
-      cell.font = { name: 'Calibri', size: 11 }
-      if (colNumber === 3) cell.alignment = { horizontal: 'center' }
-      if (colNumber === 4 || colNumber === 6) cell.numFmt = '"$" #,##0'
-      if (colNumber === 5) cell.numFmt = '0.00%'
-    })
-  })
-
-  const totalVentas = clientes.reduce((s, c) => s + c.numVentas, 0)
-  const totalRow = sheet.addRow(['TOTAL', '', totalVentas, resumen.totalIngresos, 1, resumen.arpu, ''])
-  totalRow.eachCell((cell, colNumber) => {
-    cell.font = { name: 'Calibri', bold: true, color: { argb: BRAND.accent } }
-    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: BRAND.light } }
-    cell.border = { top: { style: 'medium', color: { argb: BRAND.primary } } }
-    if (colNumber === 3) cell.alignment = { horizontal: 'center' }
-    if (colNumber === 4 || colNumber === 6) cell.numFmt = '"$" #,##0'
-    if (colNumber === 5) cell.numFmt = '0.00%'
-  })
-
-  sheet.views = [{ state: 'frozen', ySplit: 4 }]
-
-  const buffer = await workbook.xlsx.writeBuffer()
-  const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
-  const url = window.URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = `ingreso-por-cliente-${new Date().toISOString().slice(0, 10)}.xlsx`
-  document.body.appendChild(a)
-  a.click()
-  a.remove()
-  window.URL.revokeObjectURL(url)
-}
-
 // Panel de detalle del ARPU: lista el ingreso histórico acumulado por cliente
 // (a partir de las ventas registradas) y permite exportarlo a Excel con los
 // formatos y colores corporativos de la app.
@@ -119,6 +23,7 @@ export function IngresoPorClientePanel({ onClose }) {
   const [data, setData] = useState(null)
   const [error, setError] = useState(null)
   const [search, setSearch] = useState('')
+  const { showToast } = useUi()
   const [exporting, setExporting] = useState(false)
   const [expandedId, setExpandedId] = useState(null)
   const [detalles, setDetalles] = useState({})
@@ -155,16 +60,11 @@ export function IngresoPorClientePanel({ onClose }) {
   }
 
   const handleExport = async () => {
-    if (clientesFiltrados.length === 0) return
     setExporting(true)
     try {
-      const totalIngresos = clientesFiltrados.reduce((s, c) => s + c.totalIngresos, 0)
-      const resumen = {
-        numClientes: clientesFiltrados.length,
-        totalIngresos,
-        arpu: Math.round(totalIngresos / clientesFiltrados.length),
-      }
-      await exportIngresoPorClienteExcel(clientesFiltrados, resumen)
+      await descargarExcel('/admin/dashboard-bi/ingresos-por-cliente/export', 'IngresoPorCliente', { q: search.trim() || undefined })
+    } catch (e) {
+      showToast(e.message, 'error')
     } finally {
       setExporting(false)
     }

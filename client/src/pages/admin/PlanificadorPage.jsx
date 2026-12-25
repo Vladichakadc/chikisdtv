@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
-import { todayStr } from '../../utils/dateUtils'
 import {
   Monitor, Clock, AlertTriangle, CheckCircle2, Search, RefreshCw, Tv, FileSpreadsheet, Undo2, History, XCircle, Wallet, Gift, DollarSign, Percent, Package, Users, Building2, ChevronDown, Pencil, Trash2, Link2,
 } from 'lucide-react'
 import { cn } from '../../utils/cn'
+import { descargarExcel } from '../../utils/descargarExcel'
 import api from '../../config/api'
 import { useUi } from '../../context/UiContext'
 import { Card } from '../../components/ui/Card'
@@ -142,16 +142,7 @@ export default function PlanificadorPage() {
   const handleExport = async () => {
     setExporting(true)
     try {
-      const r = await api.get('/admin/planificador/export', { responseType: 'blob' })
-      const url = URL.createObjectURL(new Blob([r.data]))
-      const a = document.createElement('a')
-      const fecha = todayStr()
-      a.href = url
-      a.download = `Planificador_Cuentas_${fecha}.xlsx`
-      document.body.appendChild(a)
-      a.click()
-      a.remove()
-      URL.revokeObjectURL(url)
+      await descargarExcel('/admin/planificador/export', 'Planificador')
       showToast('Excel exportado correctamente', 'success')
     } catch (e) {
       showToast(e.response?.data?.error || e.message, 'error')
