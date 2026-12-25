@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { tipoDePago, cuentasDe, atajos, seleccionInicial, armarComprobante, fechaClara, mesesDeServicio, planParaCliente } from './comprobante'
+import { tipoDePago, cuentasDe, atajos, seleccionInicial, armarComprobante, fechaClara, mesesDeServicio, periodoDe, planParaCliente } from './comprobante'
 
 const pago = (idVM, precioVenta, extra = {}) => ({ idVM, precioVenta, fecha: '2026-12-20', tipoPago: 'Renovacion', tipoPlan: 'Plan Mensual', medioPago: 'Nequi', ...extra })
 const p = (idPantalla, dias, elPago, extra = {}) => ({ idPantalla, nickname: idPantalla, pantallas: 1, dias, debe: false, pago: elPago, ...extra })
@@ -37,6 +37,22 @@ describe('textos para el cliente', () => {
     expect([fechaClara('2026-10-11'), fechaClara('2027-05-01 00:00:00'), fechaClara(null)]).toEqual(['11 oct 2026', '1 may 2027', '—'])
     expect([mesesDeServicio('2026-10-11', '2027-05-11'), mesesDeServicio('2026-01-31', '2026-02-28'), mesesDeServicio('2026-10-11', '2026-10-30'), mesesDeServicio('2026-10-11', '2027-05-25'), mesesDeServicio(null, '2027-05-11')])
       .toEqual([7, 1, null, null, null])
+  })
+})
+
+describe('inicio y fin', () => {
+  const de = (inicioPlan, finPlan, tipoPlan = 'Plan Semestral') => periodoDe({ inicioPlan, finPlan, pago: { tipoPlan } })
+  it('usa las fechas del Planificador', () => {
+    expect(de('2026-10-11', '2027-05-11 00:00:00')).toEqual({ inicio: '2026-10-11', fin: '2027-05-11', calculada: null })
+  })
+  it('si falta una, la calcula con los meses del plan y lo avisa', () => {
+    expect(de(null, '2027-05-11')).toEqual({ inicio: '2026-10-11', fin: '2027-05-11', calculada: 'inicio' })
+    expect(de('2026-10-11', null, 'Retención 6 Meses + 1 gratis')).toMatchObject({ fin: '2027-05-11', calculada: 'fin' })
+    expect(de(null, '2027-01-31', 'Plan Mensual').inicio).toBe('2026-12-31')
+  })
+  it('sin fechas o con un plan sin duración conocida no inventa', () => {
+    expect(de(null, null)).toEqual({ inicio: null, fin: null, calculada: null })
+    expect(de(null, '2027-05-11', 'Plan Especial')).toEqual({ inicio: null, fin: '2027-05-11', calculada: null })
   })
 })
 

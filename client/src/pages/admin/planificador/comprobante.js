@@ -1,13 +1,13 @@
 // Reglas del comprobante de pago del Planificador: qué cuentas del cliente
 // entran, cuánto suman y si es una renovación o una activación. Sin React ni
 // red: se prueba en comprobante.test.js.
-import { diasRestantesDe } from './renovacion'
+import { diasRestantesDe, mesesPorPlan, sumarMeses } from './renovacion'
 
 export const TIPOS = {
-  renovacion: { titulo: 'de renovación', corto: 'Renovación', fondo: 'linear-gradient(135deg,#f97316,#c2410c)', acento: '#c2410c', suave: '#fff7ed' },
-  activacion: { titulo: 'de activación', corto: 'Activación', fondo: 'linear-gradient(135deg,#10b981,#047857)', acento: '#047857', suave: '#ecfdf5' },
-  cortesia:   { titulo: 'de cortesía', corto: 'Cortesía', fondo: 'linear-gradient(135deg,#3b82f6,#1d4ed8)', acento: '#1d4ed8', suave: '#eff6ff' },
-  pago:       { titulo: 'de pago', corto: 'Pago', fondo: 'linear-gradient(135deg,#475569,#1e293b)', acento: '#334155', suave: '#f1f5f9' },
+  renovacion: { titulo: 'de renovación', periodo: 'de la renovación', corto: 'Renovación', fondo: 'linear-gradient(135deg,#f97316,#c2410c)', acento: '#c2410c', suave: '#fff7ed' },
+  activacion: { titulo: 'de activación', periodo: 'de la activación', corto: 'Activación', fondo: 'linear-gradient(135deg,#10b981,#047857)', acento: '#047857', suave: '#ecfdf5' },
+  cortesia:   { titulo: 'de cortesía', periodo: 'de la cortesía', corto: 'Cortesía', fondo: 'linear-gradient(135deg,#3b82f6,#1d4ed8)', acento: '#1d4ed8', suave: '#eff6ff' },
+  pago:       { titulo: 'de pago', periodo: 'del servicio', corto: 'Pago', fondo: 'linear-gradient(135deg,#475569,#1e293b)', acento: '#334155', suave: '#f1f5f9' },
 }
 
 // Tipo de pago guardado en Pagos → tipo de comprobante ("Cambio de Plan" se
@@ -73,6 +73,24 @@ export function planParaCliente(tipoPlan, meses) {
   return t.replace(/^(plan|retenci[oó]n)\s+/i, '') || 'Servicio de TV'
 }
 
+// Meses que cubre un plan según su nombre: "6 Meses + 1 gratis" → 7, Semestral → 7
+function mesesDelNombre(tipoPlan) {
+  const promo = String(tipoPlan || '').match(/(\d+)\s*(?:meses|mes)?\s*\+\s*(\d+)/i)
+  return promo ? Number(promo[1]) + Number(promo[2]) : mesesPorPlan(tipoPlan)
+}
+
+// Inicio y fin del servicio pagado. Si en el Planificador falta una de las dos
+// fechas se calcula con los meses del plan (`calculada` la nombra, para que el
+// admin la confirme); si faltan las dos, no se inventan.
+export function periodoDe(cuenta) {
+  const inicio = String(cuenta.inicioPlan || '').slice(0, 10) || null
+  const fin = String(cuenta.finPlan || '').slice(0, 10) || null
+  const meses = mesesDelNombre(cuenta.pago?.tipoPlan)
+  if (!inicio && fin && meses) return { inicio: sumarMeses(fin, -meses), fin, calculada: 'inicio' }
+  if (inicio && !fin && meses) return { inicio, fin: sumarMeses(inicio, meses), calculada: 'fin' }
+  return { inicio, fin, calculada: null }
+}
+
 // Solo se puede incluir una cuenta con un pago registrado
 export const seleccionable = (c) => c.pago?.precioVenta != null
 
@@ -105,7 +123,7 @@ export function armarComprobante(cuentas, seleccion) {
   const incluidas = cuentas.filter(c => seleccion.has(c.idPantalla) && seleccionable(c)).map(c => {
     const repetida = !!c.pago.idVM && vistas.has(c.pago.idVM)
     if (c.pago.idVM) vistas.add(c.pago.idVM)
-    return { ...c, repetida }
+    return { ...c, repetida, periodo: periodoDe(c) }
   })
   const tipos = [...new Set(incluidas.map(c => c.tipo))]
   const fechas = [...new Set(incluidas.map(c => c.pago.fecha).filter(Boolean))].sort()
