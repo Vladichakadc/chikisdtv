@@ -31,9 +31,14 @@ export const conMotivoReal = (cats = []) => cats.filter(c => c.clave !== 'sin_mo
 
 // Titular de la página: el motivo principal, o la falta de motivos si es lo
 // que impide leer el problema.
-export function titular(data, periodo = 'ultimos12') {
+export function titular(data, periodo = 'ultimos12', { motivosElegidos = false } = {}) {
   const m = data?.motivos?.[periodo]
   if (!m || !m.total) return { titulo: 'No hay bajas en este período', detalle: null, tono: 'bien' }
+  // Con motivos filtrados, "el motivo número uno" sería el que eligió el usuario
+  if (motivosElegidos) {
+    const ingreso = m.categorias.reduce((s, c) => s + c.ingresoMensual, 0)
+    return { titulo: `${m.total} ${m.total === 1 ? 'baja' : 'bajas'} con los motivos elegidos`, detalle: `Dejaron de entrar ${fmtPesos(ingreso)} al mes por estos clientes.`, tono: 'normal' }
+  }
   const reales = conMotivoReal(m.categorias)
   const principal = reales[0]
   const sinMotivo = m.total - m.conMotivo

@@ -15,6 +15,11 @@ describe('lecturas de bajas', () => {
   it('sin ninguna baja con motivo pide clasificarlas', () => {
     expect(titular(data(0, 4, [cat('sin_motivo', 'Sin motivo', 4, null)])).titulo).toContain('Ninguna de las 4')
   })
+  it('con motivos filtrados no proclama un motivo número uno', () => {
+    const t = titular(data(2, 2, [{ ...cat('moroso', 'No pagó', 2, 100), ingresoMensual: 45000 }]), 'ultimos12', { motivosElegidos: true })
+    expect(t.titulo).toBe('2 bajas con los motivos elegidos')
+    expect(t.detalle).toContain('$45.000')
+  })
   it('sin bajas', () => {
     expect(titular({ motivos: { ultimos12: { total: 0, categorias: [] } } }).tono).toBe('bien')
   })

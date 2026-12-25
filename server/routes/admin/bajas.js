@@ -6,9 +6,8 @@ const { conCuentaPadre } = require('../../services/cuentaPadreDatos');
 const { importFromExcel } = require('../../services/planificadorImportService');
 const { Op } = require('sequelize');
 const { siguienteIdBaja } = require('../../services/bajaPlanificador');
-const { analisisBajas } = require('../../services/analisisBajas');
+const { analisisBajas, leerFiltros } = require('../../services/analisisBajas');
 const { retencionBajas } = require('../../services/retencionBajas');
-const { enCache } = require('../../utils/cacheDashboard');
 const { MOTIVOS_BAJA } = require('../../utils/motivosBaja');
 const { errorBaja } = require('../../utils/validaciones');
 const nombresMotivos = MOTIVOS_BAJA.map(m => m.nombre);
@@ -22,8 +21,10 @@ router.get('/bajas/next-id', asyncHandler(async (_req, res) => {
 
 // Análisis de Bajas (services/analisisBajas.js): motivos, ingreso perdido,
 // vida antes de la baja, recuperados y bajas sin motivo para clasificar
-router.get('/bajas/analisis', asyncHandler(async (_req, res) => {
-  res.json(await enCache('bajas-analisis', () => analisisBajas()));
+router.get('/bajas/analisis', asyncHandler(async (req, res) => {
+  const filtros = leerFiltros(req.query.filtros);
+  if (!filtros) return res.status(400).json({ error: 'Los filtros no son válidos' });
+  res.json(await analisisBajas({ filtros }));
 }));
 
 // Plan de retención: clientes dados de baja que no han vuelto, con su último

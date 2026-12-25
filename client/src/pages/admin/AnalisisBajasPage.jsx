@@ -1,10 +1,19 @@
-import { useEffect, useMemo, useState } from 'react'
-import { AlertTriangle, ChevronDown, Info, Loader2, Check, Lightbulb, UserMinus } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import {
+  AlertTriangle, ChevronDown, Info, Loader2, Check, Lightbulb, UserMinus, X, Tv, Banknote, Clock, Undo2, Hourglass, ClipboardCheck, PackageCheck,
+} from 'lucide-react'
 import api from '../../config/api'
 import { cn } from '../../utils/cn'
 import { useUi } from '../../context/UiContext'
 import { useEsMovil } from '../../hooks/useEsMovil'
-import { formatDate } from '../../utils/excelUtils'
+import { formatDate, formatCurrency } from '../../utils/excelUtils'
+import { KpiCard } from '../../components/ui/KpiCard'
+import { KpiExplainModal } from '../../components/ui/KpiExplainModal'
+import { MultiSelect } from '../../components/ui/MultiSelect'
+import { DataTable } from '../../components/ui/DataTable'
+import { Torta, Ranking, Columnas } from './inventario/GraficasInventario'
+import { fmtCompacto, nombreMes } from './pagos/lecturas'
 import { DASH_TIPOS } from './dashboard/AlAire'
 import { MOTIVOS_BAJA } from '../../config/motivosBaja'
 import { titular, variacion, acciones, conMotivoReal, fmtPesosCorto, COLORES_MOTIVO } from './bajas/lecturas'
@@ -22,7 +31,7 @@ const fmtNum = (v, d = 0) => Number(v ?? 0).toLocaleString('es-CO', { maximumFra
 
 function Panel({ titulo, pregunta, children, className, accion }) {
   return (
-    <section className={cn('bg-white rounded-2xl ring-1 ring-slate-200/80 p-4 sm:p-5', className)}>
+    <section className={cn('bg-white rounded-2xl ring-1 ring-slate-200/80 p-4 sm:p-5 min-w-0', className)}>
       <header className="flex flex-wrap items-start justify-between gap-2 mb-3">
         <div>
           <h2 className="dash-num text-lg font-bold text-slate-900 leading-tight">{titulo}</h2>
@@ -36,8 +45,8 @@ function Panel({ titulo, pregunta, children, className, accion }) {
 }
 
 // ─── Titular ────────────────────────────────────────────────────────────────
-function Titular({ data, periodo, onPeriodo }) {
-  const t = titular(data, periodo)
+function Titular({ data, periodo, onPeriodo, motivosElegidos }) {
+  const t = titular(data, periodo, { motivosElegidos })
   const m = data.motivos[periodo]
   const reales = conMotivoReal(m.categorias)
   const total = Math.max(1, m.total)
@@ -85,24 +94,40 @@ function Titular({ data, periodo, onPeriodo }) {
 }
 
 // ─── Indicadores ────────────────────────────────────────────────────────────
-function Indicador({ valor, etiqueta, nota, tono }) {
+function Indicadores({ data, periodo, hayFiltros }) {
+  const [explain, setExplain] = useState(null)
+  const navigate = useNavigate()
+  const r = data.porPeriodo[periodo].resumen
+  const m = data.motivos[periodo]
+  const v = periodo === 'ultimos12' ? variacion(r.bajas, data.bajasAnt12) : null
+  const pct = (n, total) => (total ? `${fmtNum((n / total) * 100)}%` : '—')
+  const cuando = periodo === 'ultimos12' ? 'en 12 meses' : 'en todo el historial'
+  const tarjetas = [
+    { icon: UserMinus, tone: 'rose', label: 'Bajas', value: fmtNum(r.bajas), sub: v ? v.texto : cuando,
+      queEs: 'Cuántas bajas de clientes hubo en el período.', comoSeCalcula: 'Conteo de bajas con fecha. Los **cambios de cuenta o de pantalla** no cuentan: el cliente sigue.' },
+    { icon: Tv, tone: 'orange', label: 'Pantallas perdidas', value: fmtNum(r.pantallas), sub: r.bajas ? `${fmtNum(r.pantallas / r.bajas, 1)} por baja` : 'Sin bajas',
+      queEs: 'Cuántas pantallas quedaron libres con esas bajas.', comoSeCalcula: 'Suma de las pantallas de cada baja. Si no tiene el dato, cuenta como una.' },
+    { icon: Banknote, tone: 'amber', label: 'Ingreso mensual perdido', value: fmtPesosCorto(r.ingresoPerdido), completo: formatCurrency(r.ingresoPerdido), sub: 'Lo que pagaban al mes',
+      queEs: 'Cuánto dejó de entrar cada mes por los clientes que se fueron.', comoSeCalcula: 'Última venta antes de la baja: **precio ÷ meses del plan**. Es un estimado; no descuenta a los que volvieron.' },
+    { icon: Clock, tone: 'sky', label: 'Permanencia', value: r.vidaPromedio == null ? '—' : `${fmtNum(r.vidaPromedio, 1)} meses`, sub: 'Promedio antes de irse',
+      queEs: 'Cuánto dura un cliente antes de darse de baja.', comoSeCalcula: `Meses entre la primera activación y la baja. Se conoce en **${fmtNum(r.conVida)}** de ${fmtNum(r.bajas)} bajas.` },
+    { icon: Hourglass, tone: 'red', label: 'Se van pronto', value: pct(r.tempranas, r.conVida), sub: `${fmtNum(r.tempranas)} antes de 6 meses`,
+      queEs: 'Qué parte se va en los primeros seis meses. Si es alta, conviene acompañar más al cliente nuevo.', comoSeCalcula: 'Bajas con permanencia de **6 meses o menos** ÷ bajas con permanencia conocida.' },
+    { icon: Undo2, tone: 'emerald', label: 'Volvieron', value: `${fmtNum(r.pctRecuperados)}%`, sub: `${fmtNum(r.recuperados)} de ${fmtNum(r.bajas)}`,
+      queEs: 'Cuántos volvieron a comprar después de irse.', comoSeCalcula: 'Bajas cuyo cliente tiene una venta, que no sea cortesía, **después** de la fecha de baja.' },
+    { icon: ClipboardCheck, tone: 'indigo', label: 'Con motivo', value: `${fmtNum(m.pctConMotivo)}%`, sub: `${fmtNum(m.total - m.conMotivo)} sin clasificar`,
+      queEs: 'Qué tan confiable es la lectura de motivos. Entre más bajas clasificadas, mejor.', comoSeCalcula: 'Bajas con motivo registrado ÷ total de bajas.' },
+    { icon: PackageCheck, tone: 'purple', label: 'Devolvieron equipo', value: fmtNum(r.devoluciones), sub: `${pct(r.devoluciones, r.bajas)} de las bajas`,
+      queEs: 'Cuántos entregaron el equipo al irse.', comoSeCalcula: 'Bajas con **Devolución = SI**.' },
+  ]
   return (
-    <div className="bg-white rounded-2xl ring-1 ring-slate-200/80 px-4 py-3.5">
-      <p className="dash-num text-[30px] font-bold leading-none text-slate-900">{valor}</p>
-      <p className="dash-txt text-[13px] font-semibold text-slate-700 mt-1.5">{etiqueta}</p>
-      {nota && <p className={cn('dash-txt text-xs mt-0.5', tono === 'mal' ? 'text-rose-600' : tono === 'bien' ? 'text-emerald-600' : 'text-slate-500')}>{nota}</p>}
-    </div>
-  )
-}
-
-function Indicadores({ r }) {
-  const v = variacion(r.bajas12, r.bajasAnt12)
-  return (
-    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
-      <Indicador valor={fmtNum(r.bajas12)} etiqueta="Bajas en 12 meses" nota={v ? v.texto : `${r.pantallas12} pantallas`} tono={v?.tono} />
-      <Indicador valor={fmtPesosCorto(r.ingresoPerdido12)} etiqueta="Ingreso mensual que se fue" nota="Lo que esos clientes pagaban al mes" />
-      <Indicador valor={r.vidaPromedio12 == null ? '—' : `${fmtNum(r.vidaPromedio12, 1)} m`} etiqueta="Permanencia antes de irse" nota="Promedio, desde la activación" />
-      <Indicador valor={`${fmtNum(r.pctRecuperados12)}%`} etiqueta="Volvieron a comprar" nota={`${r.recuperados12} de ${r.bajas12} clientes`} tono={r.pctRecuperados12 >= 20 ? 'bien' : 'neutro'} />
+    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
+      <KpiExplainModal info={explain} onClose={() => setExplain(null)} />
+      {tarjetas.map(({ queEs, comoSeCalcula, completo, ...t }) => (
+        <KpiCard key={t.label} {...t}
+          onClick={() => setExplain({ title: t.label, value: completo || t.value, icon: t.icon, queEs, comoSeCalcula,
+            origen: `Módulo **Bajas**, cruzado con Pagos, ${cuando}${hayFiltros ? ' y con los filtros actuales' : ''}.`, action: { label: 'Ver Bajas', onClick: () => navigate('/admin/bajas') } })} />
+      ))}
     </div>
   )
 }
@@ -191,32 +216,99 @@ function Metodologia() {
   )
 }
 
+const SIN_FILTROS = { motivos: [], planes: [], tipos: [], anios: [], meses: [], regreso: [] }
+const FILTROS = [
+  ['motivos', 'Motivo', 'Todos los motivos'],
+  ['planes', 'Plan', 'Todos los planes'],
+  ['tipos', 'Tipo de cliente', 'Todos los tipos'],
+  ['anios', 'Año', 'Todos los años'],
+  ['meses', 'Mes', 'Todos los meses'],
+  ['regreso', '¿Volvió?', 'Volvieron y no volvieron'],
+]
+// Color fijo por plan; los demás se juntan
+const PLANES = [['Plan Mensual', '#2a6fd6'], ['Plan Semestral', '#c2500a'], ['Plan Anual', '#0b7a55']]
+const bajasTxt = (n) => `${fmtNum(n)} ${n === 1 ? 'baja' : 'bajas'}`
+
+function tortaPlanes(porPlan) {
+  const otros = porPlan.filter(p => !PLANES.some(([n]) => n === p.plan)).reduce((s, p) => s + p.bajas, 0)
+  return [...PLANES.map(([nombre, color]) => ({ nombre, color, valor: porPlan.find(p => p.plan === nombre)?.bajas || 0 })), { nombre: 'Otro o sin plan', color: '#94a3b8', valor: otros }].filter(p => p.valor > 0)
+}
+
+const COLUMNAS = [
+  { key: 'nombre', label: 'Motivo', render: (r) => <span className="inline-flex items-center gap-2 font-medium text-slate-800"><span className="w-2.5 h-2.5 rounded-sm shrink-0" style={{ background: COLORES_MOTIVO[r.clave] }} />{r.nombre}</span> },
+  { key: 'bajas', label: 'Bajas' },
+  { key: 'pctTotal', label: '% del total', render: (r) => `${fmtNum(r.pctTotal, 1)}%` },
+  { key: 'pantallas', label: 'Pantallas' },
+  { key: 'ingresoMensual', label: 'Ingreso mensual', render: (r) => formatCurrency(r.ingresoMensual) },
+  { key: 'vidaPromedio', label: 'Permanencia', render: (r) => (r.vidaPromedio == null ? '—' : `${fmtNum(r.vidaPromedio, 1)} m`) },
+  { key: 'recuperados', label: 'Volvieron' },
+].map((c, i) => (i === 0 ? c : { ...c, className: 'text-right', cellClassName: 'text-right tabular-nums whitespace-nowrap' }))
+
 export default function AnalisisBajasPage() {
   const movil = useEsMovil()
   const [data, setData] = useState(null)
   const [error, setError] = useState(null)
   const [periodo, setPeriodo] = useState('ultimos12')
+  const [filtros, setFiltros] = useState(SIN_FILTROS)
+  const [cargando, setCargando] = useState(true)
+  const ultima = useRef(0)
 
-  const cargar = () => api.get('/admin/bajas/analisis')
-    .then(r => { setData(r.data); setError(null) })
-    .catch(e => setError(e.response?.data?.error || 'No se pudo cargar el análisis de bajas.'))
-  useEffect(() => { cargar() }, [])
+  // Solo vale la respuesta más reciente: al filtrar rápido pueden llegar en desorden
+  const cargar = useCallback(() => {
+    const n = ++ultima.current
+    setCargando(true)
+    return api.get('/admin/bajas/analisis', { params: { filtros: JSON.stringify(filtros) } })
+      .then(r => { if (n === ultima.current) { setData(r.data); setError(null) } })
+      .catch(e => { if (n === ultima.current) setError(e.response?.data?.error || 'No se pudo cargar el análisis de bajas.') })
+      .finally(() => { if (n === ultima.current) setCargando(false) })
+  }, [filtros])
+  useEffect(() => { cargar() }, [cargar])
 
   const m = data?.motivos?.[periodo]
   const reales = useMemo(() => conMotivoReal(m?.categorias), [m])
   const todas = useMemo(() => (m?.categorias || []).filter(c => c.bajas > 0), [m])
   const queHacer = useMemo(() => (data ? acciones(data, periodo) : []), [data, periodo])
 
-  if (error) return <div className="p-6 text-sm text-red-600">{error}</div>
-  if (!data) return <div className="p-16 flex justify-center text-slate-400"><Loader2 className="animate-spin" /></div>
+  if (!data) return error ? <div role="alert" className="p-6 text-sm text-red-600">{error}</div> : <div className="p-16 flex justify-center text-slate-400"><Loader2 className="animate-spin" /></div>
 
+  const hayFiltros = Object.values(filtros).some(v => v.length > 0)
   const etiquetaPeriodo = periodo === 'ultimos12' ? 'últimos 12 meses' : 'todo el historial'
+  const p = data.porPeriodo[periodo]
+  const r = p.resumen
+  const mesesVista = data.porMes.slice(movil ? -6 : -12)
+  const etiquetaMes = (ym, i) => `${nombreMes(ym, { corto: true, conAnio: false })}${i === 0 || ym.endsWith('-01') ? ` ${ym.slice(2, 4)}` : ''}`
+
+  // Un año elegido puede quedar fuera de los últimos 12 meses: se pasa a todo el historial
+  const cambiar = (campo) => (valor) => {
+    setFiltros(f => ({ ...f, [campo]: valor }))
+    if (campo === 'anios' && valor.length) setPeriodo('historico')
+  }
+  const cambiarPeriodo = (k) => {
+    setPeriodo(k)
+    if (k === 'ultimos12' && filtros.anios.length) setFiltros(f => ({ ...f, anios: [] }))
+  }
 
   return (
     <div className="dash-txt max-w-7xl mx-auto">
       <style>{DASH_TIPOS}</style>
-      <Titular data={data} periodo={periodo} onPeriodo={setPeriodo} />
-      <Indicadores r={data.resumen} />
+      <Titular data={data} periodo={periodo} onPeriodo={cambiarPeriodo} motivosElegidos={filtros.motivos.length > 0} />
+
+      <section aria-label="Filtros" className="bg-white rounded-2xl ring-1 ring-slate-200/80 p-4 mb-5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          {FILTROS.map(([campo, label, placeholder]) => (
+            <MultiSelect key={campo} label={label} placeholder={placeholder} selected={filtros[campo]} onChange={cambiar(campo)}
+              options={data.opciones[campo].map(o => (typeof o === 'string' ? { value: o, label: o } : o))} />
+          ))}
+        </div>
+        <p role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-3 text-sm text-slate-600">
+          <span>Analizando <strong>{fmtNum(r.bajas)}</strong> de <strong>{fmtNum(data.totalSinFiltro)}</strong> bajas · {etiquetaPeriodo}.{hayFiltros && ' Tarjetas, gráficas y tabla usan este filtro.'}</span>
+          {hayFiltros && <button type="button" onClick={() => setFiltros(SIN_FILTROS)} className="inline-flex items-center gap-1 font-semibold text-rose-700 hover:underline"><X size={14} /> Limpiar filtros</button>}
+          {cargando && <Loader2 size={14} className="animate-spin text-slate-400" aria-label="Actualizando" />}
+        </p>
+        {error && <p role="alert" className="mt-2 text-sm text-red-600">{error} Se muestran las cifras anteriores.</p>}
+      </section>
+
+      <Indicadores data={data} periodo={periodo} hayFiltros={hayFiltros} />
 
       {queHacer.length > 0 && (
         <section className="mb-5 rounded-2xl bg-slate-900 text-white p-4 sm:p-5">
@@ -232,36 +324,67 @@ export default function AnalisisBajasPage() {
         </section>
       )}
 
-      <RetencionPanel />
+      {r.bajas === 0 ? (
+        <Panel titulo="Sin bajas para analizar" className="mb-5">
+          <p className="py-10 text-center text-sm text-slate-500">{hayFiltros ? `Ninguna baja coincide con los filtros en ${etiquetaPeriodo}.` : `No hay bajas en ${etiquetaPeriodo}.`}</p>
+        </Panel>
+      ) : (
+        <div className="grid gap-5 lg:grid-cols-2 mb-5">
+          <Panel titulo="¿Por qué se van?" pregunta={`Bajas por motivo · cantidad y % de las que tienen motivo · ${etiquetaPeriodo}`}>
+            <MotivosRanking categorias={reales} movil={movil} />
+            {m.total > m.conMotivo && (
+              <p className="text-xs text-slate-500 mt-2">No incluye {m.total - m.conMotivo} baja{m.total - m.conMotivo === 1 ? '' : 's'} sin motivo registrado.</p>
+            )}
+          </Panel>
+          <Panel titulo="¿Cuánto cuesta cada motivo?" pregunta={`Ingreso mensual que dejó de entrar, en pesos · ${etiquetaPeriodo}`}>
+            <IngresoPorMotivo categorias={todas} movil={movil} />
+          </Panel>
+          <Panel titulo="¿Qué plan tenían?" pregunta={`Bajas por plan · ${etiquetaPeriodo}`}>
+            <Torta movil={movil} datos={tortaPlanes(p.porPlan)} formato={bajasTxt} centro={{ valor: fmtNum(r.bajas), texto: r.bajas === 1 ? 'baja' : 'bajas' }} />
+          </Panel>
+          <Panel titulo="¿Volvieron?" pregunta={`Clientes que compraron de nuevo después de la baja · ${etiquetaPeriodo}`}>
+            <Torta movil={movil} formato={bajasTxt} centro={{ valor: `${fmtNum(r.pctRecuperados)}%`, texto: 'volvió' }}
+              datos={[{ nombre: 'Volvió', color: '#0b7a55', valor: r.recuperados }, { nombre: 'No ha vuelto', color: '#94a3b8', valor: r.bajas - r.recuperados }].filter(x => x.valor > 0)} />
+          </Panel>
+          <Panel titulo="¿Cuándo se fueron?" pregunta={`Bajas por mes y motivo · ${movil ? 12 : 24} meses`} className="lg:col-span-2">
+            <BajasPorMes porMes={data.porMes} top={data.topMotivos} catalogo={data.catalogo} movil={movil} />
+          </Panel>
+          <Panel titulo="Ingreso mensual perdido por mes" pregunta={`Pesos COP · ${movil ? 6 : 12} meses. M = millones y k = miles`}>
+            <Columnas datos={mesesVista} campo="mes" valor="ingresoPerdido" formato={fmtCompacto} color="#be123c" etiqueta={etiquetaMes}
+              detalle={(d) => [nombreMes(d.mes), formatCurrency(d.ingresoPerdido), bajasTxt(d.bajas)]} vacio="Sin ingreso perdido en estos meses." />
+          </Panel>
+          <Panel titulo="Bajas por año" pregunta="Todo el historial">
+            <Columnas datos={data.porAnio} campo="nombre" valor="bajas" formato={fmtNum} color="#475569"
+              detalle={(d) => [d.nombre, bajasTxt(d.bajas), `${fmtNum(d.recuperados)} volvieron`]} vacio="Sin bajas." />
+          </Panel>
+          <Panel titulo="¿Cuánto tiempo alcanzaron a estar?" pregunta={`Permanencia antes de la baja · ${etiquetaPeriodo}. En rojo, las que se van en los primeros 6 meses.`}>
+            <VidaAntesDeLaBaja vida={p.vida} movil={movil} />
+          </Panel>
+          <Panel titulo="Bajas por tipo de cliente" pregunta={etiquetaPeriodo.charAt(0).toUpperCase() + etiquetaPeriodo.slice(1)}>
+            <Ranking datos={p.porTipo} campo="nombre" valor="bajas" formato={fmtNum} color="#7c4ddb" movil={movil}
+              detalle={(t) => [bajasTxt(t.bajas), `${formatCurrency(t.ingresoMensual)} al mes`, `${fmtNum(t.recuperados)} volvieron`]} vacio="Sin bajas." />
+          </Panel>
+          <Panel titulo="¿El motivo cambia según el plan?" pregunta={`Reparto de motivos por plan · entre paréntesis, bajas con motivo · ${etiquetaPeriodo}`}>
+            <MotivoSegunPlan porPlan={p.porPlan} catalogo={data.catalogo} movil={movil} />
+          </Panel>
+          <Panel titulo="¿Qué motivos se recuperan más?" pregunta={`Clientes que volvieron, por motivo · ${etiquetaPeriodo}`}>
+            <RecuperacionPorMotivo categorias={todas} movil={movil} />
+          </Panel>
+          <Panel titulo="Detalle por motivo" pregunta={`Toca un encabezado para ordenar · ${etiquetaPeriodo}`} className="lg:col-span-2">
+            <DataTable columns={COLUMNAS} data={todas.map(c => ({ ...c, id: c.clave }))} defaultSortKey="bajas" defaultSortDir="desc" />
+          </Panel>
+        </div>
+      )}
 
+      <div className="mb-3">
+        <h2 className="dash-num text-xl font-bold text-slate-900">Para trabajar ahora</h2>
+        <p className="text-sm text-slate-500">Estas listas muestran todas las bajas; no dependen de los filtros de arriba.</p>
+      </div>
+      <RetencionPanel />
       <ClasificarSinMotivo lista={data.sinMotivo} onClasificada={cargar} />
 
-      <div className="grid gap-5 lg:grid-cols-2">
-        <Panel titulo="¿Por qué se van?" pregunta={`Bajas por motivo · cantidad y % de las que tienen motivo · ${etiquetaPeriodo}`}>
-          <MotivosRanking categorias={reales} movil={movil} />
-          {m.total > m.conMotivo && (
-            <p className="text-xs text-slate-500 mt-2">No incluye {m.total - m.conMotivo} baja{m.total - m.conMotivo === 1 ? '' : 's'} sin motivo registrado.</p>
-          )}
-        </Panel>
-        <Panel titulo="¿Cuánto cuesta cada motivo?" pregunta={`Ingreso mensual que dejó de entrar, en pesos · ${etiquetaPeriodo}`}>
-          <IngresoPorMotivo categorias={todas} movil={movil} />
-        </Panel>
-        <Panel titulo="¿Cuándo se fueron?" pregunta={`Bajas por mes y motivo · últimos ${movil ? 12 : 24} meses`} className="lg:col-span-2">
-          <BajasPorMes porMes={data.porMes} top={data.topMotivos} catalogo={data.catalogo} movil={movil} />
-        </Panel>
-        <Panel titulo="¿Cuánto tiempo alcanzaron a estar?" pregunta="Permanencia antes de la baja · todo el historial. En rojo, las que se van en los primeros 6 meses.">
-          <VidaAntesDeLaBaja vida={data.vida} movil={movil} />
-        </Panel>
-        <Panel titulo="¿El motivo cambia según el plan?" pregunta="Reparto de motivos por plan · entre paréntesis, bajas con motivo · todo el historial">
-          <MotivoSegunPlan porPlan={data.porPlan} catalogo={data.catalogo} movil={movil} />
-        </Panel>
-        <Panel titulo="¿Cuántos vuelven?" pregunta={`Clientes que volvieron a comprar después de la baja, por motivo · ${etiquetaPeriodo}`} className="lg:col-span-2">
-          <RecuperacionPorMotivo categorias={todas} movil={movil} />
-        </Panel>
-      </div>
-
       <p className="text-xs text-slate-500 mt-4 flex items-center gap-1.5">
-        <UserMinus size={13} /> Para registrar una baja nueva con su motivo usa <strong>Dar de baja</strong> en el Planificador: la pantalla queda Libre en el mismo paso.
+        <UserMinus size={13} className="shrink-0" /> <span>Para registrar una baja nueva con su motivo usa <strong>Dar de baja</strong> en el Planificador: la pantalla queda Libre en el mismo paso.</span>
       </p>
       <Metodologia />
     </div>

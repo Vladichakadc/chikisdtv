@@ -2,7 +2,7 @@
 // baja, clientes recuperados y bajas sin motivo para clasificar.
 const { test, describe } = require('node:test');
 const assert = require('node:assert/strict');
-const { calcularAnalisisBajas } = require('../services/analisisBajas');
+const { calcularAnalisisBajas, leerFiltros } = require('../services/analisisBajas');
 
 const venta = (customerId, fecha, tipoPago, tipoPlan, precioVenta) => ({ customerId, fecha, tipoPago, tipoPlan, precioVenta });
 const baja = (id, customerId, fechaBaja, motivo, extra = {}) => ({ id, idBaja: `BAJA${id}`, customerId, fechaBaja, motivo, nickname: `nick${id}`, pantallas: 1, tipoPlan: 'Plan Mensual', ...extra });
@@ -24,21 +24,22 @@ const bajas = [
 
 describe('calcularAnalisisBajas', () => {
   const r = calcularAnalisisBajas(bajas, ventas, { hoy: '2026-11-19' });
+  const u12 = r.porPeriodo.ultimos12;
 
   test('resumen de los últimos 12 meses sin contar movimientos internos', () => {
-    assert.equal(r.resumen.bajas12, 3);
-    assert.equal(r.resumen.movimientosInternos, 1);
-    assert.equal(r.resumen.totalHistorico, 4);
-    assert.equal(r.resumen.devoluciones12, 1);
+    assert.equal(u12.resumen.bajas, 3);
+    assert.equal(r.movimientosInternos, 1);
+    assert.equal(r.totalSinFiltro, 4);
+    assert.equal(u12.resumen.devoluciones, 1);
   });
 
   test('ingreso mensual perdido: última venta ÷ meses del plan', () => {
     // A: 30.000 (mensual) · B: 140.000 / 7 = 20.000 · C: 30.000
-    assert.equal(r.resumen.ingresoPerdido12, 80000);
+    assert.equal(u12.resumen.ingresoPerdido, 80000);
   });
 
   test('vida antes de la baja y recuperados', () => {
-    assert.equal(r.resumen.recuperados12, 1); // B volvió en septiembre
+    assert.equal(u12.resumen.recuperados, 1); // B volvió en septiembre
     const nu = r.motivos.ultimos12.categorias.find(c => c.clave === 'no_usa');
     assert.equal(nu.pctRecuperados, 100);
     assert.equal(nu.vidaPromedio, 6.9); // 5 ene → 1 ago
@@ -68,8 +69,50 @@ describe('calcularAnalisisBajas', () => {
   });
 
   test('tramos de vida', () => {
-    const total = r.vida.reduce((s, t) => s + t.bajas, 0);
+    const total = r.porPeriodo.historico.vida.reduce((s, t) => s + t.bajas, 0);
     assert.equal(total, 3);
-    assert.equal(r.vida.find(t => t.tramo === '1 a 2 años').bajas, 1); // A: 16,7 meses
+    assert.equal(r.porPeriodo.historico.vida.find(t => t.tramo === '1 a 2 años').bajas, 1); // A: 16,7 meses
+  });
+});
+
+describe('filtros', () => {
+  const con = (filtros) => calcularAnalisisBajas(bajas, ventas, { hoy: '2026-11-19', filtros });
+
+  test('combinan varias opciones y mueven resumen, motivos y meses a la vez', () => {
+    const r = con({ motivos: ['economico', 'no_usa'], planes: ['Plan Semestral'] });
+    assert.equal(r.porPeriodo.ultimos12.resumen.bajas, 1);
+    assert.equal(r.porPeriodo.ultimos12.resumen.ingresoPerdido, 20000);
+    assert.deepEqual(r.motivos.ultimos12.categorias.map(c => c.clave), ['no_usa']);
+    assert.equal(r.porMes.reduce((s, m) => s + m.bajas, 0), 1);
+    assert.equal(con({ regreso: ['Volvió'] }).porPeriodo.historico.resumen.bajas, 1);
+  });
+
+  test('las opciones, el total y la lista por clasificar no dependen del filtro', () => {
+    const r = con({ motivos: ['economico'] });
+    assert.equal(r.totalSinFiltro, 4);
+    assert.deepEqual(r.opciones.anios, ['2026', '2023']);
+    assert.deepEqual(r.opciones.meses, ['Enero', 'Junio', 'Agosto']);
+    assert.equal(r.opciones.motivos.some(m => m.value === 'cambio_cuenta'), false);
+    assert.equal(r.sinMotivo.length, 1);
+  });
+
+  test('con un año elegido, los meses terminan en la última baja de ese año', () => {
+    const r = con({ anios: ['2023'] });
+    assert.equal(r.porMes.at(-1).mes, '2023-01');
+    assert.equal(r.porMes.at(-1).bajas, 1);
+    assert.deepEqual(r.porAnio.map(a => [a.nombre, a.bajas]), [['2023', 1]]);
+  });
+
+  test('sin coincidencias no falla', () => {
+    const r = con({ planes: ['No existe'] });
+    assert.equal(r.porPeriodo.historico.resumen.bajas, 0);
+    assert.equal(r.porPeriodo.historico.resumen.vidaPromedio, null);
+    assert.equal(r.porMes.length, 24);
+  });
+
+  test('leerFiltros acepta solo listas de texto conocidas', () => {
+    assert.deepEqual(leerFiltros(undefined), {});
+    assert.deepEqual(leerFiltros('{"planes":["Plan Anual"],"otro":["x"]}'), { planes: ['Plan Anual'] });
+    for (const malo of ['x', '[]', 'null', '{"planes":"Plan Anual"}', '{"planes":[1]}']) assert.equal(leerFiltros(malo), null, malo);
   });
 });

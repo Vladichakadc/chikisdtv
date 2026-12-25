@@ -209,3 +209,19 @@ export function Antiguedad({ tramos }) {
     </ResponsiveContainer>
   )
 }
+
+// Columnas de una sola medida en el orden recibido (meses, años, tramos)
+export function Columnas({ datos, campo, valor, formato, eje = formato, color, detalle, etiqueta = (v) => v, anchoEje = 40, vacio }) {
+  if (!datos.some(d => d[valor] > 0)) return <Vacio>{vacio}</Vacio>
+  return (
+    <ResponsiveContainer width="100%" height={250}>
+      <BarChart data={datos} margin={{ top: 22, right: 8, left: 0, bottom: 0 }}>
+        {cuadricula({ vertical: false })}
+        <XAxis dataKey={campo} tick={EJE} axisLine={{ stroke: '#cbd5e1' }} tickLine={false} tickFormatter={etiqueta} />
+        <YAxis allowDecimals={false} tick={EJE} tickFormatter={eje} axisLine={false} tickLine={false} width={anchoEje} />
+        <Tooltip cursor={{ fill: '#f8fafc' }} content={<Caja render={(d) => detalle(d).map((t, i) => <p key={t} className={i === 0 ? 'font-bold text-slate-900' : undefined}>{t}</p>)} />} />
+        <Bar dataKey={valor} fill={color} radius={[4, 4, 0, 0]} maxBarSize={40} isAnimationActive={false}><LabelList dataKey={valor} content={rotuloArriba(formato)} /></Bar>
+      </BarChart>
+    </ResponsiveContainer>
+  )
+}
