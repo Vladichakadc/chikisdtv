@@ -5,6 +5,7 @@ import { useUi } from '../../context/UiContext'
 import { Card, CardBody } from '../../components/ui/Card'
 import { Input, Select, Textarea } from '../../components/ui/Input'
 import { CurrencyInput } from '../../components/ui/CurrencyInput'
+import { MultiSelect } from '../../components/ui/MultiSelect'
 import { DataTable } from '../../components/ui/DataTable'
 import { Badge } from '../../components/ui/Badge'
 import { formatCurrency } from '../../utils/excelUtils'
@@ -81,9 +82,12 @@ export default function DevicesPage() {
   const [loadingTrm, setLoadingTrm] = useState(false)
   const [invSeries, setInvSeries] = useState([''])
 
-  const [filterTipo, setFilterTipo] = useState('todos')
+  // Arrays vacíos = "todos" (sin filtro). Selección múltiple: se puede filtrar
+  // por varios valores a la vez (ej. "En Bodega" + "En Garantía").
+  const [filterTipo, setFilterTipo] = useState([])
   const [filterActivo, setFilterActivo] = useState('todos')
-  const [filterEstadoInv, setFilterEstadoInv] = useState('todos')
+  const [filterEstadoInv, setFilterEstadoInv] = useState([])
+  const [filterRefInv, setFilterRefInv] = useState([])
   const [search, setSearch] = useState('')
 
   const stats = useMemo(() => {
@@ -131,6 +135,11 @@ export default function DevicesPage() {
     [inventario]
   )
 
+  const referenciasInv = useMemo(
+    () => [...new Set(inventario.map(r => (r.descripcion || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es')),
+    [inventario]
+  )
+
   const refColor = useMemo(() => {
     const refs = [...new Set(inventario.map(r => (r.descripcion || 'Sin referencia').trim()))].sort()
     const map = {}
@@ -154,7 +163,8 @@ export default function DevicesPage() {
 
   const filteredInventario = useMemo(() => {
     return inventario.filter(r => {
-      if (filterEstadoInv !== 'todos' && (r.estado || '').trim() !== filterEstadoInv) return false
+      if (filterEstadoInv.length > 0 && !filterEstadoInv.includes((r.estado || '').trim())) return false
+      if (filterRefInv.length > 0 && !filterRefInv.includes((r.descripcion || '').trim())) return false
       if (search) {
         const s = search.toLowerCase()
         if (!((r.descripcion || '').toLowerCase().includes(s) ||
@@ -164,11 +174,11 @@ export default function DevicesPage() {
       }
       return true
     })
-  }, [inventario, filterEstadoInv, search])
+  }, [inventario, filterEstadoInv, filterRefInv, search])
 
   const filteredDevices = useMemo(() => {
     return devices.filter(d => {
-      if (filterTipo !== 'todos' && d.tipo !== filterTipo) return false;
+      if (filterTipo.length > 0 && !filterTipo.includes(d.tipo)) return false;
       if (filterActivo !== 'todos' && String(d.activo) !== filterActivo) return false;
       if (search) {
         const s = search.toLowerCase();
@@ -599,28 +609,40 @@ export default function DevicesPage() {
           />
         </div>
         {tab === 'inventario' ? (
-          <select
-            value={filterEstadoInv}
-            onChange={(e) => setFilterEstadoInv(e.target.value)}
-            className="border border-slate-200 rounded-xl px-4 py-2 outline-none focus:ring-2 focus:ring-indigo-400 bg-white transition-all shadow-sm"
-          >
-            <option value="todos">Todos los estados</option>
-            {estadosInv.map((e) => <option key={e} value={e}>{e}</option>)}
-          </select>
+          <>
+            <div className="w-full sm:w-56">
+              <MultiSelect
+                placeholder="Todos los estados"
+                options={estadosInv.map((e) => ({ value: e, label: e }))}
+                selected={filterEstadoInv}
+                onChange={setFilterEstadoInv}
+              />
+            </div>
+            <div className="w-full sm:w-56">
+              <MultiSelect
+                placeholder="Todas las referencias"
+                options={referenciasInv.map((r) => ({ value: r, label: r }))}
+                selected={filterRefInv}
+                onChange={setFilterRefInv}
+              />
+            </div>
+          </>
         ) : (
           <>
-            <select
-              value={filterTipo}
-              onChange={(e) => setFilterTipo(e.target.value)}
-              className="border border-slate-200 rounded-xl px-4 py-2 outline-none focus:ring-2 focus:ring-indigo-400 bg-white transition-all shadow-sm"
-            >
-              <option value="todos">Todos los tipos</option>
-              <option value="Smart TV">Smart TV</option>
-              <option value="PC">PC</option>
-              <option value="Celular">Celular</option>
-              <option value="Tablet">Tablet</option>
-              <option value="Otro">Otro</option>
-            </select>
+            <div className="w-full sm:w-56">
+              <MultiSelect
+                placeholder="Todos los tipos"
+                options={[
+                  { value: 'Smart TV', label: 'Smart TV' },
+                  { value: 'PC', label: 'PC' },
+                  { value: 'Celular', label: 'Celular' },
+                  { value: 'Tablet', label: 'Tablet' },
+                  { value: 'Otro', label: 'Otro' },
+                ]}
+                selected={filterTipo}
+                onChange={setFilterTipo}
+              />
+            </div>
             <select
               value={filterActivo}
               onChange={(e) => setFilterActivo(e.target.value)}
@@ -710,13 +732,16 @@ export default function DevicesPage() {
             <form onSubmit={handleInvSubmit} className="flex flex-col flex-1 min-h-0">
               <div className="p-6 overflow-y-auto flex-1 space-y-6">
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
+                  <p className="sm:col-span-3 text-[11px] font-bold uppercase tracking-widest text-indigo-400 border-b border-slate-100 pb-1.5">
+                    Identificación
+                  </p>
                   <Input
                     label={esLote ? 'IDs inventario (rango)' : 'ID inventario'}
                     value={idRangoPreview || invForm.idInventario} disabled readOnly
                     className="bg-slate-50 text-slate-500 font-mono" placeholder="Generado automáticamente"
                   />
                   <Input
-                    label="Fecha de compra" type="date" value={invForm.fechaCompra || ''}
+                    label="Fecha de compra" type="date" max={new Date().toISOString().slice(0, 10)} value={invForm.fechaCompra || ''}
                     onChange={(e) => setInvForm({ ...invForm, fechaCompra: e.target.value })}
                   />
                   <Select label="Estado" value={invForm.estado} onChange={(e) => setInvForm({ ...invForm, estado: e.target.value })}>
@@ -725,7 +750,10 @@ export default function DevicesPage() {
                     <option value="Averiado">Averiado</option>
                     <option value="En Garantía">En Garantía</option>
                   </Select>
-  
+
+                  <p className="sm:col-span-3 text-[11px] font-bold uppercase tracking-widest text-indigo-400 border-b border-slate-100 pb-1.5 mt-1">
+                    Referencia y proveedor
+                  </p>
                   <div className="sm:col-span-2">
                     {refCustom || referencias.length === 0 ? (
                       <>
@@ -757,11 +785,21 @@ export default function DevicesPage() {
                     label="Proveedor" value={invForm.proveedor}
                     onChange={(e) => setInvForm({ ...invForm, proveedor: e.target.value })} placeholder="Amazon / Local"
                   />
-  
-                  <Input
-                    label="Cantidad" type="number" min="1" max={MAX_LOTE} value={invForm.cantidad}
-                    onChange={(e) => setInvForm({ ...invForm, cantidad: e.target.value })}
-                  />
+
+                  <p className="sm:col-span-3 text-[11px] font-bold uppercase tracking-widest text-indigo-400 border-b border-slate-100 pb-1.5 mt-1">
+                    Cantidad y series
+                  </p>
+                  <div>
+                    <Input
+                      label="Cantidad" type="number" inputMode="numeric" min="1" max={MAX_LOTE} step="1" value={invForm.cantidad}
+                      onChange={(e) => setInvForm({ ...invForm, cantidad: e.target.value })}
+                      onBlur={(e) => {
+                        const clamped = Math.min(Math.max(Math.round(Number(e.target.value)) || 1, 1), MAX_LOTE)
+                        setInvForm((f) => (String(clamped) === f.cantidad ? f : { ...f, cantidad: String(clamped) }))
+                      }}
+                    />
+                    <p className="text-[11px] text-slate-400 mt-1">Entre 1 y {MAX_LOTE} unidades</p>
+                  </div>
                   {!esLote && (
                     <div className="sm:col-span-2">
                       <Input
@@ -788,6 +826,9 @@ export default function DevicesPage() {
                     </div>
                   )}
   
+                  <p className="sm:col-span-3 text-[11px] font-bold uppercase tracking-widest text-indigo-400 border-b border-slate-100 pb-1.5 mt-1">
+                    Costos y precio
+                  </p>
                   <div>
                     <CurrencyInput
                       label="Costo unitario (COP) *" value={invForm.costoUniCOP} required
