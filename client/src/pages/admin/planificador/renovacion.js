@@ -64,23 +64,8 @@ export function esRenovable(row) {
   return (estado === 'VENCIDO' || estado === 'ALERTA') && !esCortesia(row)
 }
 
-export function tipoPlanDe(row, pago) {
-  if (pago?.tipoPlan) return pago.tipoPlan
-  if (row.tipoPlan) return row.tipoPlan
-  const d = row.duracionPlan != null ? Math.floor(Number(row.duracionPlan)) : null
-  return { 14: 'Plan Anual', 7: 'Plan Semestral', 1: 'Plan Mensual' }[d] || '—'
-}
-
 export function diasRestantesDe(row) {
   return calcDias(row.duracionReal || row.finalizacion) ?? row.diasVencimientoReal ?? row.diasVencimiento ?? null
-}
-
-export function mesRestanteDe(row) {
-  const dias = diasRestantesDe(row)
-  if (dias == null) return '—'
-  if (dias < 0) return `Vencido hace ${Math.abs(dias)} día${Math.abs(dias) === 1 ? '' : 's'}`
-  if (dias < 30) return `${dias} día${dias === 1 ? '' : 's'}`
-  return `${+(dias / 30).toFixed(1)} meses`
 }
 
 // Arma la oferta con precios del Catálogo de venta. Si la cuenta tiene un
