@@ -13,7 +13,7 @@ process.env.DATABASE_PATH = path.join(dir, 'test.sqlite');
 const express = require('express');
 const ExcelJS = require('exceljs');
 const sequelize = require('../config/database');
-const { CuentaPadre, Planificador, Venta } = require('../models');
+const { CuentaPadre, Planificador, Venta, AccesoCredencial } = require('../models');
 const { fechaISO, redondear, MARCA } = require('../utils/excelCorporativo');
 const { daysFromNow } = require('../utils/dateUtils');
 
@@ -27,6 +27,7 @@ before(async () => {
     .map(([idVM, customerId, nombre, precioVenta]) => ({ idVM, customerId, nombre, precioVenta, fecha: '2026-01-31' })));
   const app = express();
   app.use(express.json());
+  app.use((req, _res, next) => { req.user = { id: 1, email: 'admin@prueba.co' }; next(); });
   for (const r of ['cuentasPadre', 'planificador', 'dashboard', 'excel']) app.use('/', require(`../routes/admin/${r}`));
   app.use((e, _q, res, _n) => res.status(500).json({ error: e.message })); // eslint-disable-line no-unused-vars
   await new Promise(ok => { server = app.listen(0, ok); });
@@ -129,4 +130,13 @@ test('el reporte de Inventario no se confunde con el Excel de compra', async () 
   const { leerFilas } = require('../services/importarInventario');
   const datos = Buffer.from(await r.arrayBuffer());
   assert.throws(() => leerFilas(datos), /reporte que descarga la app/);
+});
+
+test('descargar Cuentas Padre deja constancia de quién vio las contraseñas', async () => {
+  const motivo = 'exportar_cuentas_padre';
+  const antes = await AccesoCredencial.count({ where: { motivo } });
+  await bajar('/cuentas-padre/export');
+  assert.equal(await AccesoCredencial.count({ where: { motivo } }), antes + 1);
+  const a = await AccesoCredencial.findOne({ where: { motivo }, order: [['id', 'DESC']] });
+  assert.deepEqual([a.usuarioEmail, a.cantidad, JSON.parse(a.idPantallas)], ['admin@prueba.co', 2, ['M1', 'M2']]);
 });

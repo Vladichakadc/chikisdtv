@@ -7,6 +7,7 @@ const { registrarCambio, presentar, deshacerCambio, deshacerLote, ConflictoDesha
 const { registrarRenovacion, inicioSugerido, ErrorRenovacion } = require('../../services/renovacionService');
 const { conCuentaPadre, guardarDatosCuenta, mapaCuentas } = require('../../services/cuentaPadreDatos');
 const { buscarUltimosPagos } = require('../../utils/ultimosPagos');
+const { registrarAccesoCredencial } = require('../../services/bitacoraCredenciales');
 const asyncHandler = require('../../middleware/asyncHandler');
 const { crearExcel, enviarExcel, fechaCorta } = require('../../utils/excelCorporativo');
 const { todayStr } = require('../../utils/dateUtils');
@@ -51,21 +52,6 @@ function sinPassword(p) {
   if (!p) return p;
   const { password, ...resto } = p;
   return { ...resto, tienePassword: !!password };
-}
-
-async function registrarAccesoCredencial(req, motivo, idPantallas) {
-  try {
-    await AccesoCredencial.create({
-      usuarioId:    req.user?.id ?? null,
-      usuarioEmail: req.user?.email ?? null,
-      motivo,
-      cantidad:     idPantallas.length,
-      idPantallas:  JSON.stringify(idPantallas.slice(0, 1000)),
-      ip:           req.ip || null,
-    });
-  } catch (e) {
-    console.warn('[CREDENCIALES] No se pudo registrar el acceso:', e.message);
-  }
 }
 
 function enrichPantalla(raw) {
