@@ -16,6 +16,7 @@ const { getPeriodoActual, esMesParcial } = require('../utils/dateUtils');
 const { leerFiltros: leer } = require('../utils/leerFiltros');
 const { enCache } = require('../utils/cacheDashboard');
 const { esPago } = require('../utils/ingresos');
+const { mesesDePlan } = require('./retencion');
 
 const LINEAS = { licencias: 'Licencias TV', equipos: 'Equipos' };
 const MESES = ['ENERO', 'FEBRERO', 'MARZO', 'ABRIL', 'MAYO', 'JUNIO', 'JULIO', 'AGOSTO', 'SEPTIEMBRE', 'OCTUBRE', 'NOVIEMBRE', 'DICIEMBRE'];
@@ -54,6 +55,37 @@ function tir(flujos) {
   }
   const r = (lo + hi) / 2;
   return { mensual: Math.round(r * 10000) / 100, anual: Math.round((Math.pow(1 + r, 12) - 1) * 1000) / 10 };
+}
+
+// Ingreso de licencias repartido en los meses de servicio que cubre cada pago,
+// con los de regalo: mensual 1, semestral 7 (6 + 1), anual 14 (12 + 2) y las
+// promociones según su nombre (3+1 = 4). Es solo una vista: el ingreso del
+// negocio sigue contándose completo en el mes en que se cobra.
+const sumarMeses = (ym, n) => { const t = Number(ym.slice(0, 4)) * 12 + Number(ym.slice(5)) - 1 + n; return `${Math.floor(t / 12)}-${String((t % 12) + 1).padStart(2, '0')}`; };
+const familiaPlan = (p) => (/semestral/i.test(p) ? 'semestral' : /mensual/i.test(p) ? 'mensual' : /anual/i.test(p) ? 'anual' : 'otros');
+function repartirPorMeses(lic, enPeriodo, periodo) {
+  const hoy = `${periodo.anioActual}-${String(periodo.mesActual).padStart(2, '0')}`;
+  const porMes = new Map();
+  const mes = (ym) => {
+    if (!porMes.has(ym)) porMes.set(ym, { cobrado: 0, mensual: 0, semestral: 0, anual: 0, otros: 0, repartido: 0 });
+    return porMes.get(ym);
+  };
+  for (const v of lic) {
+    const monto = num(v.precioVenta), n = mesesDePlan(v.tipoPlan), fam = familiaPlan(v.tipoPlan);
+    mes(v.ym).cobrado += monto;
+    for (let i = 0; i < n; i++) { const m = mes(sumarMeses(v.ym, i)); m[fam] += monto / n; m.repartido += monto / n; }
+  }
+  const claves = [...porMes.keys()].sort();
+  const serie = [];
+  for (let ym = claves[0]; ym && ym <= claves.at(-1); ym = sumarMeses(ym, 1)) {
+    serie.push({ mes: ym, ...Object.fromEntries(Object.entries(mes(ym)).map(([k, x]) => [k, Math.round(x)])), parcial: ym === hoy, futuro: ym > hoy });
+  }
+  return {
+    serie: serie.filter(m => enPeriodo(m.mes)),
+    actual: serie.find(m => m.mes === hoy) || null,
+    porServir: serie.filter(m => m.futuro).reduce((s, m) => s + m.repartido, 0),
+    hasta: serie.length && serie.at(-1).futuro ? serie.at(-1).mes : null,
+  };
 }
 
 function calcularFinanzas({ ventas, equipos, costos }, filtros = {}, periodo = getPeriodoActual()) {
@@ -164,6 +196,7 @@ function calcularFinanzas({ ventas, equipos, costos }, filtros = {}, periodo = g
     tiposEquipo: agrupar(equSel, e => String(e.tipoFire || '').trim() || 'Sin clasificar')
       .map(t => ({ ...t, ganancia: t.ingresos - t.costo, margen: pct(t.ingresos - t.costo, t.ingresos) })),
     concentracion,
+    distribuido: repartirPorMeses(lic, enPeriodo, periodo),
     equiposSinCosto: { total: equSel.length, sinCosto: equSel.filter(e => !(num(e.costo) > 0)).length },
   };
 }

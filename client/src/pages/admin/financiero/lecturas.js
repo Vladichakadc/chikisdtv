@@ -6,6 +6,15 @@ import { fmtPesos, fmtPesosCorto, fmtPct, nombreMes } from '../pagos/lecturas'
 export const COLOR = {
   licencias: '#c2500a', equipos: '#2a6fd6', recargas: '#7c4ddb', otros: '#94a3b8', ganancia: '#0b7a55', perdida: '#c81e1e',
 }
+// Vista "repartido por meses": planes que se apilan
+export const PLANES_REPARTO = [['mensual', 'Mensual', '#c2500a'], ['semestral', 'Semestral (6 + 1)', '#2a6fd6'], ['anual', 'Anual (12 + 2)', '#7c4ddb'], ['otros', 'Promociones y otros', '#94a3b8']]
+// Sin año elegido se muestran los últimos 12 meses, el mes en curso y los que vienen
+export function mesesDelReparto(serie, filtros, movil) {
+  const base = filtros.anios.length ? serie : serie.filter((m, i) => m.futuro || i >= serie.filter(x => !x.futuro).length - 13)
+  if (!movil || base.length <= 12) return base
+  const enCurso = base.findIndex(m => m.parcial)
+  return enCurso < 0 ? base.slice(-12) : base.slice(Math.max(0, enCurso - 5), enCurso + 7)
+}
 export const NOMBRES_MES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre']
 
 const puntos = (v) => `${v.toLocaleString('es-CO', { maximumFractionDigits: 1 })} puntos`

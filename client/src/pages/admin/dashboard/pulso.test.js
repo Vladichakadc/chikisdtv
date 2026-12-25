@@ -18,8 +18,8 @@ const porMes = [
 ]
 const bi = { porMes, kpis: { ticketPromedio: 50000 }, ltv: { segmentos: { concentracion: { pctIngresoTop: 47.9 } } } }
 const operacion = {
-  pantallas: { ocupadas: 100, total: 120 },
-  guia: [{ pantallas: 3, clientes: [{}, {}] }, { pantallas: 1, clientes: [{}] }],
+  pantallas: { ocupadas: 100, total: 120, libres: 20 },
+  guia: [{ pantallas: 3, valor: 90000, sinPago: 1, clientes: [{}, {}] }, { pantallas: 1, valor: 15000, sinPago: 0, clientes: [{}] }],
 }
 const retencion = {
   movimientos: [
@@ -62,10 +62,11 @@ describe('pulso del negocio', () => {
   })
 
   test('economía por pantalla, regla del 40 y cartera', () => {
-    expect(t.pantalla.valor).toBe(12000 - 3000) // 1.200.000/100 − 360.000/120
+    expect(t.pantalla.valor).toBe(12000 - 3600) // (1.200.000 − 360.000) / 100 ocupadas
     expect(t.regla40.valor).toBe(90) // +20% crecimiento + 70% margen
     expect(t.cartera.valor).toBe(5)
-    expect(t.enJuego.valor).toBe(200000) // 4 pantallas × 50.000
+    expect(t.enJuego.valor).toBe(105000) // último pago de cada pantalla
+    expect(t.enJuego.detalle).toBe('3 clientes · 4 pantallas por renovar · 1 sin pago registrado, no suma')
     expect(t.concentracion.valor).toBe(47.9)
   })
 

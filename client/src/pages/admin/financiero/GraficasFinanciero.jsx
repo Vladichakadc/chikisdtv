@@ -6,7 +6,7 @@ import {
 import { HALO } from '../retencion/etiquetas'
 import { Caja, EJE, Leyenda, Vacio, cuadricula } from '../inventario/GraficasInventario'
 import { fmtCompacto, fmtPesos, fmtPesosCorto, fmtPct, nombreMes } from '../pagos/lecturas'
-import { COLOR } from './lecturas'
+import { COLOR, PLANES_REPARTO } from './lecturas'
 
 const TEXTO = '#334155'
 const SERIES = {
@@ -149,6 +149,39 @@ export function Concentracion({ curva }) {
         </ComposedChart>
       </ResponsiveContainer>
       <Leyenda items={[{ nombre: 'Ingreso acumulado', color: COLOR.licencias }, { nombre: 'Si todos pagaran igual', color: '#94a3b8' }]} />
+    </>
+  )
+}
+
+// Licencias repartidas en los meses que cubre cada pago (vista 'planes') o contra lo cobrado (vista 'cobrado')
+export function IngresoRepartido({ filas, vista, movil }) {
+  if (!filas.length) return <Vacio>Sin pagos de licencias con estos filtros.</Vacio>
+  const series = vista === 'cobrado' ? [['cobrado', 'Cobrado en el mes', COLOR.ganancia], ['repartido', 'Repartido por meses', COLOR.licencias]]
+    : PLANES_REPARTO.filter(([k]) => filas.some(f => f[k] > 0))
+  const rotular = espaciados(filas.length, movil ? 6 : vista === 'cobrado' ? 13 : 28)
+  return (
+    <>
+      <ResponsiveContainer width="100%" height={movil ? 260 : 310}>
+        <BarChart key={vista + series.map(s => s[0]).join()} data={filas} margin={{ top: 22, right: 8, left: 0, bottom: 4 }} barGap={1}>
+          {cuadricula({ vertical: false })}
+          <XAxis dataKey="mes" tick={EJE} axisLine={false} tickLine={false} tickFormatter={tickMes} minTickGap={movil ? 10 : 4} />
+          <YAxis tick={EJE} tickFormatter={fmtPesosCorto} axisLine={false} tickLine={false} width={66} />
+          <Tooltip cursor={{ fill: '#f8fafc' }} content={<Caja render={(d) => (<>
+            <p className="font-bold text-slate-900">{nombreMes(d.mes)}{d.parcial ? ' · en curso' : d.futuro ? ' · ya cobrado' : ''}</p>
+            {!d.futuro && <p>Cobrado en el mes: {fmtPesos(d.cobrado)}</p>}
+            <p>Repartido: {fmtPesos(d.repartido)}</p>
+            {PLANES_REPARTO.filter(([k]) => d[k] > 0).map(([k, n]) => <p key={k}>· {n}: {fmtPesos(d[k])}</p>)}
+          </>)} />} />
+          {series.map(([k, , color], i) => (
+            <Bar key={k} dataKey={k} stackId={vista === 'cobrado' ? k : 'm'} fill={color} stroke="#fff" strokeWidth={1} maxBarSize={34} isAnimationActive={false}>
+              {filas.map(f => <Cell key={f.mes} fillOpacity={f.futuro || f.parcial ? 0.5 : 1} />)}
+              {(vista === 'cobrado' || i === series.length - 1) && <LabelList dataKey={vista === 'cobrado' ? k : 'repartido'} content={(p) => (filas[p.index] && rotular(p.index) && (vista !== 'cobrado' || (k === 'cobrado') !== filas[p.index].futuro) ? <RotuloBarra {...p} /> : null)} />}
+            </Bar>
+          ))}
+        </BarChart>
+      </ResponsiveContainer>
+      <Leyenda items={series.map(([, nombre, color]) => ({ nombre, color }))} />
+      <p className="text-[11px] text-slate-500 mt-1">M = millones y k = miles. En tono claro, el mes en curso y los que vienen: solo incluyen lo que ya se cobró, sin renovaciones futuras.</p>
     </>
   )
 }

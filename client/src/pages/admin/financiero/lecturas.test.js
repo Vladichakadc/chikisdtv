@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { porPlan, recomendaciones, repartoDelIngreso, tarjetas, textoPeriodo, titular } from './lecturas'
+import { porPlan, recomendaciones, repartoDelIngreso, tarjetas, textoPeriodo, titular, mesesDelReparto } from './lecturas'
 import { fmtPesos, fmtPesosCorto } from '../pagos/lecturas'
 
 const tot = (x) => ({ ingLicencias: 0, ingEquipos: 0, recargas: 0, impuesto: 0, costoEquipos: 0, ingresos: 0, costos: 0, ganancia: 0, margen: null, ...x })
@@ -53,5 +53,13 @@ describe('lecturas del análisis financiero', () => {
     const r = recomendaciones({ ...base, serie: [{ mes: '2026-02', ganancia: -50, parcial: false }], equiposSinCosto: { total: 10, sinCosto: 4 } })
     expect(r.map(x => x.texto).join()).toMatch(/1 mes con pérdida.*4 de 10/)
     expect(recomendaciones(base)[0].texto).toMatch(/Sin alertas/)
+  })
+
+  test('el reparto muestra 12 meses atrás y los que vienen; con año, solo ese año', () => {
+    const serie = Array.from({ length: 30 }, (_, i) => ({ mes: String(i), parcial: i === 19, futuro: i > 19 }))
+    const sin = { anios: [] }
+    expect(mesesDelReparto(serie, sin, false).map(m => m.mes)).toEqual(serie.slice(7).map(m => m.mes))
+    expect(mesesDelReparto(serie, sin, true).map(m => m.mes)).toEqual(serie.slice(14, 26).map(m => m.mes))
+    expect(mesesDelReparto(serie, { anios: ['2026'] }, false)).toHaveLength(30)
   })
 })

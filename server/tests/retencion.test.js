@@ -13,6 +13,9 @@ describe('mesesDePlan', () => {
     assert.equal(mesesDePlan('Plan Anual'), 14);
     assert.equal(mesesDePlan('3+1 Mundial'), 4);
     assert.equal(mesesDePlan('7 MESES + 1 MES GRATIS'), 8);
+    assert.equal(mesesDePlan('Retención 6 Meses + 1 gratis'), 7);
+    assert.equal(mesesDePlan('Plan Semestral 1 Pantalla'), 7);
+    assert.equal(mesesDePlan('Plan Anual 2 Pantallas'), 14);
     assert.equal(mesesDePlan(null), 1);
   });
   test('último mes cerrado', () => {

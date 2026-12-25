@@ -203,7 +203,7 @@ export function FinancialAnalysis({ bi }) {
   items.push({
     tone: kpis.churnPct < 20 ? 'good' : kpis.churnPct < 35 ? 'neutral' : 'bad',
     title: 'Riesgo de cancelación (churn) y solidez de la base',
-    text: `La tasa de cancelación de suscripciones es de ${kpis.churnPct.toFixed(1)}% sobre el universo histórico activo+cancelado, y se registraron ${ultimo.numBajas} bajas en ${ultimo.anio}${ultimo.parcial ? ' (año en curso, cifra parcial)' : ''} (${penultimo ? `frente a ${penultimo.numBajas} en ${penultimo.anio} ya cerrado` : ''}). ${kpis.churnPct > 30
+    text: `En lo corrido del año se ha cancelado el ${kpis.churnPct.toFixed(1)}% de las pantallas (canceladas ÷ ocupadas hoy más canceladas), y se registraron ${ultimo.numBajas} bajas en ${ultimo.anio}${ultimo.parcial ? ' (año en curso, cifra parcial)' : ''} (${penultimo ? `frente a ${penultimo.numBajas} en ${penultimo.anio} ya cerrado` : ''}). ${kpis.churnPct > 30
       ? 'Este nivel de churn es **alto para un negocio de suscripción** — cada cliente que se cancela debe ser reemplazado por uno nuevo solo para mantener el ingreso plano, lo que castiga el crecimiento neto y eleva el costo efectivo de adquisición. Recomendación: instrumentar alertas tempranas de vencimiento (el Planificador ya identifica cuentas próximas a vencer) y campañas de retención proactivas antes del corte del servicio.'
       : 'Es un nivel de churn manejable, coherente con un negocio de contenidos digitales de bajo costo de cambio (switching cost). Aun así, cada punto de reducción de churn impacta directamente el margen, porque el costo de retener a un cliente existente es estructuralmente menor que el de activar uno nuevo.'}`,
   })

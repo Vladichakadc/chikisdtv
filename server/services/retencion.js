@@ -32,6 +32,9 @@ function mesesDePlan(tipoPlan) {
   if (MESES_PLAN[t]) return MESES_PLAN[t];
   const m = t.match(/(\d+)\s*(?:meses?)?\s*\+\s*(\d+)/i);
   if (m) return Number(m[1]) + Number(m[2]);
+  // Nombres del catálogo: "Plan Semestral 1 Pantalla"
+  if (/semestral/i.test(t)) return MESES_PLAN['Plan Semestral'];
+  if (/anual/i.test(t)) return MESES_PLAN['Plan Anual'];
   return 1;
 }
 

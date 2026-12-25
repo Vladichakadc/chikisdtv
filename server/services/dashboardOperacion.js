@@ -10,6 +10,7 @@
 // Cada indicador se informa en PANTALLAS y en CLIENTES (un cliente con varias
 // pantallas vencidas cuenta una vez), y la deuda se separa en COP y USD.
 const { Planificador, InventarioEquipo, VentaEquipo } = require('../models');
+const { buscarUltimosPagos } = require('../utils/ultimosPagos');
 const { DIAS_ALERTA, calcDias, estadoFromDias, varianteDe } = require('../utils/planificadorAlerta');
 
 const ATR = [
@@ -60,13 +61,20 @@ const fechaLocal = (offset) => {
 };
 
 // Guía: una columna por día con los clientes cuyo plan termina ese día
-// (un cliente con varias pantallas el mismo día aparece una vez)
-function armarGuia(entradas) {
-  const dias = Array.from({ length: DIAS_GUIA }, (_, i) => ({ fecha: fechaLocal(i), dias: i, pantallas: 0, clientes: [] }));
+// (un cliente con varias pantallas el mismo día aparece una vez). `valor` es lo
+// que entraría si todos renuevan por lo mismo que pagaron la última vez; las
+// que no tienen un pago registrado se cuentan en `sinPago` y no suman.
+function armarGuia(entradas, pagos) {
+  const yaSumados = new Set(); // un mismo pago puede cubrir varias pantallas
+  const dias = Array.from({ length: DIAS_GUIA }, (_, i) => ({ fecha: fechaLocal(i), dias: i, pantallas: 0, valor: 0, sinPago: 0, clientes: [] }));
   const indice = new Map();
   for (const { p, dias: d } of entradas) {
     const dia = dias[d];
-    dia.pantallas += 1;
+    const n = Number(p.pantallas) || 1;
+    dia.pantallas += n;
+    const pago = pagos.get(p.idPantalla);
+    if (!(Number(pago?.precioVenta) > 0)) dia.sinPago += n;
+    else if (!yaSumados.has(pago.idVM)) { yaSumados.add(pago.idVM); dia.valor += Number(pago.precioVenta); }
     const clave = `${d}|${claveCliente(p)}`;
     let c = indice.get(clave);
     if (!c) {
@@ -74,11 +82,13 @@ function armarGuia(entradas) {
         nombre: [p.nombre, p.apellido].filter(Boolean).join(' ').trim() || p.nickname || p.idPantalla,
         customerId: p.customerId || null,
         nicknames: [],
+        pantallas: 0,
         debe: false,
       };
       indice.set(clave, c);
       dia.clientes.push(c);
     }
+    c.pantallas += n;
     if (p.nickname && !c.nicknames.includes(p.nickname)) c.nicknames.push(p.nickname);
     if (p.debe) c.debe = true;
   }
@@ -124,6 +134,7 @@ async function indicadoresOperacion({ diasAlerta = DIAS_ALERTA } = {}) {
   // Un cliente con una pantalla vencida y otra por vencer se cuenta como vencido
   for (const c of clientesVencidos) clientesPorVencer.delete(c);
 
+  const pagos = await buscarUltimosPagos(paraGuia.map(({ p }) => p));
   const porDias = (a, b) => (a.diasRestantes ?? Infinity) - (b.diasRestantes ?? Infinity);
   vencidas.sort(porDias); porVencer.sort(porDias);
   return {
@@ -137,7 +148,7 @@ async function indicadoresOperacion({ diasAlerta = DIAS_ALERTA } = {}) {
     deuda: { clientes: clientesDeuda.size, cop: Math.round(deudaCOP), usd: Math.round(deudaUSD * 100) / 100 },
     equipos,
     listas: { vencidas, porVencer },
-    guia: armarGuia(paraGuia),
+    guia: armarGuia(paraGuia, pagos),
   };
 }
 
