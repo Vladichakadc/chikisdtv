@@ -17,6 +17,7 @@ const { ensureVentasEquiposSchema } = require('./utils/ensureVentasEquiposSchema
 const { ensureModelColumns, dropStaleBackupTables } = require('./utils/ensureModelColumns');
 const { ensureIndexes } = require('./utils/ensureIndexes');
 const { migrarCredenciales } = require('./services/migrarCredenciales');
+const { programarCopias, restaurarSiSePidio } = require('./services/copiasDiarias');
 const { unificarMediosPago } = require('./utils/medioPago');
 
 const app = express();
@@ -153,6 +154,7 @@ async function seedDevicesFromVentas() {
 
 (async () => {
   try {
+    await restaurarSiSePidio(); // antes de abrir la base
     await sequelize.authenticate();
     console.log('[DB] Conexión SQLite establecida');
     await sequelize.query('PRAGMA foreign_keys = ON');
@@ -204,6 +206,7 @@ async function seedDevicesFromVentas() {
     // Guarda referencia al servidor para graceful shutdown
     const server = app.listen(PORT, () => {
       console.log(`[CHIKISDTV] Servidor corriendo en http://localhost:${PORT}`);
+      programarCopias();
     });
 
     // Graceful shutdown — Railway envía SIGTERM antes de redeployar.
