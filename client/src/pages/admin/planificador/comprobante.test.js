@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { tipoDePago, cuentasDe, atajos, seleccionInicial, armarComprobante } from './comprobante'
+import { tipoDePago, cuentasDe, atajos, seleccionInicial, armarComprobante, fechaClara, mesesDeServicio, planParaCliente } from './comprobante'
 
 const pago = (idVM, precioVenta, extra = {}) => ({ idVM, precioVenta, fecha: '2026-12-20', tipoPago: 'Renovacion', tipoPlan: 'Plan Mensual', medioPago: 'Nequi', ...extra })
 const p = (idPantalla, dias, elPago, extra = {}) => ({ idPantalla, nickname: idPantalla, pantallas: 1, dias, debe: false, pago: elPago, ...extra })
@@ -18,6 +18,26 @@ const armar = (ids) => armarComprobante(cuentas, new Set(ids))
 it('tipo de comprobante según el tipo de pago guardado', () => {
   expect(['Activacion Pantalla', 'Activacion', 'Renovacion', 'Cambio de Plan', 'Cortesia', 'Otro', null].map(tipoDePago))
     .toEqual(['activacion', 'activacion', 'renovacion', 'renovacion', 'cortesia', 'pago', 'pago'])
+})
+
+describe('textos para el cliente', () => {
+  it('el plan se dice en meses, sin nombres internos', () => {
+    expect(planParaCliente('Retención 6 Meses + 1 gratis', 7)).toBe('6 meses + 1 mes gratis')
+    expect(planParaCliente('3+1 Mundial')).toBe('3 meses + 1 mes gratis')
+    expect(planParaCliente('7 MESES + 1 MES GRATIS')).toBe('7 meses + 1 mes gratis')
+    expect(planParaCliente('Plan Mensual', 1)).toBe('Mensual')
+    expect(planParaCliente('Plan Especial')).toBe('Especial')
+    expect(planParaCliente(null)).toBe('Servicio de TV')
+  })
+  it('el regalo de Semestral y Anual solo aparece si las fechas lo incluyen', () => {
+    expect([planParaCliente('Plan Semestral', 7), planParaCliente('Plan Semestral', 6), planParaCliente('Plan Anual', 14), planParaCliente('Plan Anual', null)])
+      .toEqual(['6 meses + 1 mes gratis', 'Semestral', '12 meses + 2 meses gratis', 'Anual'])
+  })
+  it('fechas con el mes en letras y meses completos de servicio', () => {
+    expect([fechaClara('2026-10-11'), fechaClara('2027-05-01 00:00:00'), fechaClara(null)]).toEqual(['11 oct 2026', '1 may 2027', '—'])
+    expect([mesesDeServicio('2026-10-11', '2027-05-11'), mesesDeServicio('2026-01-31', '2026-02-28'), mesesDeServicio('2026-10-11', '2026-10-30'), mesesDeServicio('2026-10-11', '2027-05-25'), mesesDeServicio(null, '2027-05-11')])
+      .toEqual([7, 1, null, null, null])
+  })
 })
 
 describe('selección', () => {
