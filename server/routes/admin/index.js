@@ -1,10 +1,12 @@
 const express = require('express');
 const router = express.Router();
-const { verifyToken, requireRole } = require('../../middleware/authMiddleware');
+const { verifyToken, requireRole, requireFreshPassword } = require('../../middleware/authMiddleware');
 
 // Todas las rutas de administración requieren rol admin
 router.use(verifyToken);
 router.use(requireRole('admin'));
+// Con la contraseña vencida o temporal no se usa el panel hasta cambiarla
+router.use(requireFreshPassword);
 // Cualquier escritura exitosa invalida la caché de indicadores del Dashboard
 router.use(require('../../utils/cacheDashboard').invalidarTrasEscritura);
 

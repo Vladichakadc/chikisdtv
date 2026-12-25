@@ -241,7 +241,7 @@ export default function ChangePasswordPage() {
   const navigate = useNavigate()
 
   useEffect(() => {
-    api.get('/user/me').then(({ data }) => {
+    api.get('/auth/me').then(({ data }) => {
       if (data.role === 'admin' && data.passwordLastChanged) {
         const days = (new Date() - new Date(data.passwordLastChanged)) / 86400000
         setDaysRemaining(Math.max(0, 90 - Math.floor(days)))
@@ -259,7 +259,8 @@ export default function ChangePasswordPage() {
     if (newPassword.length < 8)  return setError('Mínimo 8 caracteres')
     setError(''); setLoading(true)
     try {
-      await api.post('/auth/change-password', { newPassword })
+      const { data } = await api.post('/auth/change-password', { newPassword })
+      localStorage.setItem('token', data.token)
       setSuccess(true)
       setTimeout(() => {
         // Solo el equipo administrador entra al panel (no existe /dashboard)

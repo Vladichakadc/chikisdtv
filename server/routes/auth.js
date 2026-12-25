@@ -3,6 +3,7 @@ const router = express.Router();
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const { Client } = require('../models');
+const { verifyToken } = require('../middleware/authMiddleware');
 
 const JWT_SECRET = require('../config/jwt');
 const rateLimit = require('express-rate-limit');
@@ -14,6 +15,33 @@ const authLimiter = rateLimit({
   message: { error: 'Demasiados intentos fallidos. Por favor, inténtalo de nuevo en 15 minutos.' },
   standardHeaders: true,
   legacyHeaders: false,
+});
+
+// Rutas con sesión iniciada: más holgado y aparte del límite de login
+const sesionLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 60,
+  message: { error: 'Demasiadas solicitudes. Por favor, inténtalo de nuevo en unos minutos.' },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+const firmarToken = (client, mustChangePassword) => jwt.sign(
+  { id: client.id, role: client.role, name: client.name, email: client.email, customerId: client.customerId, mustChangePassword },
+  JWT_SECRET,
+  { expiresIn: '8h' }
+);
+
+// GET /api/auth/me — datos de la sesión para avisar cuándo vence la contraseña
+router.get('/me', sesionLimiter, verifyToken, async (req, res) => {
+  try {
+    const client = await Client.findByPk(req.user.id, { attributes: ['role', 'passwordLastChanged'] });
+    if (!client) return res.status(404).json({ error: 'Usuario no encontrado' });
+    res.json({ role: client.role, passwordLastChanged: client.passwordLastChanged });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Error interno del servidor' });
+  }
 });
 
 // POST /api/auth/login
@@ -46,11 +74,7 @@ router.post('/login', authLimiter, async (req, res) => {
       }
     }
 
-    const token = jwt.sign(
-      { id: client.id, role: client.role, name: client.name, email: client.email, customerId: client.customerId, mustChangePassword },
-      JWT_SECRET,
-      { expiresIn: '8h' }
-    );
+    const token = firmarToken(client, mustChangePassword);
 
     res.json({ token, role: client.role, name: client.name, mustChangePassword });
   } catch (err) {
@@ -60,22 +84,20 @@ router.post('/login', authLimiter, async (req, res) => {
 });
 
 // POST /api/auth/change-password
-router.post('/change-password', async (req, res) => {
+router.post('/change-password', sesionLimiter, verifyToken, async (req, res) => {
   try {
-    const authHeader = req.headers['authorization'];
-    const token = authHeader && authHeader.split(' ')[1];
-    if (!token) return res.status(401).json({ error: 'Token requerido' });
-
-    const jwt2 = require('jsonwebtoken');
-    const decoded = jwt2.verify(token, JWT_SECRET);
-
     const { newPassword } = req.body;
     if (!newPassword || String(newPassword).length < 8) return res.status(400).json({ error: 'La contraseña debe tener al menos 8 caracteres' });
 
-    const hashed = await bcrypt.hash(newPassword, 10);
-    await Client.update({ password: hashed, mustChangePassword: false, passwordLastChanged: new Date() }, { where: { id: decoded.id } });
+    const client = await Client.findByPk(req.user.id);
+    if (!client) return res.status(404).json({ error: 'Usuario no encontrado' });
 
-    res.json({ message: 'Contraseña actualizada correctamente' });
+    const hashed = await bcrypt.hash(newPassword, 10);
+    await client.update({ password: hashed, mustChangePassword: false, passwordLastChanged: new Date() });
+
+    // El token anterior sigue marcado con mustChangePassword y /api/admin lo
+    // rechazaría: se entrega uno nuevo para continuar sin volver a iniciar sesión.
+    res.json({ message: 'Contraseña actualizada correctamente', token: firmarToken(client, false) });
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: 'Error interno del servidor' });
