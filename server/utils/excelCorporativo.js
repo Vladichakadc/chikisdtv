@@ -50,6 +50,7 @@ const TIPOS = {
   dias: { formato: '#,##0" d";-#,##0" d"', alinear: 'right', valor: (v) => redondear(v) },
   cop: { formato: '"$"#,##0;-"$"#,##0', alinear: 'right', valor: (v) => redondear(v) },
   usd: { formato: '"US$"#,##0.00;-"US$"#,##0.00', alinear: 'right', valor: (v) => redondear(v, 2) },
+  tasa: { formato: '"$"#,##0.00', alinear: 'right', valor: (v) => redondear(v, 2) }, // TRM
   pct: { formato: '0.00%', alinear: 'right', valor: (v) => (v == null ? null : redondear(v / 100, 4)) }, // recibe 12.5 = 12,5 %
   fecha: {
     formato: 'dd-mm-yyyy', alinear: 'center',
@@ -63,10 +64,10 @@ const letra = (extra) => ({ name: 'Calibri', size: 11, ...extra });
 
 /**
  * columnas: [{ titulo, ancho, tipo, valor(fila), estado?(fila) → clave de ESTADOS, total?: 'suma' | número, grupo? }]
+ * `libro`: para agregar otra hoja a un archivo ya creado.
  * Las columnas con `total: 'suma'` se suman al final y siguen el filtro de Excel.
  */
-function crearExcel({ hoja, titulo, subtitulo, columnas, filas }) {
-  const libro = new ExcelJS.Workbook();
+function crearExcel({ libro = new ExcelJS.Workbook(), hoja, titulo, subtitulo, columnas, filas }) {
   libro.creator = 'ChikidsTV';
   libro.created = new Date();
   const ws = libro.addWorksheet(hoja);

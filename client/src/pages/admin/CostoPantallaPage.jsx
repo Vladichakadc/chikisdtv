@@ -5,6 +5,7 @@ import {
   DollarSign, Monitor, TrendingUp, BarChart3,
   ChevronUp, ChevronDown, ChevronsUpDown,
 } from 'lucide-react'
+import { BotonExcel } from '../../components/ui/BotonExcel'
 import api from '../../config/api'
 import { useApiResource } from '../../hooks/useApiResource'
 import { useUi } from '../../context/UiContext'
@@ -414,10 +415,11 @@ export default function CostoPantallaPage() {
               Control de costos por recarga IPTV · {stats.total.toLocaleString()} registros
             </p>
           </div>
-          <div className="flex gap-3">
+          <div className="flex flex-wrap gap-3">
             <button onClick={handleImport} className="px-4 py-2.5 rounded-2xl bg-white/10 hover:bg-white/20 border border-white/10 text-sm font-bold text-white transition-all flex items-center gap-2">
               <Upload size={16} /> Importar Excel
             </button>
+            <BotonExcel modulo="costo-pantalla" nombre="CostoPantalla" hojas={[filtered]} total={rows.length} />
             <button onClick={openNew} className="iv-cta px-5 py-2.5 rounded-2xl text-sm font-bold text-white flex items-center gap-2">
               <Plus size={18} /> Nueva Recarga
             </button>

@@ -63,6 +63,9 @@ function leerFilas(buffer) {
   } catch {
     throw new ExcelInvalido('No se pudo leer el archivo: está dañado o protegido con contraseña');
   }
+  if (String(raw[0]?.[0] ?? '').startsWith('ChikidsTV ·')) {
+    throw new ExcelInvalido('Ese archivo es el reporte que descarga la app. Sube el Excel de compra, con los equipos desde la segunda fila');
+  }
   if (raw.length > MAX_FILAS + 1) throw new ExcelInvalido(`Máximo ${MAX_FILAS} filas por archivo`);
 
   const filas = [];
