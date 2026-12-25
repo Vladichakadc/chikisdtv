@@ -2,11 +2,17 @@ const express = require('express');
 const router = express.Router();
 const path = require('path');
 const XLSX = require('xlsx');
+const multer = require('multer');
 const { Op } = require('sequelize');
+const sequelize = require('../../config/database');
 const { InventarioEquipo, VentaEquipo, CostoPantalla } = require('../../models');
 const asyncHandler = require('../../middleware/asyncHandler');
 const { MAX_CANTIDAD_INVENTARIO: MAX_LOTE, errorCantidadInventario } = require('../../utils/validaciones');
 const { leerExcelOrigen, autoImportarSiDisponible } = require('../../utils/excelOrigen');
+const { leerFilas, analizar, ExcelInvalido } = require('../../services/importarInventario');
+
+const MAX_MB = 5;
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_MB * 1024 * 1024, files: 1 } });
 
 function excelSerial(n) {
   if (typeof n !== 'number') return n || null;
@@ -19,8 +25,7 @@ const str = (v) => {
   return s || null;
 };
 
-// Importa Tablas/order_inventario2026.xlsx REEMPLAZANDO todo el contenido de
-// inventario_equipos: el Excel es la fuente de verdad de este lote de compra.
+// Carga inicial en local: llena la tabla vacía desde Tablas/order_inventario2026.xlsx.
 async function importInventario() {
   const filePath = path.join(__dirname, '../../../Tablas/order_inventario2026.xlsx');
   const wb = leerExcelOrigen(filePath);
@@ -50,7 +55,6 @@ async function importInventario() {
       estado:           str(row[17]) || 'En Bodega',
     }));
 
-  await InventarioEquipo.destroy({ where: {} });
   await InventarioEquipo.bulkCreate(records);
   return records.length;
 }
@@ -71,10 +75,43 @@ router.get('/inventario-equipos', asyncHandler(async (_req, res) => {
   res.json(items);
 }));
 
-// POST /inventario-equipos/import — fuerza la recarga desde el Excel (reemplaza todo)
-router.post('/inventario-equipos/import', asyncHandler(async (_req, res) => {
-  const count = await importInventario();
-  res.json({ message: `${count} equipos importados desde order_inventario2026.xlsx` });
+// POST /inventario-equipos/excel — carga desde un Excel subido por el usuario.
+// Sin `aplicar` solo devuelve la vista previa. Con `aplicar=1` agrega los
+// equipos nuevos y, si llega `actualizar=1`, también los cambios. Nunca borra.
+const recibirExcel = (req, res, next) => upload.single('file')(req, res, (err) => {
+  if (!err) return next();
+  const error = err.code === 'LIMIT_FILE_SIZE' ? `El archivo supera ${MAX_MB} MB` : 'No se pudo recibir el archivo';
+  res.status(400).json({ error });
+});
+
+router.post('/inventario-equipos/excel', recibirExcel, asyncHandler(async (req, res) => {
+  if (!req.file) return res.status(400).json({ error: 'No se recibió ningún archivo' });
+  let filas;
+  try {
+    filas = leerFilas(req.file.buffer);
+  } catch (e) {
+    if (e instanceof ExcelInvalido) return res.status(400).json({ error: e.message });
+    throw e;
+  }
+  const resultado = analizar(filas, await InventarioEquipo.findAll({ raw: true }));
+  if (req.body.aplicar !== '1') return res.json(resultado);
+  if (resultado.errores.length) return res.status(400).json({ error: 'Corrige los errores del archivo antes de guardarlo' });
+
+  const cambios = req.body.actualizar === '1' ? resultado.cambios : [];
+  await sequelize.transaction(async (transaction) => {
+    const nuevos = resultado.nuevos.map((datos) => {
+      const rec = { ...datos, cantidad: datos.cantidad ?? 1, estado: datos.estado || 'En Bodega' };
+      if (rec.costoUniCOP == null) rec.costoUniCOP = costoCOPDesdeUSD(rec);
+      return { ...rec, ...calcularDerivados(rec) };
+    });
+    await InventarioEquipo.bulkCreate(nuevos, { transaction });
+    for (const { idInventario, campos } of cambios) {
+      const item = await InventarioEquipo.findByPk(idInventario, { transaction });
+      const data = Object.fromEntries(campos.map(c => [c.campo, c.despues]));
+      await item.update({ ...data, ...calcularDerivados({ ...item.toJSON(), ...data }) }, { transaction });
+    }
+  });
+  res.json({ message: `${resultado.nuevos.length} equipo(s) agregado(s) · ${cambios.length} actualizado(s)` });
 }));
 
 // ─── CRUD manual ────────────────────────────────────────────────────────────
