@@ -100,7 +100,7 @@ function Metodologia() {
       {abierta && (
         <ul className="dash-txt px-5 pb-5 space-y-1.5 text-sm text-slate-600 list-disc pl-9">
           <li><strong>Fecha:</strong> todo se cuenta por la fecha del pago (cuando la plata entra), no por el mes facturado.</li>
-          <li><strong>Ingreso real:</strong> se excluyen las cortesías ($0) y los cambios de plan (registro administrativo), igual que en el Dashboard.</li>
+          <li><strong>Ingresos:</strong> suma todo lo registrado en Pagos, sin importar el tipo. Las cortesías en $0 no se cuentan como pago, para no bajar el ticket promedio.</li>
           <li><strong>Meses cerrados:</strong> las comparaciones usan meses completos. El mes en curso va aparte, con una proyección por ritmo diario.</li>
           <li><strong>Pagos en dólares:</strong> USD, PayPal y Western Union ya están en pesos (TRM del día del pago).</li>
           <li><strong>Clientes:</strong> se identifican por Customer ID; los pagos sin ID se cuentan en el recaudo, pero no en clientes ni concentración.</li>

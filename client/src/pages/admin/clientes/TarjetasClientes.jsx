@@ -71,7 +71,7 @@ export function TarjetasClientes({ r, filtros, onEstado, onTipo, onPais, onFalta
         <Encabezado icono={Wallet} titulo="Lo que pagan" color="text-emerald-600" onExplicar={() => onExplicar({
           title: 'Lo que pagan', value: pesos(r.recaudo12m),
           queEs: 'Cuánto pagaron estos clientes en los últimos 12 meses y cuánto deja en promedio un cliente en toda su historia.',
-          comoSeCalcula: 'Suma de sus ventas reales (sin cortesías ni cambios de plan) de los últimos 12 meses. **Valor por cliente** = total pagado en toda la historia ÷ clientes que han pagado algo.',
+          comoSeCalcula: 'Suma de todos sus pagos de licencias de los últimos 12 meses. **Valor por cliente** = total pagado en toda la historia ÷ clientes que han pagado algo.',
           origen: 'Tabla de ventas (Pagos), por Customer ID.',
         })} />
         <p className="dash-num text-[40px] font-bold leading-none text-slate-900 mt-2 tabular-nums">{corto(r.recaudo12m)}</p>

@@ -187,7 +187,7 @@ export function SegmentosLtv({ datos, onVerCliente }) {
       )}
 
       <p className="text-xs text-slate-400 leading-relaxed">
-        LTV = todo lo que ha pagado cada cliente en licencias desde su primera activación (sin cortesías ni cambios de plan).
+        LTV = todo lo que ha pagado cada cliente en licencias desde su primera activación.
         Los clientes se ordenan de mayor a menor y se parten en cinco grupos del mismo tamaño. El estado sale del Planificador:
         con servicio = alguna pantalla vigente o por vencer; vencidos = todas sus pantallas vencidas; sin pantalla = ya no tiene pantallas asignadas.
         {top && ` Total: ${datos.totalClientes} clientes y ${formatCurrency(datos.totalIngresos)}.`}

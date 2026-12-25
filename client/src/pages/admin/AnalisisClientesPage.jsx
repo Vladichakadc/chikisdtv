@@ -97,7 +97,7 @@ export default function AnalisisClientesPage() {
     { icon: Tv, tone: 'indigo', label: 'Pantallas', value: num(r.pantallas), sub: r.conServicio ? `${num(r.pantallasPorCliente)} por cliente con servicio` : 'Sin servicio activo',
       queEs: 'Cuántas pantallas usan estos clientes.', comoSeCalcula: 'Suma de las pantallas asignadas en el Planificador. No incluye las libres.' },
     { icon: DollarSign, tone: 'amber', label: 'Recaudo 12 meses', value: pesosTarjeta(r.recaudo12m), completo: formatCurrency(r.recaudo12m), sub: `${clientes(r.pagaron12m)} con pagos`,
-      queEs: 'Lo que pagaron estos clientes en el último año.', comoSeCalcula: 'Suma de pagos de licencias de los últimos 12 meses, **sin** cortesías ni cambios de plan. No incluye la venta de equipos.' },
+      queEs: 'Lo que pagaron estos clientes en el último año.', comoSeCalcula: 'Suma de todos los pagos de licencias de los últimos 12 meses. No incluye la venta de equipos.' },
     { icon: TrendingUp, tone: 'purple', label: 'Valor por cliente', value: formatCurrency(r.ltv), sub: 'Promedio pagado en toda la historia',
       queEs: 'Cuánto deja en promedio un cliente desde que empezó.', comoSeCalcula: 'Total pagado ÷ clientes que han pagado al menos una vez. No incluye equipos.' },
     { icon: Crown, tone: 'orange', label: `Peso de los ${TOP} mejores`, value: fmtPct(d.mejores.pct), sub: d.mejores.top[0] ? `El primero es ${d.mejores.top[0].nombre}` : 'Sin pagos en 12 meses',

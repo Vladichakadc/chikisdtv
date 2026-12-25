@@ -87,7 +87,7 @@ export function TarjetasPagos({ resumen: r, mes, filtroActivo, tipoActivo, medio
           onExplicar={() => onExplicar({
             title: filtroActivo ? 'Recaudo de la selección' : 'Recaudo histórico', value: pesos(r.recaudo),
             queEs: 'La plata que entró por las ventas que muestra la tabla (con la búsqueda y los filtros activos).',
-            comoSeCalcula: `Suma del precio de venta de **${r.pagos.toLocaleString('es-CO')} pagos**. No cuenta las cortesías ($0) ni los cambios de plan, igual que el Dashboard y el Análisis de Pagos.`,
+            comoSeCalcula: `Suma del precio de venta de **${r.pagos.toLocaleString('es-CO')} pagos**. Suma todo lo registrado, sin importar el tipo de pago; las cortesías en $0 no se cuentan como pago.`,
             origen: 'Tabla de ventas de este módulo.',
           })} />
         <p className="dash-num text-[34px] sm:text-[40px] font-bold leading-none text-slate-900 mt-2 tabular-nums">{pesos(r.recaudo)}</p>
@@ -186,7 +186,7 @@ export function TarjetasPagos({ resumen: r, mes, filtroActivo, tipoActivo, medio
         <Encabezado icono={Wallet} titulo="Medios de pago" color="text-violet-600" onExplicar={() => onExplicar({
           title: 'Medios de pago', value: r.medios[0] ? `${r.medios[0].nombre} ${Math.round(r.medios[0].pct)}%` : '—',
           queEs: 'Por dónde entra la plata de la selección. "NU" agrupa también lo escrito como "Nu" o "UN".',
-          comoSeCalcula: 'Suma del precio por medio de pago (sin cortesías ni cambios de plan). Toca un medio para filtrar la tabla.',
+          comoSeCalcula: 'Suma del precio por medio de pago. Toca un medio para filtrar la tabla.',
           origen: 'Tabla de ventas de este módulo.',
         })} />
         {!r.medios.length && <p className="text-sm text-slate-400 mt-3">Sin pagos en la selección.</p>}

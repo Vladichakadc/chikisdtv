@@ -3,8 +3,7 @@
 // plata entra a caja (el "mes facturado" puede ser otro).
 //
 // Reglas:
-//   · Ingreso real = toda venta salvo "Cortesia" (regalo, $0) y "Cambio de
-//     Plan" (registro administrativo): la misma exclusión del Dashboard.
+//   · Ingreso = todo lo registrado en Pagos con valor (utils/ingresos.js).
 //   · Los comparativos usan meses CERRADOS: el mes en curso va aparte, con
 //     proyección a fin de mes por ritmo diario.
 //   · Tipo de pago: Renovación (cliente que ya estaba) · Activación (pantalla
@@ -13,8 +12,8 @@
 //     pesos en la venta.
 const { Venta } = require('../models');
 const { enCache } = require('../utils/cacheDashboard');
+const { esPago } = require('../utils/ingresos');
 
-const esIngresoReal = (v) => v.tipoPago !== 'Cortesia' && v.tipoPago !== 'Cambio de Plan';
 const ym = (f) => String(f || '').slice(0, 7);
 const hoyISO = () => new Date().toLocaleDateString('en-CA');
 const pct = (a, b) => (b > 0 ? Math.round((a / b) * 1000) / 10 : null);
@@ -97,7 +96,7 @@ function resumirPeriodo(lista) {
 function calcularAnalisisPagos(ventas, { hoy = hoyISO(), filtros: filtrosEntrada } = {}) {
   const filtros = normalizarFiltros(filtrosEntrada);
   const todos = ventas
-    .filter(v => v.fecha && esIngresoReal(v))
+    .filter(v => v.fecha && esPago(v))
     .map(v => ({
       fecha: String(v.fecha).slice(0, 10), mes: ym(v.fecha), monto: Number(v.precioVenta) || 0,
       tipo: tipoDe(v.tipoPago), plan: familiaPlan(v.tipoPlan), medio: medioNormal(v.medioPago), tipoCliente: tipoClienteDe(v.tipoPantalla),

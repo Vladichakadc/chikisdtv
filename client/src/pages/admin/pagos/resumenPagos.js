@@ -1,9 +1,10 @@
 // Cálculos de las tarjetas del módulo Pagos (tabla de ventas), sobre las filas
 // que deja el filtro de la tabla. Mismas reglas que el Dashboard y el Análisis
-// de Pagos: las cortesías ($0) y los cambios de plan no son ingreso.
+// de Pagos: todo registro con valor es ingreso. Las cortesías y los cambios de
+// plan en $0 no se cuentan como pago (server/utils/ingresos.js).
 import { MESES } from '../../../config/equipos'
 
-export const esIngresoReal = (r) => r.tipoPago !== 'Cortesia' && r.tipoPago !== 'Cambio de Plan'
+export const esPago = (r) => Number(r.precioVenta) > 0 || (r.tipoPago !== 'Cortesia' && r.tipoPago !== 'Cambio de Plan')
 export const tipoDe = (t) => (/^renov/i.test(t || '') ? 'renovacion' : /^activ/i.test(t || '') ? 'activacion' : /^cortes/i.test(t || '') ? 'cortesia' : 'otros')
 export const TIPOS = {
   renovacion: { nombre: 'Renovaciones', color: '#059669' },
@@ -50,7 +51,7 @@ const mediana = (xs) => {
 const clienteDe = (r) => String(r.customerId || '').trim() || (r.nickname ? `nick:${String(r.nickname).trim().toLowerCase()}` : null)
 
 export function resumenPagos(filas, { hoy = new Date().toLocaleDateString('en-CA') } = {}) {
-  const reales = filas.filter(esIngresoReal)
+  const reales = filas.filter(esPago)
   const montos = reales.map(r => Number(r.precioVenta) || 0)
   const recaudo = montos.reduce((s, v) => s + v, 0)
   const clientes = new Set(reales.map(clienteDe).filter(Boolean)).size
@@ -109,7 +110,7 @@ export function mesEnCurso(filas, { hoy = new Date().toLocaleDateString('en-CA')
   const dia = Number(hoy.slice(8, 10))
   const [y, m] = mes.split('-').map(Number)
   const diasMes = new Date(y, m, 0).getDate()
-  const reales = filas.filter(r => esIngresoReal(r) && r.fecha)
+  const reales = filas.filter(r => esPago(r) && r.fecha)
   const suma = (lista) => lista.reduce((s, r) => s + (Number(r.precioVenta) || 0), 0)
   const delMes = reales.filter(r => ym(r.fecha) === mes && String(r.fecha).slice(0, 10) <= hoy)
   const delAnterior = reales.filter(r => ym(r.fecha) === anterior && Number(String(r.fecha).slice(8, 10)) <= dia)
