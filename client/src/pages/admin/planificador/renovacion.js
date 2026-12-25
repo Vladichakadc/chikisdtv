@@ -204,6 +204,38 @@ export function precioPorPlan(tipoPlan, catalogo = [], pantallas = 1, ultimoPago
   return null
 }
 
+// Meses que cubre un plan según su nombre: "6 Meses + 1 gratis" → 7, Semestral → 7
+export function mesesDelNombre(tipoPlan) {
+  const promo = String(tipoPlan || '').match(/(\d+)\s*(?:meses|mes)?\s*\+\s*(\d+)/i)
+  return promo ? Number(promo[1]) + Number(promo[2]) : mesesPorPlan(tipoPlan)
+}
+
+const esPromo = (tipoPlan) => /\d+\s*(?:meses|mes)?\s*\+\s*\d+/i.test(String(tipoPlan || ''))
+
+// Plan actual (el del último pago) con su valor de HOY en el catálogo, y el
+// siguiente: el primero del catálogo que da más meses, para las mismas
+// pantallas. Una promoción no tiene precio de catálogo: queda sin precio.
+export function planesParaRenovar(pago, catalogo = [], pantallas = 1) {
+  if (!pago?.tipoPlan) return { actual: null, siguiente: null }
+  const plan = esPromo(pago.tipoPlan) ? null : planCatalogoDe(pago.tipoPlan, catalogo, pantallas)
+  const meses = (plan && mesesDePlan(plan.duracionDias)) || mesesDelNombre(pago.tipoPlan)
+  const actual = { tipoPlan: pago.tipoPlan, meses, precio: plan ? Number(plan.precio) : null, pagado: pago.precioVenta != null ? Number(pago.precioVenta) : null }
+  const mas = !meses ? null : catalogo
+    .filter(p => Number(p.numeroPantallas) === Number(pantallas) && FAMILIAS_OFERTA.some(f => f.match.test(p.nombre || '')))
+    .map(p => ({ tipoPlan: p.nombre, meses: mesesDePlan(p.duracionDias), precio: Number(p.precio) }))
+    .filter(p => p.meses > meses)
+    .sort((a, b) => a.meses - b.meses)[0]
+  return { actual, siguiente: mas || null }
+}
+
+// Nombre con el que Pagos guarda un plan del catálogo ("Anual" → "Plan Anual")
+export function tipoPlanDePagos(nombre, tiposPlan = []) {
+  const fam = FAMILIAS_OFERTA.find(f => f.match.test(nombre || ''))
+  if (!fam) return null
+  const iguales = tiposPlan.filter(t => fam.match.test(t) && !esPromo(t))
+  return iguales.find(t => /^plan\s+\S+$/i.test(t)) || iguales[0] || null
+}
+
 // Suma meses a YYYY-MM-DD en hora local (misma regla que el servidor)
 export function sumarMeses(fecha, meses) {
   const m = String(fecha || '').match(/^(\d{4})-(\d{2})-(\d{2})/)

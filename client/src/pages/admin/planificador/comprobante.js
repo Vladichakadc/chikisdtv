@@ -1,7 +1,7 @@
 // Reglas del comprobante de pago del Planificador: qué cuentas del cliente
 // entran, cuánto suman y si es una renovación o una activación. Sin React ni
 // red: se prueba en comprobante.test.js.
-import { diasRestantesDe, mesesPorPlan, sumarMeses } from './renovacion'
+import { diasRestantesDe, mesesDelNombre, sumarMeses } from './renovacion'
 
 export const TIPOS = {
   renovacion: { titulo: 'de renovación', periodo: 'de la renovación', corto: 'Renovación', fondo: 'linear-gradient(135deg,#f97316,#c2410c)', acento: '#c2410c', suave: '#fff7ed' },
@@ -28,7 +28,7 @@ export function cuentasDe(row, { pantallasDetalle = [], pago = null } = {}) {
     inicioPlan: row.inicioReal || row.inicio, finPlan: row.duracionReal || row.finalizacion, dias: diasRestantesDe(row), debe: !!row.debe, pago,
   }, ...pantallasDetalle]
   return lista
-    .map(p => ({ ...p, esta: p.idPantalla === row.idPantalla, tipo: p.pago ? tipoDePago(p.pago.tipoPago) : null, estado: estadoDe(p) }))
+    .map(p => ({ ...p, esta: p.idPantalla === row.idPantalla, tipo: p.pago ? tipoDePago(p.pago.tipoPago) : null, estado: estadoDe(p), vencida: p.dias != null && p.dias < 0 }))
     .sort((a, b) => b.esta - a.esta)
 }
 
@@ -73,12 +73,6 @@ export function planParaCliente(tipoPlan, meses) {
   return t.replace(/^(plan|retenci[oó]n)\s+/i, '') || 'Servicio de TV'
 }
 
-// Meses que cubre un plan según su nombre: "6 Meses + 1 gratis" → 7, Semestral → 7
-function mesesDelNombre(tipoPlan) {
-  const promo = String(tipoPlan || '').match(/(\d+)\s*(?:meses|mes)?\s*\+\s*(\d+)/i)
-  return promo ? Number(promo[1]) + Number(promo[2]) : mesesPorPlan(tipoPlan)
-}
-
 // Inicio y fin del servicio pagado. Si en el Planificador falta una de las dos
 // fechas se calcula con los meses del plan (`calculada` la nombra, para que el
 // admin la confirme); si faltan las dos, no se inventan.
@@ -91,6 +85,18 @@ export function periodoDe(cuenta) {
   return { inicio, fin, calculada: null }
 }
 
+// "ayer", "hace 14 días"
+export const haceDias = (dias) => (dias === -1 ? 'ayer' : `hace ${Math.abs(dias)} días`)
+
+// Encabezado del aviso de vencimiento
+export function encabezadoAviso(incluidas) {
+  const fines = [...new Set(incluidas.map(c => c.periodo.fin).filter(Boolean))].sort()
+  const n = incluidas.length
+  if (n === 1) return { titulo: `Tu plan venció ${haceDias(incluidas[0].dias)}`, fecha: fechaClara(fines[0]) }
+  if (fines.length === 1) return { titulo: `Tus ${n} planes vencieron ${haceDias(incluidas[0].dias)}`, fecha: fechaClara(fines[0]) }
+  return { titulo: `Tienes ${n} planes vencidos`, fecha: fines.length ? `Desde el ${fechaClara(fines[0])}` : '' }
+}
+
 // Solo se puede incluir una cuenta con un pago registrado
 export const seleccionable = (c) => c.pago?.precioVenta != null
 
@@ -99,10 +105,12 @@ export function atajos(cuentas) {
   const conPago = cuentas.filter(seleccionable)
   const fecha = cuentas.find(c => c.esta)?.pago?.fecha || null
   const ids = (l) => l.map(c => c.idPantalla)
+  const vencidas = conPago.filter(c => c.vencida)
   const vigentes = conPago.filter(c => c.estado.clave === 'vigente')
   return {
     todas: ids(conPago),
     vigentes: ids(vigentes),
+    vencidas: ids(vencidas),
     mismoDia: fecha ? ids(conPago.filter(c => c.pago.fecha === fecha)) : [],
     esta: ids(conPago.filter(c => c.esta)),
     fecha,
@@ -110,10 +118,11 @@ export function atajos(cuentas) {
 }
 
 // Al abrir se incluyen todas las vigentes con pago y sin deuda, más la pantalla
-// desde la que se abrió. Las vencidas o con deuda se agregan con un toque.
+// desde la que se abrió. Si esa pantalla está vencida el comprobante es un aviso
+// de vencimiento: entran las vencidas del cliente y no las que están al día.
 export function seleccionInicial(cuentas) {
   const a = atajos(cuentas)
-  return new Set([...a.esta, ...a.vigentes])
+  return new Set([...a.esta, ...(cuentas.find(c => c.esta)?.vencida ? a.vencidas : a.vigentes)])
 }
 
 // Total, tipo y datos del comprobante. Si dos cuentas comparten la misma venta,
@@ -129,6 +138,7 @@ export function armarComprobante(cuentas, seleccion) {
   const fechas = [...new Set(incluidas.map(c => c.pago.fecha).filter(Boolean))].sort()
   return {
     incluidas,
+    aviso: incluidas.length > 0 && incluidas.every(c => c.vencida),
     tipo: tipos.length === 1 ? tipos[0] : 'pago',
     mixto: tipos.length > 1,
     total: incluidas.reduce((s, c) => s + (c.repetida ? 0 : Number(c.pago.precioVenta) || 0), 0),

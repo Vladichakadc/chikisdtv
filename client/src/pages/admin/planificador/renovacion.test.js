@@ -1,7 +1,7 @@
 // Pruebas de la lógica de precios del mensaje de renovación (casos reales del
 // negocio). Correr con: cd client && npm test
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { ofertasDe, construirMensaje, esRenovable, mesesGratisDe, mesesDePlan, etapaSugerida, etapaPendiente, prepararRenovacion } from './renovacion'
+import { ofertasDe, construirMensaje, esRenovable, mesesGratisDe, mesesDePlan, etapaSugerida, etapaPendiente, prepararRenovacion, planesParaRenovar, tipoPlanDePagos } from './renovacion'
 import { haceTexto } from './rowHelpers'
 
 // Catálogo de venta como el de producción: combos de 1, 2 y 3 pantallas.
@@ -254,5 +254,30 @@ describe('pagos en dólares', () => {
     expect(pesosAUsd(80000, 4000)).toBe('20')
     expect(pesosAUsd(80000, 3912.45)).toBe('20.45')
     expect(pesosAUsd('', 4000)).toBe('')
+  })
+})
+
+describe('plan actual y plan siguiente', () => {
+  const cat = [
+    { nombre: 'Mensual', precio: 20000, duracionDias: 30, numeroPantallas: 1 },
+    { nombre: 'Semestral', precio: 105000, duracionDias: 210, numeroPantallas: 1 },
+    { nombre: 'Anual', precio: 180000, duracionDias: 426, numeroPantallas: 1 },
+    { nombre: 'Mensual', precio: 35000, duracionDias: 30, numeroPantallas: 2 },
+  ]
+  const de = (tipoPlan, pantallas = 1) => planesParaRenovar({ tipoPlan, precioVenta: 15000 }, cat, pantallas)
+  it('usa el precio de hoy del catálogo y conserva lo que pagó', () => {
+    expect(de('Plan Mensual')).toEqual({ actual: { tipoPlan: 'Plan Mensual', meses: 1, precio: 20000, pagado: 15000 }, siguiente: { tipoPlan: 'Semestral', meses: 7, precio: 105000 } })
+    expect(de('Plan Semestral').siguiente.tipoPlan).toBe('Anual')
+    expect(de('Plan Anual').siguiente).toBeNull()
+  })
+  it('no inventa precios: promociones, otras pantallas o sin pago', () => {
+    expect(de('Retención 6 Meses + 1 gratis')).toMatchObject({ actual: { precio: null, meses: 7 }, siguiente: { tipoPlan: 'Anual' } })
+    expect(de('Plan Mensual', 2).siguiente).toBeNull()
+    expect(de('Plan Mensual', 4)).toMatchObject({ actual: { precio: null }, siguiente: null })
+    expect(planesParaRenovar(null, cat)).toEqual({ actual: null, siguiente: null })
+  })
+  it('traduce el plan del catálogo al nombre que usa Pagos', () => {
+    expect(tipoPlanDePagos('Anual', ['Retención Anual', 'Plan Anual', 'Plan Mensual'])).toBe('Plan Anual')
+    expect(tipoPlanDePagos('Anual', ['Plan Mensual'])).toBeNull()
   })
 })

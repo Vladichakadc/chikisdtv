@@ -10,8 +10,9 @@ import { useUi } from '../../../context/UiContext'
 import { todayStr } from '../../../utils/dateUtils'
 import { formatDate, formatCurrency, formatUSD } from '../../../utils/excelUtils'
 import { CurrencyInput } from '../../../components/ui/CurrencyInput'
-import { mesesPorPlan, precioPorPlan, sumarMeses, inicioSugerido, diasRestantesDe, datosPagoSugeridos, esMedioUSD, usdAPesos, pesosAUsd } from './renovacion'
+import { planesParaRenovar, tipoPlanDePagos, mesesPorPlan, precioPorPlan, sumarMeses, inicioSugerido, diasRestantesDe, datosPagoSugeridos, esMedioUSD, usdAPesos, pesosAUsd } from './renovacion'
 import { TIPOS_FIRE, MESES, tipoFireDeSku } from '../../../config/equipos'
+import { PlanesRenovacion } from './PlanesRenovacion'
 import { diasLabel } from './rowHelpers'
 
 const inputCls = 'w-full px-3 py-2 rounded-lg border border-gray-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary/40 focus:border-brand-primary'
@@ -98,12 +99,23 @@ export function RenovarModal({ row, onClose, onRenovado, onAbrirPagos }) {
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose, guardando])
 
-  const elegirPlan = (tipoPlan) => setForm(f => ({
-    ...f,
-    tipoPlan,
-    meses: mesesPorPlan(tipoPlan, opciones?.catalogo, pantallas) ?? f.meses,
-    precioVenta: precioPorPlan(tipoPlan, opciones?.catalogo, pantallas, ultimoPago) ?? f.precioVenta,
-  }))
+  const elegirPlan = (tipoPlan) => {
+    const precio = precioPorPlan(tipoPlan, opciones?.catalogo, pantallas, ultimoPago)
+    setForm(f => ({
+      ...f,
+      tipoPlan,
+      meses: mesesPorPlan(tipoPlan, opciones?.catalogo, pantallas) ?? f.meses,
+      precioVenta: precio ?? f.precioVenta,
+    }))
+    if (enUSD && precio != null) setPrecioUSD(pesosAUsd(precio, trm.valor)) // el valor en dólares sigue al plan
+  }
+  // Plan actual y siguiente, con el nombre que usa Pagos para poder elegirlos
+  const planes = useMemo(() => {
+    const p = planesParaRenovar(ultimoPago, opciones?.catalogo, pantallas)
+    if (!p.siguiente) return p
+    const tipoPlan = tipoPlanDePagos(p.siguiente.tipoPlan, opciones?.tiposPlan)
+    return { ...p, siguiente: { ...p.siguiente, tipoPlan: tipoPlan || p.siguiente.tipoPlan, elegible: !!tipoPlan } }
+  }, [ultimoPago, opciones, pantallas])
 
   const set = (campo) => (e) => setForm(f => ({ ...f, [campo]: e.target.value }))
   // Al cambiar el SKU se propone el equipo correspondiente (igual que en Pagos)
@@ -172,11 +184,13 @@ export function RenovarModal({ row, onClose, onRenovado, onAbrirPagos }) {
         ) : (
           <div className="px-5 py-4 space-y-3">
             <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-              <span className="font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">Fin actual: {finActual ? formatDate(finActual) : '—'}</span>
-              <span className="font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">{diasLabel(dias)}</span>
+              <span className={cn('font-semibold px-2 py-0.5 rounded-full', dias < 0 ? 'bg-red-100 text-red-700' : 'bg-slate-100 text-slate-600')}>{dias < 0 ? 'Venció' : 'Fin actual'}: {finActual ? formatDate(finActual) : '—'}</span>
+              <span className={cn('font-semibold px-2 py-0.5 rounded-full', dias < 0 ? 'bg-red-100 text-red-700' : 'bg-slate-100 text-slate-600')}>{diasLabel(dias)}</span>
               {row.debe && <span className="font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-700">Debe: se marcará al día</span>}
               {ultimoPago?.fecha && <span className="font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">Último pago {formatDate(ultimoPago.fecha)} · {formatCurrency(ultimoPago.precioVenta)}</span>}
             </div>
+
+            <PlanesRenovacion planes={planes} elegido={form.tipoPlan} onElegir={elegirPlan} />
 
             <div className="grid grid-cols-2 gap-3">
               <Campo label="Plan">
