@@ -293,7 +293,7 @@ router.post('/planificador/credenciales', asyncHandler(async (req, res) => {
 router.get('/planificador/credenciales/accesos', asyncHandler(async (req, res) => {
   const limit = Math.min(500, Math.max(1, Number(req.query.limit) || 100));
   const accesos = await AccesoCredencial.findAll({ order: [['createdAt', 'DESC']], limit, raw: true });
-  res.json({ accesos: accesos.map(a => ({ ...a, idPantallas: (() => { try { return JSON.parse(a.idPantallas || '[]') } catch { return [] } })() })) });
+  res.json({ accesos: accesos.map(a => ({ ...a, createdAt: new Date(a.createdAt).toISOString(), idPantallas: (() => { try { return JSON.parse(a.idPantallas || '[]') } catch { return [] } })() })) });
 }));
 
 // POST /planificador/recordatorios — registra un recordatorio/comprobante enviado

@@ -23,12 +23,14 @@ import {
 } from 'lucide-react'
 import { descargarExcel } from '../../utils/descargarExcel'
 import api from '../../config/api'
+import { POR_CUENTA, useCredenciales } from '../../hooks/useCredenciales'
 import { useApiResource } from '../../hooks/useApiResource'
 import { useUi } from '../../context/UiContext'
 import { KpiExplainModal } from '../../components/ui/KpiExplainModal'
 import { KpiCard } from '../../components/ui/KpiCard'
 import { formatDate } from '../../utils/excelUtils'
 import { AvisoCredencialesModal } from './cuentasPadre/AvisoCredencialesModal'
+import { AccesosPanel } from './cuentasPadre/AccesosPanel'
 import { FallasPanel } from './cuentasPadre/FallasPanel'
 import { FallaModal } from './cuentasPadre/FallaModal'
 
@@ -139,7 +141,7 @@ const ROW_BG = {
 const COLS = [
   { key: 'cuentaId',      label: 'ID Cuenta' },
   { key: 'nombreUsuario', label: 'Usuario' },
-  { key: 'contrasena',    label: 'Contraseña' },
+  { key: 'contrasena',    label: 'Contraseña', sinOrden: true },
   { key: 'credito',       label: 'Crédito' },
   { key: 'fechaInicio',   label: 'Inicio' },
   { key: 'fechaFin',      label: 'Fin' },
@@ -227,7 +229,7 @@ function DrawerSection({ children }) {
   )
 }
 
-function CuentaDrawer({ editing, form, f, onSubmit, onClose }) {
+function CuentaDrawer({ editing, form, f, onVerClave, onSubmit, onClose }) {
   const [saving, setSaving] = useState(false)
   const submit = async (e) => { e.preventDefault(); setSaving(true); await onSubmit(e); setSaving(false) }
 
@@ -266,7 +268,15 @@ function CuentaDrawer({ editing, form, f, onSubmit, onClose }) {
               </div>
               <div>
                 <FieldLabel>Contraseña</FieldLabel>
-                <input value={form.contrasena} onChange={f('contrasena')} className={`${inputCls} font-mono`} />
+                <div className="relative">
+                  <input value={form.contrasena} onChange={f('contrasena')} autoComplete="off" className={`${inputCls} font-mono pr-10`}
+                    placeholder={editing?.tienePassword ? '••••••••' : ''} aria-label="Contraseña" />
+                  {editing?.tienePassword && !form.contrasena && (
+                    <button type="button" onClick={onVerClave} title="Ver la clave (queda registrado)" aria-label="Ver la clave"
+                      className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 text-slate-400 hover:text-slate-700"><Eye size={16} /></button>
+                  )}
+                </div>
+                {editing?.tienePassword && <p className="mt-1 text-xs text-slate-500">Escribe solo si la vas a cambiar.</p>}
               </div>
             </div>
 
@@ -436,7 +446,9 @@ export default function CuentasPadrePage() {
   const [sortCol, setSortCol] = useState('cuentaId')
   const [sortDir, setSortDir] = useState('asc')
   const [filterVariante, setFilterVariante] = useState('ALL')
-  const [showPwd, setShowPwd] = useState(true)
+  // Las claves no llegan con la tabla: se piden al verlas y cada consulta queda registrada
+  const { passwords, revelar, olvidar } = useCredenciales(POR_CUENTA)
+  const [cargandoClaves, setCargandoClaves] = useState(false)
 
   const [showForm, setShowForm] = useState(false)
   const [editing, setEditing] = useState(null)
@@ -452,7 +464,6 @@ export default function CuentasPadrePage() {
   const [showDiff, setShowDiff] = useState(false)
   const [diffData, setDiffData] = useState([])
   const [dragOver, setDragOver] = useState(false)
-  const [prevRows, setPrevRows] = useState([])
   const [canUndo, setCanUndo] = useState(false)
   const [exporting, setExporting] = useState(false)
   const [ocupacion, setOcupacion] = useState(null)
@@ -491,9 +502,23 @@ export default function CuentasPadrePage() {
     })
   }, [rows, search, sortCol, sortDir, filterVariante])
 
+  /* ── Claves ── */
+  const conClave = filtered.filter(r => r.tienePassword).map(r => r.cuentaId)
+  const todasVisibles = conClave.length > 0 && conClave.every(id => id in passwords)
+  const alternarClaves = async () => {
+    if (todasVisibles) { olvidar(); return }
+    setCargandoClaves(true)
+    await revelar(conClave, 'cuentas_padre')
+    setCargandoClaves(false)
+  }
+  const verClaveEdicion = async () => {
+    const claves = await revelar([editing.cuentaId], 'edicion_cuenta')
+    if (claves) setForm(prev => ({ ...prev, contrasena: claves[editing.cuentaId] || '' }))
+  }
+
   /* ── Handlers ── */
   const handleSort = (key) => {
-    if (key === 'acciones') return
+    if (key === 'acciones' || key === 'contrasena') return
     if (sortCol === key) setSortDir(d => d === 'asc' ? 'desc' : 'asc')
     else { setSortCol(key); setSortDir('asc') }
   }
@@ -510,6 +535,7 @@ export default function CuentasPadrePage() {
       if (editing) {
         const { data } = await api.put(`/admin/cuentas-padre/${editing.cuentaId}`, form)
         setRows(prev => prev.map(r => r.cuentaId === editing.cuentaId ? data : r))
+        if (form.contrasena) olvidar() // la clave pudo cambiar
         showToast('Cuenta actualizada.', 'success')
       } else {
         const { data } = await api.post('/admin/cuentas-padre', form)
@@ -547,7 +573,7 @@ export default function CuentasPadrePage() {
     try {
       const fd = new FormData(); fd.append('file', uploadFile)
       const { data } = await api.post('/admin/cuentas-padre/upload', fd, { headers: { 'Content-Type': 'multipart/form-data' } })
-      setPrevRows([...rows]); setRows(data.rows); setUploadResult({ ok: true, message: data.message })
+      olvidar(); setRows(data.rows); setUploadResult({ ok: true, message: data.message })
       setUploadFile(null); setCanUndo(true)
       if (data.diff?.length > 0) { setDiffData(data.diff); setShowDiff(true) }
     } catch (e) { setUploadResult({ ok: false, message: e.response?.data?.error || e.message }) }
@@ -556,8 +582,8 @@ export default function CuentasPadrePage() {
   const executeUndo = async () => {
     setUploading(true)
     try {
-      const { data } = await api.post('/admin/cuentas-padre/restore', prevRows)
-      setRows(data.rows); setCanUndo(false); setPrevRows([]); setUploadResult({ ok: true, message: data.message })
+      const { data } = await api.post('/admin/cuentas-padre/restore')
+      setRows(data.rows); setCanUndo(false); olvidar(); setUploadResult({ ok: true, message: data.message })
       setShowDiff(false); setDiffData([])
     } catch (e) { setUploadResult({ ok: false, message: e.response?.data?.error || e.message }) }
     finally { setUploading(false) }
@@ -567,7 +593,7 @@ export default function CuentasPadrePage() {
     setUploading(true); setUploadResult(null)
     try {
       const { data } = await api.post('/admin/cuentas-padre/import')
-      setRows(data.rows); setCanUndo(false); setPrevRows([]); setUploadResult({ ok: true, message: data.message })
+      setRows(data.rows); setCanUndo(false); olvidar(); setUploadResult({ ok: true, message: data.message })
     } catch (e) { setUploadResult({ ok: false, message: e.response?.data?.error || e.message }) }
     finally { setUploading(false) }
   }
@@ -578,7 +604,13 @@ export default function CuentasPadrePage() {
     switch (key) {
       case 'cuentaId': return <span className="font-mono text-sm font-extrabold text-indigo-700">{v}</span>
       case 'nombreUsuario': return <span className="font-medium text-slate-700">{v || '—'}</span>
-      case 'contrasena': return <span className="font-mono text-slate-500">{showPwd ? (v || '—') : (v ? '••••••••' : '—')}</span>
+      case 'contrasena':
+        if (!row.tienePassword) return <span className="text-slate-300">—</span>
+        if (row.cuentaId in passwords) return <span className="font-mono text-slate-700">{passwords[row.cuentaId] || 'No se pudo leer'}</span>
+        return (
+          <button type="button" onClick={() => revelar([row.cuentaId], 'cuentas_padre')} title="Ver esta clave (queda registrado)" aria-label={`Ver la clave de ${row.cuentaId}`}
+            className="inline-flex items-center gap-2 py-1 font-mono text-slate-500 hover:text-indigo-700">•••••••• <Eye size={14} /></button>
+        )
       case 'credito': return <span className="font-bold text-slate-700">{v ?? '—'}</span>
       case 'smartTv': return <span className="text-slate-600">{v || '—'}</span>
       case 'estado':
@@ -663,9 +695,10 @@ export default function CuentasPadrePage() {
                 <option value="alerta">En alerta</option>
                 <option value="vencida">Vencidas</option>
               </select>
-              <button onClick={() => setShowPwd(s => !s)}
-                className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm font-medium text-slate-600 hover:bg-slate-50 transition-colors whitespace-nowrap">
-                {showPwd ? <EyeOff size={15} /> : <Eye size={15} />} <span className="hidden sm:inline">{showPwd ? 'Ocultar' : 'Mostrar'}</span>
+              <button onClick={alternarClaves} disabled={cargandoClaves || !conClave.length}
+                aria-label={todasVisibles ? 'Ocultar claves' : 'Mostrar claves'} title={todasVisibles ? '' : 'Muestra las claves de la lista (queda registrado)'}
+                className="disabled:opacity-50 flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm font-medium text-slate-600 hover:bg-slate-50 transition-colors whitespace-nowrap">
+                {todasVisibles ? <EyeOff size={15} /> : <Eye size={15} />} <span className="hidden sm:inline">{todasVisibles ? 'Ocultar claves' : 'Mostrar claves'}</span>
               </button>
             </div>
 
@@ -687,9 +720,9 @@ export default function CuentasPadrePage() {
                       <thead>
                         <tr className="bg-slate-50 border-b border-slate-100 text-left text-xs uppercase tracking-wider text-slate-500 font-semibold sticky top-0 z-10 shadow-[0_1px_0_0_rgba(0,0,0,0.05)]">
                           {COLS.map(col => (
-                            <th key={col.key} onClick={() => handleSort(col.key)} className="cp-th-sort px-4 py-3.5 cursor-pointer whitespace-nowrap">
+                            <th key={col.key} onClick={() => handleSort(col.key)} className={`px-4 py-3.5 whitespace-nowrap ${col.sinOrden ? '' : 'cp-th-sort cursor-pointer'}`}>
                               <div className="flex items-center gap-1">
-                                {col.label} <SortIcon colKey={col.key} sortCol={sortCol} sortDir={sortDir} />
+                                {col.label} {!col.sinOrden && <SortIcon colKey={col.key} sortCol={sortCol} sortDir={sortDir} />}
                               </div>
                             </th>
                           ))}
@@ -775,6 +808,8 @@ export default function CuentasPadrePage() {
 
         {fallas && <FallasPanel datos={fallas} onRegistrar={() => setFalla({})} onEditar={(f) => setFalla({ falla: f })} onCambio={cargarFallas} />}
 
+        <AccesosPanel />
+
         {/* ── SECCIÓN CAPACIDAD (Ocupación) ── */}
         {ocupacion && (
           <div className="cp-a5 bg-slate-50 rounded-3xl p-6 lg:p-8 border border-slate-200/60 mt-8 shadow-inner">
@@ -798,7 +833,7 @@ export default function CuentasPadrePage() {
 
       {avisoCuenta && <AvisoCredencialesModal cuentaId={avisoCuenta} onClose={() => setAvisoCuenta(null)} />}
       {falla && <FallaModal {...falla} cuentas={fallas.cuentas} tipos={fallas.tipos} onClose={() => setFalla(null)} onGuardado={cargarFallas} />}
-      {showForm && <CuentaDrawer editing={editing} form={form} f={f} onSubmit={handleSubmit} onClose={closeForm} />}
+      {showForm && <CuentaDrawer editing={editing} form={form} f={f} onVerClave={verClaveEdicion} onSubmit={handleSubmit} onClose={closeForm} />}
       {deleteTarget && <ConfirmDialog id={deleteTarget} onConfirm={confirmDelete} onCancel={() => setDeleteTarget(null)} />}
       {showDiff && diffData.length > 0 && <ImportDiffModal diff={diffData} canUndo={canUndo} onUndo={executeUndo} onClose={() => setShowDiff(false)} undoing={uploading} />}
     </>

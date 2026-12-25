@@ -22,6 +22,24 @@ async function asegurarPantallas() {
   catch (e) { console.warn('[CUENTAS PADRE] No se pudieron crear pantallas libres:', e.message); }
 }
 
+// La contraseña no viaja en las cargas: se pide aparte y queda registrada
+function sinClave(cuenta) {
+  const { contrasena, ...resto } = cuenta.toJSON();
+  return { ...resto, tienePassword: !!contrasena };
+}
+const listar = async () => (await CuentaPadre.findAll({ order: [['cuentaId', 'ASC']] })).map(sinClave);
+
+// Un campo vacío significa "sin cambios": nunca borra la contraseña guardada
+function datosCuenta(body = {}) {
+  const { contrasena, ...resto } = body;
+  return String(contrasena ?? '').trim() ? { ...resto, contrasena: String(contrasena).trim() } : resto;
+}
+
+// Copia de la tabla antes de la última carga de Excel, para poder deshacerla
+// (con las contraseñas cifradas, sin pasar por el navegador). Vive en memoria:
+// si el servidor se reinicia, esa carga ya no se puede deshacer desde la app.
+let copiaAntesDeCargar = null;
+
 const upload = multer({ storage: multer.memoryStorage() });
 
 // ─── Exportación a Excel ───────────────────────────────────────────────────
@@ -80,8 +98,18 @@ async function importCuentasPadre(clearFirst = false) {
 router.get('/cuentas-padre', asyncHandler(async (_req, res) => {
   const count = await CuentaPadre.count();
   if (count === 0) await autoImportarSiDisponible(importCuentasPadre);
-  const rows = await CuentaPadre.findAll({ order: [['cuentaId', 'ASC']] });
-  res.json(rows);
+  res.json(await listar());
+}));
+
+// POST /cuentas-padre/credenciales — contraseñas de las cuentas pedidas
+const MOTIVOS_CLAVE = new Set(['cuentas_padre', 'edicion_cuenta', 'edicion']);
+router.post('/cuentas-padre/credenciales', asyncHandler(async (req, res) => {
+  const ids = Array.isArray(req.body?.cuentaIds) ? [...new Set(req.body.cuentaIds.map(v => String(v || '').trim()).filter(Boolean))] : [];
+  if (!ids.length || ids.length > 1000) return res.status(400).json({ error: 'Indica entre 1 y 1000 cuentas.' });
+  if (!MOTIVOS_CLAVE.has(req.body.motivo)) return res.status(400).json({ error: 'Motivo de acceso no válido.' });
+  const cuentas = await CuentaPadre.findAll({ where: { cuentaId: { [Op.in]: ids } } });
+  await registrarAccesoCredencial(req, req.body.motivo, cuentas.map(c => c.cuentaId));
+  res.json({ credenciales: Object.fromEntries(cuentas.map(c => [c.cuentaId, c.contrasena || ''])) });
 }));
 
 // GET /cuentas-padre/export — todas las cuentas en Excel
@@ -212,7 +240,8 @@ router.post('/cuentas-padre/upload', upload.single('file'), asyncHandler(async (
     const cambios = [];
     for (const campo of DIFF_FIELDS) {
       if (fieldChanged(rec[campo], old[campo], NUM_DIFF_FIELDS.has(campo))) {
-        cambios.push({ campo, antes: old[campo] ?? null, despues: rec[campo] ?? null });
+        const ver = campo === 'contrasena' ? (v => (v ? '••••••' : null)) : (v => v ?? null);
+        cambios.push({ campo, antes: ver(old[campo]), despues: ver(rec[campo]) });
       }
     }
     return {
@@ -226,13 +255,15 @@ router.post('/cuentas-padre/upload', upload.single('file'), asyncHandler(async (
   const updatedCount   = diff.filter(d => d.status === 'actualizada').length;
   const unchangedCount = diff.filter(d => d.status === 'sin_cambio').length;
 
+  const copia = await CuentaPadre.findAll({ raw: true });
   if (records.length > 0) {
     await CuentaPadre.bulkCreate(records, {
       updateOnDuplicate: ['nombreUsuario', 'contrasena', 'credito', 'fechaInicio', 'fechaFin', 'smartTv', 'estado'],
     });
   }
+  copiaAntesDeCargar = copia;
 
-  const all = await CuentaPadre.findAll({ order: [['cuentaId', 'ASC']] });
+  const all = await listar();
 
   const parts = [`${records.length} cuenta(s) procesada(s)`];
   if (newCount > 0)       parts.push(`${newCount} nueva(s)`);
@@ -243,9 +274,9 @@ router.post('/cuentas-padre/upload', upload.single('file'), asyncHandler(async (
   res.json({ message: parts.join(' · '), newCount, matchedCount, updatedCount, unchangedCount, diff, rows: all });
 }));
 
-router.post('/cuentas-padre/restore', asyncHandler(async (req, res) => {
-  const snapshot = req.body;
-  if (!Array.isArray(snapshot)) return res.status(400).json({ error: 'Se esperaba un arreglo de registros' });
+router.post('/cuentas-padre/restore', asyncHandler(async (_req, res) => {
+  const snapshot = copiaAntesDeCargar;
+  if (!snapshot) return res.status(409).json({ error: 'Esta carga ya no se puede deshacer: el servidor se reinició o ya se deshizo.' });
 
   const snapshotIds = snapshot.map(r => r.cuentaId);
 
@@ -269,14 +300,16 @@ router.post('/cuentas-padre/restore', asyncHandler(async (req, res) => {
     });
   }
 
-  const all = await CuentaPadre.findAll({ order: [['cuentaId', 'ASC']] });
+  copiaAntesDeCargar = null;
+  const all = await listar();
   await asegurarPantallas();
   res.json({ message: 'Tabla restaurada al estado anterior', rows: all });
 }));
 
 router.post('/cuentas-padre/import', asyncHandler(async (_req, res) => {
   const count = await importCuentasPadre(true);
-  const all = await CuentaPadre.findAll({ order: [['cuentaId', 'ASC']] });
+  copiaAntesDeCargar = null;
+  const all = await listar();
   await asegurarPantallas();
   res.json({ message: `${count} cuentas restauradas desde Tabla_Cuentaspadre.xlsx`, rows: all });
 }));
@@ -294,17 +327,17 @@ router.get('/cuentas-padre/:cuentaId/aviso-credenciales', asyncHandler(async (re
 }));
 
 router.post('/cuentas-padre', asyncHandler(async (req, res) => {
-  const cuenta = await CuentaPadre.create(req.body);
+  const cuenta = await CuentaPadre.create(datosCuenta(req.body));
   await asegurarPantallas();
-  res.status(201).json(cuenta);
+  res.status(201).json(sinClave(cuenta));
 }));
 
 router.put('/cuentas-padre/:cuentaId', asyncHandler(async (req, res) => {
   const cuenta = await CuentaPadre.findByPk(req.params.cuentaId);
   if (!cuenta) return res.status(404).json({ error: 'Cuenta no encontrada' });
-  await cuenta.update(req.body);
+  await cuenta.update(datosCuenta(req.body));
   await asegurarPantallas();
-  res.json(cuenta);
+  res.json(sinClave(cuenta));
 }));
 
 router.delete('/cuentas-padre/:cuentaId', asyncHandler(async (req, res) => {
