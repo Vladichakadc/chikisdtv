@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { tipoDePago, cuentasDe, atajos, seleccionInicial, armarComprobante, fechaClara, mesesDeServicio, periodoDe, planParaCliente } from './comprobante'
+import { tipoDePago, cuentasDe, atajos, seleccionInicial, armarComprobante, encabezadoAviso, fechaClara, mesesDeServicio, periodoDe, planParaCliente } from './comprobante'
 
 const pago = (idVM, precioVenta, extra = {}) => ({ idVM, precioVenta, fecha: '2026-12-20', tipoPago: 'Renovacion', tipoPlan: 'Plan Mensual', medioPago: 'Nequi', ...extra })
 const p = (idPantalla, dias, elPago, extra = {}) => ({ idPantalla, nickname: idPantalla, pantallas: 1, dias, debe: false, pago: elPago, ...extra })
@@ -61,10 +61,18 @@ describe('selección', () => {
     expect(cuentas[0].idPantalla).toBe('A')
     expect([...seleccionInicial(cuentas)].sort()).toEqual(['A', 'B', 'E'])
   })
-  it('una sola vigente no deja por fuera la pantalla abierta aunque esté vencida', () => {
-    const c = cuentasDe({ idPantalla: 'C' }, { pantallasDetalle: [detalle[2], detalle[0]] })
+  it('desde una pantalla vencida el comprobante es un aviso solo con las vencidas', () => {
+    const c = cuentasDe({ idPantalla: 'C' }, { pantallasDetalle: [detalle[2], detalle[0], p('G', -1, pago('V9', 9000))] })
     const r = armarComprobante(c, seleccionInicial(c))
-    expect(r.total).toBe(50000)
+    expect(r.incluidas.map(x => x.idPantalla)).toEqual(['C', 'G'])
+    expect(r.aviso).toBe(true)
+    expect(armarComprobante(c, new Set(['C', 'B'])).aviso).toBe(false)
+  })
+  it('encabezado del aviso según cuántas cuentas y fechas', () => {
+    const x = (dias, fin) => ({ dias, periodo: { fin } })
+    expect(encabezadoAviso([x(-14, '2026-12-11')])).toEqual({ titulo: 'Tu plan venció hace 14 días', fecha: '11 dic 2026' })
+    expect(encabezadoAviso([x(-1, '2026-12-24'), x(-1, '2026-12-24')]).titulo).toBe('Tus 2 planes vencieron ayer')
+    expect(encabezadoAviso([x(-1, '2026-12-24'), x(-3, '2026-12-22')])).toEqual({ titulo: 'Tienes 2 planes vencidos', fecha: 'Desde el 22 dic 2026' })
   })
   it('atajos: todas, vigentes, del mismo día y solo esta', () => {
     const a = atajos(cuentas)

@@ -15,10 +15,11 @@ import { cn } from '../../../utils/cn'
 import { useUi } from '../../../context/UiContext'
 import { useCredenciales } from '../../../hooks/useCredenciales'
 import { diasLabel, haceTexto } from './rowHelpers'
-import { esRenovable, diasRestantesDe, prepararRenovacion, etapaSugerida, ETAPAS_COBRO } from './renovacion'
+import { esRenovable, diasRestantesDe, planesParaRenovar, prepararRenovacion, etapaSugerida, ETAPAS_COBRO } from './renovacion'
 import { normalizarTelefono, abrirWhatsApp, avisoWhatsApp, esDispositivoMovil } from '../../../utils/telefono'
 import { ModoWhatsApp } from '../../../components/ui/ModoWhatsApp'
 import { useImagenPrecargada } from '../../../hooks/useImagenPrecargada'
+import { PlanesRenovacion } from './PlanesRenovacion'
 import { ComprobantePago } from './ComprobantePago'
 
 const ESTADO_STYLE = {
@@ -59,7 +60,7 @@ export function ComprobanteModal({ row, onClose, onRegistrado, ultimoRecordatori
     })
       .then(r => {
         if (!vivo) return
-        setDatos({ pago: r.data.pago, pantallasDetalle: r.data.pantallasDetalle || [] })
+        setDatos({ pago: r.data.pago, pantallasDetalle: r.data.pantallasDetalle || [], catalogo: r.data.catalogo || [] })
         setTelefono(r.data.telefono)
         setPais(r.data.pais || null)
         setPantallasCliente(r.data.pantallasCliente || 1)
@@ -89,6 +90,7 @@ export function ComprobanteModal({ row, onClose, onRegistrado, ultimoRecordatori
   const tel = useMemo(() => normalizarTelefono(telefono, pais), [telefono, pais])
   const numeroWhatsApp = () => tel.numero
 
+  const dias = diasRestantesDe(row)
   const cambiarVista = (v) => { setVista(v); setCopiado(false) }
 
   // ── Acciones del comprobante (imagen) ────────────────────────────────────
@@ -122,7 +124,7 @@ export function ComprobanteModal({ row, onClose, onRegistrado, ultimoRecordatori
       if (puedeCompartir) {
         const blob = await capturar()
         const file = new File([blob], `comprobante-${row.nickname || row.idPantalla}.png`, { type: 'image/png' })
-        await navigator.share({ files: [file], title: 'Comprobante de pago' })
+        await navigator.share({ files: [file], title: dias < 0 ? 'Aviso de vencimiento' : 'Comprobante de pago' })
         registrar('comprobante', 'whatsapp')
         return
       }
@@ -163,7 +165,6 @@ export function ComprobanteModal({ row, onClose, onRegistrado, ultimoRecordatori
 
   const estado = row.estadoReal || '—'
   const estadoCss = chipStyle(row.estadoReal)
-  const dias = diasRestantesDe(row)
 
   return (
     <div
@@ -253,6 +254,8 @@ export function ComprobanteModal({ row, onClose, onRegistrado, ultimoRecordatori
                 )
               })}
             </div>
+
+            {!cargando && <PlanesRenovacion className="mb-2" planes={planesParaRenovar(datos.pago, catalogo, pantallasCuenta)} />}
 
             {/* Vista previa estilo WhatsApp */}
             <div className="rounded-xl p-3 shadow-sm" style={{ background: '#ECE5DD' }}>
