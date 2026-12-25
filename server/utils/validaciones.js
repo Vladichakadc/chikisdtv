@@ -134,4 +134,15 @@ function errorPlan(body, { nuevo = false } = {}) {
   return null;
 }
 
-module.exports = { MESES, fechaValida, sumarMeses, anioMesVenta, errorEdicionPlanificador, errorVenta, errorTablaCliente, errorBaja, errorPlan };
+// Tope de unidades por registro y por lote del Inventario de Equipos
+const MAX_CANTIDAD_INVENTARIO = 50;
+
+// Revisa la cantidad (ya convertida a número) de un equipo de inventario.
+function errorCantidadInventario(cantidad) {
+  if (!Number.isInteger(cantidad) || cantidad < 1 || cantidad > MAX_CANTIDAD_INVENTARIO) {
+    return `La cantidad debe ser un número entero entre 1 y ${MAX_CANTIDAD_INVENTARIO}`;
+  }
+  return null;
+}
+
+module.exports = { MAX_CANTIDAD_INVENTARIO, errorCantidadInventario, MESES, fechaValida, sumarMeses, anioMesVenta, errorEdicionPlanificador, errorVenta, errorTablaCliente, errorBaja, errorPlan };
