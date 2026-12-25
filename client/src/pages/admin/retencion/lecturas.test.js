@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { causaDelMes, deCadaDiez, recomendaciones, textoDeDiez, textoMes, titular } from './lecturas'
+import { causaDelMes, deCadaDiez, duracionDeIdos, gruposConfiables, recomendaciones, tarjetas, textoDeDiez, textoMes, titular } from './lecturas'
 
 const data = {
   totalClientes: 257, siguenHoy: 125,
@@ -38,5 +38,33 @@ describe('lecturas de retención', () => {
     expect(r[1].titulo).toBe('Los clientes de plan anual se quedan más')
     expect(r[1].texto).toContain('A los 18 meses siguen 85,5% de quienes entran con plan anual, frente a 70%')
     expect(r[2].titulo).toBe('Hoy siguen con servicio 125 de 257 clientes activados')
+  })
+})
+
+describe('tarjetas y grupos con filtros', () => {
+  const clientes = [
+    { sigue: false, meses: 3 }, { sigue: false, meses: 7 }, { sigue: false, meses: 14 }, { sigue: false, meses: 30 }, { sigue: true, meses: 40 },
+  ]
+  const base = {
+    ...data, totalClientes: 5, siguenHoy: 1, sinFiltrar: 20, clientes,
+    hitos: [{ mes: 12, pct: 60, medidos: 5 }],
+    antiguedad: [{ tramo: 'Menos de 3 meses', clientes: 0 }, { tramo: 'Más de 2 años', clientes: 1 }],
+    ultimos12: { llegan: { valor: 6, antes: 4 }, seVan: { valor: 2, antes: 0 } },
+  }
+  const de = (d) => Object.fromEntries(tarjetas(d).map(t => [t.clave, t]))
+  test('cifras de los clientes filtrados', () => {
+    const t = de(base)
+    expect(t.activados).toMatchObject({ valor: '5', nota: 'de 20 en total' })
+    expect(t.siguen.nota).toBe('20% de los activados')
+    expect(t.llegan.cambio).toBe(50)
+    expect(t.duracion.valor).toBe('13,5')
+  })
+  test('sin clientes no inventa cifras', () => {
+    const t = de({ ...base, totalClientes: 0, siguenHoy: 0, clientes: [], momentoCritico: null, antiguedad: [], hitos: [{ mes: 12, pct: null, medidos: 0 }] })
+    expect([t.siguen.nota, t.anio.valor, t.critico.valor, t.duracion.valor]).toEqual(['— de los activados', '—', '—', '—'])
+  })
+  test('duración de los que se fueron y grupos con 5 clientes o más', () => {
+    expect(duracionDeIdos(clientes).map(t => t.clientes)).toEqual([1, 0, 1, 0, 1, 0, 1])
+    expect(gruposConfiables([{ nombre: 'a', clientes: 9, pct: 40 }, { nombre: 'b', clientes: 4, pct: 100 }, { nombre: 'c', clientes: 5, pct: 60 }]).map(g => g.nombre)).toEqual(['c', 'a'])
   })
 })

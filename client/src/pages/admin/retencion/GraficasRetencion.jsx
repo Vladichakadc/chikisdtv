@@ -214,7 +214,8 @@ export function AntiguedadActual({ antiguedad = [], siguenHoy }) {
 }
 
 // ─── 4. Curvas por plan de entrada ───────────────────────────────────────────
-const COLORES_PLAN = { 'Plan Mensual': '#7c3aed', 'Plan Semestral': '#0891b2', 'Plan Anual': VERDE }
+// Validados para daltonismo; el gris queda para "otros"
+export const COLORES_PLAN = { 'Plan Mensual': '#c2500a', 'Plan Semestral': '#2a6fd6', 'Plan Anual': '#0b7a55', 'Otros planes': '#94a3b8' }
 
 export function CurvasPorPlan({ porPlan = [], esMovil }) {
   const series = porPlan.filter(p => p.curva?.length)

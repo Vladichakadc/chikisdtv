@@ -7,7 +7,7 @@ const { getPeriodoActual, esMesParcial, esAnioParcial } = require('../../utils/d
 const asyncHandler = require('../../middleware/asyncHandler');
 const { enCache } = require('../../utils/cacheDashboard');
 const { indicadoresOperacion } = require('../../services/dashboardOperacion');
-const { analisisRetencion } = require('../../services/retencion');
+const { analisisRetencion, leerFiltros } = require('../../services/retencion');
 const { segmentosLtv } = require('../../services/ltvSegmentos');
 
 const operacionEnCache = () => enCache('operacion', () => indicadoresOperacion());
@@ -930,8 +930,10 @@ router.get('/dashboard-bi/finanzas-equipos', asyncHandler(async (_req, res) => {
 // GET /dashboard-bi/retencion — Análisis de Retención (services/retencion.js):
 // supervivencia por cobertura del plan, corte en el último mes cerrado y
 // promedios ponderados por clientes. Reemplaza al antiguo /dashboard-bi/cohorts.
-router.get('/dashboard-bi/retencion', asyncHandler(async (_req, res) => {
-  res.json(await enCache('retencion', () => analisisRetencion()));
+router.get('/dashboard-bi/retencion', asyncHandler(async (req, res) => {
+  const filtros = leerFiltros(req.query.filtros);
+  if (!filtros) return res.status(400).json({ error: 'Los filtros no son válidos' });
+  res.json(await analisisRetencion({ filtros }));
 }));
 
 // ============ INGRESO POR CLIENTE (detalle de ARPU) ============

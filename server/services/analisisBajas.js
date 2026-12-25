@@ -12,6 +12,7 @@
 //                     de la fecha de baja.
 //   · "Cambio de cuenta o de pantalla" es un movimiento interno: se muestra,
 //     pero no cuenta como cliente perdido en los indicadores.
+const { leerFiltros: leerFiltrosURL } = require('../utils/leerFiltros');
 const { Baja, Venta } = require('../models');
 const { MOTIVOS_BAJA, SIN_MOTIVO, categoriaMotivo } = require('../utils/motivosBaja');
 const { mesesDePlan } = require('./retencion');
@@ -237,23 +238,6 @@ async function analisisBajas(opciones) {
   return analizarFilas(filas, opciones);
 }
 
-// Filtros que llegan en la URL como JSON: { motivos: ['economico'], … }.
-// Devuelve null si el formato no es el esperado.
-function leerFiltros(texto) {
-  if (!texto) return {};
-  try {
-    const f = JSON.parse(texto);
-    if (!f || typeof f !== 'object' || Array.isArray(f)) return null;
-    const out = {};
-    for (const k of Object.keys(FILTROS)) {
-      if (f[k] === undefined) continue;
-      if (!Array.isArray(f[k]) || f[k].some(v => typeof v !== 'string')) return null;
-      out[k] = f[k];
-    }
-    return out;
-  } catch {
-    return null;
-  }
-}
+const leerFiltros = (texto) => leerFiltrosURL(texto, Object.keys(FILTROS));
 
 module.exports = { analisisBajas, calcularAnalisisBajas, filasDeBajas, ordenRecientes, leerFiltros };

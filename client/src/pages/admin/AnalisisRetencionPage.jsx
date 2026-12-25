@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
-import { Tv, ChevronDown, AlertTriangle, TrendingUp, Users, Info } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Tv, ChevronDown, AlertTriangle, TrendingUp, Users, Info, UserPlus, UserMinus, UserCheck, CalendarCheck, Hourglass, Heart, Clock, Search } from 'lucide-react'
 import {
   ResponsiveContainer, LineChart, Line, BarChart, Bar, Cell, XAxis, YAxis,
   CartesianGrid, Tooltip, ReferenceLine, LabelList,
@@ -8,9 +8,15 @@ import api from '../../config/api'
 import { cn } from '../../utils/cn'
 import { useEsMovil } from '../../hooks/useEsMovil'
 import { DASH_TIPOS } from './dashboard/AlAire'
-import { causaDelMes, recomendaciones, textoDeDiez, textoMes, titular } from './retencion/lecturas'
+import { KpiCard } from '../../components/ui/KpiCard'
+import { KpiExplainModal } from '../../components/ui/KpiExplainModal'
+import { MultiSelect } from '../../components/ui/MultiSelect'
+import { DataTable } from '../../components/ui/DataTable'
+import { SelectorMedida } from '../../components/ui/Panel'
+import { Torta, Ranking, Columnas } from './inventario/GraficasInventario'
+import { causaDelMes, duracionDeIdos, gruposConfiables, recomendaciones, tarjetas, textoDeDiez, textoMes, titular } from './retencion/lecturas'
 import { HALO, etiquetaEnIndices, fmtCorto } from './retencion/etiquetas'
-import { AntiguedadActual, CurvasPorPlan, MovimientoMensual, RetencionPorAnio } from './retencion/GraficasRetencion'
+import { AntiguedadActual, COLORES_PLAN, CurvasPorPlan, MovimientoMensual, RetencionPorAnio } from './retencion/GraficasRetencion'
 
 // Análisis de Retención: "de los clientes que activamos, ¿cuántos siguen con
 // nosotros y cuándo se van?". Los datos y las reglas vienen de
@@ -39,15 +45,15 @@ function DiezPantallas({ encendidas }) {
   )
 }
 
-function Titular({ data }) {
+function Titular({ data, filtrado }) {
   const t = titular(data)
   return (
     <section className="rounded-[28px] overflow-hidden text-white mb-6"
       style={{ background: 'radial-gradient(120% 140% at 0% 0%, #1f2563 0%, #12163a 55%, #0d1030 100%)' }}>
       <div className="px-5 sm:px-8 pt-6 sm:pt-8 pb-6">
-        <p className="dash-txt text-sm text-slate-300/80">Análisis de retención</p>
+        <p className="dash-txt text-sm text-slate-300/80">Análisis de retención{filtrado ? ' · con filtros' : ''}</p>
         <h1 className="dash-num text-[30px] sm:text-[44px] font-bold leading-[1.05] mt-1 max-w-3xl">
-          {t ? `De cada 10 clientes que activamos, ${t.deDiez} siguen con servicio al año` : '¿Cuántos clientes siguen con nosotros?'}
+          {t ? `De cada 10 clientes que activamos, ${t.deDiez} ${t.deDiez === 1 ? 'sigue' : 'siguen'} con servicio al año` : '¿Cuántos clientes siguen con nosotros?'}
         </h1>
         {t && <div className="mt-5"><DiezPantallas encendidas={t.deDiez} /></div>}
         <p className="dash-txt text-[15px] text-slate-300/90 mt-5 max-w-2xl leading-relaxed">
@@ -70,11 +76,16 @@ function Titular({ data }) {
 }
 
 // ─── Bloque con título y explicación corta ───────────────────────────────────
-function Bloque({ titulo, bajada, children, className }) {
+function Bloque({ titulo, bajada, accion, children, className }) {
   return (
-    <section className={cn('rounded-[24px] bg-white ring-1 ring-slate-200/80 p-4 sm:p-6', className)}>
-      <h2 className="dash-num text-[22px] sm:text-[24px] font-bold text-slate-900 leading-tight">{titulo}</h2>
-      {bajada && <p className="dash-txt text-sm text-slate-500 mt-1 max-w-3xl leading-relaxed">{bajada}</p>}
+    <section className={cn('rounded-[24px] bg-white ring-1 ring-slate-200/80 p-4 sm:p-6 min-w-0', className)}>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="min-w-0">
+          <h2 className="dash-num text-[22px] sm:text-[24px] font-bold text-slate-900 leading-tight">{titulo}</h2>
+          {bajada && <p className="dash-txt text-sm text-slate-500 mt-1 max-w-3xl leading-relaxed">{bajada}</p>}
+        </div>
+        {accion}
+      </div>
       <div className="mt-4">{children}</div>
     </section>
   )
@@ -135,7 +146,7 @@ function CuandoSeVan({ salidas, momentoCritico, esMovil }) {
             <LabelList dataKey="rotulo" position="top" content={({ x, y, width, value }) => {
               const [v, pico] = String(value || '').split('|')
               const num = v === '' ? null : Number(v)
-              if (num == null || num < (esMovil ? 3 : 1)) return null
+              if (num == null || (pico !== '1' && num < 3)) return null
               return (
                 <text x={x + width / 2} y={y - 5} textAnchor="middle" fontSize={esMovil ? 10 : 11} fontWeight={700}
                   fill={pico === '1' ? '#b91c1c' : '#64748b'} {...HALO}>{fmtCorto(num)}</text>
@@ -253,17 +264,81 @@ const TONO_RECO = {
   neutro: { icon: Users, cls: 'text-slate-600 bg-slate-100' },
 }
 
+const SIN_FILTROS = { planes: [], anios: [], tipos: [], paises: [] }
+const NOMBRE_FILTRO = { planes: 'Plan de entrada', anios: 'Año de activación', tipos: 'Tipo de cliente', paises: 'País' }
+const ICONOS = {
+  activados: [UserPlus, 'indigo'], siguen: [UserCheck, 'emerald'], anio: [CalendarCheck, 'teal'], critico: [Hourglass, 'red'],
+  llegan: [Users, 'sky'], seVan: [UserMinus, 'orange'], fieles: [Heart, 'pink'], duracion: [Clock, 'amber'],
+}
+const clientesTxt = (n) => `${n.toLocaleString('es-CO')} ${n === 1 ? 'cliente' : 'clientes'}`
+
+function Filtros({ filtros, opciones, onCambio, cargando }) {
+  const hay = Object.values(filtros).some(l => l.length)
+  return (
+    <section aria-label="Filtros" aria-busy={cargando} className="dash-txt rounded-[20px] bg-white ring-1 ring-slate-200/80 p-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        {Object.keys(SIN_FILTROS).map(k => (
+          <MultiSelect key={k} label={NOMBRE_FILTRO[k]} placeholder="Todos" selected={filtros[k]}
+            options={opciones[k].map(v => ({ value: v, label: v }))} onChange={(v) => onCambio({ ...filtros, [k]: v })} />
+        ))}
+      </div>
+      {hay && <button type="button" onClick={() => onCambio(SIN_FILTROS)} className="mt-3 text-sm font-semibold text-brand-dark hover:underline">Limpiar filtros</button>}
+    </section>
+  )
+}
+
+const COLUMNAS_CLIENTES = [
+  { key: 'nombre', label: 'Cliente', render: (c) => <span className="font-semibold whitespace-nowrap">{c.nombre}</span> },
+  { key: 'sigue', label: 'Estado', sortValue: (c) => (c.sigue ? 1 : 0), render: (c) => <span className={cn('text-xs font-bold px-2 py-0.5 rounded-full whitespace-nowrap', c.sigue ? 'bg-emerald-50 text-emerald-800' : 'bg-red-50 text-red-800')}>{c.sigue ? 'Sigue' : 'Se fue'}</span> },
+  { key: 'activo', label: 'Activó', render: (c) => <span className="whitespace-nowrap">{nombreMes(c.activo)}</span> },
+  { key: 'hasta', label: 'Cubierto hasta', render: (c) => <span className="whitespace-nowrap">{nombreMes(c.hasta)}</span> },
+  { key: 'meses', label: 'Meses', className: 'text-right', cellClassName: 'text-right tabular-nums' },
+  { key: 'plan', label: 'Plan de entrada', render: (c) => <span className="whitespace-nowrap">{c.plan}</span> },
+  { key: 'tipo', label: 'Tipo' },
+  { key: 'pais', label: 'País' },
+]
+
+function DetalleClientes({ clientes }) {
+  const [ver, setVer] = useState('idos')
+  const [busca, setBusca] = useState('')
+  const lista = useMemo(() => {
+    const q = busca.trim().toLowerCase()
+    return clientes.filter(c => (ver === 'todos' || c.sigue === (ver === 'siguen')) && (!q || c.nombre.toLowerCase().includes(q) || c.id.toLowerCase().includes(q)))
+  }, [clientes, ver, busca])
+  return (
+    <Bloque titulo="Cliente por cliente" bajada="Quiénes se fueron y quiénes siguen. Sirve para llamar primero a los que se fueron hace poco."
+      accion={<SelectorMedida opciones={[['idos', 'Se fueron'], ['siguen', 'Siguen'], ['todos', 'Todos']]} valor={ver} onChange={setVer} />}>
+      <label className="relative block max-w-xs mb-3">
+        <span className="sr-only">Buscar cliente</span>
+        <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+        <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar por nombre o ID"
+          className="dash-txt w-full pl-9 pr-3 py-2 rounded-lg border border-ui-border text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary/40" />
+      </label>
+      <DataTable key={ver} columns={COLUMNAS_CLIENTES} data={lista} defaultSortKey="hasta" defaultSortDir="desc" emptyMessage="Ningún cliente con estos filtros" />
+    </Bloque>
+  )
+}
+
 export default function AnalisisRetencionPage() {
   const [data, setData] = useState(null)
   const [error, setError] = useState(null)
+  const [filtros, setFiltros] = useState(SIN_FILTROS)
+  const [cargando, setCargando] = useState(true)
+  const [explicar, setExplicar] = useState(null)
+  const pedido = useRef(0)
   const esMovil = useEsMovil()
 
   useEffect(() => {
-    api.get('/admin/dashboard-bi/retencion')
-      .then(r => setData(r.data))
-      .catch(() => setError('No se pudo cargar el análisis de retención. Recarga la página para intentarlo de nuevo.'))
-  }, [])
+    const n = ++pedido.current // solo cuenta la última respuesta pedida
+    setCargando(true)
+    api.get('/admin/dashboard-bi/retencion', { params: { filtros: JSON.stringify(filtros) } })
+      .then(r => { if (n === pedido.current) { setData(r.data); setError(null) } })
+      .catch(() => { if (n === pedido.current) setError('No se pudo cargar el análisis de retención. Recarga la página para intentarlo de nuevo.') })
+      .finally(() => { if (n === pedido.current) setCargando(false) })
+  }, [filtros])
 
+  const cards = useMemo(() => (data ? tarjetas(data) : []), [data])
+  const hayFiltros = Object.values(filtros).some(l => l.length)
   const recos = useMemo(() => recomendaciones(data), [data])
 
   return (
@@ -276,15 +351,41 @@ export default function AnalisisRetencionPage() {
         </div>
       )}
 
-      {data && data.totalClientes === 0 && (
+      {data && data.sinFiltrar === 0 && (
         <div className="dash-txt rounded-[24px] bg-white ring-1 ring-slate-200 p-6 text-slate-600">
           Todavía no hay activaciones registradas. Cuando registres ventas de tipo "Activación pantalla" en Pagos, aquí verás cuántos clientes siguen con servicio.
         </div>
       )}
 
-      {data && data.totalClientes > 0 && (
+      {data && data.sinFiltrar > 0 && (
         <>
-          <Titular data={data} />
+          <Titular data={data} filtrado={hayFiltros} />
+          <Filtros filtros={filtros} opciones={data.opciones} onCambio={setFiltros} cargando={cargando} />
+          <p role="status" className="dash-txt text-sm text-slate-600">
+            Analizando <strong>{clientesTxt(data.totalClientes)}</strong>{hayFiltros ? ` de ${data.sinFiltrar.toLocaleString('es-CO')}, con filtros` : ''} · hasta {nombreMes(data.corte)}.
+            {data.totalClientes > 0 && data.totalClientes < 20 && ' Son pocos clientes: toma los porcentajes como una guía.'}
+          </p>
+        </>
+      )}
+
+      {data && data.sinFiltrar > 0 && data.totalClientes === 0 && (
+        <p className="dash-txt rounded-[24px] bg-white ring-1 ring-slate-200 p-8 text-center text-slate-600">
+          Ningún cliente cumple estos filtros. <button type="button" onClick={() => setFiltros(SIN_FILTROS)} className="font-semibold text-brand-dark underline">Limpiar filtros</button>
+        </p>
+      )}
+
+      {data && data.totalClientes > 0 && (
+        <div className={cn('space-y-5 transition-opacity', cargando && 'opacity-60')}>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {cards.map(t => {
+              const [icon, tone] = ICONOS[t.clave]
+              return (
+                <KpiCard key={t.clave} icon={icon} tone={tone} label={t.titulo} value={t.valor} sub={t.nota} trend={t.cambio ?? undefined}
+                  onClick={() => setExplicar({ title: t.titulo, value: t.valor, icon, queEs: t.queEs, comoSeCalcula: t.comoSeCalcula, origen: `Ventas de licencias (Pagos), hasta ${nombreMes(data.corte)}${hayFiltros ? ', con los filtros actuales' : ''}.` })} />
+              )
+            })}
+          </div>
+          <KpiExplainModal info={explicar} onClose={() => setExplicar(null)} />
 
           {recos.length > 0 && (
             <section aria-label="Qué hacer" className="grid gap-3 lg:grid-cols-3">
@@ -321,6 +422,29 @@ export default function AnalisisRetencionPage() {
             {data.antiguedad && <AntiguedadActual antiguedad={data.antiguedad} siguenHoy={data.siguenHoy} />}
           </div>
 
+          <div className="grid gap-5 lg:grid-cols-2">
+            <Bloque titulo="¿Con qué plan entran?" bajada="Clientes según el plan de su primera activación.">
+              <Torta movil={esMovil} formato={clientesTxt} centro={{ valor: data.totalClientes.toLocaleString('es-CO'), texto: 'clientes' }}
+                datos={Object.keys(COLORES_PLAN).map(p => ({ nombre: p, color: COLORES_PLAN[p], valor: data.porPlanEntrada.find(g => g.nombre === p)?.clientes || 0 })).filter(p => p.valor)} />
+            </Bloque>
+            <Bloque titulo="¿Siguen o se fueron?" bajada={`Todos los clientes activados, según tengan servicio en ${nombreMes(data.corte)}.`}>
+              <Torta movil={esMovil} formato={clientesTxt} centro={{ valor: fmtPct((data.siguenHoy / data.totalClientes) * 100), texto: 'siguen' }}
+                datos={[{ nombre: 'Siguen', color: '#0b7a55', valor: data.siguenHoy }, { nombre: 'Se fueron', color: '#c2500a', valor: data.totalClientes - data.siguenHoy }].filter(d => d.valor)} />
+            </Bloque>
+            <Bloque titulo="¿Qué tipo de cliente se queda más?" bajada="Porcentaje que sigue hoy, en grupos de 5 clientes o más.">
+              <Ranking datos={gruposConfiables(data.porTipo)} campo="nombre" valor="pct" formato={fmtPct} color="#7c4ddb" movil={esMovil}
+                detalle={(g) => [`Siguen ${g.siguen} de ${clientesTxt(g.clientes)} (${fmtPct(g.pct)})`]} vacio="Ningún tipo de cliente llega a 5 clientes con estos filtros." />
+            </Bloque>
+            <Bloque titulo="¿En qué país se quedan más?" bajada="Porcentaje que sigue hoy, en grupos de 5 clientes o más.">
+              <Ranking datos={gruposConfiables(data.porPais).slice(0, 8)} campo="nombre" valor="pct" formato={fmtPct} color="#2a6fd6" movil={esMovil}
+                detalle={(g) => [`Siguen ${g.siguen} de ${clientesTxt(g.clientes)} (${fmtPct(g.pct)})`]} vacio="Ningún país llega a 5 clientes con estos filtros." />
+            </Bloque>
+            <Bloque className="lg:col-span-2" titulo="¿Cuánto duraron los que se fueron?" bajada="Clientes que ya no siguen, según los meses que tuvieron servicio. El 7 es el fin del plan semestral y el 14, el del anual.">
+              <Columnas datos={duracionDeIdos(data.clientes)} campo="tramo" valor="clientes" formato={(v) => v.toLocaleString('es-CO')} color="#c2500a"
+                detalle={(t) => [`${t.tramo} meses`, clientesTxt(t.clientes)]} vacio="Ninguno de estos clientes se ha ido." />
+            </Bloque>
+          </div>
+
           {data.porPlan?.length > 0 && (
             <Bloque titulo="Según el plan con el que entran"
               bajada="Cuántos siguen a los 6, 12 y 18 meses según el plan de su primera activación. Los planes largos se pagan por adelantado: el semestral se pone a prueba en el mes 7 y el anual en el mes 14, por eso su 100% al año no significa que nunca se vayan.">
@@ -328,6 +452,8 @@ export default function AnalisisRetencionPage() {
               <div className="mt-4"><SegunPlan porPlan={data.porPlan} /></div>
             </Bloque>
           )}
+
+          <DetalleClientes clientes={data.clientes} />
 
           <Plegable titulo="Detalle por mes de activación">
             <DetalleCohortes cohortes={data.cohortes} />
@@ -343,7 +469,7 @@ export default function AnalisisRetencionPage() {
             </ul>
             <p className="dash-txt text-xs text-slate-400 mt-3 flex items-center gap-1.5"><Info size={13} /> Fuente: ventas de licencias del módulo Pagos.</p>
           </Plegable>
-        </>
+        </div>
       )}
     </div>
   )
