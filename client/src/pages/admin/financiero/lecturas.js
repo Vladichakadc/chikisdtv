@@ -61,7 +61,7 @@ export function tarjetas(d) {
       clave: 'ganancia', titulo: 'Ganancia (EBITDA)', valor: fmtPesosCorto(t.ganancia), completo: fmtPesos(t.ganancia), cambio: cambio('ganancia'),
       nota: 'ingresos menos costos',
       queEs: 'Lo que queda después de pagar recargas y equipos.',
-      comoSeCalcula: `**${fmtPesos(t.ingresos)}** − **${fmtPesos(t.costos)}**. No descuenta nómina ni gastos administrativos: no están registrados en la app.${contra('ganancia')}`,
+      comoSeCalcula: `**${fmtPesos(t.ingresos)}** − **${fmtPesos(t.costos)}**. No descuenta los gastos fijos (internet, publicidad, sueldos): eso está en Gastos y Metas.${contra('ganancia')}`,
     },
     {
       clave: 'margen', titulo: 'Margen', valor: fmtPct(t.margen, 1),

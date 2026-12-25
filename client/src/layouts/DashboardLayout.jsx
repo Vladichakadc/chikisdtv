@@ -2,7 +2,7 @@ import { NavLink, Outlet, useNavigate, useLocation } from 'react-router-dom'
 import {
   LayoutDashboard, Users, Package, FileText, CreditCard, Tv, LogOut, Menu,
   CalendarClock, UserX, KeyRound, Monitor, GitMerge, X, Landmark, Boxes,
-  ChevronDown, ChevronsLeft, PieChart, BarChart3, LineChart, TrendingDown, Coins,
+  ChevronDown, ChevronsLeft, PieChart, BarChart3, LineChart, TrendingDown, Coins, Target,
 } from 'lucide-react'
 import { useState, useEffect, Suspense } from 'react'
 import { cn } from '../utils/cn'
@@ -19,6 +19,7 @@ const navSections = [
         icon: LayoutDashboard,
         end: true,
         subItems: [
+          { to: '/admin/gastos-y-metas', label: 'Gastos y Metas', icon: Target },
           { to: '/admin/analisis-financiero', label: 'Análisis Financiero', icon: Landmark },
           { to: '/admin/retencion', label: 'Análisis Retención', icon: GitMerge },
         ],
