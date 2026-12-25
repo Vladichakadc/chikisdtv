@@ -7,11 +7,11 @@ import { HALO } from '../retencion/etiquetas'
 import { fmtPesos, fmtPesosCorto, fmtPct, nombreMes } from '../pagos/lecturas'
 import { ESTADOS } from './analisisInventario'
 
-const EJE = { fontSize: 11, fill: '#64748b' }
+export const EJE = { fontSize: 11, fill: '#64748b' }
 const EJE_NOMBRE = { fontSize: 11, fill: '#334155' }
 const TEXTO = '#334155'
-const COSTO = '#475569'
-const GANANCIA = '#16a34a'
+export const COSTO = '#475569'
+export const GANANCIA = '#16a34a'
 const COMPRA = '#c2500a'
 const VENTA = '#2a6fd6'
 
@@ -23,12 +23,12 @@ export function Vacio({ children }) {
   return <div className="h-44 flex items-center justify-center text-sm text-slate-500 text-center px-6">{children}</div>
 }
 
-function Caja({ active, payload, render }) {
+export function Caja({ active, payload, render }) {
   if (!active || !payload?.length) return null
   return <div className="rounded-lg bg-white shadow-lg ring-1 ring-slate-200 px-3 py-2 text-xs text-slate-700 space-y-0.5">{render(payload[0].payload)}</div>
 }
 
-function Leyenda({ items }) {
+export function Leyenda({ items }) {
   return (
     <ul className="flex flex-wrap gap-x-4 gap-y-1 mt-2 text-xs text-slate-600" aria-label="Leyenda">
       {items.map(i => <li key={i.nombre} className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-sm" style={{ background: i.color }} />{i.nombre}</li>)}
@@ -36,11 +36,11 @@ function Leyenda({ items }) {
   )
 }
 
-const rotuloDerecha = (formato) => function RotuloDerecha({ x, y, width, height, value }) {
+export const rotuloDerecha = (formato) => function RotuloDerecha({ x, y, width, height, value }) {
   if (value == null || x == null) return null
   return <text x={Math.max(x, x + width) + 6} y={y + height / 2 + 4} fontSize={11} fontWeight={700} fill={TEXTO} {...HALO}>{formato(value)}</text>
 }
-const rotuloArriba = (formato) => function RotuloArriba({ x, y, width, value }) {
+export const rotuloArriba = (formato) => function RotuloArriba({ x, y, width, value }) {
   if (!value || x == null) return null
   return <text x={x + width / 2} y={y - 6} textAnchor="middle" fontSize={11} fontWeight={700} fill={TEXTO} {...HALO}>{formato(value)}</text>
 }
@@ -102,7 +102,7 @@ const ejeNombre = (campo, movil, extra) => (
   <YAxis type="category" dataKey={campo} width={movil ? 112 : 160} tick={EJE_NOMBRE} axisLine={false} tickLine={false} interval={0}
     tickFormatter={(v, i) => (extra ? extra(v, i) : corto(v, movil ? 17 : 25))} />
 )
-const cuadricula = (props) => <CartesianGrid stroke="#eef2f7" {...props} />
+export const cuadricula = (props) => <CartesianGrid stroke="#eef2f7" {...props} />
 
 export function ExistenciasPorReferencia({ datos, movil }) {
   const presentes = ESTADOS.filter(e => datos.some(d => d[e.nombre] > 0))
