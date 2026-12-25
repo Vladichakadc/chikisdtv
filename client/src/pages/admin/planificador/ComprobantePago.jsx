@@ -63,6 +63,7 @@ export function ComprobantePago({ row, datos, cargando, receiptRef, passwords, r
 
   const t = TIPOS[c.tipo]
   const varias = cuentas.length > 1
+  const revisar = c.incluidas.filter(x => x.periodo.calculada || !x.periodo.inicio || !x.periodo.fin)
   const vacio = !cargando && c.incluidas.length === 0
   const botones = [
     ['todas', `Todas (${rapidos.todas.length})`],
@@ -122,6 +123,13 @@ export function ComprobantePago({ row, datos, cargando, receiptRef, passwords, r
                 })}
               </ul>
             )}
+          {!cargando && revisar.map(x => (
+            <p key={x.idPantalla} className="mt-2 flex items-start gap-1.5 text-xs text-amber-700"><AlertTriangle size={13} className="mt-0.5 shrink-0" />
+              {x.periodo.calculada
+                ? `${x.nickname || x.idPantalla} no tiene fecha de ${x.periodo.calculada} en el Planificador: se calculó con el plan pagado. Confírmala antes de enviar.`
+                : `${x.nickname || x.idPantalla} no tiene las fechas completas en el Planificador. Edítala para que salgan en el comprobante.`}
+            </p>
+          ))}
           {!cargando && !row.customerId && <p className="mt-2 text-xs text-amber-700">Esta pantalla no tiene Customer ID: no se pueden buscar otras cuentas del cliente.</p>}
         </section>
 
@@ -166,7 +174,8 @@ export function ComprobantePago({ row, datos, cargando, receiptRef, passwords, r
 
           <ul style={{ padding: '12px 20px 4px' }}>
             {c.incluidas.map(x => {
-              const meses = mesesDeServicio(x.inicioPlan, x.finPlan)
+              const { inicio, fin } = x.periodo
+              const meses = mesesDeServicio(inicio, fin)
               return (
                 <li key={x.idPantalla} style={{ border: '1px solid #e2e8f0', borderRadius: 12, marginBottom: 10, overflow: 'hidden' }}>
                   <div className="flex items-start justify-between gap-3" style={{ background: t.suave, padding: '9px 12px' }}>
@@ -178,8 +187,14 @@ export function ComprobantePago({ row, datos, cargando, receiptRef, passwords, r
                     <Renglon etiqueta="Plan">{planParaCliente(x.pago.tipoPlan, meses)}</Renglon>
                     <Renglon etiqueta="Pantallas">{Number(x.pantallas) || 1}</Renglon>
                     {c.fechas.length > 1 && x.pago.fecha && <Renglon etiqueta="Fecha de pago">{fechaClara(x.pago.fecha)}</Renglon>}
-                    {x.inicioPlan && <Renglon etiqueta="Inicia">{fechaClara(x.inicioPlan)}</Renglon>}
-                    <Renglon etiqueta="Vence" fuerte={t.acento}>{fechaClara(x.finPlan)}</Renglon>
+                    <div className="grid grid-cols-2" style={{ background: t.suave, borderRadius: 8, marginTop: 8 }}>
+                      {[['Inicio', inicio], ['Fin', fin]].map(([titulo, fecha], i) => (
+                        <div key={titulo} className="flex flex-col justify-between" style={{ padding: '8px 10px', borderLeft: i ? '1px solid #fff' : undefined }}>
+                          <p style={{ fontSize: 11, color: '#475569' }}>{titulo} {TIPOS[x.tipo].periodo}</p>
+                          <p className="whitespace-nowrap" style={{ fontSize: 15, fontWeight: 800, color: t.acento }}>{fecha ? fechaClara(fecha) : 'Por confirmar'}</p>
+                        </div>
+                      ))}
+                    </div>
                     {(verCuenta || verClave) && (
                       <div style={{ background: '#f1f5f9', borderRadius: 8, padding: '8px 10px', marginTop: 8 }}>
                         <p style={{ fontSize: 11, fontWeight: 700, color: '#475569', marginBottom: 2 }}>Datos para ingresar</p>
