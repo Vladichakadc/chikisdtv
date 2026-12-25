@@ -1,0 +1,132 @@
+// Ofertas de regreso (quién volvió), fallas por cuenta padre y canal de llegada.
+const { test, before, after, describe } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+
+process.env.TZ = 'America/Bogota';
+process.env.CREDENCIALES_KEY = 'clave-pruebas-registros';
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'chikis-registros-'));
+process.env.DATABASE_PATH = path.join(dir, 'test.sqlite');
+
+const express = require('express');
+const sequelize = require('../config/database');
+const { Baja, Venta, CuentaPadre, Planificador } = require('../models');
+const { unirOfertas, resumenOfertas } = require('../services/ofertasRegreso');
+const { resumenPorCuenta, pantallasPorCuenta } = require('../services/fallasCuenta');
+const { errorTablaCliente } = require('../utils/validaciones');
+const { ensureModelColumns } = require('../utils/ensureModelColumns');
+const TablaCliente = require('../models/TablaCliente');
+const { todayStr, daysFromNow } = require('../utils/dateUtils');
+
+const HOY = '2026-03-10';
+const baja = (idBaja, customerId, fechaRegreso = null, valorRegreso = null) => ({ idBaja, customerId, fechaRegreso, valorRegreso });
+let n = 0;
+const oferta = (idBaja, fecha, extra) => ({ id: ++n, idBaja, fecha, descuento: 30, validaHasta: null, respuesta: null, ...extra });
+
+describe('ofertas de regreso', () => {
+  test('el regreso cuenta para la última oferta hecha antes del pago', () => {
+    const [c] = unirOfertas([baja('B1', '1', '2026-02-10')], [oferta('B1', '2026-02-01'), oferta('B1', '2026-02-10'), oferta('B1', '2026-02-20')], HOY);
+    assert.deepEqual(c.ofertas.map(o => [o.fecha, o.estado]), [['2026-02-20', 'ya_habia_vuelto'], ['2026-02-10', 'volvio'], ['2026-02-01', 'sin_respuesta']]);
+  });
+  test('si volvió antes de la oferta no se le atribuye; vigente espera; la respuesta anotada manda', () => {
+    const estados = (r, o) => unirOfertas([r], [o], HOY)[0].ofertas[0].estado;
+    assert.equal(estados(baja('B1', '1', '2026-01-10'), oferta('B1', '2026-02-01')), 'ya_habia_vuelto');
+    assert.equal(resumenOfertas(unirOfertas([baja('B1', '1', '2026-01-10')], [oferta('B1', '2026-02-01')], HOY)).clientes, 0);
+    assert.equal(estados(baja('B1', '1'), oferta('B1', '2026-03-08', { validaHasta: HOY })), 'esperando');
+    assert.equal(estados(baja('B1', '1'), oferta('B1', '2026-03-08', { validaHasta: HOY, respuesta: 'no' })), 'no');
+  });
+  test('el resumen cuenta cada cliente una vez y separa por descuento', () => {
+    const filas = unirOfertas(
+      [baja('B1', '1', '2026-02-10', 60000), baja('B2', '1'), baja('B3', '3'), baja('B4', null)],
+      [oferta('B1', '2026-02-01'), oferta('B2', '2026-03-01', { descuento: 10 }), oferta('B3', '2026-02-01', { descuento: 10 }), oferta('B3', '2026-02-05'), oferta('B4', '2026-02-05', { descuento: null })], HOY);
+    const r = resumenOfertas(filas);
+    assert.deepEqual([r.clientes, r.volvieron, r.pct, r.valor], [3, 1, 33.3, 60000]);
+    assert.deepEqual(r.porDescuento.map(d => [d.descuento, d.clientes, d.volvieron]), [[30, 2, 1], [null, 1, 0]]);
+    assert.equal(resumenOfertas([]).pct, null);
+  });
+});
+
+test('fallas por cuenta: ventana de 90 días, abiertas, días en resolver y orden', () => {
+  const f = (cuentaId, fecha, solucionada = null, tipo = 'Sin señal') => ({ cuentaId, fecha, solucionada, tipo });
+  const r = resumenPorCuenta([
+    f('M2', '2026-03-01', '2026-03-03'), f('M2', '2026-02-01', '2026-02-02', 'Se congela'), f('M2', '2026-03-09', null, 'Se congela'),
+    f('M10', '2025-01-01', '2025-01-01'), f('M1', '2026-03-10'),
+  ], pantallasPorCuenta([{ cuentaId: 'M2', nickname: 'a', pantallas: 3 }, { cuentaId: 'M2', nickname: 'Libre', pantallas: 1 }, { cuentaId: 'M2', nickname: null }]), HOY);
+  assert.deepEqual(r.map(x => [x.cuentaId, x.recientes, x.total, x.abiertas, x.diasEnResolver, x.problematica]), [['M2', 3, 3, 1, 1.5, true], ['M1', 1, 1, 1, null, false], ['M10', 0, 1, 0, 0, false]]);
+  assert.deepEqual([r[0].pantallas, r[0].tipoFrecuente, r[0].ultima], [3, 'Se congela', '2026-03-09']);
+});
+
+test('canal: solo de la lista, y vacío se permite', () => {
+  assert.match(errorTablaCliente({ canal: 'Radio' }, { customerId: '1' }), /lista/);
+  assert.equal(errorTablaCliente({ canal: 'TikTok' }, { customerId: '1' }), null);
+  assert.equal(errorTablaCliente({ canal: '' }, { customerId: '1' }), null);
+});
+
+describe('rutas', () => {
+  let base, server;
+  const api = async (metodo, ruta, body) => {
+    const r = await fetch(base + ruta, { method: metodo, headers: { 'content-type': 'application/json' }, body: body && JSON.stringify(body) });
+    return { status: r.status, body: await r.json() };
+  };
+  before(async () => {
+    // Base anterior, sin la columna `canal`
+    await sequelize.query('CREATE TABLE tabla_clientes (customerId VARCHAR(255) PRIMARY KEY, nombre VARCHAR(255), createdAt DATETIME, updatedAt DATETIME)');
+    await sequelize.query("INSERT INTO tabla_clientes VALUES ('1','Ana',datetime('now'),datetime('now'))");
+    await ensureModelColumns(TablaCliente);
+    await sequelize.sync();
+    await Baja.create({ idBaja: 'BAJA1', customerId: '1', nombre: 'Ana', fechaBaja: daysFromNow(-40), motivo: 'Precio' });
+    await CuentaPadre.bulkCreate([{ cuentaId: 'M1', nombreUsuario: 'secreto', contrasena: 'clave' }, { cuentaId: 'M2' }]);
+    await Planificador.create({ idPantalla: 'M1-1', cuentaId: 'M1', nickname: 'ana', pantallas: 2 });
+    const app = express();
+    app.use(express.json());
+    app.use((req, _res, next) => { req.user = { email: 'admin@test.com', role: 'admin' }; next(); });
+    for (const r of ['registros', 'bajas', 'clients']) app.use(require(`../routes/admin/${r}`));
+    await new Promise(r => { server = app.listen(0, r); });
+    base = `http://127.0.0.1:${server.address().port}`;
+  });
+  after(async () => { server?.close(); await sequelize.close(); fs.rmSync(dir, { recursive: true, force: true }); });
+
+  test('el canal se guarda en una base que no tenía la columna', async () => {
+    assert.equal((await api('PUT', '/clients/tabla-clientes/1', { canal: 'Instagram' })).body.canal, 'Instagram');
+  });
+
+  test('oferta: se registra, el mismo día se actualiza y al pagar queda como que volvió', async () => {
+    const datos = { idBaja: 'BAJA1', descuento: 30, plan: 'Anual', valor: 100000, medio: 'WhatsApp', validaHasta: daysFromNow(3) };
+    assert.equal((await api('POST', '/ofertas-regreso', datos)).status, 201);
+    assert.equal((await api('POST', '/ofertas-regreso', { ...datos, descuento: 20 })).status, 200);
+    let c = (await api('GET', '/bajas/retencion')).body.candidatos[0];
+    assert.deepEqual(c.ofertas.map(o => [o.descuento, o.estado]), [[20, 'esperando']]);
+    assert.equal((await api('PATCH', `/ofertas-regreso/${c.ofertas[0].id}`, { respuesta: 'interesado' })).body.respuesta, 'interesado');
+    await Venta.create({ idVM: 'V1', customerId: '1', fecha: todayStr(), precioVenta: 90000, tipoPago: 'Renovacion', tipoPlan: 'Plan Anual' });
+    const r = (await api('GET', '/bajas/retencion')).body;
+    assert.equal(r.candidatos[0].ofertas[0].estado, 'volvio');
+    assert.deepEqual([r.resumenOfertas.volvieron, r.resumenOfertas.valor], [1, 90000]);
+  });
+
+  test('oferta: rechaza lo que no cuadra', async () => {
+    const mal = async (extra) => (await api('POST', '/ofertas-regreso', { idBaja: 'BAJA1', medio: 'WhatsApp', ...extra })).status;
+    assert.deepEqual([await mal({ idBaja: 'X' }), await mal({ medio: 'Paloma' }), await mal({ descuento: 150 }), await mal({ fecha: daysFromNow(2) }), await mal({ validaHasta: daysFromNow(-2) })], [404, 400, 400, 400, 400]);
+  });
+
+  test('las marcas del navegador se importan una sola vez', async () => {
+    const marcas = { BAJA1: daysFromNow(-10), NOEXISTE: daysFromNow(-10), BAJA2: 'x' };
+    assert.equal((await api('POST', '/ofertas-regreso/importar', { marcas })).body.importadas, 1);
+    assert.equal((await api('POST', '/ofertas-regreso/importar', { marcas })).body.importadas, 0);
+  });
+
+  test('falla: varias cuentas a la vez, solución y sin datos de acceso', async () => {
+    const f = { cuentas: ['M1', 'M2'], fecha: daysFromNow(-2), tipo: 'Sin señal' };
+    assert.equal((await api('POST', '/fallas-cuenta', f)).body.registradas, 2);
+    assert.equal((await api('POST', '/fallas-cuenta', { ...f, cuentas: ['M9'] })).status, 400);
+    assert.equal((await api('POST', '/fallas-cuenta', { ...f, tipo: 'Rara' })).status, 400);
+    const r = (await api('GET', '/fallas-cuenta')).body;
+    assert.ok(!JSON.stringify(r).includes('secreto'));
+    const m1 = r.fallas.find(x => x.cuentaId === 'M1');
+    assert.equal(m1.pantallas, 2);
+    assert.equal((await api('PUT', `/fallas-cuenta/${m1.id}`, { solucionada: daysFromNow(-5) })).status, 400);
+    assert.equal((await api('PUT', `/fallas-cuenta/${m1.id}`, { solucionada: todayStr() })).body.solucionada, todayStr());
+    assert.equal((await api('DELETE', `/fallas-cuenta/${m1.id}`)).status, 200);
+  });
+});

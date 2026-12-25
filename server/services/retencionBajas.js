@@ -12,8 +12,9 @@
 //   · interno       → "Cambio de cuenta o de pantalla" (movimiento interno);
 //   · fallecimiento → no se le envía oferta.
 const { Op } = require('sequelize');
-const { Baja, Venta, Planificador, Plan, Client, TablaCliente } = require('../models');
+const { Baja, Venta, Planificador, Plan, Client, TablaCliente, OfertaRegreso } = require('../models');
 const { filasDeBajas, ordenRecientes } = require('./analisisBajas');
+const { unirOfertas, resumenOfertas } = require('./ofertasRegreso');
 
 const hoyISO = () => new Date().toLocaleDateString('en-CA');
 const diasEntre = (a, b) => Math.round((new Date(`${b}T00:00:00`) - new Date(`${a}T00:00:00`)) / 86400000);
@@ -32,13 +33,13 @@ function calcularCandidatos(filas, { activos = new Set(), hoy = hoyISO() } = {})
     fechaBaja: f.fechaBaja, diasDesdeBaja: f.fechaBaja ? Math.max(0, diasEntre(f.fechaBaja, hoy)) : null,
     categoria: f.categoria, categoriaNombre: f.categoriaNombre, observaciones: f.observaciones,
     pantallas: f.pantallas, tipoPlan: f.tipoPlan, vidaMeses: f.vidaMeses, ingresoMensual: f.ingresoMensual,
-    ultimaVenta: f.ultimaVenta, fechaRegreso: f.fechaRegreso || null,
+    ultimaVenta: f.ultimaVenta, fechaRegreso: f.fechaRegreso || null, valorRegreso: f.valorRegreso ?? null,
     estado: estadoDe(f, activos),
   }));
 }
 
-async function retencionBajas({ hoy } = {}) {
-  const [bajas, ventas, activosRows, planes] = await Promise.all([
+async function retencionBajas({ hoy = hoyISO() } = {}) {
+  const [bajas, ventas, activosRows, planes, ofertas] = await Promise.all([
     Baja.findAll({ raw: true }),
     Venta.findAll({ attributes: ['customerId', 'fecha', 'tipoPago', 'tipoPlan', 'precioVenta'], raw: true }),
     Planificador.findAll({
@@ -46,9 +47,10 @@ async function retencionBajas({ hoy } = {}) {
       attributes: ['customerId'], raw: true,
     }),
     Plan.findAll({ where: { activo: true }, attributes: ['id', 'nombre', 'precio', 'numeroPantallas', 'duracionDias'], raw: true }),
+    OfertaRegreso.findAll({ raw: true }),
   ]);
   const activos = new Set(activosRows.map(r => String(r.customerId).trim()).filter(Boolean));
-  const candidatos = calcularCandidatos(filasDeBajas(bajas, ventas), { activos, hoy });
+  const candidatos = unirOfertas(calcularCandidatos(filasDeBajas(bajas, ventas), { activos, hoy }), ofertas, hoy);
 
   // Teléfono: ficha del cliente (Client.phone) o móvil de Tabla Clientes
   const ids = [...new Set(candidatos.map(c => c.customerId).filter(Boolean))];
@@ -65,7 +67,7 @@ async function retencionBajas({ hoy } = {}) {
     c.telefono = (c.customerId && tel.get(c.customerId)) || (f?.movil || '').trim() || null;
     c.pais = (f?.pais || '').trim() || null;
   }
-  return { hoy: hoy || hoyISO(), candidatos, planes };
+  return { hoy, candidatos, planes, resumenOfertas: resumenOfertas(candidatos) };
 }
 
 module.exports = { retencionBajas, calcularCandidatos };

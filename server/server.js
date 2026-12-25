@@ -7,7 +7,7 @@ const helmet = require('helmet');
 const bcrypt = require('bcryptjs');
 const path = require('path');
 const sequelize = require('./config/database');
-const { Client, Plan, CostoPantalla, Planificador, Recordatorio } = require('./models');
+const { Client, Plan, CostoPantalla, Planificador, Recordatorio, TablaCliente } = require('./models');
 const { withRLS } = require('./middleware/rlsContext');
 
 const authRoutes = require('./routes/auth');
@@ -173,6 +173,8 @@ async function seedDevicesFromVentas() {
     // la tabla completa y puede dejar la BD a medias si el proceso muere.
     await ensureModelColumns(Client);
     await ensureModelColumns(CostoPantalla);
+    // tabla_clientes ganó `canal` (por dónde llegó el cliente)
+    await ensureModelColumns(TablaCliente);
     // planificador ganó montoDebeUSD (cartera en dólares) después de su creación
     const columnasPlan = await ensureModelColumns(Planificador);
     // Cortesía pasó de texto en alertaReal a columna propia: migración idempotente

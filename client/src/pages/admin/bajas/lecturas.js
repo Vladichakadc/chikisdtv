@@ -78,3 +78,19 @@ export function acciones(data, periodo = 'ultimos12') {
   const reales = conMotivoReal(data?.motivos?.[periodo]?.categorias)
   return reales.filter(c => ACCIONES[c.clave]).slice(0, 3).map(c => ({ clave: c.clave, motivo: c.nombre, texto: ACCIONES[c.clave] }))
 }
+
+// ── Ofertas de regreso ──────────────────────────────────────────────────────
+export const ESTADOS_OFERTA = {
+  volvio: { nombre: 'Volvió después de la oferta', cls: 'bg-emerald-100 text-emerald-800' },
+  interesado: { nombre: 'Interesado', cls: 'bg-sky-100 text-sky-800' },
+  esperando: { nombre: 'Esperando respuesta', cls: 'bg-amber-100 text-amber-800' },
+  sin_respuesta: { nombre: 'Sin respuesta', cls: 'bg-slate-100 text-slate-700' },
+  ya_habia_vuelto: { nombre: 'Ya había vuelto', cls: 'bg-slate-100 text-slate-700' },
+  no: { nombre: 'No quiere volver', cls: 'bg-slate-200 text-slate-700' },
+}
+
+// "30 % de descuento · Anual $126.000"
+export function textoOferta(o) {
+  const plan = [o.plan, o.valor != null && `$${Number(o.valor).toLocaleString('es-CO')}`].filter(Boolean).join(' ')
+  return [o.descuento != null && (o.descuento ? `${o.descuento} % de descuento` : 'Sin descuento'), plan].filter(Boolean).join(' · ') || 'Sin detalle del descuento'
+}

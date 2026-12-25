@@ -67,7 +67,7 @@ router.post('/clients/tabla-clientes/import', asyncHandler(async (_req, res) => 
   res.json({ message: `${count} clientes importados desde Excel` });
 }));
 
-const CAMPOS_TABLA_CLIENTE = ['customerId', 'nombre', 'apellido', 'genero', 'pais', 'ciudad', 'tipoCliente', 'concatenar', 'referido', 'movil'];
+const CAMPOS_TABLA_CLIENTE = ['customerId', 'nombre', 'apellido', 'genero', 'pais', 'ciudad', 'tipoCliente', 'concatenar', 'referido', 'movil', 'canal'];
 const camposTablaCliente = (body = {}) => {
   const out = {};
   for (const f of CAMPOS_TABLA_CLIENTE) {

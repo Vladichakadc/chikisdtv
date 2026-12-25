@@ -6,15 +6,26 @@ import { Gift, Loader2, Search, Phone, PhoneOff, Send } from 'lucide-react'
 import api from '../../../config/api'
 import { cn } from '../../../utils/cn'
 import { formatDate } from '../../../utils/excelUtils'
-import { COLORES_MOTIVO, fmtPesosCorto } from './lecturas'
+import { COLORES_MOTIVO, ESTADOS_OFERTA, fmtPesosCorto } from './lecturas'
 import { estrategiaDe } from './ofertaRetencion'
 
-const EST = estrategiaDe()
 import { RetencionModal } from './RetencionModal'
+import { OfertasModal } from './OfertasModal'
+import { ResumenOfertas } from './ResumenOfertas'
+import { useUi } from '../../../context/UiContext'
 
+const EST = estrategiaDe()
+
+// Antes las ofertas enviadas se marcaban solo en este navegador: la primera vez
+// se pasan al servidor y se borran de aquí.
 const CLAVE_ENVIADAS = 'bajas.retencion.enviadas'
-const leerEnviadas = () => { try { return JSON.parse(localStorage.getItem(CLAVE_ENVIADAS) || '{}') } catch { return {} } }
-const guardarEnviadas = (m) => { try { localStorage.setItem(CLAVE_ENVIADAS, JSON.stringify(m)) } catch { /* sin almacenamiento */ } }
+async function pasarMarcas() {
+  const guardadas = localStorage.getItem(CLAVE_ENVIADAS)
+  if (!guardadas) return
+  localStorage.removeItem(CLAVE_ENVIADAS) // antes de enviar: así nunca se pasan dos veces
+  try { await api.post('/admin/ofertas-regreso/importar', { marcas: JSON.parse(guardadas) }) }
+  catch { localStorage.setItem(CLAVE_ENVIADAS, guardadas) } // se reintenta al volver a entrar
+}
 const pesos = (v) => `$${Math.round(Number(v) || 0).toLocaleString('es-CO')}`
 const hace = (dias) => (dias == null ? 'sin fecha registrada' : dias === 0 ? 'hoy' : dias === 1 ? 'ayer' : dias < 60 ? `hace ${dias} días` : `hace ${Math.round(dias / 30)} meses`)
 
@@ -40,13 +51,13 @@ export function RetencionPanel() {
   const [motivo, setMotivo] = useState('todos')
   const [buscar, setBuscar] = useState('')
   const [abierto, setAbierto] = useState(null)
-  const [enviadas, setEnviadas] = useState(leerEnviadas)
+  const [historial, setHistorial] = useState(null) // id de la baja con el historial abierto
+  const { showToast } = useUi()
 
-  useEffect(() => {
-    api.get('/admin/bajas/retencion')
-      .then(r => setData(r.data))
-      .catch(e => setError(e.response?.data?.error || 'No se pudo cargar el plan de retención.'))
-  }, [])
+  const cargar = () => api.get('/admin/bajas/retencion')
+    .then(r => setData(r.data))
+    .catch(e => setError(e.response?.data?.error || 'No se pudo cargar el plan de retención.'))
+  useEffect(() => { pasarMarcas().then(cargar) }, [])
 
   const enVentana = useMemo(
     () => (data?.candidatos || []).filter(c => !ventana || (c.diasDesdeBaja != null && c.diasDesdeBaja <= ventana)),
@@ -71,10 +82,9 @@ export function RetencionPanel() {
     return Object.keys(ESTADOS).filter(k => n[k]).map(k => ({ clave: k, nombre: ESTADOS[k].nombre, n: n[k] }))
   }, [enVentana])
 
-  const marcarEnviada = (c) => {
-    const m = { ...enviadas, [c.idBaja]: new Date().toISOString().slice(0, 10) }
-    setEnviadas(m); guardarEnviadas(m)
-  }
+  const registrarOferta = (c, oferta) => api.post('/admin/ofertas-regreso', { ...oferta, idBaja: c.idBaja })
+    .then(cargar)
+    .catch(() => showToast('El mensaje salió, pero no se pudo guardar la oferta. Anótala desde "Ofertas".', 'error'))
 
   return (
     <section className="mb-5 rounded-2xl ring-1 ring-emerald-200 bg-gradient-to-b from-emerald-50/70 to-white p-4 sm:p-5">
@@ -98,6 +108,7 @@ export function RetencionPanel() {
 
       {data && (
         <>
+          <ResumenOfertas r={data.resumenOfertas} />
           <div className="flex flex-col lg:flex-row gap-2 mb-3">
             <div role="radiogroup" aria-label="Desde cuándo" className="inline-flex rounded-lg bg-slate-100 p-0.5 text-xs font-semibold self-start">
               {VENTANAS.map(v => (
@@ -142,7 +153,7 @@ export function RetencionPanel() {
             <p className="text-xs text-slate-500 mb-2">{lista.length} baja{lista.length === 1 ? '' : 's'} · de la más reciente a la más antigua</p>
             <ul className="grid gap-2 md:grid-cols-2 max-h-[70dvh] overflow-y-auto pr-1 -mr-1 content-start">
               {lista.map(c => {
-                const enviada = enviadas[c.idBaja]
+                const enviada = c.ofertas[0]
                 return (
                   <li key={c.idBaja} className="min-w-0 rounded-xl bg-white ring-1 ring-slate-200 p-3 flex flex-col gap-2">
                     <div className="flex items-start justify-between gap-2">
@@ -165,14 +176,19 @@ export function RetencionPanel() {
                       <span className={cn('text-[11px] font-semibold px-2 py-0.5 rounded-full', ESTADOS[c.estado]?.cls)}>
                         {ESTADOS[c.estado]?.nombre}{c.estado === 'volvio' && c.fechaRegreso ? ` el ${formatDate(c.fechaRegreso)}` : ''}
                       </span>
-                      {enviada && <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-sky-100 text-sky-800">Oferta enviada {formatDate(enviada)}</span>}
+                      {enviada && <span className={cn('text-[11px] font-semibold px-2 py-0.5 rounded-full', ESTADOS_OFERTA[enviada.estado].cls)}>Oferta del {formatDate(enviada.fecha)} · {ESTADOS_OFERTA[enviada.estado].nombre}</span>}
                     </div>
                     {c.estado !== 'fallecimiento' && (
+                      <div className="flex flex-wrap gap-2">
                       <button onClick={() => setAbierto(c)}
-                        className={cn('self-start inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold shadow-sm',
+                        className={cn('inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold shadow-sm',
                           c.estado === 'por_recuperar' ? 'bg-emerald-600 hover:bg-emerald-700 text-white' : 'bg-white ring-1 ring-slate-300 text-slate-700 hover:bg-slate-50')}>
                         <Send size={13} /> {enviada ? 'Volver a ofrecer' : 'Armar oferta y enviar'}
                       </button>
+                      <button onClick={() => setHistorial(c.id)} className="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-700 ring-1 ring-slate-300 bg-white hover:bg-slate-50">
+                        {enviada ? `Ofertas (${c.ofertas.length})` : 'Anotar oferta'}
+                      </button>
+                      </div>
                     )}
                   </li>
                 )
@@ -185,8 +201,9 @@ export function RetencionPanel() {
 
       {abierto && (
         <RetencionModal candidato={abierto} planes={data.planes} onClose={() => setAbierto(null)}
-          onEnviada={(c) => marcarEnviada(c)} />
+          onEnviada={registrarOferta} />
       )}
+      {historial && <OfertasModal candidato={data.candidatos.find(c => c.id === historial)} onClose={() => setHistorial(null)} onCambio={cargar} />}
     </section>
   )
 }

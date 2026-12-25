@@ -1,6 +1,7 @@
 // Cálculos y formatos del módulo Clientes: une la Tabla de Clientes con el
 // estado del servicio (GET /admin/clients/tabla-clientes/servicio) y arma las
 // tarjetas sobre las filas que deja el filtro.
+import { canalDe } from '../../../config/canales'
 import { normalizarTelefono } from '../../../utils/telefono'
 import { PAISES, indicativoDe } from '../../../config/paises'
 
@@ -30,7 +31,7 @@ export function unirConServicio(rows, servicio = {}) {
       ...r,
       estadoServicio: s.estado, pantallas: s.pantallas, proximoVence: s.proximoVence, diasVence: s.diasVence,
       ultimoPago: s.ultimoPago, diasSinPagar: s.diasSinPagar, totalPagado: s.totalPagado, pagos: s.pagos,
-      recaudo12m: s.recaudo12m, bajas: s.bajas,
+      recaudo12m: s.recaudo12m, bajas: s.bajas, canalLlegada: canalDe(r),
     }
   })
 }

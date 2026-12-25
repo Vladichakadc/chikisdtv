@@ -68,16 +68,22 @@ export function RetencionModal({ candidato, planes, onClose, onEnviada }) {
   const disponibles = MODALIDADES.filter(m => Number(base[m.clave]) > 0).map(m => m.clave)
   const faltan = MODALIDADES.filter(m => !(Number(base[m.clave]) > 0))
 
+  // La oferta queda guardada con lo que se le ofreció, para saber si volvió
+  const registrar = (medio) => {
+    const o = oferta.opciones.find(x => x.recomendado)
+    onEnviada?.(candidato, { medio, descuento: oferta.descuento, plan: o?.nombre, valor: o?.precio, validaHasta: oferta.validoHasta })
+  }
   const enviar = () => {
     if (!oferta.opciones.length) return
     const r = abrirWhatsApp(tel.numero, oferta.mensaje)
     if (r.copiado || !r.abierta) { const aviso = avisoWhatsApp(r, { numero: tel.numero }); showToast(aviso.texto, aviso.tipo) }
-    onEnviada?.(candidato)
+    registrar('WhatsApp')
   }
   const copiar = async () => {
     try {
       await navigator.clipboard.writeText(oferta.mensaje)
       setCopiado(true); setTimeout(() => setCopiado(false), 1800)
+      registrar('Copiada')
     } catch { showToast('No se pudo copiar el mensaje.', 'error') }
   }
 
@@ -198,7 +204,7 @@ export function RetencionModal({ candidato, planes, onClose, onEnviada }) {
             <ModoWhatsApp className="justify-center" />
             <p className="text-[11px] text-slate-400">
               <span className="inline-block w-2 h-2 rounded-full mr-1 align-middle" style={{ background: COLORES_MOTIVO[candidato.categoria] || '#94a3b8' }} />
-              El descuento aplica al primer pago del plan que elija el cliente. Al registrar su pago en Pagos, el cliente sale de esta lista.
+              El descuento aplica al primer pago del plan que elija el cliente. Al enviarla o copiarla queda guardada en el historial del cliente.
             </p>
           </div>
         </div>

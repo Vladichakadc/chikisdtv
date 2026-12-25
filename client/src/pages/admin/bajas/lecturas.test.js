@@ -1,3 +1,4 @@
+import { textoOferta } from './lecturas'
 import { describe, it, expect } from 'vitest'
 import { titular, variacion, acciones, fmtPesosCorto, conMotivoReal } from './lecturas'
 
@@ -34,4 +35,9 @@ describe('lecturas de bajas', () => {
     expect(fmtPesosCorto(723427)).toBe('$723 mil')
     expect(fmtPesosCorto(1250000)).toBe('$1,3 M')
   })
+})
+
+it('resume lo que se ofreció', () => {
+  expect([{ descuento: 30, plan: 'Anual', valor: 126000 }, { descuento: 0 }, { valor: 50000 }, {}].map(textoOferta))
+    .toEqual(['30 % de descuento · Anual $126.000', 'Sin descuento', '$50.000', 'Sin detalle del descuento'])
 })

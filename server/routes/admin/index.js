@@ -26,5 +26,6 @@ router.use(require('./costoPantalla'));
 router.use(require('./backup'));
 router.use(require('./settings'));
 router.use(require('./planFinanciero'));
+router.use(require('./registros'));
 
 module.exports = router;

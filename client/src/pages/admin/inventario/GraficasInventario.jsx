@@ -167,10 +167,10 @@ export function Ranking({ datos, campo, valor, formato, eje = formato, color, de
     <ResponsiveContainer width="100%" height={datos.length * 34 + 34}>
       <BarChart data={datos} layout="vertical" margin={{ top: 4, right: 64, left: 0, bottom: 0 }}>
         {cuadricula({ horizontal: false })}
-        <XAxis type="number" tick={EJE} tickFormatter={eje} axisLine={false} tickLine={false} tickCount={movil ? 3 : 5} />
+        <XAxis type="number" allowDecimals={false} tick={EJE} tickFormatter={eje} axisLine={false} tickLine={false} tickCount={movil ? 3 : 5} />
         {ejeNombre(campo, movil)}
         <Tooltip cursor={{ fill: '#f8fafc' }} content={<Caja render={(d) => <><p className="font-bold text-slate-900">{d[campo]}</p>{detalle(d).map(t => <p key={t}>{t}</p>)}</>} />} />
-        <Bar dataKey={valor} fill={color} radius={[0, 4, 4, 0]} maxBarSize={20} isAnimationActive={false}><LabelList dataKey={valor} content={rotuloDerecha(formato)} /></Bar>
+        <Bar dataKey={valor} fill={color} radius={[0, 4, 4, 0]} maxBarSize={20} minPointSize={1} isAnimationActive={false}><LabelList dataKey={valor} content={rotuloDerecha(formato)} /></Bar>
       </BarChart>
     </ResponsiveContainer>
   )

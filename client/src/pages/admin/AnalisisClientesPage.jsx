@@ -14,7 +14,7 @@ import { Torta, Ranking, Apiladas, Vacio } from './inventario/GraficasInventario
 import { GraficaUltimoPago } from './clientes/GraficaUltimoPago'
 import { unirConServicio, resumenClientes, ESTADOS, CAMPOS_CLAVE } from './clientes/resumenClientes'
 import {
-  prepararClientes, filtrarClientes, opcionesClientes, agrupar, porEstado, porTipo, porUltimoPago, mejoresClientes, quienRefiere, SIN_FILTROS, SIN_CIUDAD,
+  prepararClientes, filtrarClientes, opcionesClientes, agrupar, porEstado, porTipo, porUltimoPago, mejoresClientes, quienRefiere, porCanal, SIN_FILTROS, SIN_CIUDAD,
 } from './clientes/analisisClientes'
 
 const CSS = `
@@ -41,6 +41,7 @@ const FILTROS = [
   ['ciudades', 'Ciudad', 'Todas las ciudades'],
   ['generos', 'Género', 'Todos los géneros'],
   ['referidos', 'Referido', 'Con y sin referido'],
+  ['canales', 'Cómo llegó', 'Todos los medios'],
 ]
 
 const COLUMNAS = [
@@ -52,6 +53,13 @@ const COLUMNAS = [
   { key: 'recaudo', label: 'Recaudo 12 meses', render: (r) => formatCurrency(r.recaudo) },
 ].map((c, i) => (i === 0 ? c : { ...c, className: 'text-right', cellClassName: 'text-right tabular-nums whitespace-nowrap' }))
 
+// Qué mide cada botón de "¿De dónde llegan tus clientes?"
+const MEDIDAS_CANAL = {
+  clientes: ['Clientes', num, 'Clientes que llegaron por cada medio.'],
+  pctServicio: ['Se quedan', (v) => fmtPct(v), 'De los que llegaron por cada medio, qué parte tiene servicio hoy.'],
+  porCliente: ['Pagan', fmtPesosCorto, 'Recaudo promedio por cliente en los últimos 12 meses.'],
+}
+
 export default function AnalisisClientesPage() {
   const [datos, setDatos] = useState([])
   const [loading, setLoading] = useState(true)
@@ -59,6 +67,7 @@ export default function AnalisisClientesPage() {
   const [filtros, setFiltros] = useState(SIN_FILTROS)
   const [medidaEstado, setMedidaEstado] = useState('clientes')
   const [medidaTipo, setMedidaTipo] = useState('clientes')
+  const [medidaCanal, setMedidaCanal] = useState('clientes')
   const [explain, setExplain] = useState(null)
   const movil = useEsMovil()
   const navigate = useNavigate()
@@ -75,7 +84,7 @@ export default function AnalisisClientesPage() {
   const d = useMemo(() => ({
     resumen: resumenClientes(filas), estados: porEstado(filas), tipos: porTipo(filas), tiposDetalle: agrupar(filas, '_tipo'),
     paises: agrupar(filas, '_pais'), ciudades: agrupar(filas.filter(r => r._ciudad !== SIN_CIUDAD), '_ciudad'),
-    pagos: porUltimoPago(filas), mejores: mejoresClientes(filas, TOP), refieren: quienRefiere(filas),
+    pagos: porUltimoPago(filas), mejores: mejoresClientes(filas, TOP), refieren: quienRefiere(filas), canales: porCanal(filas),
   }), [filas])
 
   if (error) return <p role="alert" className="p-8 text-center text-red-600">No se pudo cargar el análisis: {error}</p>
@@ -84,6 +93,7 @@ export default function AnalisisClientesPage() {
   const { resumen: r } = d
   const porRenovar = r.porEstado.por_vencer + r.porEstado.vencido
   const sinCiudad = r.total - d.ciudades.reduce((s, c) => s + c.clientes, 0)
+  const sinCanal = r.total - d.canales.reduce((s, c) => s + c.clientes, 0)
   const faltan = Object.entries(CAMPOS_CLAVE).filter(([k]) => r.datos[k] > 0).map(([k, t]) => `${t.toLowerCase()}: **${num(r.datos[k])}**`).join(' · ')
   const nota = (lista) => (lista.length > TOP ? ` Los ${TOP} primeros de ${num(lista.length)}.` : '')
 
@@ -123,7 +133,7 @@ export default function AnalisisClientesPage() {
       </div>
 
       <section aria-label="Filtros" className="bg-ui-surface rounded-xl shadow-card border border-ui-border p-4">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           {FILTROS.map(([campo, label, placeholder]) => (
             <MultiSelect key={campo} label={label} placeholder={placeholder} options={opciones(campo)}
               selected={filtros[campo]} onChange={(v) => setFiltros(f => ({ ...f, [campo]: v }))} />
@@ -179,6 +189,12 @@ export default function AnalisisClientesPage() {
             <Panel titulo="¿Quién trae más clientes?" detalle={`Clientes referidos por cada persona.${nota(d.refieren)}`}>
               <Ranking datos={d.refieren.slice(0, TOP)} campo="nombre" valor="clientes" formato={num} color="#7c4ddb" movil={movil}
                 detalle={(x) => [`Refirió ${clientes(x.clientes)}`, `${num(x.conServicio)} con servicio`, `${formatCurrency(x.recaudo)} en 12 meses`]} vacio="Ningún cliente filtrado tiene referido." />
+            </Panel>
+            <Panel titulo="¿De dónde llegan tus clientes?"
+              detalle={`${MEDIDAS_CANAL[medidaCanal][2]}${sinCanal > 0 && d.canales.length ? ` ${plural(sinCanal, 'cliente no tiene', 'clientes no tienen')} este dato y no se cuentan.` : ''}`}
+              accion={<SelectorMedida opciones={Object.entries(MEDIDAS_CANAL).map(([k, [t]]) => [k, t])} valor={medidaCanal} onChange={setMedidaCanal} />}>
+              <Ranking datos={[...d.canales].sort((a, b) => b[medidaCanal] - a[medidaCanal])} campo="nombre" valor={medidaCanal} formato={MEDIDAS_CANAL[medidaCanal][1]} color="#0e7490" movil={movil}
+                detalle={(c) => [clientes(c.clientes), `${num(c.conServicio)} con servicio (${fmtPct(c.pctServicio)})`, `${formatCurrency(c.recaudo)} en 12 meses`]} vacio="Aún no has anotado cómo llegaron estos clientes. Hazlo al crear o editar un cliente." />
             </Panel>
             <Panel titulo="Clientes por país" detalle={`Cantidad de clientes.${nota(d.paises)}`}>
               <Ranking datos={d.paises.slice(0, TOP)} campo="nombre" valor="clientes" formato={num} color="#2a6fd6" movil={movil}
