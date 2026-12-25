@@ -17,6 +17,15 @@ const authLimiter = rateLimit({
   legacyHeaders: false,
 });
 
+// Rutas con sesión iniciada: más holgado y aparte del límite de login
+const sesionLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 60,
+  message: { error: 'Demasiadas solicitudes. Por favor, inténtalo de nuevo en unos minutos.' },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
 const firmarToken = (client, mustChangePassword) => jwt.sign(
   { id: client.id, role: client.role, name: client.name, email: client.email, customerId: client.customerId, mustChangePassword },
   JWT_SECRET,
@@ -24,7 +33,7 @@ const firmarToken = (client, mustChangePassword) => jwt.sign(
 );
 
 // GET /api/auth/me — datos de la sesión para avisar cuándo vence la contraseña
-router.get('/me', verifyToken, async (req, res) => {
+router.get('/me', sesionLimiter, verifyToken, async (req, res) => {
   try {
     const client = await Client.findByPk(req.user.id, { attributes: ['role', 'passwordLastChanged'] });
     if (!client) return res.status(404).json({ error: 'Usuario no encontrado' });
@@ -75,7 +84,7 @@ router.post('/login', authLimiter, async (req, res) => {
 });
 
 // POST /api/auth/change-password
-router.post('/change-password', verifyToken, async (req, res) => {
+router.post('/change-password', sesionLimiter, verifyToken, async (req, res) => {
   try {
     const { newPassword } = req.body;
     if (!newPassword || String(newPassword).length < 8) return res.status(400).json({ error: 'La contraseña debe tener al menos 8 caracteres' });

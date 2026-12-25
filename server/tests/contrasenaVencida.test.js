@@ -74,3 +74,10 @@ test('sin token o con token inválido responde 401', async () => {
   assert.equal((await api('GET', '/auth/me')).status, 401);
   assert.equal((await api('POST', '/auth/change-password', { token: 'x', body: { newPassword: 'NuevaClave1!' } })).status, 401);
 });
+
+test('/me y /change-password tienen límite de solicitudes', async () => {
+  let ultimo;
+  for (let i = 0; i < 61; i++) ultimo = await api('GET', '/auth/me');
+  assert.equal(ultimo.status, 429);
+  assert.equal((await api('POST', '/auth/change-password', { token: 'x', body: {} })).status, 429);
+});
