@@ -1,173 +1,190 @@
 import { useState, useMemo, useEffect } from 'react'
-import { Package, TrendingUp, CheckCircle, Wallet, Activity } from 'lucide-react'
-import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, Cell, LabelList } from 'recharts'
-import { formatCurrency } from '../../utils/excelUtils'
-import { KpiCard } from '../../components/ui/KpiCard'
+import { Package, TrendingUp, CheckCircle, Wallet, Activity, Banknote, PiggyBank, Percent, Clock, X } from 'lucide-react'
 import api from '../../config/api'
-import { Card, CardHeader, CardBody, CardTitle } from '../../components/ui/Card'
-
-const REF_COLORS = ['#f97316', '#0ea5e9', '#16a34a', '#8b5cf6', '#ef4444', '#eab308', '#14b8a6', '#64748b']
-
-const fmtPesos = (v) => `$${Number(v || 0).toLocaleString('es-CO', { maximumFractionDigits: 0 })}`
-const fmtEjePesos = (v) => v >= 1_000_000 ? `$${(v / 1_000_000).toLocaleString('es-CO', { maximumFractionDigits: 1 })}M` : `$${Math.round(v / 1000)}K`
+import { formatCurrency } from '../../utils/excelUtils'
+import { todayStr } from '../../utils/dateUtils'
+import { cn } from '../../utils/cn'
+import { useEsMovil } from '../../hooks/useEsMovil'
+import { KpiCard } from '../../components/ui/KpiCard'
+import { MultiSelect } from '../../components/ui/MultiSelect'
+import { DataTable } from '../../components/ui/DataTable'
+import { fmtPesosCorto, fmtPct, nombreMes } from './pagos/lecturas'
+import { resumenInventario } from './inventario/resumenInventario'
+import {
+  filtrarInventario, opcionesFiltros, porEstado, porReferencia, porProveedor, porMes, antiguedadBodega, composicionCosto, SIN_FECHA,
+} from './inventario/analisisInventario'
+import {
+  Torta, ExistenciasPorReferencia, CapitalYGanancia, Ranking, ComprasYVentas, Antiguedad, Vacio,
+} from './inventario/GraficasInventario'
 
 const CSS = `
   @keyframes iv-fade-up { from { opacity:0; transform:translateY(18px) } to { opacity:1; transform:translateY(0) } }
-  @keyframes iv-orb-1   { 0%,100% { transform:translate(0,0) scale(1) } 50% { transform:translate(30px,-20px) scale(1.08) } }
-  @keyframes iv-orb-2   { 0%,100% { transform:translate(0,0) scale(1) } 50% { transform:translate(-25px,15px) scale(1.05) } }
   .iv-a1 { animation: iv-fade-up .45s cubic-bezier(.22,1,.36,1) both }
-  .iv-orb-1 { animation: iv-orb-1 8s ease-in-out infinite }
-  .iv-orb-2 { animation: iv-orb-2 11s ease-in-out infinite }
+  @media (prefers-reduced-motion: reduce) { .iv-a1 { animation: none } }
 `
 
-// DeviceCard → KpiCard global (dark Huashu)
-const DeviceCard = (props) => <KpiCard {...props} tone="indigo" />
+const SIN_FILTROS = { estados: [], referencias: [], proveedores: [], meses: [] }
+const MAX_REFERENCIAS = 10
+const plural = (n, uno, varios) => `${n.toLocaleString('es-CO')} ${n === 1 ? uno : varios}`
+const opciones = (lista, etiqueta = (v) => v) => lista.map(v => ({ value: v, label: etiqueta(v) }))
+
+function Panel({ titulo, detalle, accion, className, children }) {
+  return (
+    <section className={cn('bg-ui-surface rounded-xl shadow-card border border-ui-border p-4 sm:p-5 min-w-0', className)}>
+      <header className="flex flex-wrap items-start justify-between gap-2 mb-3">
+        <div>
+          <h2 className="text-lg font-semibold text-brand-accent leading-tight">{titulo}</h2>
+          {detalle && <p className="text-[13px] text-slate-500 mt-0.5">{detalle}</p>}
+        </div>
+        {accion}
+      </header>
+      {children}
+    </section>
+  )
+}
+
+const COLUMNAS = [
+  { key: 'referencia', label: 'Referencia', render: (r) => <span className="font-medium text-brand-accent whitespace-nowrap">{r.referencia}</span> },
+  { key: 'unidades', label: 'Unidades' },
+  { key: 'En Bodega', label: 'En bodega' },
+  { key: 'Vendido', label: 'Vendidas' },
+  { key: 'inversion', label: 'Inversión', render: (r) => formatCurrency(r.inversion) },
+  { key: 'capital', label: 'Capital bodega', render: (r) => formatCurrency(r.capital) },
+  { key: 'ganancia', label: 'Ganancia', render: (r) => formatCurrency(r.ganancia) },
+  { key: 'margenPct', label: 'Utilidad', render: (r) => fmtPct(r.margenPct, 1) },
+].map((c, i) => (i === 0 ? c : { ...c, className: 'text-right', cellClassName: 'text-right tabular-nums whitespace-nowrap' }))
 
 export default function AnalisisInventarioPage() {
   const [inventario, setInventario] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
+  const [filtros, setFiltros] = useState(SIN_FILTROS)
+  const [medida, setMedida] = useState('unidades')
+  const movil = useEsMovil()
 
   useEffect(() => {
     api.get('/admin/inventario-equipos')
       .then(r => setInventario(r.data))
-      .catch(err => setError(err.message))
+      .catch(err => setError(err.response?.data?.error || err.message))
       .finally(() => setLoading(false))
   }, [])
 
-  const invStats = useMemo(() => {
-    let unidades = 0; let enBodega = 0; let vendidos = 0; let inversion = 0; let gananciaPotencial = 0
-    for (const r of inventario) {
-      unidades += Number(r.cantidad) || 0
-      inversion += Number(r.costoTotalCOP) || 0
-      gananciaPotencial += Number(r.ganancia) || 0
-      const e = (r.estado || '').trim()
-      if (e === 'En Bodega') enBodega += Number(r.cantidad) || 0
-      if (e === 'Vendido') vendidos += Number(r.cantidad) || 0
-    }
-    return { unidades, enBodega, vendidos, inversion, gananciaPotencial }
-  }, [inventario])
+  const listas = useMemo(() => opcionesFiltros(inventario), [inventario])
+  const filas = useMemo(() => filtrarInventario(inventario, filtros), [inventario, filtros])
+  const d = useMemo(() => ({
+    resumen: resumenInventario(filas),
+    estados: porEstado(filas),
+    referencias: porReferencia(filas),
+    proveedores: porProveedor(filas),
+    meses: porMes(filas),
+    antiguedad: antiguedadBodega(filas, todayStr()),
+    costo: composicionCosto(filas),
+  }), [filas])
 
-  const porReferencia = useMemo(() => {
-    const acc = {}
-    for (const r of inventario) {
-      const ref = (r.descripcion || 'Sin referencia').trim()
-      if (!acc[ref]) acc[ref] = { referencia: ref, unidades: 0, inversion: 0, ganancia: 0, margenSum: 0, margenN: 0 }
-      acc[ref].unidades += Number(r.cantidad) || 0
-      acc[ref].inversion += Number(r.costoTotalCOP) || 0
-      acc[ref].ganancia += Number(r.ganancia) || 0
-      if (r.utilidadPct != null) { acc[ref].margenSum += Number(r.utilidadPct); acc[ref].margenN += 1 }
-    }
-    return Object.values(acc)
-      .map(x => ({ ...x, margenPct: x.margenN > 0 ? Number((x.margenSum / x.margenN).toFixed(1)) : 0 }))
-      .sort((a, b) => b.inversion - a.inversion)
-  }, [inventario])
+  const hayFiltros = Object.values(filtros).some(v => v.length > 0)
+  const cambiar = (campo) => (valor) => setFiltros(f => ({ ...f, [campo]: valor }))
 
-  const refColor = useMemo(() => {
-    const map = {}
-    porReferencia.forEach((r, i) => { map[r.referencia] = REF_COLORS[i % REF_COLORS.length] })
-    return map
-  }, [porReferencia])
+  if (error) return <p role="alert" className="p-8 text-center text-red-600">No se pudo cargar el inventario: {error}</p>
 
-  if (loading) {
-    return (
-      <div className="p-12 text-center">
-        <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-500 mb-3" />
-        <p className="text-gray-500">Cargando datos de inventario…</p>
-      </div>
-    )
-  }
-
-  if (error) {
-    return <p className="p-8 text-center text-red-500">{error}</p>
-  }
+  const { resumen: r } = d
+  const top = d.referencias.slice(0, MAX_REFERENCIAS)
+  const notaTop = d.referencias.length > MAX_REFERENCIAS ? ` Las ${MAX_REFERENCIAS} con más inversión; todas están en la tabla.` : ''
+  const conMargen = top.filter(x => x.margenPct != null).sort((a, b) => b.margenPct - a.margenPct)
 
   return (
-    <div className="p-6 space-y-6 pb-12">
+    <div className="space-y-5 pb-12">
       <style>{CSS}</style>
 
-      {/* ── HERO HEADER ── */}
-      <div className="iv-a1 relative rounded-3xl overflow-hidden mb-6" style={{ background: 'linear-gradient(135deg,#1e1b4b 0%,#0f172a 100%)' }}>
-        <div className="iv-orb-1 absolute -top-12 -left-12 w-64 h-64 rounded-full opacity-[.25] pointer-events-none" style={{ background: 'radial-gradient(circle,#6366f1,transparent 70%)' }} />
-        <div className="iv-orb-2 absolute -bottom-16 right-0 w-72 h-72 rounded-full opacity-[.20] pointer-events-none" style={{ background: 'radial-gradient(circle,#818cf8,transparent 70%)' }} />
-        <div className="absolute inset-0 opacity-[.03] pointer-events-none" style={{ backgroundImage: 'linear-gradient(#fff 1px,transparent 1px),linear-gradient(90deg,#fff 1px,transparent 1px)', backgroundSize: '32px 32px' }} />
+      <div className="iv-a1 relative rounded-3xl overflow-hidden px-6 py-7 sm:px-7 sm:py-8" style={{ background: 'linear-gradient(135deg,#1e1b4b 0%,#0f172a 100%)' }}>
+        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/15 border border-indigo-500/25 mb-4">
+          <Activity size={12} className="text-indigo-300" />
+          <span className="text-indigo-300 text-xs font-semibold tracking-widest uppercase">Análisis Financiero</span>
+        </div>
+        <h1 className="text-3xl sm:text-4xl font-extrabold text-white leading-tight" style={{ fontFamily: "'Plus Jakarta Sans',sans-serif", letterSpacing: '-0.02em' }}>Análisis de Inventario</h1>
+        <p className="text-indigo-100/70 text-sm mt-2">Qué tienes, cuánto vale, cuánto lleva guardado y qué deja más ganancia</p>
+      </div>
 
-        <div className="relative px-7 py-8 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
-          <div>
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/15 border border-indigo-500/25 mb-4">
-              <Activity size={12} className="text-indigo-300" />
-              <span className="text-indigo-300 text-xs font-semibold tracking-widest uppercase">Análisis Financiero</span>
-            </div>
-            <h1 className="text-3xl sm:text-4xl font-extrabold text-white leading-tight" style={{ fontFamily: "'Plus Jakarta Sans',sans-serif", letterSpacing: '-0.02em' }}>
-              Análisis de Inventario
-            </h1>
-            <p className="text-indigo-100/70 text-sm mt-2">
-              Inversión, ganancias potenciales y métricas de utilidad del stock físico
-            </p>
+      <section aria-label="Filtros" className="bg-ui-surface rounded-xl shadow-card border border-ui-border p-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <MultiSelect label="Estado" placeholder="Todos los estados" options={opciones(listas.estados)} selected={filtros.estados} onChange={cambiar('estados')} />
+          <MultiSelect label="Referencia" placeholder="Todas las referencias" options={opciones(listas.referencias)} selected={filtros.referencias} onChange={cambiar('referencias')} />
+          <MultiSelect label="Proveedor" placeholder="Todos los proveedores" options={opciones(listas.proveedores)} selected={filtros.proveedores} onChange={cambiar('proveedores')} />
+          <MultiSelect label="Mes de compra" placeholder="Todos los meses" options={opciones(listas.meses, m => (m === SIN_FECHA ? m : nombreMes(m)))} selected={filtros.meses} onChange={cambiar('meses')} />
+        </div>
+        {!loading && (
+          <p role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-3 text-sm text-slate-600">
+            <span>{hayFiltros
+              ? <>Analizando <strong>{filas.length}</strong> de <strong>{inventario.length}</strong> registros. Tarjetas, gráficas y tabla usan este filtro.</>
+              : <>Analizando los <strong>{inventario.length}</strong> registros del inventario.</>}</span>
+            {hayFiltros && <button type="button" onClick={() => setFiltros(SIN_FILTROS)} className="inline-flex items-center gap-1 font-semibold text-indigo-600 hover:underline"><X size={14} /> Limpiar filtros</button>}
+          </p>
+        )}
+      </section>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <KpiCard icon={Package} label="Unidades" value={r.unidades} loading={loading} tone="indigo" sub={plural(r.referencias, 'referencia', 'referencias')} />
+        <KpiCard icon={CheckCircle} label="En bodega" value={r.enBodega} loading={loading} tone="emerald" sub={`${r.vendidos} vendidas${r.otros > 0 ? ` · ${r.otros} en otro estado` : ''}`} />
+        <KpiCard icon={Wallet} label="Inversión total" value={formatCurrency(r.inversion)} loading={loading} tone="amber" sub="Costo total COP" />
+        <KpiCard icon={Banknote} label="Capital en bodega" value={formatCurrency(r.capitalBodega)} loading={loading} tone="orange" sub={r.inversion > 0 ? `${fmtPct((r.capitalBodega / r.inversion) * 100)} de la inversión` : 'Sin inversión registrada'} />
+        <KpiCard icon={TrendingUp} label="Ganancia potencial" value={formatCurrency(r.gananciaPotencial)} loading={loading} tone="pink" sub="Si se vende lo de bodega a precio sugerido" />
+        <KpiCard icon={Clock} label="Tiempo en bodega" value={d.antiguedad.diasPromedio != null ? plural(d.antiguedad.diasPromedio, 'día', 'días') : '—'} loading={loading} tone="sky" sub="Promedio desde la compra, sin vender" />
+        <KpiCard icon={PiggyBank} label="Ganancia realizada" value={formatCurrency(r.gananciaRealizada)} loading={loading} tone={r.gananciaRealizada >= 0 ? 'teal' : 'red'} sub={r.unidadesConVenta > 0 ? `${plural(r.unidadesConVenta, 'venta', 'ventas')} a precio real` : 'Aún sin ventas asociadas'} />
+        <KpiCard icon={Percent} label="Margen realizado" value={fmtPct(r.margenRealizado, 1)} loading={loading} tone="emerald" sub={r.margenRealizado != null ? `Sobre ${formatCurrency(r.ingresosRealizados)} vendidos` : 'Se calcula con ventas asociadas'} />
+      </div>
+
+      {!loading && filas.length === 0 && (
+        <Panel titulo="Sin equipos para analizar">
+          <Vacio>{hayFiltros ? 'Ningún equipo coincide con los filtros. Quita alguno para ver resultados.' : 'Agrega equipos en Inventario Equipos para ver el análisis.'}</Vacio>
+        </Panel>
+      )}
+
+      {!loading && filas.length > 0 && (
+        <>
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <Panel titulo="¿En qué estado está el inventario?" detalle={medida === 'unidades' ? 'Unidades por estado' : 'Inversión COP por estado'}
+              accion={
+                <div role="group" aria-label="Medida" className="flex rounded-lg bg-slate-100 p-1 text-xs font-semibold">
+                  {[['unidades', 'Unidades'], ['inversion', 'Inversión']].map(([k, t]) => (
+                    <button key={k} type="button" aria-pressed={medida === k} onClick={() => setMedida(k)}
+                      className={cn('px-3 py-1.5 rounded-md', medida === k ? 'bg-white text-brand-accent shadow-sm' : 'text-slate-500 hover:text-slate-700')}>{t}</button>
+                  ))}
+                </div>
+              }>
+              <Torta movil={movil} datos={d.estados.map(e => ({ ...e, valor: e[medida] }))}
+                formato={medida === 'unidades' ? (v) => plural(v, 'unidad', 'unidades') : formatCurrency}
+                centro={medida === 'unidades' ? { valor: r.unidades.toLocaleString('es-CO'), texto: 'unidades' } : { valor: fmtPesosCorto(r.inversion), texto: 'invertidos' }} />
+            </Panel>
+            <Panel titulo="¿De qué se compone el costo?" detalle={d.costo.equipos > 0 ? `${plural(d.costo.equipos, 'unidad importada', 'unidades importadas')} con costo en USD y TRM, en pesos` : 'Equipos importados'}>
+              {d.costo.partes.length > 0
+                ? <Torta movil={movil} datos={d.costo.partes} formato={formatCurrency} centro={{ valor: fmtPesosCorto(d.costo.partes.reduce((s, p) => s + p.valor, 0)), texto: 'costo total' }} />
+                : <Vacio>Ningún equipo filtrado tiene costo en USD y TRM registrados.</Vacio>}
+            </Panel>
+            <Panel titulo="Existencias por referencia" detalle={`Unidades por estado; el total va entre paréntesis.${notaTop}`}>
+              <ExistenciasPorReferencia datos={top} movil={movil} />
+            </Panel>
+            <Panel titulo="Capital y ganancia por referencia" detalle={`Solo equipos en bodega, en pesos.${notaTop}`}>
+              <CapitalYGanancia datos={top} movil={movil} />
+            </Panel>
+            <Panel titulo="¿Qué referencia deja más utilidad?" detalle={`Ganancia sobre el costo, a precio sugerido.${notaTop}`}>
+              <Ranking datos={conMargen} campo="referencia" valor="margenPct" formato={(v) => fmtPct(v, 1)} eje={(v) => fmtPct(v)} color="#16a34a" movil={movil}
+                detalle={(x) => [`Utilidad: ${fmtPct(x.margenPct, 1)}`, plural(x.unidades, 'unidad', 'unidades')]} vacio="Ningún equipo filtrado tiene costo y precio sugerido." />
+            </Panel>
+            <Panel titulo="Inversión por proveedor" detalle="Costo total en pesos">
+              <Ranking datos={d.proveedores.slice(0, MAX_REFERENCIAS)} campo="proveedor" valor="inversion" formato={fmtPesosCorto} color="#c2500a" movil={movil}
+                detalle={(x) => [formatCurrency(x.inversion), plural(x.unidades, 'unidad', 'unidades')]} vacio="Sin proveedores." />
+            </Panel>
+            <Panel titulo="Compras y ventas por mes" detalle="Unidades. Ventas asociadas por la serie del equipo; máximo los últimos 12 meses">
+              <ComprasYVentas datos={d.meses} />
+            </Panel>
+            <Panel titulo="¿Cuánto lleva guardado?" detalle="Capital en bodega según los días desde la compra">
+              {d.antiguedad.hay ? <Antiguedad tramos={d.antiguedad.tramos} /> : <Vacio>No hay equipos en bodega con los filtros actuales.</Vacio>}
+            </Panel>
           </div>
-        </div>
-      </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-        <DeviceCard icon={Package} label="Unidades" value={invStats.unidades} variant="solid" sub={`${porReferencia.length} referencias del lote 2026`} />
-        <DeviceCard icon={CheckCircle} label="En Bodega" value={invStats.enBodega} variant="light" sub={`${invStats.vendidos} vendidas`} />
-        <DeviceCard icon={Wallet} label="Inversión Total" value={formatCurrency(invStats.inversion)} variant="outline" sub="Costo total COP del lote" />
-        <DeviceCard icon={TrendingUp} label="Ganancia Potencial" value={formatCurrency(invStats.gananciaPotencial)} variant="light" sub="A precio sugerido" />
-      </div>
-
-      {porReferencia.length > 0 && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-6">
-          <Card>
-            <CardHeader>
-              <CardTitle>Inversión y ganancia potencial por referencia</CardTitle>
-              <p className="text-xs text-gray-400 mt-0.5">Pesos COP del lote 2026 — costo de compra vs. utilidad esperada a precio sugerido</p>
-            </CardHeader>
-            <CardBody>
-              <ResponsiveContainer width="100%" height={Math.max(220, porReferencia.length * 52)}>
-                <BarChart data={porReferencia} layout="vertical" margin={{ top: 0, right: 16, left: 8, bottom: 0 }} barCategoryGap="25%">
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" horizontal={false} />
-                  <XAxis type="number" tickFormatter={fmtEjePesos} tick={{ fontSize: 11, fill: '#64748b' }} domain={[0, 'auto']} />
-                  <YAxis type="category" dataKey="referencia" width={118} tick={{ fontSize: 11, fill: '#334155' }} />
-                  <Tooltip
-                    formatter={(v, name) => [fmtPesos(v), name]}
-                    labelStyle={{ fontWeight: 600, color: '#1e293b' }}
-                    contentStyle={{ borderRadius: 8, border: '1px solid #e2e8f0', fontSize: 12 }}
-                  />
-                  <Legend wrapperStyle={{ fontSize: 12 }} />
-                  <Bar dataKey="inversion" name="Inversión" fill="#334155" radius={[0, 4, 4, 0]} />
-                  <Bar dataKey="ganancia" name="Ganancia potencial" fill="#16a34a" radius={[0, 4, 4, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            </CardBody>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle>Margen de utilidad por referencia</CardTitle>
-              <p className="text-xs text-gray-400 mt-0.5">Utilidad promedio sobre el costo (%) — identifica qué referencia conviene priorizar</p>
-            </CardHeader>
-            <CardBody>
-              <ResponsiveContainer width="100%" height={Math.max(220, porReferencia.length * 52)}>
-                <BarChart data={[...porReferencia].sort((a, b) => b.margenPct - a.margenPct)} layout="vertical" margin={{ top: 0, right: 44, left: 8, bottom: 0 }} barCategoryGap="30%">
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" horizontal={false} />
-                  <XAxis type="number" tickFormatter={(v) => `${v}%`} tick={{ fontSize: 11, fill: '#64748b' }} domain={[0, 'auto']} />
-                  <YAxis type="category" dataKey="referencia" width={118} tick={{ fontSize: 11, fill: '#334155' }} />
-                  <Tooltip
-                    formatter={(v) => [`${Number(v).toFixed(1)}%`, 'Margen promedio']}
-                    labelStyle={{ fontWeight: 600, color: '#1e293b' }}
-                    contentStyle={{ borderRadius: 8, border: '1px solid #e2e8f0', fontSize: 12 }}
-                  />
-                  <Bar dataKey="margenPct" name="Margen %" radius={[0, 4, 4, 0]}>
-                    {[...porReferencia].sort((a, b) => b.margenPct - a.margenPct).map((r) => (
-                      <Cell key={r.referencia} fill={refColor[r.referencia]} />
-                    ))}
-                    <LabelList dataKey="margenPct" position="right" formatter={(v) => `${Number(v).toFixed(1)}%`} style={{ fontSize: 11, fill: '#475569', fontWeight: 600 }} />
-                  </Bar>
-                </BarChart>
-              </ResponsiveContainer>
-            </CardBody>
-          </Card>
-        </div>
+          <Panel titulo="Detalle por referencia" detalle="Todas las referencias del filtro. Capital y ganancia son de lo que sigue en bodega.">
+            <DataTable columns={COLUMNAS} data={d.referencias.map(x => ({ ...x, id: x.referencia }))} defaultSortKey="inversion" defaultSortDir="desc" />
+          </Panel>
+        </>
       )}
     </div>
   )
