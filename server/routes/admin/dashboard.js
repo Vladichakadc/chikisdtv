@@ -459,7 +459,8 @@ async function calcularDashboardBi() {
   // compartida para que Dashboard, Análisis Financiero y Análisis de Bajas
   // muestren siempre el mismo número.
   const anioActualChurn = new Date().getFullYear();
-  const bajasYTDChurn = bajasCountPorAnio[String(anioActualChurn)] || 0;
+  // Pantallas dadas de baja contra pantallas ocupadas: una baja puede ser de varias
+  const bajasYTDChurn = bajas.filter(b => String(b.anio) === String(anioActualChurn)).reduce((s, b) => s + (Number(b.pantallas) || 1), 0);
   const churnPct = (totalOcupadasCP + bajasYTDChurn) > 0
     ? Number(((bajasYTDChurn / (totalOcupadasCP + bajasYTDChurn)) * 100).toFixed(1))
     : 0;

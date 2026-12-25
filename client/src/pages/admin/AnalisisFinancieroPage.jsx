@@ -14,6 +14,7 @@ import { Ranking, Torta } from './inventario/GraficasInventario'
 import { fmtPesos, fmtPesosCorto, fmtPct, nombreMes } from './pagos/lecturas'
 import { COLOR, NOMBRES_MES, porPlan, recomendaciones, repartoDelIngreso, tarjetas, textoPeriodo, titular } from './financiero/lecturas'
 import { Concentracion, LineaMensual, MesAMes, PorAnio } from './financiero/GraficasFinanciero'
+import { RepartoMensual } from './financiero/RepartoMensual'
 import { ValorClientes } from './financiero/ValorClientes'
 
 // Análisis Financiero: "¿cuánto entra, cuánto cuesta y cuánto queda?".
@@ -71,6 +72,7 @@ function Metodologia() {
           <li><strong>Costos:</strong> recargas y 4x1000 para las licencias; el costo de cada equipo vendido para los equipos.</li>
           <li><strong>Ganancia (EBITDA):</strong> ingresos menos costos. La app no registra nómina, gastos administrativos ni inversiones, así que no se descuentan.</li>
           <li><strong>Por qué no hay filtro por plan:</strong> las recargas no se registran por plan, y el margen saldría falso. El margen estimado por plan está en Análisis Costo Pantalla.</li>
+          <li><strong>Ingreso repartido por meses:</strong> solo licencias. Empieza en el mes del pago y no descuenta bajas. Los pagos sin un plan reconocido se dejan completos en su mes.</li>
           <li><strong>Mes en curso:</strong> suma en los totales, pero no entra en promedios, mejor mes ni comparaciones.</li>
         </ul>
       )}
@@ -177,6 +179,7 @@ export default function AnalisisFinancieroPage() {
             accion={<SelectorMedida opciones={[['ganancia', 'Ganancia'], ['ingresos', 'Ingresos'], ['costos', 'Costos']]} valor={medida} onChange={setMedida} />}>
             <MesAMes serie={data.serie} medida={medida} movil={movil} />
           </Panel>
+          {!soloEquipos && <RepartoMensual datos={data.distribuido} filtros={filtros} movil={movil} />}
           <Panel titulo="¿A dónde se va cada peso?" detalle={`Reparto de lo que entró · ${periodo}`}>
             {reparto.length ? <Torta movil={movil} datos={reparto} formato={fmtPesos} centro={{ valor: fmtPesosCorto(t.ingresos), texto: 'entraron' }} />
               : <p className="py-16 text-center text-sm text-slate-600">En este período los costos superaron los ingresos: no hay ganancia para repartir.</p>}

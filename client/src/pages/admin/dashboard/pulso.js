@@ -70,17 +70,18 @@ export function calcularPulso({ bi, operacion, retencion, stats } = {}, { compar
 
   // ── 6. Economía por pantalla (mensual)
   const ocupadas = operacion?.pantallas?.ocupadas || 0
-  const totalPantallas = operacion?.pantallas?.total || 0
+  const libres = operacion?.pantallas?.libres || 0
   const ingresoPorPantalla = ocupadas > 0 ? Math.round(ing12 / 12 / ocupadas) : 0
-  const costoPorPantalla = totalPantallas > 0 ? Math.round(cos12 / 12 / totalPantallas) : 0
+  // Las libres también cuestan: ese costo lo pagan las ocupadas
+  const costoPorPantalla = ocupadas > 0 ? Math.round(cos12 / 12 / ocupadas) : 0
   const contribucion = ingresoPorPantalla - costoPorPantalla
 
-  // ── 7. Ingresos en juego: renovaciones de los próximos 14 días (estimado)
+  // ── 7. Ingresos en juego: renovaciones de los próximos 14 días (según el último pago de cada una)
   const guia = operacion?.guia || []
   const clientesGuia = guia.reduce((s, d) => s + d.clientes.length, 0)
   const pantallasGuia = guia.reduce((s, d) => s + d.pantallas, 0)
-  const ticket = bi.kpis?.ticketPromedio || 0
-  const enJuego = pantallasGuia * ticket
+  const enJuego = guia.reduce((s, d) => s + (d.valor || 0), 0)
+  const sinPago = guia.reduce((s, d) => s + (d.sinPago || 0), 0)
 
   // ── 8. Cartera: por cobrar frente a la venta diaria promedio
   const deuda = stats?.montoDeudaTotal || 0
@@ -167,12 +168,12 @@ export function calcularPulso({ bi, operacion, retencion, stats } = {}, { compar
       id: 'pantalla', grupo: 'economico', titulo: 'Ganancia por pantalla al mes',
       valor: contribucion, formato: 'dinero',
       delta: null, deltaTexto: '',
-      detalle: `Ingresa ${pesos(ingresoPorPantalla)} y cuesta ${pesos(costoPorPantalla)} por pantalla`,
+      detalle: `Ingresa ${pesos(ingresoPorPantalla)} y cuesta ${pesos(costoPorPantalla)} por pantalla ocupada${libres ? `, con el costo de ${libres} ${libres === 1 ? 'libre' : 'libres'} incluido` : ''}`,
       tono: tono(contribucion > 0 && costoPorPantalla < ingresoPorPantalla * 0.5, contribucion > 0),
       barra: ingresoPorPantalla > 0 ? { parte: costoPorPantalla, total: ingresoPorPantalla, etiquetaParte: 'costo', etiquetaResto: 'ganancia' } : null,
       explicacion: {
         queEs: 'Cuánto deja cada pantalla ocupada al mes después de su costo: la economía unitaria del negocio.',
-        comoSeCalcula: 'Ingreso mensual promedio (últimos 12 meses) ÷ pantallas ocupadas, menos el costo mensual promedio ÷ pantallas configuradas.',
+        comoSeCalcula: 'Ingreso mensual promedio (últimos 12 meses) menos el costo mensual promedio, todo ÷ pantallas ocupadas. El costo de las pantallas libres lo cubren las ocupadas.',
         origen: 'Ventas de licencias, Costo Pantalla y Planificador.',
       },
     },
@@ -192,11 +193,11 @@ export function calcularPulso({ bi, operacion, retencion, stats } = {}, { compar
       id: 'enJuego', grupo: 'financiero', titulo: 'Renovaciones en juego (14 días)',
       valor: enJuego, formato: 'dinero',
       delta: null, deltaTexto: '',
-      detalle: `${clientesGuia} ${clientesGuia === 1 ? 'cliente' : 'clientes'} · ${pantallasGuia} pantallas por renovar (estimado con el ticket promedio)`,
+      detalle: `${clientesGuia} ${clientesGuia === 1 ? 'cliente' : 'clientes'} · ${pantallasGuia} ${pantallasGuia === 1 ? 'pantalla' : 'pantallas'} por renovar${sinPago ? ` · ${sinPago} sin pago registrado, no ${sinPago === 1 ? 'suma' : 'suman'}` : ''}`,
       tono: 'neutro',
       explicacion: {
         queEs: 'El dinero que entraría si renuevan todos los clientes cuyo plan termina en los próximos 14 días.',
-        comoSeCalcula: 'Pantallas que vencen en los próximos 14 días × ticket promedio de venta. Es una estimación: cada plan tiene su precio.',
+        comoSeCalcula: 'Suma del último pago de cada pantalla que vence en los próximos 14 días. Supone que cada cliente renueva por lo mismo que pagó la última vez. Las pantallas sin un pago registrado no suman.',
         origen: 'Guía de renovaciones (Planificador) y ventas de licencias.',
         action: { label: 'Ver Planificador', ruta: '/admin/planificador' },
       },

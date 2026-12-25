@@ -11,7 +11,7 @@ const dbFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'chikis-dash-')),
 process.env.DATABASE_PATH = dbFile;
 
 const sequelize = require('../config/database');
-const { Planificador, InventarioEquipo, VentaEquipo } = require('../models');
+const { Planificador, InventarioEquipo, VentaEquipo, Venta } = require('../models');
 const { indicadoresOperacion } = require('../services/dashboardOperacion');
 const { enCache, invalidarCache, invalidarTrasEscritura } = require('../utils/cacheDashboard');
 
@@ -25,12 +25,17 @@ before(async () => {
     { idPantalla: 'M1-2', cuentaId: 'M1', nombre: 'Andrea', customerId: '20', nickname: 'Andrea 2', pantallas: 1, duracionReal: dia(0) },
     { idPantalla: 'M1-3', cuentaId: 'M1', nombre: 'Andrea', customerId: '20', nickname: 'Andrea 3', pantallas: 1, duracionReal: dia(3) },
     // Luis: por vencer y con deuda en dólares
-    { idPantalla: 'M2-1', cuentaId: 'M2', nombre: 'Luis', customerId: '30', nickname: 'Luis', pantallas: 1, duracionReal: dia(8), debe: true, montoDebeUSD: 12.5 },
+    { idPantalla: 'M2-1', cuentaId: 'M2', nombre: 'Luis', customerId: '30', nickname: 'Luis', pantallas: 2, duracionReal: dia(8), debe: true, montoDebeUSD: 12.5 },
     // Vigente, cortesía y libres
     { idPantalla: 'M2-2', cuentaId: 'M2', nombre: 'Ana', customerId: '40', nickname: 'Ana', pantallas: 2, duracionReal: dia(40) },
     { idPantalla: 'M2-3', cuentaId: 'M2', nickname: 'Prueba', pantallas: 1, duracionReal: dia(5), cortesia: true },
     { idPantalla: 'M3-1', cuentaId: 'M3', nickname: 'Libre', pantallas: 1, duracionReal: dia(-30) },
     { idPantalla: 'M3-2', cuentaId: 'M3', pantallas: 1 },
+  ]);
+  await Venta.bulkCreate([
+    { idVM: 'V1', idPantalla: 'M1-2', customerId: '20', fecha: dia(-60), precioVenta: 12000 },
+    { idVM: 'V2', idPantalla: 'M1-2', customerId: '20', fecha: dia(-30), precioVenta: 15000 }, // el último pago
+    { idVM: 'V3', nickname: 'Luis', fecha: dia(-200), precioVenta: 80000 },
   ]);
   await VentaEquipo.create({ idVM: 'VM1', serial: 'S2', precioVenta: 1 });
   await InventarioEquipo.bulkCreate([
@@ -55,8 +60,8 @@ describe('indicadoresOperacion', () => {
 
   test('capacidad, cortesías y clientes activos', async () => {
     const r = await indicadoresOperacion();
-    assert.deepEqual(r.pantallas, { total: 9, ocupadas: 7, libres: 2, cortesias: 1 });
-    assert.equal(r.capacidad.pctOcupacion, 78);
+    assert.deepEqual(r.pantallas, { total: 10, ocupadas: 8, libres: 2, cortesias: 1 });
+    assert.equal(r.capacidad.pctOcupacion, 80);
     assert.equal(r.clientes.activos, 4);
   });
 
@@ -75,7 +80,11 @@ describe('indicadoresOperacion', () => {
     assert.equal(d8.nombre, 'Luis'); assert.equal(d8.debe, true);
     // Cortesías y vencidas de días anteriores no aparecen
     assert.ok(r.guia.every(d => d.clientes.every(c => c.nombre !== 'Prueba')));
-    assert.equal(r.guia.reduce((s, d) => s + d.pantallas, 0), 3);
+    assert.equal(r.guia.reduce((s, d) => s + d.pantallas, 0), 4); // la fila de Luis son 2 pantallas
+    assert.equal(d8.pantallas, 2);
+    // Vale lo último que pagó cada pantalla; Andrea 3 no tiene pagos y no suma
+    assert.equal(r.guia.reduce((s, d) => s + d.valor, 0), 95000);
+    assert.equal(r.guia.reduce((s, d) => s + d.sinPago, 0), 1);
   });
 
   test('equipos desde Inventario: disponibles = sin venta y no vendidos', async () => {

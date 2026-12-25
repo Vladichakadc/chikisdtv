@@ -16,7 +16,7 @@ function etiquetaDia(fecha, dias) {
 }
 
 function ChipCliente({ cliente, urgente, onClick }) {
-  const extra = cliente.nicknames.length > 1 ? cliente.nicknames.length : null
+  const extra = cliente.pantallas > 1 ? cliente.pantallas : null
   return (
     <button type="button" onClick={onClick}
       title={`${cliente.nombre}${cliente.nicknames.length ? ` — ${cliente.nicknames.join(', ')}` : ''}${cliente.debe ? ' · tiene saldo pendiente' : ''}`}

@@ -44,6 +44,27 @@ describe('Análisis Financiero', () => {
     assert.equal(r.serie.find(m => m.mes === '2026-01').ventas, 3);
   });
 
+  test('reparte cada pago en los meses que cubre, con los de regalo, sin tocar el ingreso', () => {
+    const ventas = [
+      v('2026', 'ENERO', 7000, { tipoPlan: 'Plan Semestral' }), v('2026', 'FEBRERO', 14000, { tipoPlan: 'Plan Anual' }),
+      v('2026', 'MARZO', 500), v('2025', 'DICIEMBRE', 400, { tipoPlan: '3+1 Mundial' }),
+    ];
+    const r = calcularFinanzas({ ventas, equipos: [], costos: [] }, {}, hoy);
+    const de = (m) => r.distribuido.serie.find(x => x.mes === m);
+    assert.deepEqual(de('2026-03'), { mes: '2026-03', cobrado: 500, mensual: 500, semestral: 1000, anual: 1000, otros: 100, repartido: 2600, parcial: true, futuro: false });
+    assert.equal(de('2026-07').semestral, 1000); // mes 7: el de regalo
+    assert.equal(de('2026-08').semestral, 0);
+    assert.equal(de('2027-03').anual, 1000); // mes 14
+    assert.equal(r.distribuido.hasta, '2027-03');
+    assert.equal(r.distribuido.serie.reduce((s, m) => s + m.repartido, 0), 21900); // lo repartido suma lo cobrado
+    assert.equal(r.distribuido.porServir, 4000 + 12000);
+    assert.equal(r.totales.ingLicencias, 21900);
+    assert.equal(r.serie.find(m => m.mes === '2026-02').ingLicencias, 14000); // el anual sigue completo en su mes
+    const f = calcularFinanzas({ ventas, equipos: [], costos: [] }, { anios: ['2027'] }, hoy);
+    assert.deepEqual(f.distribuido.serie.map(m => m.mes), ['2027-01', '2027-02', '2027-03']);
+    assert.equal(calcularFinanzas({ ventas, equipos: [], costos: [] }, { lineas: ['Equipos'] }, hoy).distribuido.serie.length, 0);
+  });
+
   test('cada línea lleva solo sus propios costos', () => {
     const lic = calc({ lineas: ['Licencias TV'] });
     assert.equal(lic.totales.costos, 250);
