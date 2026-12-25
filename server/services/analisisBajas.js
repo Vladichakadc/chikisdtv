@@ -15,6 +15,7 @@
 const { Baja, Venta } = require('../models');
 const { MOTIVOS_BAJA, SIN_MOTIVO, categoriaMotivo } = require('../utils/motivosBaja');
 const { mesesDePlan } = require('./retencion');
+const { enCache } = require('../utils/cacheDashboard');
 
 const ym = (f) => String(f || '').slice(0, 7);
 const mesesEntre = (a, b) => {
@@ -68,7 +69,7 @@ function filasDeBajas(bajas, ventas) {
     return {
       id: b.id, idBaja: b.idBaja, nickname: b.nickname, nombre: [b.nombre, b.apellido].filter(Boolean).join(' ').trim() || null,
       customerId: id || null, fechaBaja: fb, mes: fb ? ym(fb) : null,
-      pantallas: Number(b.pantallas) || 1, tipoPlan: b.tipoPlan || 'Sin plan', motivoTexto: b.motivo || null,
+      pantallas: Number(b.pantallas) || 1, tipoPlan: b.tipoPlan || 'Sin plan', tipoCliente: String(b.tipoPantalla || '').trim() || 'Sin tipo', motivoTexto: b.motivo || null,
       observaciones: b.observaciones || null, devolucion: String(b.devolucion || '').trim().toUpperCase() === 'SI',
       categoria: cat.clave, categoriaNombre: cat.nombre,
       ingresoMensual: ultima ? Math.round((Number(ultima.precioVenta) || 0) / mesesDePlan(ultima.tipoPlan)) : 0,
@@ -92,11 +93,38 @@ function ordenRecientes(a, b) {
   return numBaja(b) - numBaja(a) || (b.id || 0) - (a.id || 0);
 }
 
-function calcularAnalisisBajas(bajas, ventas, { hoy = hoyISO() } = {}) {
-  const todas = filasDeBajas(bajas, ventas);
+// Filtros de la página: dentro de cada uno vale cualquiera de las opciones
+const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+const FILTROS = {
+  motivos: (f) => f.categoria,
+  planes: (f) => f.tipoPlan,
+  tipos: (f) => f.tipoCliente,
+  anios: (f) => f.mes.slice(0, 4),
+  meses: (f) => MESES[Number(f.mes.slice(5)) - 1],
+  regreso: (f) => (f.recuperado ? 'Volvió' : 'No ha vuelto'),
+};
+
+function opcionesFiltros(filas) {
+  const unicos = (k) => [...new Set(filas.map(FILTROS[k]))];
+  const alfabetico = (k) => unicos(k).sort((a, b) => a.startsWith('Sin ') - b.startsWith('Sin ') || a.localeCompare(b, 'es'));
+  const claves = unicos('motivos');
+  return {
+    motivos: [...MOTIVOS_BAJA, SIN_MOTIVO].filter(m => claves.includes(m.clave)).map(({ clave, nombre }) => ({ value: clave, label: nombre })),
+    planes: alfabetico('planes'),
+    tipos: alfabetico('tipos'),
+    anios: unicos('anios').sort().reverse(),
+    meses: MESES.filter(m => unicos('meses').includes(m)),
+    regreso: unicos('regreso').sort().reverse(),
+  };
+}
+
+const calcularAnalisisBajas = (bajas, ventas, opciones) => analizarFilas(filasDeBajas(bajas, ventas), opciones);
+
+function analizarFilas(todas, { hoy = hoyISO(), filtros = {} } = {}) {
   const filas = todas.filter(f => f.fechaBaja);
 
-  const reales = filas.filter(f => f.categoria !== 'cambio_cuenta');
+  const sinFiltrar = filas.filter(f => f.categoria !== 'cambio_cuenta');
+  const reales = sinFiltrar.filter(f => Object.entries(FILTROS).every(([k, valor]) => !filtros[k]?.length || filtros[k].includes(valor(f))));
   const desde12 = sumarMeses(ym(hoy), -12); // últimos 12 meses (incluye el mes en curso)
   const desde24 = sumarMeses(ym(hoy), -24);
   const ult12 = reales.filter(f => f.mes > desde12);
@@ -126,9 +154,11 @@ function calcularAnalisisBajas(bajas, ventas, { hoy = hoyISO() } = {}) {
 
   // Bajas por mes (24 meses) con motivo apilado (top 4 categorías + otros + sin motivo)
   const top = agrupar(reales).categorias.filter(c => c.clave !== 'sin_motivo').slice(0, 4).map(c => c.clave);
+  // Con años elegidos, la ventana termina en la última baja de esos años
+  const finMeses = filtros.anios?.length ? reales.reduce((m, f) => (f.mes > m ? f.mes : m), '') || ym(hoy) : ym(hoy);
   const porMes = [];
   for (let i = 23; i >= 0; i--) {
-    const mes = sumarMeses(ym(hoy), -i);
+    const mes = sumarMeses(finMeses, -i);
     const g = reales.filter(f => f.mes === mes);
     const fila = { mes, bajas: g.length, ingresoPerdido: g.reduce((s, f) => s + f.ingresoMensual, 0) };
     for (const k of top) fila[k] = g.filter(f => f.categoria === k).length;
@@ -138,17 +168,18 @@ function calcularAnalisisBajas(bajas, ventas, { hoy = hoyISO() } = {}) {
   }
 
   // Vida antes de la baja
-  const conVida = reales.filter(f => f.vidaMeses != null);
-  const vida = TRAMOS_VIDA.map((t, i) => {
-    const desde = i === 0 ? -1 : TRAMOS_VIDA[i - 1].hasta;
-    const g = conVida.filter(f => f.vidaMeses > desde && f.vidaMeses <= t.hasta);
-    return { tramo: t.tramo, bajas: g.length, pct: pct(g.length, conVida.length) };
-  });
+  const vidaDe = (lista) => {
+    const conVida = lista.filter(f => f.vidaMeses != null);
+    return TRAMOS_VIDA.map((t, i) => {
+      const desde = i === 0 ? -1 : TRAMOS_VIDA[i - 1].hasta;
+      const g = conVida.filter(f => f.vidaMeses > desde && f.vidaMeses <= t.hasta);
+      return { tramo: t.tramo, bajas: g.length, pct: pct(g.length, conVida.length) };
+    });
+  };
 
   // Motivo según plan (solo bajas con motivo)
-  const planes = [...new Set(reales.map(f => f.tipoPlan))].filter(p => p !== 'Sin plan').sort();
-  const porPlan = planes.map(plan => {
-    const g = reales.filter(f => f.tipoPlan === plan);
+  const planesDe = (lista) => [...new Set(lista.map(f => f.tipoPlan))].sort().map(plan => {
+    const g = lista.filter(f => f.tipoPlan === plan);
     const cm = g.filter(f => f.categoria !== 'sin_motivo');
     const fila = { plan, bajas: g.length, conMotivo: cm.length };
     for (const m of MOTIVOS_BAJA) fila[m.clave] = cm.filter(f => f.categoria === m.clave).length;
@@ -156,39 +187,73 @@ function calcularAnalisisBajas(bajas, ventas, { hoy = hoyISO() } = {}) {
   });
 
   const suma = (l, k) => l.reduce((s, f) => s + f[k], 0);
-  const vidaProm = (l) => { const v = l.filter(f => f.vidaMeses != null); return v.length ? Math.round((v.reduce((s, f) => s + f.vidaMeses, 0) / v.length) * 10) / 10 : null; };
+  const resumir = (l) => {
+    const conVida = l.filter(f => f.vidaMeses != null);
+    const recuperados = l.filter(f => f.recuperado).length;
+    return {
+      bajas: l.length,
+      pantallas: suma(l, 'pantallas'),
+      ingresoPerdido: suma(l, 'ingresoMensual'),
+      vidaPromedio: conVida.length ? Math.round((suma(conVida, 'vidaMeses') / conVida.length) * 10) / 10 : null,
+      conVida: conVida.length,
+      tempranas: conVida.filter(f => f.vidaMeses <= 6).length,
+      recuperados,
+      pctRecuperados: pct(recuperados, l.length),
+      devoluciones: l.filter(f => f.devolucion).length,
+    };
+  };
+  const agruparPor = (l, k) => [...new Set(l.map(f => f[k]))]
+    .map(nombre => { const g = l.filter(f => f[k] === nombre); return { nombre, bajas: g.length, ingresoMensual: suma(g, 'ingresoMensual'), recuperados: g.filter(f => f.recuperado).length }; })
+    .sort((a, b) => b.bajas - a.bajas);
+  const periodo = (l) => ({ resumen: resumir(l), vida: vidaDe(l), porPlan: planesDe(l), porTipo: agruparPor(l, 'tipoCliente') });
 
   return {
     hoy,
     catalogo: MOTIVOS_BAJA.map(({ clave, nombre }) => ({ clave, nombre })),
-    resumen: {
-      bajas12: ult12.length, bajasAnt12: ant12.length,
-      pantallas12: suma(ult12, 'pantallas'),
-      ingresoPerdido12: suma(ult12, 'ingresoMensual'),
-      vidaPromedio12: vidaProm(ult12),
-      recuperados12: ult12.filter(f => f.recuperado).length,
-      pctRecuperados12: pct(ult12.filter(f => f.recuperado).length, ult12.length),
-      devoluciones12: ult12.filter(f => f.devolucion).length,
-      movimientosInternos: filas.length - reales.length,
-      totalHistorico: reales.length,
-    },
+    opciones: opcionesFiltros(sinFiltrar),
+    totalSinFiltro: sinFiltrar.length,
+    movimientosInternos: filas.length - sinFiltrar.length,
+    bajasAnt12: ant12.length,
+    porPeriodo: { ultimos12: periodo(ult12), historico: periodo(reales) },
     motivos: { ultimos12: agrupar(ult12), historico: agrupar(reales) },
     topMotivos: top,
     porMes,
-    vida,
-    porPlan,
-    // Para clasificar: las más recientes primero
+    porAnio: agruparPor(reales.map(f => ({ ...f, anio: f.mes.slice(0, 4) })), 'anio').sort((a, b) => a.nombre - b.nombre),
+    // Para clasificar: las más recientes primero. Lista de trabajo: no se filtra
     sinMotivo: todas.filter(f => f.categoria === 'sin_motivo').sort(ordenRecientes)
       .map(({ id, idBaja, nickname, nombre, fechaBaja, tipoPlan, observaciones, recuperado }) => ({ id, idBaja, nickname, nombre, fechaBaja, tipoPlan, observaciones, recuperado })),
   };
 }
 
 async function analisisBajas(opciones) {
-  const [bajas, ventas] = await Promise.all([
-    Baja.findAll({ raw: true }),
-    Venta.findAll({ attributes: ['customerId', 'fecha', 'tipoPago', 'tipoPlan', 'precioVenta'], raw: true }),
-  ]);
-  return calcularAnalisisBajas(bajas, ventas, opciones);
+  // Se guardan las filas ya cruzadas; cada combinación de filtros se calcula al vuelo
+  const filas = await enCache('bajas-filas', async () => {
+    const [bajas, ventas] = await Promise.all([
+      Baja.findAll({ raw: true }),
+      Venta.findAll({ attributes: ['customerId', 'fecha', 'tipoPago', 'tipoPlan', 'precioVenta'], raw: true }),
+    ]);
+    return filasDeBajas(bajas, ventas);
+  });
+  return analizarFilas(filas, opciones);
 }
 
-module.exports = { analisisBajas, calcularAnalisisBajas, filasDeBajas, ordenRecientes };
+// Filtros que llegan en la URL como JSON: { motivos: ['economico'], … }.
+// Devuelve null si el formato no es el esperado.
+function leerFiltros(texto) {
+  if (!texto) return {};
+  try {
+    const f = JSON.parse(texto);
+    if (!f || typeof f !== 'object' || Array.isArray(f)) return null;
+    const out = {};
+    for (const k of Object.keys(FILTROS)) {
+      if (f[k] === undefined) continue;
+      if (!Array.isArray(f[k]) || f[k].some(v => typeof v !== 'string')) return null;
+      out[k] = f[k];
+    }
+    return out;
+  } catch {
+    return null;
+  }
+}
+
+module.exports = { analisisBajas, calcularAnalisisBajas, filasDeBajas, ordenRecientes, leerFiltros };
