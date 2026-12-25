@@ -1,5 +1,5 @@
 import { useEffect, useState, useMemo } from 'react'
-import { Plus, Pencil, Trash2, X, Search, Tv, CheckCircle, XCircle, Package, RefreshCw, Wallet, TrendingUp, ChevronDown, Banknote, PiggyBank, Tag, Percent } from 'lucide-react'
+import { Plus, Pencil, Trash2, X, Search, Tv, CheckCircle, XCircle, Package, Upload, Wallet, TrendingUp, ChevronDown, Banknote, PiggyBank, Tag, Percent } from 'lucide-react'
 import api from '../../config/api'
 import { useUi } from '../../context/UiContext'
 import { Card, CardBody } from '../../components/ui/Card'
@@ -12,6 +12,7 @@ import { formatCurrency } from '../../utils/excelUtils'
 import { cn } from '../../utils/cn'
 import { todayStr } from '../../utils/dateUtils'
 import { KpiCard } from '../../components/ui/KpiCard'
+import SubirExcelModal from './inventario/SubirExcelModal'
 
 // Paleta fija por referencia: el mismo color identifica a la referencia en las
 // gráficas y en el punto de color de la tabla (mapeo consistente en toda la vista)
@@ -68,7 +69,7 @@ export default function DevicesPage() {
   const [clients, setClients] = useState([])
   const [subs, setSubs] = useState([])
   const [loading, setLoading] = useState(true)
-  const [importing, setImporting] = useState(false)
+  const [showExcel, setShowExcel] = useState(false)
   const [showForm, setShowForm] = useState(false)
   const [editing, setEditing] = useState(null)
   const [form, setForm] = useState(EMPTY)
@@ -277,20 +278,6 @@ export default function DevicesPage() {
   }, [esLote, invForm.idInventario, cantidadNum])
 
   useEffect(() => { load() }, [])
-
-  const handleImportInventario = async () => {
-    if (!confirm('Esto recarga el inventario desde order_inventario2026.xlsx y REEMPLAZA los datos actuales — incluidos los equipos agregados o editados manualmente. ¿Continuar?')) return
-    setImporting(true)
-    try {
-      const { data } = await api.post('/admin/inventario-equipos/import')
-      showToast(data.message, 'success')
-      await load()
-    } catch (e) {
-      showToast(e.response?.data?.error || e.message, 'error')
-    } finally {
-      setImporting(false)
-    }
-  }
 
   const openNewInv = async () => {
     setInvEditing(null)
@@ -546,9 +533,8 @@ export default function DevicesPage() {
           <div className="flex gap-3">
             {tab === 'inventario' ? (
               <>
-                <button onClick={handleImportInventario} disabled={importing} className="px-4 py-2.5 rounded-2xl bg-white/10 hover:bg-white/20 border border-white/10 text-sm font-bold text-white transition-all flex items-center gap-2">
-                  <RefreshCw size={16} className={importing ? 'animate-spin' : ''} />
-                  {importing ? 'Importando…' : 'Recargar Excel'}
+                <button onClick={() => setShowExcel(true)} className="px-4 py-2.5 rounded-2xl bg-white/10 hover:bg-white/20 border border-white/10 text-sm font-bold text-white transition-all flex items-center gap-2">
+                  <Upload size={16} /> Subir Excel
                 </button>
                 <button onClick={openNewInv} className="dev-cta px-5 py-2.5 rounded-2xl text-sm font-bold text-white flex items-center gap-2">
                   <Plus size={18} /> Nuevo Equipo
@@ -727,6 +713,13 @@ export default function DevicesPage() {
             </form>
           </div>
         </>
+      )}
+
+      {showExcel && (
+        <SubirExcelModal
+          onClose={() => setShowExcel(false)}
+          onGuardado={async (mensaje) => { setShowExcel(false); showToast(mensaje, 'success'); await load() }}
+        />
       )}
 
       {showInvForm && (
