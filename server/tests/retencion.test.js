@@ -2,7 +2,7 @@
 // último mes cerrado y promedios ponderados por clientes.
 const { test, describe } = require('node:test');
 const assert = require('node:assert/strict');
-const { calcularRetencion, mesesDePlan, ultimoMesCerrado } = require('../services/retencion');
+const { calcularRetencion, leerFiltros, mesesDePlan, ultimoMesCerrado } = require('../services/retencion');
 
 const v = (customerId, fecha, tipoPago, tipoPlan = 'Plan Mensual') => ({ customerId, fecha, tipoPago, tipoPlan });
 
@@ -89,6 +89,38 @@ describe('calcularRetencion', () => {
   test('curvas por año y por plan', () => {
     assert.equal(r.porAnio.length, 0); // menos de 5 clientes en 2026
     assert.equal(r.porPlan.find(p => p.plan === 'Plan Mensual').curva[0], 100);
+  });
+
+  test('filtros: por plan, año, tipo y país, sin perder las opciones', () => {
+    const fichas = [
+      { customerId: 'A', nombre: 'Ana', apellido: 'Paz', tipoCliente: 'Final', pais: 'Colombia' },
+      { customerId: 'B', nombre: 'Beto', tipoCliente: 'Revendedor', pais: 'España' },
+    ];
+    const con = (filtros) => calcularRetencion(ventas, { corte: '2026-06', fichas, filtros });
+    const f = con({ planes: ['Plan Mensual', 'Plan Anual'] });
+    assert.equal(f.totalClientes, 3);
+    assert.equal(f.siguenHoy, 1);
+    assert.equal(f.sinFiltrar, 4);
+    assert.deepEqual(f.opciones.planes, ['Plan Mensual', 'Plan Semestral', 'Plan Anual']);
+    assert.deepEqual(f.opciones.paises, ['Colombia', 'España', 'Sin país']);
+    assert.deepEqual(con({ tipos: ['Final'], paises: ['Colombia'] }).clientes, [
+      { id: 'A', nombre: 'Ana Paz', activo: '2026-01', plan: 'Plan Mensual', tipo: 'Final', pais: 'Colombia', hasta: '2026-03', sigue: false, meses: 3 },
+    ]);
+    const vacio = con({ anios: ['2020'] });
+    assert.equal(vacio.totalClientes, 0);
+    assert.equal(vacio.curva[0].pct, null);
+  });
+
+  test('grupos y últimos 12 meses', () => {
+    assert.deepEqual(r.porPlanEntrada.find(p => p.nombre === 'Plan Mensual'), { nombre: 'Plan Mensual', clientes: 2, siguen: 0, pct: 0 });
+    assert.deepEqual(r.ultimos12, { llegan: { valor: 4, antes: 0 }, seVan: { valor: 2, antes: 0 } });
+    assert.deepEqual(r.clientes.map(c => c.meses), [3, 6, 6, 5]);
+  });
+
+  test('filtros de la URL: solo claves conocidas y listas de texto', () => {
+    assert.deepEqual(leerFiltros('{"planes":["Plan Anual"],"otra":["x"]}'), { planes: ['Plan Anual'] });
+    assert.equal(leerFiltros('{"planes":"x"}'), null);
+    assert.equal(leerFiltros('no json'), null);
   });
 
   test('promedio ponderado por clientes, no por cohortes', () => {

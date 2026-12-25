@@ -34,6 +34,52 @@ export function titular(data) {
   return { mes: 12, pct: anio.pct, deDiez: deCadaDiez(anio.pct) }
 }
 
+const pctDe = (n, total) => (total ? Math.round((n / total) * 1000) / 10 : null)
+const conPct = (v) => (v == null ? '—' : `${fmt(v)}%`)
+const variacion = (a, b) => (b > 0 ? Math.round(((a - b) / b) * 100) : null)
+
+// Tarjetas de la página. Todas salen de los clientes que quedan al filtrar.
+export function tarjetas(data) {
+  const total = data.totalClientes
+  const sigue = data.siguenHoy
+  const mc = data.momentoCritico
+  const anio = data.hitos.find(h => h.mes === 12)
+  const { llegan, seVan } = data.ultimos12
+  const fieles = data.antiguedad.filter(a => a.tramo === '1 a 2 años' || a.tramo === 'Más de 2 años').reduce((s, a) => s + a.clientes, 0)
+  const idos = data.clientes.filter(c => !c.sigue)
+  const duracion = idos.length ? idos.reduce((s, c) => s + c.meses, 0) / idos.length : null
+  return [
+    { clave: 'activados', titulo: 'Clientes activados', valor: fmt(total), nota: total === data.sinFiltrar ? 'desde el inicio' : `de ${fmt(data.sinFiltrar)} en total`,
+      queEs: 'Cuántos clientes han activado una pantalla.', comoSeCalcula: 'Clientes con al menos una venta **Activación pantalla** hasta el último mes cerrado.' },
+    { clave: 'siguen', titulo: 'Siguen hoy', valor: fmt(sigue), nota: `${conPct(pctDe(sigue, total))} de los activados`,
+      queEs: 'Cuántos de esos clientes tienen servicio.', comoSeCalcula: 'Clientes con alguna venta cuyo plan **cubre el último mes cerrado**.' },
+    { clave: 'anio', titulo: 'Siguen al año', valor: conPct(anio?.pct), nota: anio?.medidos ? `medido en ${fmt(anio.medidos)} clientes` : 'aún sin clientes con un año',
+      queEs: 'De cada 100 clientes que activan, cuántos siguen 12 meses después.', comoSeCalcula: 'Curva de supervivencia: cada mes pesa por los clientes que lo vivieron.' },
+    { clave: 'critico', titulo: 'Mes con más salidas', valor: mc?.pct > 0 ? `Mes ${mc.mes}` : '—', nota: mc?.pct > 0 ? `se va el ${conPct(mc.pct)} (${fmt(mc.seVan)} de ${fmt(mc.base)})` : 'sin suficientes clientes',
+      queEs: 'El momento del plan en que más clientes no renuevan.', comoSeCalcula: 'Mes con el mayor porcentaje de salidas, entre los meses vividos por **10 clientes o más**.' },
+    { clave: 'llegan', titulo: 'Llegaron en 12 meses', valor: fmt(llegan.valor), nota: `${fmt(llegan.antes)} en los 12 anteriores`, cambio: variacion(llegan.valor, llegan.antes),
+      queEs: 'Clientes nuevos de los últimos 12 meses cerrados.', comoSeCalcula: 'Primera activación en ese período. La flecha compara con los **12 meses anteriores**.' },
+    { clave: 'seVan', titulo: 'Se fueron en 12 meses', valor: fmt(seVan.valor), nota: `${fmt(seVan.antes)} en los 12 anteriores`,
+      queEs: 'Clientes que dejaron de renovar en los últimos 12 meses cerrados.', comoSeCalcula: 'Se cuentan en el mes siguiente al **último mes cubierto** por su plan.' },
+    { clave: 'fieles', titulo: 'Más de un año', valor: fmt(fieles), nota: `${conPct(pctDe(fieles, sigue))} de los que siguen`,
+      queEs: 'Tu base fiel: clientes con servicio que activaron hace más de 12 meses.', comoSeCalcula: 'Meses entre la primera activación y el último mes cerrado, solo de quienes **siguen**.' },
+    { clave: 'duracion', titulo: 'Meses antes de irse', valor: duracion == null ? '—' : fmt(duracion), nota: idos.length ? `promedio de ${fmt(idos.length)} que se fueron` : 'nadie se ha ido',
+      queEs: 'Cuánto tiempo tuvo servicio, en promedio, un cliente que se fue.', comoSeCalcula: 'Meses entre la activación y el **último mes cubierto**, de quienes ya no siguen.' },
+  ]
+}
+
+// Cuántos meses duraron los que se fueron. Los cortes siguen los vencimientos
+// de los planes: semestral (7) y anual (14).
+export function duracionDeIdos(clientes) {
+  const tramos = [['1-3', 3], ['4-6', 6], ['7', 7], ['8-13', 13], ['14', 14], ['15-24', 24], ['25+', Infinity]]
+    .map(([tramo, hasta]) => ({ tramo, hasta, clientes: 0 }))
+  for (const c of clientes) if (!c.sigue) tramos.find(t => c.meses <= t.hasta).clientes += 1
+  return tramos.map(({ tramo, clientes }) => ({ tramo, clientes }))
+}
+
+// Grupos con al menos 5 clientes: con menos, el porcentaje engaña
+export const gruposConfiables = (grupos) => grupos.filter(g => g.clientes >= 5).sort((a, b) => b.pct - a.pct)
+
 // Hasta tres recomendaciones, en orden de impacto
 export function recomendaciones(data) {
   if (!data) return []

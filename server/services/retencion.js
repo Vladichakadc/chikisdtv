@@ -16,7 +16,9 @@
 //                    clientes: cada mes pesa por los clientes que lo vivieron
 //                    (una cohorte de 2 clientes no pesa lo mismo que una de 40).
 const { Op } = require('sequelize');
-const { Venta } = require('../models');
+const { Venta, TablaCliente } = require('../models');
+const { enCache } = require('../utils/cacheDashboard');
+const { leerFiltros: leerFiltrosURL } = require('../utils/leerFiltros');
 
 const MAX_MESES = 18;
 const HITOS = [1, 3, 6, 12];
@@ -50,15 +52,60 @@ function ultimoMesCerrado(hoy = new Date()) {
 }
 const pct = (a, b) => (b > 0 ? Math.round((a / b) * 1000) / 10 : null);
 
-// Cálculo puro (recibe las ventas): fácil de probar
-function calcularRetencion(ventas, { corte = ultimoMesCerrado() } = {}) {
+// Filtros de la página: dentro de cada uno vale cualquiera de las opciones.
+// Todos son datos con los que el cliente ENTRÓ. No se filtra por "sigue / se
+// fue": elegir solo a los que siguen daría siempre 100 % de retención.
+const OTROS_PLANES = 'Otros planes';
+const planDe = (c) => (PLANES_PRINCIPALES.includes(c.plan) ? c.plan : OTROS_PLANES);
+const FILTROS = {
+  planes: planDe,
+  anios: (c) => c.cohorte.slice(0, 4),
+  tipos: (c) => c.tipo,
+  paises: (c) => c.pais,
+};
+const leerFiltros = (texto) => leerFiltrosURL(texto, Object.keys(FILTROS));
+
+function opcionesFiltros(clientes) {
+  const unicos = (k) => [...new Set(clientes.map(FILTROS[k]))];
+  const alfabetico = (k) => unicos(k).sort((a, b) => a.startsWith('Sin ') - b.startsWith('Sin ') || a.localeCompare(b, 'es'));
+  const planes = unicos('planes');
+  return {
+    planes: [...PLANES_PRINCIPALES, OTROS_PLANES].filter(p => planes.includes(p)),
+    anios: unicos('anios').sort().reverse(),
+    tipos: alfabetico('tipos'),
+    paises: alfabetico('paises'),
+  };
+}
+
+// Cuántos entraron y cuántos siguen, por grupo (de mayor a menor)
+function agrupar(clientes, de, corte) {
+  const grupos = new Map();
+  for (const c of clientes) {
+    const g = grupos.get(de(c)) || { nombre: de(c), clientes: 0, siguen: 0 };
+    g.clientes += 1;
+    if (c.hasta >= corte) g.siguen += 1;
+    grupos.set(g.nombre, g);
+  }
+  return [...grupos.values()].map(g => ({ ...g, pct: pct(g.siguen, g.clientes) })).sort((a, b) => b.clientes - a.clientes);
+}
+
+// Cálculo puro (recibe las ventas y las fichas de clientes): fácil de probar
+function calcularRetencion(ventas, { corte = ultimoMesCerrado(), fichas = [], filtros = {} } = {}) {
+  const ficha = new Map(fichas.map(f => [String(f.customerId).trim(), f]));
+  const texto = (v, vacio) => String(v || '').trim() || vacio;
   const clientes = new Map(); // customerId → { cohorte, plan, hasta }
   // 1. Cohorte y plan inicial
   const ordenadas = ventas.filter(v => v.fecha && v.customerId).sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)));
   for (const v of ordenadas) {
     if (v.tipoPago !== 'Activacion Pantalla') continue;
     const id = String(v.customerId).trim();
-    if (!clientes.has(id)) clientes.set(id, { cohorte: ym(v.fecha), plan: v.tipoPlan || 'Sin clasificar', hasta: null });
+    if (clientes.has(id)) continue;
+    const f = ficha.get(id);
+    clientes.set(id, {
+      id, cohorte: ym(v.fecha), plan: v.tipoPlan || 'Sin clasificar', hasta: null,
+      nombre: [f?.nombre || v.nombre, f?.apellido || v.apellido].map(t => texto(t, '')).filter(Boolean).join(' ') || id,
+      tipo: texto(f?.tipoCliente, 'Sin tipo'), pais: texto(f?.pais, 'Sin país'),
+    });
   }
   // 2. Hasta dónde llega la cobertura de cada cliente
   for (const v of ordenadas) {
@@ -70,7 +117,8 @@ function calcularRetencion(ventas, { corte = ultimoMesCerrado() } = {}) {
   }
 
   // Solo cohortes que ya cerraron su mes de entrada
-  const medibles = [...clientes.values()].filter(c => c.cohorte <= corte);
+  const todos = [...clientes.values()].filter(c => c.cohorte <= corte);
+  const medibles = todos.filter(c => Object.entries(FILTROS).every(([k, de]) => !filtros[k]?.length || filtros[k].includes(de(c))));
   const sigueEn = (c, n) => {
     const objetivo = sumarMeses(c.cohorte, n);
     if (objetivo > corte) return null; // aún no transcurre
@@ -186,8 +234,28 @@ function calcularRetencion(ventas, { corte = ultimoMesCerrado() } = {}) {
   const mediana = general.find(p => p.base >= 10 && p.pct != null && p.pct < 50);
   const momentoCritico = salidas.filter(s => s.base >= 10).sort((a, b) => b.pct - a.pct)[0] || null;
 
+  // Movimiento de los últimos 12 meses cerrados frente a los 12 anteriores
+  const sumaDe = (desde, hasta, campo) => movimientos.filter(m => m.mes >= desde && m.mes <= hasta).reduce((s, m) => s + m[campo], 0);
+  const ultimos12 = Object.fromEntries(['llegan', 'seVan'].map(k => [k, {
+    valor: sumaDe(sumarMeses(corte, -11), corte, k),
+    antes: sumaDe(sumarMeses(corte, -23), sumarMeses(corte, -12), k),
+  }]));
+
+  // Quiénes son: meses con servicio desde que activaron hasta que se fueron (o hasta el corte)
+  const detalle = medibles.map(c => {
+    const sigue = c.hasta >= corte;
+    return { id: c.id, nombre: c.nombre, activo: c.cohorte, plan: c.plan, tipo: c.tipo, pais: c.pais, hasta: c.hasta, sigue, meses: mesesEntre(c.cohorte, sigue ? corte : c.hasta) + 1 };
+  });
+
   return {
     corte,
+    opciones: opcionesFiltros(todos),
+    sinFiltrar: todos.length,
+    porPlanEntrada: agrupar(medibles, planDe, corte),
+    porTipo: agrupar(medibles, c => c.tipo, corte),
+    porPais: agrupar(medibles, c => c.pais, corte),
+    ultimos12,
+    clientes: detalle,
     reglas: { mesesPlan: MESES_PLAN, maxMeses: MAX_MESES },
     totalClientes: medibles.length,
     siguenHoy: medibles.filter(c => c.hasta >= corte).length,
@@ -207,12 +275,19 @@ function calcularRetencion(ventas, { corte = ultimoMesCerrado() } = {}) {
 }
 
 async function analisisRetencion(opciones) {
-  const ventas = await Venta.findAll({
-    attributes: ['customerId', 'fecha', 'tipoPago', 'tipoPlan'],
-    where: { fecha: { [Op.not]: null } },
-    raw: true,
+  // Se guardan las tablas; cada combinación de filtros se calcula al vuelo
+  const { ventas, fichas } = await enCache('retencion', async () => {
+    const [ventas, fichas] = await Promise.all([
+      Venta.findAll({
+        attributes: ['customerId', 'nombre', 'apellido', 'fecha', 'tipoPago', 'tipoPlan'],
+        where: { fecha: { [Op.not]: null } },
+        raw: true,
+      }),
+      TablaCliente.findAll({ attributes: ['customerId', 'nombre', 'apellido', 'tipoCliente', 'pais'], raw: true }),
+    ]);
+    return { ventas, fichas };
   });
-  return calcularRetencion(ventas, opciones);
+  return calcularRetencion(ventas, { fichas, ...opciones });
 }
 
-module.exports = { analisisRetencion, calcularRetencion, mesesDePlan, ultimoMesCerrado, HITOS };
+module.exports = { analisisRetencion, leerFiltros, calcularRetencion, mesesDePlan, ultimoMesCerrado, HITOS };
