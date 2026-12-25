@@ -22,7 +22,6 @@ export function fmtCompacto(v) {
   return Math.round(n).toLocaleString('es-CO')
 }
 export const fmtPct = (v, d = 0) => (v == null ? '—' : `${Number(v).toLocaleString('es-CO', { maximumFractionDigits: d })}%`)
-export const fmtVar = (v) => (v == null ? null : `${v > 0 ? '+' : ''}${Number(v).toLocaleString('es-CO', { maximumFractionDigits: 1 })}%`)
 export const tonoVar = (v, umbral = 3) => (v == null ? 'neutro' : v > umbral ? 'bien' : v < -umbral ? 'mal' : 'neutro')
 
 export function nombreMes(ym, { corto = false, conAnio = true } = {}) {
@@ -51,74 +50,67 @@ export function sumarMesesYm(ym, n) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
 }
 
-// Tarjetas inteligentes: cifra, comparación y explicación (para el modal)
+const variacion = (a, b) => (b > 0 ? ((a - b) / b) * 100 : null)
+
+// Tarjetas: cifras del período elegido, su cambio y la explicación (para el
+// modal). La proyección es la única que siempre habla del mes en curso.
 export function tarjetas(d) {
-  const r = d.resumen
-  const h = d.distribucion.ultimos12
-  const mesCorte = nombreMes(r.ultimoMes.mes, { conAnio: false })
-  const mesHoy = nombreMes(r.enCurso.mes, { conAnio: false })
+  const c = d.resumen.enCurso
+  const s = d.seleccion
+  const a = s.anterior
+  const h = d.distribucion.seleccion
+  const mesHoy = nombreMes(c.mes, { conAnio: false })
   const medioTop = h.medios.find(m => m.nombre !== 'Sin registrar')
+  const contra = (texto) => (a ? ` En ${a.texto}: **${texto}**.` : '')
   return [
     {
-      clave: 'enCurso', titulo: `Proyección de ${mesHoy}`, valor: fmtPesosCorto(r.enCurso.proyeccion),
-      nota: `Van ${fmtPesosCorto(r.enCurso.ingresos)} al día ${r.enCurso.dia} de ${r.enCurso.diasMes}`,
-      cambio: r.enCurso.vsMismaAltura, cambioTexto: 'vs. el mes anterior a la misma fecha',
-      queEs: `Cuánto entraría en ${mesHoy} si se mantiene el ritmo de pagos de lo que va del mes.`,
-      comoSeCalcula: `Lo recaudado hasta hoy (**${fmtPesos(r.enCurso.ingresos)}**) ÷ ${r.enCurso.dia} días × ${r.enCurso.diasMes} días del mes. La comparación es contra lo que había entrado el mes anterior hasta el mismo día (**${fmtPesos(r.enCurso.mismaAlturaMesAnterior)}**).`,
+      clave: 'enCurso', titulo: `Proyección de ${mesHoy}`, valor: fmtPesosCorto(c.proyeccion),
+      nota: `Van ${fmtPesosCorto(c.ingresos)} al día ${c.dia} de ${c.diasMes}`, cambio: c.vsMismaAltura,
+      queEs: `Cuánto entraría en ${mesHoy} si se mantiene el ritmo de pagos. No depende del período elegido.`,
+      comoSeCalcula: `Lo recaudado hasta hoy (**${fmtPesos(c.ingresos)}**) ÷ ${c.dia} días × ${c.diasMes} días del mes. La flecha compara con el mes anterior hasta el mismo día (**${fmtPesos(c.mismaAlturaMesAnterior)}**).`,
     },
     {
-      clave: 'doceMeses', titulo: 'Recaudo de 12 meses', valor: fmtPesosCorto(r.doceMeses.ingresos),
-      nota: `Promedio de ${fmtPesosCorto(r.doceMeses.promedioMensual)} al mes`, spark: true,
-      cambio: r.doceMeses.vsAnterior, cambioTexto: 'vs. los 12 meses anteriores',
-      queEs: 'Todo lo que entró en los últimos 12 meses cerrados.',
-      comoSeCalcula: `Suma de los pagos de ${nombreMes(r.doceMeses.desde)} a ${nombreMes(r.doceMeses.hasta)}, sin cortesías ni cambios de plan. Los 12 meses anteriores sumaron **${fmtPesos(r.doceMeses.anterior.ingresos)}**.`,
+      clave: 'recaudo', titulo: 'Recaudo', valor: fmtPesosCorto(s.ingresos), completo: fmtPesos(s.ingresos),
+      nota: `${fmtPesosCorto(s.promedioMensual)} al mes en promedio`, cambio: a && variacion(s.ingresos, a.ingresos),
+      queEs: 'Todo lo que entró en el período elegido.',
+      comoSeCalcula: `Suma de los pagos por fecha de pago, sin cortesías ni cambios de plan.${contra(fmtPesos(a?.ingresos))}`,
     },
     {
-      clave: 'ticket', titulo: 'Ticket promedio', valor: fmtPesos(r.doceMeses.ticket),
-      nota: `${r.doceMeses.ventas.toLocaleString('es-CO')} pagos en 12 meses`,
-      cambio: r.doceMeses.ticketVsAnterior, cambioTexto: 'vs. 12 meses anteriores',
+      clave: 'ticket', titulo: 'Ticket promedio', valor: fmtPesos(s.ticket),
+      nota: `${s.ventas.toLocaleString('es-CO')} pagos`, cambio: a && variacion(s.ticket, a.ticket),
       queEs: 'Cuánto deja en promedio cada pago. Sube cuando se venden más planes largos o hay menos descuentos.',
-      comoSeCalcula: `Recaudo de 12 meses ÷ número de pagos. Antes era **${fmtPesos(r.doceMeses.anterior.ticket)}**.`,
+      comoSeCalcula: `Recaudo ÷ número de pagos.${contra(fmtPesos(a?.ticket))}`,
     },
     {
-      clave: 'renovacion', titulo: 'Peso de las renovaciones', valor: fmtPct(r.porTipo.renovacion.pctIngresos),
-      nota: `${r.porTipo.renovacion.ventas.toLocaleString('es-CO')} renovaciones · ${fmtPesosCorto(r.porTipo.renovacion.ingresos)}`,
+      clave: 'renovacion', titulo: 'Peso de las renovaciones', valor: fmtPct(s.porTipo.renovacion.pctIngresos),
+      nota: `${s.porTipo.renovacion.ventas.toLocaleString('es-CO')} renovaciones · ${fmtPesosCorto(s.porTipo.renovacion.ingresos)}`,
       queEs: 'Qué parte del recaudo viene de clientes que ya estaban y volvieron a pagar. Es el ingreso más estable del negocio.',
-      comoSeCalcula: `Ingresos por renovación ÷ recaudo de 12 meses. Las activaciones (pantallas nuevas) aportan **${fmtPct(r.porTipo.activacion.pctIngresos)}**.`,
+      comoSeCalcula: `Ingresos por renovación ÷ recaudo. Las activaciones (pantallas nuevas) aportan **${fmtPct(s.porTipo.activacion.pctIngresos)}**.`,
     },
     {
-      clave: 'activaciones', titulo: 'Pantallas nuevas', valor: r.activaciones.actuales.toLocaleString('es-CO'),
-      nota: `Ticket de activación ${fmtPesos(r.porTipo.activacion.ticket)}`,
-      cambio: r.activaciones.vsAnterior, cambioTexto: `vs. ${r.activaciones.anteriores} en los 12 meses anteriores`,
-      queEs: 'Cuántas activaciones de pantalla se cobraron en los últimos 12 meses: el motor de crecimiento.',
-      comoSeCalcula: 'Pagos con tipo de pago "Activación" en los 12 meses cerrados.',
+      clave: 'activaciones', titulo: 'Pantallas nuevas', valor: s.porTipo.activacion.ventas.toLocaleString('es-CO'),
+      nota: `Ticket de activación ${fmtPesos(s.porTipo.activacion.ticket)}`, cambio: a && variacion(s.porTipo.activacion.ventas, a.porTipo.activacion.ventas),
+      queEs: 'Cuántas activaciones de pantalla se cobraron: el motor de crecimiento.',
+      comoSeCalcula: `Pagos con tipo de pago "Activación".${contra(a?.porTipo.activacion.ventas.toLocaleString('es-CO'))}`,
     },
     {
-      clave: 'clientes', titulo: 'Clientes que pagaron', valor: r.clientes.pagaron.toLocaleString('es-CO'),
-      nota: `${fmtPct(r.clientes.pctRecurrentes)} pagó 2 veces o más`,
-      cambio: r.clientes.vsAnterior, cambioTexto: 'vs. 12 meses anteriores',
-      queEs: 'Cuántos clientes distintos hicieron al menos un pago en los últimos 12 meses, y cuántos repitieron.',
-      comoSeCalcula: `Clientes únicos (por Customer ID) con pagos en el período. **${r.clientes.recurrentes}** pagaron dos veces o más.`,
+      clave: 'clientes', titulo: 'Clientes que pagaron', valor: s.clientes.toLocaleString('es-CO'),
+      nota: `${fmtPct(s.pctRecurrentes)} pagó 2 veces o más`, cambio: a && variacion(s.clientes, a.clientes),
+      queEs: 'Cuántos clientes distintos hicieron al menos un pago, y cuántos repitieron.',
+      comoSeCalcula: `Clientes únicos con pagos en el período. **${s.recurrentes.toLocaleString('es-CO')}** pagaron dos veces o más.${contra(a?.clientes.toLocaleString('es-CO'))}`,
     },
     {
       clave: 'medio', titulo: 'Canal principal', valor: medioTop ? medioTop.nombre : '—',
       nota: medioTop ? `${fmtPct(medioTop.pct)} del recaudo · ${fmtPesosCorto(medioTop.ingresos)}` : 'Sin datos',
-      alerta: medioTop && medioTop.pct >= 60 ? 'Alta dependencia de un canal' : null,
+      alerta: medioTop && medioTop.pct >= 60 ? 'Alta dependencia' : null,
       queEs: 'Por dónde entra la mayor parte de la plata.',
-      comoSeCalcula: `Recaudo de 12 meses por medio de pago. ${h.sinMedio.ventas ? `**${h.sinMedio.ventas}** pagos (${fmtPct(h.sinMedio.pctVentas, 1)}) no tienen medio registrado.` : 'Todos los pagos tienen medio registrado.'}`,
+      comoSeCalcula: `Recaudo por medio de pago. ${h.sinMedio.ventas ? `**${h.sinMedio.ventas}** pagos (${fmtPct(h.sinMedio.pctVentas, 1)}) no tienen medio registrado.` : 'Todos los pagos tienen medio registrado.'}`,
     },
     {
-      clave: 'usd', titulo: 'Pagos en dólares', valor: fmtPct(h.usd.pct, 1),
-      nota: `${h.usd.ventas} pagos · ${fmtPesosCorto(h.usd.ingresos)} (ya en pesos)`,
-      queEs: 'Qué parte del recaudo llegó por USD, PayPal o Western Union: clientes en el exterior.',
-      comoSeCalcula: 'Pagos con medio en dólares ÷ recaudo de 12 meses. El valor se guarda en pesos con la TRM del día del pago.',
-    },
-    {
-      clave: 'concentracion', titulo: 'Concentración en clientes', valor: fmtPct(h.clientes.pctTop10),
-      nota: `del recaudo lo pagan los 10 clientes más grandes`,
-      alerta: h.clientes.pctTop10 >= 35 ? 'Concentración alta' : null,
+      clave: 'concentracion', titulo: 'Peso de los 10 mejores', valor: fmtPct(h.clientes.pctTop10),
+      nota: 'del recaudo lo pagan 10 clientes', alerta: h.clientes.pctTop10 >= 35 ? 'Concentración alta' : null,
       queEs: 'Qué tan dependiente es el negocio de pocos clientes.',
-      comoSeCalcula: `Suma de los 10 clientes que más pagaron ÷ recaudo de 12 meses. El 80 % del recaudo lo hacen **${h.clientes.n80} de ${h.clientes.total}** clientes (${fmtPct(h.clientes.pctN80)}).`,
+      comoSeCalcula: `Suma de los 10 clientes que más pagaron ÷ recaudo. El 80 % lo hacen **${h.clientes.n80} de ${h.clientes.total}** clientes (${fmtPct(h.clientes.pctN80)}).`,
     },
   ]
 }

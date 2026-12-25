@@ -43,6 +43,11 @@ const medioNormal = (m) => {
   return t;
 };
 const esUSD = (m) => /(^|[^a-z])(usd|d[oó]lar|paypal|western?\s*union)/i.test(String(m || ''));
+// "individual " e "Individual" son el mismo tipo de cliente
+const tipoClienteDe = (t) => {
+  const s = String(t || '').trim().toLowerCase();
+  return s ? s[0].toUpperCase() + s.slice(1) : 'Sin tipo';
+};
 const clienteDe = (v) => String(v.customerId || '').trim() || (v.nickname ? `nick:${String(v.nickname).trim().toLowerCase()}` : null);
 
 const TRAMOS_DIA = [
@@ -56,19 +61,37 @@ function resumenDe(lista) {
 }
 
 // Filtros (todos opcionales):
-//   · variables → medios, tipos (renovacion|activacion|otros), planes: se
+//   · variables → medios, tipos (renovacion|activacion|otros), planes, clientes
+//     (tipo de cliente): se
 //     aplican a TODO (tarjetas, serie, comparativos y distribuciones);
 //   · período   → periodo '12m' (por defecto) | 'todo' | 'personalizado' con
 //     anios ['2025', …] y meses [1..12]: definen la "selección" que muestran
-//     las gráficas de distribución, la serie, el año contra año y el mapa.
-//     Las tarjetas siguen comparando meses cerrados.
+//     las tarjetas, las gráficas de distribución, la serie, el año contra año
+//     y el mapa. El titular y la proyección siguen hablando del mes.
 function normalizarFiltros(f = {}) {
   const lista = (v) => (Array.isArray(v) ? v : String(v || '').split(',')).map(x => String(x).trim()).filter(Boolean);
   const meses = lista(f.meses).map(Number).filter(n => n >= 1 && n <= 12);
   const anios = lista(f.anios).filter(a => /^\d{4}$/.test(a));
   let periodo = ['12m', 'todo', 'personalizado'].includes(f.periodo) ? f.periodo : '12m';
   if ((anios.length || meses.length) && periodo !== 'personalizado') periodo = 'personalizado';
-  return { medios: lista(f.medios), tipos: lista(f.tipos), planes: lista(f.planes), periodo, anios, meses };
+  return { medios: lista(f.medios), tipos: lista(f.tipos), planes: lista(f.planes), clientes: lista(f.clientes), periodo, anios, meses };
+}
+
+// Cifras de un período para las tarjetas
+function resumirPeriodo(lista) {
+  const r = resumenDe(lista);
+  const porCliente = new Map();
+  for (const p of lista) if (p.cliente) porCliente.set(p.cliente, (porCliente.get(p.cliente) || 0) + 1);
+  const recurrentes = [...porCliente.values()].filter(n => n >= 2).length;
+  const meses = new Set(lista.map(p => p.mes)).size;
+  return {
+    ...r, meses, promedioMensual: meses ? Math.round(r.ingresos / meses) : 0,
+    clientes: porCliente.size, recurrentes, pctRecurrentes: pct(recurrentes, porCliente.size),
+    porTipo: Object.fromEntries(['renovacion', 'activacion', 'otros'].map(t => {
+      const g = resumenDe(lista.filter(p => p.tipo === t));
+      return [t, { ...g, pctIngresos: pct(g.ingresos, r.ingresos) }];
+    })),
+  };
 }
 
 function calcularAnalisisPagos(ventas, { hoy = hoyISO(), filtros: filtrosEntrada } = {}) {
@@ -77,7 +100,7 @@ function calcularAnalisisPagos(ventas, { hoy = hoyISO(), filtros: filtrosEntrada
     .filter(v => v.fecha && esIngresoReal(v))
     .map(v => ({
       fecha: String(v.fecha).slice(0, 10), mes: ym(v.fecha), monto: Number(v.precioVenta) || 0,
-      tipo: tipoDe(v.tipoPago), plan: familiaPlan(v.tipoPlan), medio: medioNormal(v.medioPago),
+      tipo: tipoDe(v.tipoPago), plan: familiaPlan(v.tipoPlan), medio: medioNormal(v.medioPago), tipoCliente: tipoClienteDe(v.tipoPantalla),
       usd: esUSD(v.medioPago), cliente: clienteDe(v), nombre: String([v.nombre, v.apellido].filter(Boolean).join(' ') || v.nickname || '').trim(),
     }))
     .filter(v => v.fecha <= hoy);
@@ -92,11 +115,13 @@ function calcularAnalisisPagos(ventas, { hoy = hoyISO(), filtros: filtrosEntrada
     anios: [...new Set(todos.map(p => p.fecha.slice(0, 4)))].sort().reverse(),
     medios: ordenarPor('medio'),
     planes: ordenarPor('plan'),
+    clientes: ordenarPor('tipoCliente'),
     tipos: ['renovacion', 'activacion', 'otros'].filter(t => todos.some(p => p.tipo === t)),
   };
   const pagos = todos.filter(p => (!filtros.medios.length || filtros.medios.includes(p.medio))
     && (!filtros.tipos.length || filtros.tipos.includes(p.tipo))
-    && (!filtros.planes.length || filtros.planes.includes(p.plan)));
+    && (!filtros.planes.length || filtros.planes.includes(p.plan))
+    && (!filtros.clientes.length || filtros.clientes.includes(p.tipoCliente)));
 
   const mesHoy = ym(hoy);
   const corte = sumarMeses(mesHoy, -1); // último mes cerrado
@@ -117,7 +142,6 @@ function calcularAnalisisPagos(ventas, { hoy = hoyISO(), filtros: filtrosEntrada
     return fila;
   };
   const serie24 = meses.map(filaSerie);
-  const sparkline = serie24.filter(s => !s.parcial).slice(-12).map(s => ({ mes: s.mes, ingresos: s.ingresos }));
 
   // ── Mes en curso y proyección ──
   const dia = Number(hoy.slice(8, 10));
@@ -186,6 +210,7 @@ function calcularAnalisisPagos(ventas, { hoy = hoyISO(), filtros: filtrosEntrada
       total: Math.round(total),
       medios: agrupar('medio'),
       planes: agrupar('plan'),
+      tiposCliente: agrupar('tipoCliente'),
       dias,
       usd: { ...resumenDe(usd), pct: pct(usd.reduce((s, p) => s + p.monto, 0), total) },
       sinMedio: { ventas: lista.filter(p => p.medio === 'Sin registrar').length, pctVentas: pct(lista.filter(p => p.medio === 'Sin registrar').length, lista.length) },
@@ -201,6 +226,19 @@ function calcularAnalisisPagos(ventas, { hoy = hoyISO(), filtros: filtrosEntrada
   const seleccion = filtros.periodo === 'todo' ? pagos
     : personalizado ? pagos.filter(p => enAnios(p.fecha.slice(0, 4)) && enMesesSel(p.mes))
       : ult12;
+  // Período contra el que se compara la selección. Un año en curso se compara
+  // con el anterior hasta la misma fecha, para no enfrentar un año incompleto
+  // con uno completo. Con varios años o todo el historial no hay comparación.
+  let anterior = null;
+  if (filtros.periodo === '12m') anterior = { texto: 'los 12 meses anteriores', pagos: ant12 };
+  else if (personalizado && filtros.anios.length === 1) {
+    const previo = String(Number(filtros.anios[0]) - 1);
+    const enCurso = filtros.anios[0] === hoy.slice(0, 4);
+    anterior = {
+      texto: enCurso ? `${previo} hasta la misma fecha` : previo,
+      pagos: pagos.filter(p => p.fecha.startsWith(previo) && enMesesSel(p.mes) && (!enCurso || p.fecha.slice(5) <= hoy.slice(5))),
+    };
+  }
   // Serie de la selección: todos los meses del rango (también los que no
   // tuvieron pagos), respetando los años y meses elegidos
   const mesesDesde = (desde, hasta, incluir = () => true) => {
@@ -255,14 +293,9 @@ function calcularAnalisisPagos(ventas, { hoy = hoyISO(), filtros: filtrosEntrada
       activaciones: { actuales: porTipo12.activacion.ventas, anteriores: activacionesAnt12, vsAnterior: variacion(porTipo12.activacion.ventas, activacionesAnt12) },
       clientes: { pagaron: clientes12, anteriores: clientesAnt12, vsAnterior: variacion(clientes12, clientesAnt12), recurrentes: recurrentes12, pctRecurrentes: pct(recurrentes12, clientes12) },
     },
-    sparkline,
     serie,
     distribucion: { ultimos12: distribuciones(ult12), seleccion: distribuciones(seleccion) },
-    seleccion: (() => {
-      const r = resumenDe(seleccion);
-      const nMeses = new Set(seleccion.map(p => p.mes)).size;
-      return { ...r, clientes: new Set(seleccion.map(p => p.cliente).filter(Boolean)).size, meses: nMeses, promedioMensual: nMeses ? Math.round(r.ingresos / nMeses) : 0, porTipo: Object.fromEntries(['renovacion', 'activacion', 'otros'].map(t => [t, Math.round(seleccion.filter(p => p.tipo === t).reduce((s, p) => s + p.monto, 0))])) };
-    })(),
+    seleccion: { ...resumirPeriodo(seleccion), anterior: anterior && { texto: anterior.texto, ...resumirPeriodo(anterior.pagos) } },
     filtros,
     opciones,
     estacionalidad,
@@ -274,7 +307,7 @@ async function analisisPagos({ hoy, filtros } = {}) {
   const f = normalizarFiltros(filtros);
   return enCache(`pagos-analisis-${hoy || 'hoy'}-${JSON.stringify(f)}`, async () => {
     const ventas = await Venta.findAll({
-      attributes: ['fecha', 'precioVenta', 'tipoPago', 'tipoPlan', 'medioPago', 'customerId', 'nickname', 'nombre', 'apellido'],
+      attributes: ['fecha', 'precioVenta', 'tipoPago', 'tipoPlan', 'tipoPantalla', 'medioPago', 'customerId', 'nickname', 'nombre', 'apellido'],
       raw: true,
     });
     return calcularAnalisisPagos(ventas, { hoy, filtros: f });
