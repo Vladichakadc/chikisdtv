@@ -3,11 +3,11 @@ import { Package, TrendingUp, CheckCircle, Wallet, Activity, Banknote, PiggyBank
 import api from '../../config/api'
 import { formatCurrency } from '../../utils/excelUtils'
 import { todayStr } from '../../utils/dateUtils'
-import { cn } from '../../utils/cn'
 import { useEsMovil } from '../../hooks/useEsMovil'
 import { KpiCard } from '../../components/ui/KpiCard'
 import { MultiSelect } from '../../components/ui/MultiSelect'
 import { DataTable } from '../../components/ui/DataTable'
+import { Panel, SelectorMedida } from '../../components/ui/Panel'
 import { fmtPesosCorto, fmtPct, nombreMes } from './pagos/lecturas'
 import { resumenInventario } from './inventario/resumenInventario'
 import {
@@ -27,21 +27,6 @@ const SIN_FILTROS = { estados: [], referencias: [], proveedores: [], meses: [] }
 const MAX_REFERENCIAS = 10
 const plural = (n, uno, varios) => `${n.toLocaleString('es-CO')} ${n === 1 ? uno : varios}`
 const opciones = (lista, etiqueta = (v) => v) => lista.map(v => ({ value: v, label: etiqueta(v) }))
-
-function Panel({ titulo, detalle, accion, className, children }) {
-  return (
-    <section className={cn('bg-ui-surface rounded-xl shadow-card border border-ui-border p-4 sm:p-5 min-w-0', className)}>
-      <header className="flex flex-wrap items-start justify-between gap-2 mb-3">
-        <div>
-          <h2 className="text-lg font-semibold text-brand-accent leading-tight">{titulo}</h2>
-          {detalle && <p className="text-[13px] text-slate-500 mt-0.5">{detalle}</p>}
-        </div>
-        {accion}
-      </header>
-      {children}
-    </section>
-  )
-}
 
 const COLUMNAS = [
   { key: 'referencia', label: 'Referencia', render: (r) => <span className="font-medium text-brand-accent whitespace-nowrap">{r.referencia}</span> },
@@ -142,14 +127,7 @@ export default function AnalisisInventarioPage() {
         <>
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
             <Panel titulo="¿En qué estado está el inventario?" detalle={medida === 'unidades' ? 'Unidades por estado' : 'Inversión COP por estado'}
-              accion={
-                <div role="group" aria-label="Medida" className="flex rounded-lg bg-slate-100 p-1 text-xs font-semibold">
-                  {[['unidades', 'Unidades'], ['inversion', 'Inversión']].map(([k, t]) => (
-                    <button key={k} type="button" aria-pressed={medida === k} onClick={() => setMedida(k)}
-                      className={cn('px-3 py-1.5 rounded-md', medida === k ? 'bg-white text-brand-accent shadow-sm' : 'text-slate-500 hover:text-slate-700')}>{t}</button>
-                  ))}
-                </div>
-              }>
+              accion={<SelectorMedida opciones={[['unidades', 'Unidades'], ['inversion', 'Inversión']]} valor={medida} onChange={setMedida} />}>
               <Torta movil={movil} datos={d.estados.map(e => ({ ...e, valor: e[medida] }))}
                 formato={medida === 'unidades' ? (v) => plural(v, 'unidad', 'unidades') : formatCurrency}
                 centro={medida === 'unidades' ? { valor: r.unidades.toLocaleString('es-CO'), texto: 'unidades' } : { valor: fmtPesosCorto(r.inversion), texto: 'invertidos' }} />
