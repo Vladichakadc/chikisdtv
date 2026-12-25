@@ -10,13 +10,18 @@ const datos = () => ({
     activaciones: { actuales: 100, anteriores: 130, vsAnterior: -23.1 },
     clientes: { pagaron: 200, vsAnterior: 4, recurrentes: 90, pctRecurrentes: 45 },
   },
-  distribucion: { ultimos12: {
+  seleccion: {
+    ingresos: 40000000, ventas: 700, ticket: 57143, promedioMensual: 3333333, clientes: 200, recurrentes: 90, pctRecurrentes: 45,
+    porTipo: { renovacion: { pctIngresos: 70, ventas: 600, ingresos: 28000000 }, activacion: { pctIngresos: 30, ventas: 100, ingresos: 12000000, ticket: 120000 } },
+    anterior: { texto: 'los 12 meses anteriores', ingresos: 32000000, ticket: 50000, clientes: 0, porTipo: { activacion: { ventas: 125 } } },
+  },
+  distribucion: Object.fromEntries(['ultimos12', 'seleccion'].map(k => [k, {
     medios: [{ nombre: 'Nequi', pct: 74, ingresos: 29600000 }, { nombre: 'Nu', pct: 13, ingresos: 5200000 }],
     dias: [{ tramo: '1 al 5', ingresos: 9000000, pct: 22 }, { tramo: '6 al 10', ingresos: 7000000, pct: 17 }],
     usd: { pct: 6.2, ventas: 18, ingresos: 2480000 },
     sinMedio: { ventas: 3, pctVentas: 0.4 },
     clientes: { pctTop10: 16, n80: 119, total: 195, pctN80: 61 },
-  } },
+  }])),
 })
 
 describe('lecturas del análisis de pagos', () => {
@@ -27,12 +32,24 @@ describe('lecturas del análisis de pagos', () => {
     expect(t.detalle).toContain('3% menos que en octubre 2025')
     expect(t.tono).toBe('bien')
   })
-  it('nueve tarjetas con cifra, nota y explicación', () => {
+  it('ocho tarjetas con las cifras del período y su comparación', () => {
     const ts = tarjetas(datos())
-    expect(ts).toHaveLength(9)
+    const de = (k) => ts.find(t => t.clave === k)
+    expect(ts).toHaveLength(8)
     expect(ts.every(t => t.titulo && t.valor && t.queEs && t.comoSeCalcula)).toBe(true)
-    expect(ts.find(t => t.clave === 'medio').alerta).toBe('Alta dependencia de un canal')
-    expect(ts.find(t => t.clave === 'enCurso').valor).toBe('$3 M')
+    expect(de('medio').alerta).toBe('Alta dependencia')
+    expect(de('enCurso').valor).toBe('$3 M')
+    expect(de('recaudo').cambio).toBe(25)
+    expect(de('recaudo').comoSeCalcula).toContain('En los 12 meses anteriores: **$32.000.000**')
+    expect(de('activaciones').cambio).toBe(-20)
+    expect(de('clientes').cambio).toBeNull() // sin base para comparar
+  })
+  it('sin período anterior no hay flechas ni textos vacíos', () => {
+    const d = datos()
+    d.seleccion.anterior = null
+    const ts = tarjetas(d).filter(t => t.clave !== 'enCurso')
+    expect(ts.every(t => t.cambio == null)).toBe(true)
+    expect(ts.some(t => /undefined|NaN/.test(t.comoSeCalcula + t.valor + t.nota))).toBe(false)
   })
   it('recomendaciones según los datos', () => {
     const rs = recomendaciones(datos())

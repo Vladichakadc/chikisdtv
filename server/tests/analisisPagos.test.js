@@ -103,3 +103,31 @@ test('normalizarFiltros limpia valores inválidos', () => {
   assert.equal(f.periodo, 'personalizado')
   assert.equal(normalizarFiltros({}).periodo, '12m')
 })
+
+test('selección: cifras del período y con qué se compara', () => {
+  const con = (filtros) => calcularAnalisisPagos(ventas, { hoy: '2026-11-10', filtros }).seleccion
+  const doce = con({})
+  assert.equal(doce.ingresos, 110000)
+  assert.equal(doce.clientes, 3)
+  assert.equal(doce.porTipo.activacion.ingresos, 60000)
+  assert.equal(doce.anterior.texto, 'los 12 meses anteriores')
+  assert.equal(doce.anterior.ingresos, 10000)
+  // Año en curso: contra el anterior hasta la misma fecha
+  const ventasAnio = [v('2026-03-01', 100), v('2025-03-01', 40), v('2025-11-10', 5), v('2025-11-11', 999), v('2025-12-01', 999)]
+  const anio = calcularAnalisisPagos(ventasAnio, { hoy: '2026-11-10', filtros: { anios: '2026' } }).seleccion
+  assert.equal(anio.anterior.ingresos, 45)
+  assert.equal(anio.anterior.texto, '2025 hasta la misma fecha')
+  // Año cerrado: contra el anterior completo · varios años o todo: sin comparación
+  assert.equal(calcularAnalisisPagos(ventasAnio, { hoy: '2027-02-01', filtros: { anios: '2026' } }).seleccion.anterior.ingresos, 2043)
+  assert.equal(con({ anios: '2025,2026' }).anterior, null)
+  assert.equal(con({ periodo: 'todo' }).anterior, null)
+})
+
+test('tipo de cliente: se normaliza, se filtra y sale en la distribución', () => {
+  const conTipo = [v('2026-10-02', 100, { tipoPantalla: 'individual ' }), v('2026-10-03', 200, { tipoPantalla: 'Individual' }), v('2026-10-04', 400, { tipoPantalla: 'Revendedor' }), v('2026-10-05', 50)]
+  const r = calcularAnalisisPagos(conTipo, { hoy: '2026-11-10' })
+  assert.deepEqual(r.distribucion.seleccion.tiposCliente.map(t => [t.nombre, t.ingresos]), [['Revendedor', 400], ['Individual', 300], ['Sin tipo', 50]])
+  const f = calcularAnalisisPagos(conTipo, { hoy: '2026-11-10', filtros: { clientes: 'Individual' } })
+  assert.equal(f.seleccion.ingresos, 300)
+  assert.equal(f.opciones.clientes.length, 3)
+})

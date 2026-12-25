@@ -1,8 +1,8 @@
 // Barra de filtros del Análisis de Pagos. Dos grupos:
 //  · Período (qué meses muestran las gráficas): últimos 12 meses, todo el
 //    historial o personalizado por años y meses.
-//  · Variables (aplican a todo, también a las tarjetas): medio de pago, tipo
-//    de pago y plan.
+//  · Variables (aplican a todo): medio de pago, tipo de pago, plan y tipo de
+//    cliente.
 // Las gráficas también filtran al tocar una barra (medio, plan o mes).
 import { useEffect, useRef, useState } from 'react'
 import { ChevronDown, X, SlidersHorizontal, Loader2 } from 'lucide-react'
@@ -11,11 +11,11 @@ import { useEsMovil } from '../../../hooks/useEsMovil'
 import { NOMBRE_TIPO } from './lecturas'
 
 export const MESES_LARGOS = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre']
-export const FILTROS_VACIOS = { periodo: '12m', anios: [], meses: [], medios: [], tipos: [], planes: [] }
+export const FILTROS_VACIOS = { periodo: '12m', anios: [], meses: [], medios: [], tipos: [], planes: [], clientes: [] }
 export const alternar = (lista, v) => (lista.includes(v) ? lista.filter(x => x !== v) : [...lista, v])
 
 export function filtrosActivos(f) {
-  return f.periodo !== '12m' || f.anios.length || f.meses.length || f.medios.length || f.tipos.length || f.planes.length
+  return f.periodo !== '12m' || [f.anios, f.meses, f.medios, f.tipos, f.planes, f.clientes].some(l => l.length > 0)
 }
 
 export function aParametros(f) {
@@ -28,6 +28,7 @@ export function aParametros(f) {
   if (f.medios.length) p.medios = f.medios.join(',')
   if (f.tipos.length) p.tipos = f.tipos.join(',')
   if (f.planes.length) p.planes = f.planes.join(',')
+  if (f.clientes.length) p.clientes = f.clientes.join(',')
   return p
 }
 
@@ -100,10 +101,11 @@ export function FiltrosPagos({ filtros, opciones, onCambio, cargando }) {
   for (const m of filtros.medios) activos.push({ k: `d${m}`, t: m, quitar: () => set({ medios: filtros.medios.filter(x => x !== m) }) })
   for (const t of filtros.tipos) activos.push({ k: `t${t}`, t: NOMBRE_TIPO[t], quitar: () => set({ tipos: filtros.tipos.filter(x => x !== t) }) })
   for (const p of filtros.planes) activos.push({ k: `p${p}`, t: `Plan ${p}`, quitar: () => set({ planes: filtros.planes.filter(x => x !== p) }) })
+  for (const c of filtros.clientes) activos.push({ k: `c${c}`, t: c, quitar: () => set({ clientes: filtros.clientes.filter(x => x !== c) }) })
 
   if (movil && !abierta) {
     return (
-      <section className="sticky top-0 z-20 -mx-1 px-1 pt-1 pb-2 mb-4 bg-ui-background/95 backdrop-blur" aria-label="Filtros de las gráficas">
+      <section className="sticky top-0 z-20 -mx-1 px-1 pt-1 pb-2 mb-4 bg-ui-background/95 backdrop-blur" aria-label="Filtros">
         <button type="button" onClick={() => setAbierta(true)} aria-expanded="false"
           className="w-full rounded-2xl bg-white ring-1 ring-slate-200/80 px-3 py-2.5 flex items-center gap-2 text-left">
           {cargando ? <Loader2 size={15} className="animate-spin text-emerald-600" /> : <SlidersHorizontal size={15} className="text-emerald-600" />}
@@ -116,7 +118,7 @@ export function FiltrosPagos({ filtros, opciones, onCambio, cargando }) {
   }
 
   return (
-    <section className="sticky top-0 z-20 -mx-1 px-1 pt-1 pb-2 mb-4 bg-ui-background/95 backdrop-blur" aria-label="Filtros de las gráficas">
+    <section className="sticky top-0 z-20 -mx-1 px-1 pt-1 pb-2 mb-4 bg-ui-background/95 backdrop-blur" aria-label="Filtros">
       <div className="rounded-2xl bg-white ring-1 ring-slate-200/80 p-3 space-y-2.5">
         <div className="flex flex-wrap items-center gap-2">
           <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 mr-1">
@@ -134,6 +136,7 @@ export function FiltrosPagos({ filtros, opciones, onCambio, cargando }) {
           <Desplegable etiqueta="Medio" opciones={opciones.medios} seleccion={filtros.medios} onCambio={(v) => set({ medios: v })} />
           <Desplegable etiqueta="Tipo" opciones={opciones.tipos} seleccion={filtros.tipos} onCambio={(v) => set({ tipos: v })} nombre={(t) => NOMBRE_TIPO[t] || t} />
           <Desplegable etiqueta="Plan" opciones={opciones.planes} seleccion={filtros.planes} onCambio={(v) => set({ planes: v })} />
+          <Desplegable etiqueta="Cliente" opciones={opciones.clientes} seleccion={filtros.clientes} onCambio={(v) => set({ clientes: v })} />
           {movil && (
             <button type="button" onClick={() => setAbierta(false)} className="ml-auto text-xs font-semibold text-emerald-700 hover:underline">Listo</button>
           )}

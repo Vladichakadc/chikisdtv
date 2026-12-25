@@ -4,7 +4,7 @@
 import {
   ResponsiveContainer, ComposedChart, BarChart, LineChart, Bar, Line, XAxis, YAxis, CartesianGrid, Tooltip, Cell, LabelList,
 } from 'recharts'
-import { HALO } from '../retencion/etiquetas'
+import { HALO, separarEtiquetas } from '../retencion/etiquetas'
 import { COLORES_TIPO, NOMBRE_TIPO, colorMedio, fmtPesos, fmtPesosCorto, fmtCompacto, fmtPct, nombreMes } from './lecturas'
 import { cn } from '../../../utils/cn'
 
@@ -69,7 +69,8 @@ export function EvolucionMensual({ serie, movil, compacto = movil, onMes, tiposA
   return (
     <>
       <ResponsiveContainer width="100%" height={movil ? 260 : 320}>
-        <ComposedChart data={filas} margin={{ top: 24, right: 8, left: movil ? -6 : 4, bottom: 8 }}>
+        {/* key: Recharts apila en orden de montaje; sin ella el orden cambia al filtrar */}
+        <ComposedChart key={tipos.join()} data={filas} margin={{ top: 24, right: 8, left: movil ? -6 : 4, bottom: 8 }}>
           {GRID}
           <XAxis dataKey="mes" tick={<TickMes meses={filas.map(f => f.mes)} />} axisLine={false} tickLine={false} interval={Math.max(0, Math.ceil(meses.length / (compacto ? 6 : 24)) - 1)} height={34} />
           <YAxis tick={EJE} axisLine={false} tickLine={false} tickFormatter={fmtPesosCorto} width={movil ? 62 : 72} {...ejeY(Math.max(...filas.map(f => f.ingresos)))} />
@@ -79,7 +80,7 @@ export function EvolucionMensual({ serie, movil, compacto = movil, onMes, tiposA
             {tipos.filter(t => d[t]).map(t => <p key={t} className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full" style={{ background: COLORES_TIPO[t] }} />{NOMBRE_TIPO[t]}: {fmtPesos(d[t])}</p>)}
           </>)} />} />
           {tipos.map(t => (
-            <Bar key={t} dataKey={t} stackId="t" fill={COLORES_TIPO[t]} maxBarSize={36}
+            <Bar key={t} dataKey={t} stackId="t" fill={COLORES_TIPO[t]} maxBarSize={36} isAnimationActive={false}
               cursor={onMes ? 'pointer' : undefined} onClick={onMes ? (e) => { const m = e?.payload?.mes ?? e?.mes; if (m) onMes(m) } : undefined}>
               {filas.map(f => <Cell key={f.mes} fillOpacity={f.parcial ? 0.45 : 1} />)}
             </Bar>
@@ -116,6 +117,8 @@ export function AnioContraAnio({ comparativo, movil }) {
   const max = Math.max(...anios.flatMap(a => a.puntos.filter(p => p != null)))
   // Rótulo al final de cada línea: año + total acumulado
   const finDe = (a) => a.puntos.reduce((u, p, i) => (p != null ? i : u), -1)
+  // Los años con totales parecidos se separan para que sus rótulos no se monten
+  const desplazar = separarEtiquetas(anios.map(a => ({ clave: a.anio, valor: (a.puntos[finDe(a)] / ejeY(max).domain[1]) * 100 })), movil ? 200 : 240)
   // Con pocos meses (filtro de meses) se dibujan los puntos para que se vean
   const pocos = Math.max(...anios.map(a => a.puntos.filter(p => p != null).length)) <= 3
   return (
@@ -137,7 +140,7 @@ export function AnioContraAnio({ comparativo, movil }) {
               <Line key={a.anio} dataKey={a.anio} stroke={colores[a.anio]} strokeWidth={a === anios.at(-1) ? 3 : 2} isAnimationActive={false}
                 connectNulls dot={pocos ? { r: 4, fill: colores[a.anio], strokeWidth: 0 } : false}>
                 <LabelList dataKey={a.anio} content={({ x, y, index, value }) => (index === fin && value != null ? (
-                  <text x={x + 6} y={y + 4} fontSize={11} fontWeight={700} fill={colores[a.anio] === '#cbd5e1' ? '#94a3b8' : colores[a.anio]} {...HALO}>{a.anio} · {movil ? fmtCompacto(value) : fmtPesosCorto(value)}</text>
+                  <text x={x + 6} y={y + 4 + desplazar[a.anio]} fontSize={11} fontWeight={700} fill={colores[a.anio] === '#cbd5e1' ? '#94a3b8' : colores[a.anio]} {...HALO}>{a.anio} · {movil ? fmtCompacto(value) : fmtPesosCorto(value)}</text>
                 ) : null)} />
               </Line>
             )
@@ -150,8 +153,9 @@ export function AnioContraAnio({ comparativo, movil }) {
 }
 
 // ── 3. Medios de pago ───────────────────────────────────────────────────────
-export function MediosDePago({ medios, movil, activos = [], onElegir }) {
-  const filas = medios.map((m, i) => ({ ...m, color: colorMedio(i, m.nombre), rotulo: `${fmtPesosCorto(m.ingresos)} · ${fmtPct(m.pct, m.pct < 1 ? 1 : 0)}` }))
+// El color sale del orden sin filtrar (`orden`): cada medio conserva el suyo
+export function MediosDePago({ medios, orden, movil, activos = [], onElegir }) {
+  const filas = medios.map(m => ({ ...m, color: colorMedio(orden.indexOf(m.nombre), m.nombre), rotulo: `${fmtPesosCorto(m.ingresos)} · ${fmtPct(m.pct, m.pct < 1 ? 1 : 0)}` }))
   if (!filas.length) return <Vacio texto="Sin pagos en el período." />
   return (
     <ResponsiveContainer width="100%" height={Math.max(160, filas.length * 36 + 30)}>
@@ -164,7 +168,7 @@ export function MediosDePago({ medios, movil, activos = [], onElegir }) {
           <p>{fmtPesos(d.ingresos)} · {fmtPct(d.pct, 1)} del recaudo</p>
           <p>{d.ventas} pagos · ticket {fmtPesos(d.ticket)}</p>
         </>)} />} />
-        <Bar dataKey="ingresos" radius={[0, 6, 6, 0]} maxBarSize={24} minPointSize={3}
+        <Bar dataKey="ingresos" radius={[0, 6, 6, 0]} maxBarSize={24} minPointSize={3} isAnimationActive={false}
           cursor={onElegir ? 'pointer' : undefined} onClick={onElegir ? (e) => { const n = e?.payload?.nombre ?? e?.nombre; if (n) onElegir(n) } : undefined}>
           {filas.map(f => <Cell key={f.nombre} fill={f.color} stroke={activos.includes(f.nombre) ? '#0f172a' : undefined} strokeWidth={activos.includes(f.nombre) ? 1.5 : 0} />)}
           <LabelList dataKey="rotulo" content={RotuloDerecha} />
@@ -190,7 +194,7 @@ export function MixDePlanes({ planes, movil, activos = [], onElegir }) {
           <p>{fmtPesos(d.ingresos)} · {fmtPct(d.pct, 1)} del recaudo</p>
           <p>{d.ventas} pagos · ticket {fmtPesos(d.ticket)}</p>
         </>)} />} />
-        <Bar dataKey="ingresos" radius={[0, 6, 6, 0]} maxBarSize={28} minPointSize={3}
+        <Bar dataKey="ingresos" radius={[0, 6, 6, 0]} maxBarSize={28} minPointSize={3} isAnimationActive={false}
           cursor={onElegir ? 'pointer' : undefined} onClick={onElegir ? (e) => { const n = e?.payload?.nombre ?? e?.nombre; if (n) onElegir(n) } : undefined}>
           {filas.map(f => <Cell key={f.nombre} fill={COLORES_PLAN[f.nombre] || '#94a3b8'} stroke={activos.includes(f.nombre) ? '#0f172a' : undefined} strokeWidth={activos.includes(f.nombre) ? 1.5 : 0} />)}
           <LabelList dataKey="rotulo" content={RotuloDerecha} />
@@ -215,7 +219,7 @@ export function DiasDePago({ dias, movil }) {
           <p className="font-bold text-slate-900">Días {d.tramo}</p>
           <p>{fmtPesos(d.ingresos)} · {fmtPct(d.pct, 1)} del recaudo · {d.ventas} pagos</p>
         </>)} />} />
-        <Bar dataKey="ingresos" radius={[6, 6, 0, 0]} maxBarSize={60}>
+        <Bar dataKey="ingresos" radius={[6, 6, 0, 0]} maxBarSize={60} isAnimationActive={false}>
           {filas.map(f => <Cell key={f.tramo} fill={f.ingresos === max ? '#059669' : '#a7d8c6'} />)}
           <LabelList dataKey="rotulo" content={RotuloArriba} />
         </Bar>
@@ -278,7 +282,7 @@ export function ConcentracionClientes({ clientes, movil }) {
           <p>{fmtPesos(d.ingresos)} · {d.ventas} pagos</p>
           <p>{fmtPct(d.pct, 1)} del recaudo · acumulado {fmtPct(d.pctAcum, 1)}</p>
         </>)} />} />
-        <Bar dataKey="ingresos" radius={[0, 6, 6, 0]} maxBarSize={20} fill="#059669">
+        <Bar dataKey="ingresos" radius={[0, 6, 6, 0]} maxBarSize={20} fill="#059669" isAnimationActive={false}>
           <LabelList dataKey="rotulo" content={RotuloDerecha} />
         </Bar>
       </BarChart>
