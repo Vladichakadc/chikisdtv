@@ -126,13 +126,19 @@ export function EditModal({ row, allPantallas, onClose, onSaved, onCreated, onSw
   // registrado) y solo se envía al guardar si se cargó o se escribió una nueva.
   const [pwdTocado, setPwdTocado]       = useState(false)
   const [cargandoPwd, setCargandoPwd]   = useState(false)
+  const cuentaNueva = selectedCuentaId !== (row.cuentaId || '') ? cuentasPadre.find(c => c.cuentaId === selectedCuentaId) : null
+  const tieneClave = cuentaNueva ? cuentaNueva.tienePassword : row.tienePassword
   const verPassword = async () => {
     if (showPwd) { setShowPwd(false); return }
-    if (!pwdTocado && row.tienePassword) {
+    if (!pwdTocado && tieneClave) {
       setCargandoPwd(true)
       try {
-        const r = await api.post('/admin/planificador/credenciales', { idPantallas: [row.idPantalla], motivo: 'edicion' })
-        setForm(f => ({ ...f, password: r.data?.credenciales?.[row.idPantalla] || '' }))
+        // Si se eligió otra cuenta padre, la clave es la de esa cuenta
+        const [ruta, id, campo] = cuentaNueva
+          ? ['/admin/cuentas-padre/credenciales', cuentaNueva.cuentaId, 'cuentaIds']
+          : ['/admin/planificador/credenciales', row.idPantalla, 'idPantallas']
+        const r = await api.post(ruta, { [campo]: [id], motivo: 'edicion' })
+        setForm(f => ({ ...f, password: r.data?.credenciales?.[id] || '' }))
         setPwdTocado(true)
       } catch (e) {
         showToast(e.response?.data?.error || 'No se pudo cargar la contraseña.', 'error')
@@ -278,12 +284,13 @@ export function EditModal({ row, allPantallas, onClose, onSaved, onCreated, onSw
     setSelectedCuentaId(cuentaId)
     const cp = cuentasPadre.find(c => c.cuentaId === cuentaId)
     if (!cp) return
-    setPwdTocado(true) // la contraseña pasa a ser la de la nueva cuenta padre
+    // La clave pasa a ser la de la cuenta elegida: se pide aparte y no se reescribe
+    setPwdTocado(false); setShowPwd(false)
     setForm(f => ({
       ...f,
       cuentaId:     cp.cuentaId,
       cuenta:       cp.nombreUsuario || '',
-      password:     cp.contrasena    || '',
+      password:     '',
       credito:      cp.credito       ?? '',
       inicio:       cp.fechaInicio   || '',
       finalizacion: cp.fechaFin      || '',
@@ -429,7 +436,7 @@ export function EditModal({ row, allPantallas, onClose, onSaved, onCreated, onSw
                     value={form.password}
                     onChange={val => { setPwdTocado(true); set('password')(val) }}
                     type={showPwd ? 'text' : 'password'}
-                    placeholder={!pwdTocado && row.tienePassword ? '•••••• (toca el ojo para verla)' : ''}
+                    placeholder={!pwdTocado && tieneClave ? '•••••• (toca el ojo para verla)' : ''}
                     className="pr-9"
                   />
                   <button

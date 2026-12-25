@@ -50,6 +50,8 @@ async function guardarDatosCuenta(cuentaId, body, transaction) {
   for (const [campo, campoCp] of Object.entries(MAPA)) {
     if (body[campo] === undefined) continue;
     const v = body[campo];
+    // Vacía = sin cambios: guardar una pantalla nunca borra la clave de la cuenta
+    if (campo === 'password' && !String(v ?? '').trim()) continue;
     if (campo === 'credito') update[campoCp] = v === '' || v == null ? null : Number(v);
     else update[campoCp] = v == null ? null : (String(v).trim() || null);
   }
