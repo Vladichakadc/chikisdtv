@@ -27,8 +27,12 @@ function listarCopias() {
     .map(nombre => ({ nombre, fecha: nombre.match(NOMBRE)[1], bytes: fs.statSync(path.join(DIR, nombre)).size }));
 }
 
-// Ruta de una copia existente; null si el nombre no es el de una copia
-const rutaDeCopia = (nombre) => (listarCopias().some(c => c.nombre === nombre) ? path.join(DIR, nombre) : null);
+// Ruta de una copia existente, o null. Se arma con el nombre leído del disco,
+// nunca con el texto recibido.
+function rutaDeCopia(nombre) {
+  const copia = listarCopias().find(c => c.nombre === nombre);
+  return copia ? path.join(DIR, copia.nombre) : null;
+}
 
 // Fechas que se conservan: las últimas 14 y la primera de cada uno de los últimos 6 meses
 function fechasAConservar(fechas) {
