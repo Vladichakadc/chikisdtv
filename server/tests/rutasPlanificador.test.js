@@ -186,6 +186,9 @@ describe('comprobante y endpoints retirados', () => {
     const r = await api('GET', '/planificador/comprobante/Ana%201?idPantalla=M001-1&customerId=100');
     assert.equal(r.status, 200);
     assert.ok(r.body.pantallasDetalle.every(p => p.cuenta === 'usuario_real' && !('password' in p)));
+    const uno = r.body.pantallasDetalle.find(p => p.idPantalla === 'M001-1');
+    assert.ok(uno.pago.idVM && uno.pago.tipoPago && uno.pago.medioPago, 'datos para distinguir renovación de activación');
+    assert.ok('inicioPlan' in uno);
   });
   test('restaurar ya no existe', async () => {
     assert.equal((await fetch(base + '/planificador/sync-preview')).status, 404);

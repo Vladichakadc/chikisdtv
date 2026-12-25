@@ -1,0 +1,64 @@
+import { describe, it, expect } from 'vitest'
+import { tipoDePago, cuentasDe, atajos, seleccionInicial, armarComprobante } from './comprobante'
+
+const pago = (idVM, precioVenta, extra = {}) => ({ idVM, precioVenta, fecha: '2026-12-20', tipoPago: 'Renovacion', tipoPlan: 'Plan Mensual', medioPago: 'Nequi', ...extra })
+const p = (idPantalla, dias, elPago, extra = {}) => ({ idPantalla, nickname: idPantalla, pantallas: 1, dias, debe: false, pago: elPago, ...extra })
+const row = { idPantalla: 'A', nickname: 'Ana' }
+const detalle = [
+  p('B', 30, pago('V2', 20000), { pantallas: 2 }),
+  p('A', 10, pago('V1', 15000)),
+  p('C', -5, pago('V3', 30000, { fecha: '2026-10-01' })),
+  p('D', 40, pago('V4', 50000), { debe: true }),
+  p('E', 0, pago('V5', 5000)),
+  p('F', 20, null),
+]
+const cuentas = cuentasDe(row, { pantallasDetalle: detalle })
+const armar = (ids) => armarComprobante(cuentas, new Set(ids))
+
+it('tipo de comprobante según el tipo de pago guardado', () => {
+  expect(['Activacion Pantalla', 'Activacion', 'Renovacion', 'Cambio de Plan', 'Cortesia', 'Otro', null].map(tipoDePago))
+    .toEqual(['activacion', 'activacion', 'renovacion', 'renovacion', 'cortesia', 'pago', 'pago'])
+})
+
+describe('selección', () => {
+  it('la pantalla abierta va primero y se incluyen las vigentes con pago', () => {
+    expect(cuentas[0].idPantalla).toBe('A')
+    expect([...seleccionInicial(cuentas)].sort()).toEqual(['A', 'B', 'E'])
+  })
+  it('una sola vigente no deja por fuera la pantalla abierta aunque esté vencida', () => {
+    const c = cuentasDe({ idPantalla: 'C' }, { pantallasDetalle: [detalle[2], detalle[0]] })
+    const r = armarComprobante(c, seleccionInicial(c))
+    expect(r.total).toBe(50000)
+  })
+  it('atajos: todas, vigentes, del mismo día y solo esta', () => {
+    const a = atajos(cuentas)
+    expect(a.todas).toEqual(['A', 'B', 'C', 'D', 'E'])
+    expect(a.mismoDia).toEqual(['A', 'B', 'D', 'E'])
+    expect(a.esta).toEqual(['A'])
+  })
+})
+
+describe('comprobante', () => {
+  it('suma todas las cuentas elegidas, incluso vencidas o con deuda', () => {
+    expect(armar(['A', 'B', 'C', 'D', 'E'])).toMatchObject({ total: 120000, pantallas: 6, tipo: 'renovacion', fechas: ['2026-10-01', '2026-12-20'] })
+    expect(armar(['A']).total).toBe(15000)
+  })
+  it('una cuenta sin pago nunca entra', () => {
+    expect(armar(['F'])).toMatchObject({ total: 0, incluidas: [] })
+  })
+  it('una venta compartida por dos cuentas se suma una vez', () => {
+    const c = cuentasDe(row, { pantallasDetalle: [p('A', 5, pago('V1', 15000)), p('B', 5, pago('V1', 15000))] })
+    const r = armarComprobante(c, new Set(['A', 'B']))
+    expect(r.total).toBe(15000)
+    expect(r.incluidas.map(x => x.repetida)).toEqual([false, true])
+  })
+  it('activación, y mixto cuando hay de los dos tipos', () => {
+    const c = cuentasDe(row, { pantallasDetalle: [p('A', 5, pago('V1', 1, { tipoPago: 'Activacion Pantalla' })), p('B', 5, pago('V2', 2))] })
+    expect(armarComprobante(c, new Set(['A']))).toMatchObject({ tipo: 'activacion', mixto: false })
+    expect(armarComprobante(c, new Set(['A', 'B']))).toMatchObject({ tipo: 'pago', mixto: true })
+  })
+  it('sin Customer ID usa la pantalla abierta con su último pago', () => {
+    const c = cuentasDe({ ...row, duracionReal: null }, { pago: pago('V9', 7000) })
+    expect(armarComprobante(c, seleccionInicial(c)).total).toBe(7000)
+  })
+})

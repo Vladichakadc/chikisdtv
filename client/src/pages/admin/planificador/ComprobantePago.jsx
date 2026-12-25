@@ -1,0 +1,192 @@
+// Vista "Comprobante" del modal: a la izquierda se eligen las cuentas y los
+// datos; a la derecha, el recibo que se copia o se envía como imagen.
+import { useMemo, useState } from 'react'
+import { Tv, Loader2, KeyRound, Building2, CreditCard, Check, AlertTriangle, PenLine } from 'lucide-react'
+import { cn } from '../../../utils/cn'
+import { formatDate, formatCurrency } from '../../../utils/excelUtils'
+import { MARCA_CLIENTE } from '../../../config/negocio'
+import { TIPOS, cuentasDe, seleccionable, seleccionInicial, atajos, armarComprobante } from './comprobante'
+
+const hoy = () => { const d = new Date(); return `${String(d.getDate()).padStart(2, '0')}-${String(d.getMonth() + 1).padStart(2, '0')}-${d.getFullYear()}` }
+const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`
+const MONO = { fontFamily: 'ui-monospace,monospace' }
+
+function Interruptor({ activo, onClick, icon: Icon, children }) {
+  return (
+    <button type="button" onClick={onClick} aria-pressed={activo}
+      className={cn('inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-semibold border transition-colors',
+        activo ? 'bg-orange-50 border-orange-300 text-orange-700' : 'bg-white border-slate-200 text-slate-600 hover:border-slate-300')}>
+      <Icon size={13} /> {children}
+    </button>
+  )
+}
+
+function Dato({ etiqueta, children, derecha }) {
+  return (
+    <div className={derecha ? 'text-right' : undefined}>
+      <p style={{ fontSize: 10, color: '#64748b' }}>{etiqueta}</p>
+      <p style={{ fontSize: 13, fontWeight: 700, color: '#0f172a' }}>{children}</p>
+    </div>
+  )
+}
+
+export function ComprobantePago({ row, datos, cargando, receiptRef, passwords, revelar, onCambio, children }) {
+  const cuentas = useMemo(() => cuentasDe(row, datos), [row, datos])
+  const rapidos = useMemo(() => atajos(cuentas), [cuentas])
+  const [elegidas, setElegidas] = useState(null) // null = selección inicial
+  const seleccion = useMemo(() => elegidas || seleccionInicial(cuentas), [elegidas, cuentas])
+  const c = useMemo(() => armarComprobante(cuentas, seleccion), [cuentas, seleccion])
+  const [verMedio, setVerMedio] = useState(false)
+  const [verCuenta, setVerCuenta] = useState(false)
+  const [verClave, setVerClave] = useState(false)
+  const [nota, setNota] = useState('')
+
+  const cambiar = (fn) => (v) => { onCambio(); fn(v) }
+  const elegir = cambiar((ids) => setElegidas(new Set(ids)))
+  const alternar = (id) => elegir(seleccion.has(id) ? [...seleccion].filter(x => x !== id) : [...seleccion, id])
+  // Las contraseñas se piden al encender el interruptor (queda registrado)
+  const alternarClave = async () => {
+    onCambio()
+    if (verClave) return setVerClave(false)
+    if (await revelar(cuentas.map(x => x.idPantalla), 'comprobante')) setVerClave(true)
+  }
+
+  const t = TIPOS[c.tipo]
+  const varias = cuentas.length > 1
+  const vacio = !cargando && c.incluidas.length === 0
+  const botones = [
+    ['todas', `Todas (${rapidos.todas.length})`],
+    ['vigentes', `Vigentes (${rapidos.vigentes.length})`],
+    ['mismoDia', `Pagadas el ${rapidos.fecha ? formatDate(rapidos.fecha) : ''} (${rapidos.mismoDia.length})`],
+    ['esta', 'Solo esta'],
+  ].filter(([k]) => rapidos[k].length > 0 && !(k === 'mismoDia' && rapidos.mismoDia.length < 2))
+  const igual = (ids) => ids.length === seleccion.size && ids.every(id => seleccion.has(id))
+
+  return (
+    <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_340px]">
+      {/* ── Controles (fuera del área capturada) ── */}
+      <div className="space-y-3 min-w-0">
+        <section className="rounded-xl bg-white border border-slate-200 p-3">
+          <div className="flex items-baseline justify-between gap-2">
+            <h3 className="text-sm font-bold text-slate-800">{varias ? `Cuentas del cliente (${cuentas.length})` : 'Cuenta'}</h3>
+            <p className="text-xs text-slate-500" aria-live="polite">{plural(c.incluidas.length, 'incluida', 'incluidas')} · <strong className="text-slate-800">{formatCurrency(c.total)}</strong></p>
+          </div>
+          {varias && !cargando && (
+            <div className="flex flex-wrap gap-1.5 mt-2">
+              {botones.map(([k, texto]) => (
+                <button key={k} type="button" aria-pressed={igual(rapidos[k])} onClick={() => elegir(rapidos[k])}
+                  className={cn('px-2.5 py-1 rounded-full text-xs font-semibold border', igual(rapidos[k]) ? 'bg-slate-800 border-slate-800 text-white' : 'bg-white border-slate-200 text-slate-600 hover:border-slate-300')}>{texto}</button>
+              ))}
+            </div>
+          )}
+          {cargando
+            ? <p className="flex items-center gap-2 text-sm text-slate-500 py-6 justify-center"><Loader2 size={15} className="animate-spin" /> Buscando los últimos pagos…</p>
+            : (
+              <ul className="mt-2 space-y-1.5 max-h-[38vh] overflow-y-auto pr-0.5">
+                {cuentas.map(x => {
+                  const puede = seleccionable(x)
+                  const dentro = puede && seleccion.has(x.idPantalla)
+                  return (
+                    <li key={x.idPantalla}>
+                      <label className={cn('flex items-start gap-2.5 px-2.5 py-2 rounded-lg border transition-colors focus-within:ring-2 focus-within:ring-orange-300',
+                        dentro ? 'border-orange-300 bg-orange-50/60' : 'border-slate-200 bg-white', puede ? 'cursor-pointer hover:border-orange-300' : 'opacity-60')}>
+                        <input type="checkbox" className="sr-only" checked={dentro} disabled={!puede} onChange={() => alternar(x.idPantalla)} />
+                        <span aria-hidden="true" className={cn('mt-0.5 h-4 w-4 shrink-0 rounded border flex items-center justify-center', dentro ? 'bg-orange-500 border-orange-500 text-white' : 'border-slate-300 bg-white')}>{dentro && <Check size={12} strokeWidth={3} />}</span>
+                        <span className="min-w-0 flex-1">
+                          <span className="flex items-center gap-1.5">
+                            <span className="text-[13px] font-semibold text-slate-800 truncate">{x.nickname || x.idPantalla}</span>
+                            {x.esta && varias && <span className="text-[10px] font-semibold text-orange-700 shrink-0">esta</span>}
+                          </span>
+                          <span className="block text-xs text-slate-500">
+                            {puede ? `${TIPOS[x.tipo].corto} · ${x.pago.tipoPlan || 'sin plan'} · pagó ${formatDate(x.pago.fecha) || 'sin fecha'}` : 'Sin pago registrado en Pagos'}
+                          </span>
+                          {x.pago?.vinculo === 'nickname' && <span className="block text-[11px] text-amber-700">Pago encontrado por nickname: confirma que sea de esta cuenta.</span>}
+                        </span>
+                        <span className="text-right shrink-0">
+                          <span className="block text-[13px] font-bold text-slate-800 tabular-nums">{puede ? formatCurrency(x.pago.precioVenta) : '—'}</span>
+                          <span className="inline-block mt-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded-full" style={{ background: x.estado.bg, color: x.estado.color }}>{x.estado.texto}</span>
+                        </span>
+                      </label>
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
+          {!cargando && !row.customerId && <p className="mt-2 text-xs text-amber-700">Esta pantalla no tiene Customer ID: no se pueden buscar otras cuentas del cliente.</p>}
+        </section>
+
+        <section className="rounded-xl bg-white border border-slate-200 p-3">
+          <h3 className="text-sm font-bold text-slate-800 mb-2">Datos que se muestran</h3>
+          <div className="flex flex-wrap gap-1.5">
+            <Interruptor activo={verMedio} onClick={() => cambiar(setVerMedio)(!verMedio)} icon={CreditCard}>Medio de pago</Interruptor>
+            <Interruptor activo={verCuenta} onClick={() => cambiar(setVerCuenta)(!verCuenta)} icon={Building2}>Cuenta padre</Interruptor>
+            <Interruptor activo={verClave} onClick={alternarClave} icon={KeyRound}>Contraseña</Interruptor>
+          </div>
+          {(verCuenta || verClave) && <p className="flex items-center gap-1.5 text-xs text-amber-700 mt-2"><AlertTriangle size={13} /> La imagen incluirá estos datos de acceso.</p>}
+          <label className="block mt-3 text-xs font-semibold text-slate-600">
+            <span className="inline-flex items-center gap-1.5"><PenLine size={12} /> Nota para el cliente (opcional)</span>
+            <input value={nota} maxLength={90} onChange={(e) => cambiar(setNota)(e.target.value)} placeholder="Ej.: Incluye 1 mes de regalo"
+              className="mt-1 w-full px-3 py-2 rounded-lg border border-slate-200 text-base md:text-sm font-normal text-slate-800 focus:outline-none focus:ring-2 focus:ring-orange-300" />
+          </label>
+        </section>
+      </div>
+
+      {/* ── El recibo (área que se captura) y sus acciones ── */}
+      <div className="min-w-0">
+        <div ref={receiptRef} className="rounded-xl overflow-hidden shadow-sm" style={{ fontFamily: "'Plus Jakarta Sans','Inter',sans-serif", background: '#fff' }}>
+          <div style={{ background: t.fondo, color: '#fff', padding: '18px 20px 20px' }}>
+            <div className="flex items-center justify-between gap-3">
+              <span className="flex items-center gap-2" style={{ fontSize: 13, fontWeight: 800 }}><Tv size={17} /> {MARCA_CLIENTE}</span>
+              <span style={{ fontSize: 11, opacity: 0.9 }}>{hoy()}</span>
+            </div>
+            <p style={{ fontSize: 19, fontWeight: 800, lineHeight: 1.2, marginTop: 14 }}>Comprobante {t.titulo}</p>
+            <p style={{ fontSize: 34, fontWeight: 800, lineHeight: 1.15, letterSpacing: '-0.02em', marginTop: 6 }}>{cargando ? '…' : formatCurrency(c.total)}</p>
+            <p style={{ fontSize: 12, opacity: 0.92 }}>
+              {plural(c.incluidas.length, 'cuenta', 'cuentas')} · {plural(c.pantallas, 'pantalla', 'pantallas')}
+            </p>
+          </div>
+
+          <div style={{ padding: '14px 20px 0' }}>
+            <div className="flex items-start justify-between gap-3">
+              <Dato etiqueta="Cliente">{[row.nombre, row.apellido].filter(Boolean).join(' ') || row.nickname || '—'}</Dato>
+              <Dato etiqueta="Fecha de pago" derecha>{c.fechas.length === 0 ? '—' : c.fechas.length === 1 ? formatDate(c.fechas[0]) : 'Ver cada cuenta'}</Dato>
+            </div>
+            {verMedio && c.medios.length > 0 && <div style={{ marginTop: 8 }}><Dato etiqueta="Medio de pago">{c.medios.join(', ')}</Dato></div>}
+          </div>
+
+          <ul style={{ padding: '12px 20px 4px' }}>
+            {c.incluidas.map(x => (
+              <li key={x.idPantalla} style={{ background: t.suave, borderRadius: 10, padding: '9px 12px', marginBottom: 6 }}>
+                <div className="flex items-start justify-between gap-3">
+                  <span style={{ fontSize: 13, fontWeight: 700, color: '#0f172a', overflowWrap: 'anywhere' }}>{x.nickname || x.idPantalla}</span>
+                  <span className="whitespace-nowrap" style={{ fontSize: 13, fontWeight: 800, color: t.acento }}>{x.repetida ? 'Incluida' : formatCurrency(x.pago.precioVenta)}</span>
+                </div>
+                <p style={{ fontSize: 11, color: '#475569', marginTop: 1 }}>
+                  {c.mixto && <strong style={{ color: TIPOS[x.tipo].acento }}>{TIPOS[x.tipo].corto} · </strong>}
+                  {x.pago.tipoPlan || 'Plan'} · {plural(Number(x.pantallas) || 1, 'pantalla', 'pantallas')}
+                </p>
+                <p style={{ fontSize: 11, color: '#475569' }}>
+                  {x.inicioPlan ? `Del ${formatDate(x.inicioPlan)} al ` : 'Hasta el '}{x.finPlan ? formatDate(x.finPlan) : '—'}
+                  {c.fechas.length > 1 && x.pago.fecha && ` · pagó ${formatDate(x.pago.fecha)}`}
+                </p>
+                {(verCuenta || verClave) && (
+                  <p style={{ ...MONO, fontSize: 11, color: '#0f172a', marginTop: 3, overflowWrap: 'anywhere' }}>
+                    {verCuenta && <>Cuenta: {x.cuenta || x.cuentaId || '—'}{verClave && <br />}</>}
+                    {verClave && <>Clave: {passwords[x.idPantalla] || '—'}</>}
+                  </p>
+                )}
+              </li>
+            ))}
+          </ul>
+          {vacio && <p style={{ padding: '4px 20px 12px', fontSize: 12, color: '#92400e' }}>{rapidos.todas.length ? 'Elige al menos una cuenta para armar el comprobante.' : 'Este cliente no tiene pagos registrados en el módulo Pagos.'}</p>}
+
+          {nota.trim() && <p style={{ margin: '4px 20px 8px', fontSize: 12, color: '#334155', overflowWrap: 'anywhere' }}>{nota.trim()}</p>}
+          <p style={{ padding: '10px 20px 16px', fontSize: 12, fontWeight: 600, color: '#334155', borderTop: '1px solid #f1f5f9' }}>
+            {c.tipo === 'activacion' ? `¡Bienvenido a ${MARCA_CLIENTE}!` : `¡Gracias por seguir con ${MARCA_CLIENTE}!`}
+          </p>
+        </div>
+        {children(vacio)}
+      </div>
+    </div>
+  )
+}

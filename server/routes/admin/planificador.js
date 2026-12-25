@@ -326,12 +326,12 @@ router.post('/planificador/sync-cuentas-padre', asyncHandler(async (req, res) =>
   res.json({ ...r, diasAlerta: DIAS_ALERTA });
 }));
 
-// Comprobante de renovación: último pago de la pantalla en la tabla de ventas
+// Comprobante de pago: último pago de la pantalla en la tabla de ventas
 // (módulo Pagos) + teléfono del cliente para reenviarlo por WhatsApp.
 // Vínculo con Pagos: idPantalla + customerId, con el nickname como respaldo
 // (ver utils/ultimosPagos.js) — renombrar un nickname ya no pierde el pago.
 // También devuelve las pantallas del cliente (agrupadas por customerId) con su
-// último pago y si están AL DÍA, y el catálogo activo para el mensaje de
+// último pago, y el catálogo activo para el mensaje de
 // renovación. Todo con un número fijo de consultas (sin N+1). Las contraseñas
 // NO se incluyen: se piden aparte con POST /planificador/credenciales.
 router.get('/planificador/comprobante/:nickname', asyncHandler(async (req, res) => {
@@ -345,7 +345,7 @@ router.get('/planificador/comprobante/:nickname', asyncHandler(async (req, res) 
           customerId,
           nickname: { [Op.and]: [{ [Op.not]: null }, { [Op.ne]: '' }, { [Op.notLike]: '%libre%' }] },
         },
-        attributes: ['idPantalla', 'nickname', 'customerId', 'duracionReal', 'debe', 'montoDebe', 'montoDebeUSD', 'cuentaId', 'cuenta', 'pantallas'],
+        attributes: ['idPantalla', 'nickname', 'customerId', 'inicioReal', 'duracionReal', 'debe', 'montoDebe', 'montoDebeUSD', 'cuentaId', 'cuenta', 'pantallas'],
         order: [['nickname', 'ASC']],
         raw: true,
       })
@@ -375,9 +375,8 @@ router.get('/planificador/comprobante/:nickname', asyncHandler(async (req, res) 
     tipoCliente = (ficha?.tipoCliente || '').trim() || null;
   }
 
-  // Cada pantalla con su último pago y si está AL DÍA (fecha vigente, sin
-  // marca "debe" y con pago registrado). El comprobante lista al día /
-  // vencidas, permite ocultar cuentas y consolida la suma de las al día.
+  // Cada pantalla con su último pago. Cuáles entran en el comprobante y cuánto
+  // suman se decide en el cliente (planificador/comprobante.js).
   const pantallasDetalle = filas.map((f) => {
     const ultimo = pagos.get(f.idPantalla) || null;
     const dias = calcDiasDB(f.duracionReal);
@@ -387,13 +386,13 @@ router.get('/planificador/comprobante/:nickname', asyncHandler(async (req, res) 
       cuentaId:     f.cuentaId,
       cuenta:       f.cuenta,
       pantallas:    f.pantallas,
+      inicioPlan:   f.inicioReal,
       finPlan:      f.duracionReal,
       dias,
       debe:         !!f.debe,
       montoDebe:    f.montoDebe,
       montoDebeUSD: f.montoDebeUSD,
-      alDia:        dias != null && dias > 0 && !f.debe && !!ultimo,
-      pago:         ultimo ? { tipoPlan: ultimo.tipoPlan, precioVenta: ultimo.precioVenta, fecha: ultimo.fecha, vinculo: ultimo.vinculo } : null,
+      pago:         ultimo ? { idVM: ultimo.idVM, tipoPago: ultimo.tipoPago, tipoPlan: ultimo.tipoPlan, precioVenta: ultimo.precioVenta, medioPago: ultimo.medioPago, fecha: ultimo.fecha, vinculo: ultimo.vinculo } : null,
     };
   });
   const pantallasCliente = Math.max(1, pantallasDetalle.length);
