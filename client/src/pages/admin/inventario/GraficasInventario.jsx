@@ -45,9 +45,9 @@ export const rotuloArriba = (formato) => function RotuloArriba({ x, y, width, va
   return <text x={x + width / 2} y={y - 6} textAnchor="middle" fontSize={11} fontWeight={700} fill={TEXTO} {...HALO}>{formato(value)}</text>
 }
 // Dentro del segmento, solo si cabe; el valor completo sigue en el detalle y la tabla
-function RotuloDentro({ x, y, width, height, value }) {
+const rotuloDentro = (color = '#fff') => function RotuloDentro({ x, y, width, height, value }) {
   if (!value || width < String(value).length * 7 + 3) return null
-  return <text x={x + width / 2} y={y + height / 2 + 4} textAnchor="middle" fontSize={11} fontWeight={700} fill="#fff">{value}</text>
+  return <text x={x + width / 2} y={y + height / 2 + 4} textAnchor="middle" fontSize={11} fontWeight={700} fill={color}>{value}</text>
 }
 
 // Torta con rótulos: nombre y porcentaje junto a cada porción (solo el porcentaje
@@ -104,27 +104,25 @@ const ejeNombre = (campo, movil, extra) => (
 )
 export const cuadricula = (props) => <CartesianGrid stroke="#eef2f7" {...props} />
 
-export function ExistenciasPorReferencia({ datos, movil }) {
-  const presentes = ESTADOS.filter(e => datos.some(d => d[e.nombre] > 0))
-  const filas = [...datos].sort((a, b) => b.unidades - a.unidades)
+// Barras apiladas por serie ({ nombre, color, texto? }), con el total junto al nombre
+export function Apiladas({ datos, campo, total, series, unidad, movil }) {
+  const presentes = series.filter(e => datos.some(d => d[e.nombre] > 0))
+  const filas = [...datos].sort((a, b) => b[total] - a[total])
   return (
     <>
       <ResponsiveContainer width="100%" height={datos.length * 34 + 34}>
-        {/* key: Recharts apila en orden de montaje; sin ella el orden de estados cambia al filtrar */}
+        {/* key: Recharts apila en orden de montaje; sin ella el orden de las series cambia al filtrar */}
         <BarChart key={presentes.map(e => e.nombre).join()} data={filas} layout="vertical" margin={{ top: 4, right: 16, left: 0, bottom: 0 }}>
           {cuadricula({ horizontal: false })}
           <XAxis type="number" allowDecimals={false} tick={EJE} axisLine={false} tickLine={false} />
-          {ejeNombre('referencia', movil, (v) => {
-            const d = datos.find(x => x.referencia === v)
-            return `${corto(v, movil ? 12 : 20)} (${entero(d?.unidades || 0)})`
-          })}
+          {ejeNombre(campo, movil, (v) => `${corto(v, movil ? 12 : 20)} (${entero(datos.find(x => x[campo] === v)?.[total] || 0)})`)}
           <Tooltip cursor={{ fill: '#f8fafc' }} content={<Caja render={(d) => (<>
-            <p className="font-bold text-slate-900">{d.referencia}</p>
-            {presentes.filter(e => d[e.nombre] > 0).map(e => <p key={e.nombre}>{e.nombre}: {unidades(d[e.nombre])}</p>)}
+            <p className="font-bold text-slate-900">{d[campo]}</p>
+            {presentes.filter(e => d[e.nombre] > 0).map(e => <p key={e.nombre}>{e.nombre}: {unidad(d[e.nombre])}</p>)}
           </>)} />} />
           {presentes.map(e => (
-            <Bar key={e.nombre} dataKey={e.nombre} stackId="estado" fill={e.color} stroke="#fff" strokeWidth={1} maxBarSize={22} isAnimationActive={false}>
-              <LabelList dataKey={e.nombre} content={RotuloDentro} />
+            <Bar key={e.nombre} dataKey={e.nombre} stackId="serie" fill={e.color} stroke="#fff" strokeWidth={1} maxBarSize={22} isAnimationActive={false}>
+              <LabelList dataKey={e.nombre} content={rotuloDentro(e.texto)} />
             </Bar>
           ))}
         </BarChart>
@@ -133,6 +131,9 @@ export function ExistenciasPorReferencia({ datos, movil }) {
     </>
   )
 }
+
+export const ExistenciasPorReferencia = ({ datos, movil }) =>
+  <Apiladas datos={datos} campo="referencia" total="unidades" series={ESTADOS} unidad={unidades} movil={movil} />
 
 export function CapitalYGanancia({ datos, movil }) {
   const filas = datos.filter(d => d.capital > 0).sort((a, b) => b.capital - a.capital)

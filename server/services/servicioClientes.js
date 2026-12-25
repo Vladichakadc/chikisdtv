@@ -29,7 +29,7 @@ function calcularServicioClientes({ pantallas = [], ventas = [], bajas = [] }, {
     const c = id(p.customerId);
     if (!c || esLibre(p.nickname)) continue;
     const s = de(c);
-    s.pantallas += 1;
+    s.pantallas += Number(p.pantallas) || 1; // una fila puede ser varias pantallas
     if (p.cortesia) s.cortesias += 1;
     const vence = p.duracionReal ? String(p.duracionReal).slice(0, 10) : null;
     if (vence && (!s.proximoVence || vence < s.proximoVence)) s.proximoVence = vence;
@@ -69,7 +69,7 @@ function calcularServicioClientes({ pantallas = [], ventas = [], bajas = [] }, {
 
 async function servicioClientes() {
   const [pantallas, ventas, bajas] = await Promise.all([
-    Planificador.findAll({ attributes: ['customerId', 'nickname', 'duracionReal', 'cortesia'], raw: true }),
+    Planificador.findAll({ attributes: ['customerId', 'nickname', 'pantallas', 'duracionReal', 'cortesia'], raw: true }),
     Venta.findAll({ attributes: ['customerId', 'fecha', 'precioVenta', 'tipoPago'], raw: true }),
     Baja.findAll({ attributes: ['customerId', 'fechaBaja'], raw: true }),
   ]);

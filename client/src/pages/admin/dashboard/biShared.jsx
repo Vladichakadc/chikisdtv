@@ -352,11 +352,3 @@ export function narrarBajasPorAnio(serie) {
     : ''}`
 }
 
-export function narrarGeografia(paises) {
-  if (!paises?.length) return null
-  const principal = paises[0]
-  const internacional = paises.slice(1).reduce((s, p) => s + p.cantidad, 0)
-  const totalMuestra = paises.reduce((s, p) => s + p.cantidad, 0)
-  const pctInternacional = totalMuestra > 0 ? (internacional / totalMuestra) * 100 : 0
-  return `**${principal.pais}** concentra ${principal.pct}% de la cartera con país registrado — el mercado natural y de menor fricción operativa (zona horaria, idioma, medios de pago). El ${pctInternacional.toFixed(1)}% restante está repartido en otros ${paises.length - 1} países de esta muestra (${paises.slice(1, 4).map(p => p.pais).join(', ')}…), lo que confirma que el negocio ya opera como un **proveedor digital sin fronteras** — una base diversificada geográficamente diluye el riesgo de que una sola economía local (devaluación, regulación, competencia local) golpee toda la cartera a la vez, aunque también implica más husos horarios y canales de soporte que atender.`
-}

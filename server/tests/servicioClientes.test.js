@@ -35,3 +35,11 @@ test('estado del servicio por cliente: activo, por vencer, vencido y sin servici
   assert.equal(r['6'].estado, 'sin_servicio')
   assert.equal(r['6'].bajas, 1)
 });
+
+test('suma las pantallas de cada fila, no las filas', () => {
+  const r = calcularServicioClientes({ pantallas: [
+    { customerId: '1', nickname: 'Ana', pantallas: 3, duracionReal: '2026-12-31' },
+    { customerId: '1', nickname: 'Ana 2', pantallas: null, duracionReal: '2026-12-31' },
+  ] }, { hoy: '2026-11-20' });
+  assert.equal(r['1'].pantallas, 4);
+});
