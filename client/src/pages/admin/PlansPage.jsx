@@ -778,7 +778,7 @@ export default function PlansPage() {
 
         {/* ── KPIs de desempeño ── */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-          <KpiCard icon={Wallet}    label="Ingresos por planes" value={perf ? formatCurrency(perf.totales.ingresos) : '—'} loading={loading} gradFrom="#f97316" gradTo="#fb923c" delay={2} sub="Histórico · sin cortesías ni cambios de plan" />
+          <KpiCard icon={Wallet}    label="Ingresos por planes" value={perf ? formatCurrency(perf.totales.ingresos) : '—'} loading={loading} gradFrom="#f97316" gradTo="#fb923c" delay={2} sub="Histórico · todo lo registrado en Pagos" />
           <KpiCard icon={Monitor}   label="Base instalada"      value={perf ? `${perf.totales.pantallasVigentes} pantallas` : '—'} loading={loading} gradFrom="#0ea5e9" gradTo="#38bdf8" delay={3} sub="Vigentes hoy, según la última venta de cada una" />
           <KpiCard icon={Trophy}    label="Plan líder"          value={perf?.planes[0]?.plan || '—'} loading={loading} gradFrom="#8b5cf6" gradTo="#a78bfa" delay={4} sub={perf?.planes[0] ? `${perf.planes[0].pctIngresos}% del ingreso histórico` : ''} />
           <KpiCard icon={RefreshCw} label="Renovación global"   value={renovGlobal != null ? `${renovGlobal}%` : '—'} loading={loading} gradFrom="#10b981" gradTo="#34d399" delay={5} sub="De las ventas son renovaciones" />

@@ -7,14 +7,14 @@
 //   · por_vencer    → alguna vence en los próximos 7 días;
 //   · vencido       → alguna ya venció;
 //   · sin_servicio  → no tiene pantallas asignadas (se marca si tiene bajas).
-// Pagos: ventas reales (sin cortesías ni cambios de plan), como en Pagos.
+// Pagos: todo lo registrado con valor en Pagos (utils/ingresos.js).
 const { Planificador, Venta, Baja } = require('../models');
+const { esPago } = require('../utils/ingresos');
 
 const hoyISO = () => new Date().toLocaleDateString('en-CA');
 const dias = (a, b) => Math.round((new Date(`${b}T00:00:00`) - new Date(`${a}T00:00:00`)) / 86400000);
 const id = (v) => String(v ?? '').trim();
 const esLibre = (n) => !String(n || '').trim() || /^libre$/i.test(String(n).trim());
-const esIngresoReal = (v) => v.tipoPago !== 'Cortesia' && v.tipoPago !== 'Cambio de Plan';
 const AVISO = 7;
 
 function calcularServicioClientes({ pantallas = [], ventas = [], bajas = [] }, { hoy = hoyISO() } = {}) {
@@ -36,7 +36,7 @@ function calcularServicioClientes({ pantallas = [], ventas = [], bajas = [] }, {
   }
   for (const v of ventas) {
     const c = id(v.customerId);
-    if (!c || !esIngresoReal(v)) continue;
+    if (!c || !esPago(v)) continue;
     const s = de(c);
     const f = v.fecha ? String(v.fecha).slice(0, 10) : null;
     const monto = Number(v.precioVenta) || 0;

@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const { Plan, Venta, Planificador, CostoPantalla } = require('../../models');
 const { getPeriodoActual } = require('../../utils/dateUtils');
+const { esPago } = require('../../utils/ingresos');
 const asyncHandler = require('../../middleware/asyncHandler');
 const { conCuentaPadre } = require('../../services/cuentaPadreDatos');
 const { errorPlan } = require('../../utils/validaciones');
@@ -110,9 +111,7 @@ router.get('/plans/performance', asyncHandler(async (_req, res) => {
   // ── Ventas: ingresos, mezcla renovación/activación, comparativo YTD ──
   for (const v of ventas) {
     const nombre = v.tipoPlan || 'Sin clasificar';
-    // Cortesia y Cambio de Plan son registros administrativos, no ingreso real
-    // (misma exclusión que /dashboard-bi)
-    if (v.tipoPago === 'Cortesia' || v.tipoPago === 'Cambio de Plan') continue;
+    if (!esPago(v)) continue;
     const p = ensure(nombre);
     const monto = Number(v.precioVenta) || 0;
     p.ventas += 1;
@@ -196,7 +195,7 @@ router.get('/plans/performance', asyncHandler(async (_req, res) => {
   const topPlanes = lista.slice(0, 3).map(p => p.plan);
   const seriePorMes = {};
   for (const v of ventas) {
-    if (v.tipoPago === 'Cortesia' || v.tipoPago === 'Cambio de Plan') continue;
+    if (!esPago(v)) continue;
     const mm = mesNum(v.mes);
     if (!v.anio || mm === 0) continue;
     const key = `${v.anio}-${String(mm).padStart(2, '0')}`;

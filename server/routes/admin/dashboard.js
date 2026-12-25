@@ -4,6 +4,7 @@ const { Op } = require('sequelize');
 const { Client, Plan, Baja, Venta, VentaEquipo, CostoPantalla, Planificador, TablaCliente, CuentaPadre } = require('../../models');
 const { calcDias, alertaFromDias, varianteDe } = require('../../utils/planificadorAlerta');
 const { getPeriodoActual, esMesParcial, esAnioParcial } = require('../../utils/dateUtils');
+const { esPago } = require('../../utils/ingresos');
 const asyncHandler = require('../../middleware/asyncHandler');
 const { enCache } = require('../../utils/cacheDashboard');
 const { indicadoresOperacion } = require('../../services/dashboardOperacion');
@@ -241,10 +242,7 @@ async function calcularDashboardBi() {
   const mrrPorMesMap = {};
   const mrrPorTipoPlanMap = {};
   for (const v of ventas) {
-    // Cortesia (regalo, $0) y Cambio de Plan (registro administrativo, no es
-    // una transacción real) quedan fuera del MRR — misma exclusión que ya se
-    // aplica en el desglose por tipoPago y en /plans/performance.
-    if (v.tipoPago === 'Cortesia' || v.tipoPago === 'Cambio de Plan') continue;
+    if (!esPago(v)) continue;
     const key = monthKey(v.anio, v.mes);
     if (key.split('-')[1] === '00') continue;
     const divisor = MESES_POR_PLAN[v.tipoPlan] || 1;
@@ -295,8 +293,7 @@ async function calcularDashboardBi() {
   const totalIngresos = ventas.reduce((s, v) => s + (Number(v.precioVenta) || 0), 0);
   const tipoPagoMap = {};
   for (const v of ventas) {
-    // Excluir tipos inválidos/administrativos: Cortesia y Cambio de Plan
-    if (v.tipoPago === 'Cortesia' || v.tipoPago === 'Cambio de Plan') continue;
+    if (!esPago(v)) continue;
     const tipo = v.tipoPago || 'Sin clasificar';
     if (!tipoPagoMap[tipo]) tipoPagoMap[tipo] = { tipo, cantidad: 0, total: 0 };
     tipoPagoMap[tipo].cantidad += 1;
@@ -468,7 +465,7 @@ async function calcularDashboardBi() {
 
   // ─── LTV (Valor de Vida del Cliente) ─────────────────────────────────────
   // Sin CAC exacto, el LTV = ingreso histórico acumulado desde la primera
-  // activación hasta la última transacción registrada (excluidas cortesías).
+  // activación hasta la última transacción registrada.
   // Es el techo de lo que vale invertir en retener a un cliente.
   const primeraActiv = {};
   const ultimaActiv  = {};
@@ -479,14 +476,10 @@ async function calcularDashboardBi() {
       if (!primeraActiv[v.customerId] || v.fecha < primeraActiv[v.customerId])
         primeraActiv[v.customerId] = v.fecha;
     }
-    if (v.tipoPago !== 'Cortesia') {
-      // Cambio de Plan sí cuenta como actividad del cliente (touchpoint real),
-      // pero no como ingreso — es un registro administrativo sin transacción.
+    if (esPago(v) || v.tipoPago !== 'Cortesia') {
       if (!ultimaActiv[v.customerId] || v.fecha > ultimaActiv[v.customerId])
         ultimaActiv[v.customerId] = v.fecha;
-      if (v.tipoPago !== 'Cambio de Plan') {
-        ingresosCli[v.customerId] = (ingresosCli[v.customerId] || 0) + (Number(v.precioVenta) || 0);
-      }
+      ingresosCli[v.customerId] = (ingresosCli[v.customerId] || 0) + (Number(v.precioVenta) || 0);
     }
   }
   const mesesEntreF = (f1, f2) => {

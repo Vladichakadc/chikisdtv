@@ -11,13 +11,13 @@ const filas = [
 ]
 
 describe('resumen del módulo Pagos', () => {
-  it('recaudo, ticket y clientes sin cortesías ni cambios de plan', () => {
+  it('suma todo lo registrado con valor; la cortesía en $0 no cuenta como pago', () => {
     const r = resumenPagos(filas)
     expect(r.registros).toBe(5)
-    expect(r.pagos).toBe(3)
-    expect(r.recaudo).toBe(90000)
-    expect(r.ticket).toBe(30000)
-    expect(r.mediana).toBe(30000)
+    expect(r.pagos).toBe(4)
+    expect(r.recaudo).toBe(189000)
+    expect(r.ticket).toBe(47250)
+    expect(r.mediana).toBe(35000)
     expect(r.clientes).toBe(2)
     expect(r.porTipo.renovacion.ventas).toBe(2)
     expect(r.porTipo.activacion.monto).toBe(40000)
@@ -26,10 +26,11 @@ describe('resumen del módulo Pagos', () => {
   })
   it('medios agrupados (NU) con porcentaje y serie de 12 meses', () => {
     const r = resumenPagos(filas)
-    expect(r.medios[0]).toMatchObject({ nombre: 'NU', monto: 70000, ventas: 2 })
-    expect(Math.round(r.medios[0].pct)).toBe(78)
+    expect(r.medios[0]).toMatchObject({ nombre: 'Nequi', monto: 119000, ventas: 2 })
+    expect(r.medios[1]).toMatchObject({ nombre: 'NU', monto: 70000, ventas: 2 })
+    expect(Math.round(r.medios[1].pct)).toBe(37)
     expect(r.serie).toHaveLength(12)
-    expect(r.serie.at(-1)).toEqual({ mes: '2026-11', monto: 30000 })
+    expect(r.serie.at(-1)).toEqual({ mes: '2026-11', monto: 129000 })
   })
   it('mes en curso contra el mes anterior a la misma fecha', () => {
     const m = mesEnCurso(filas, { hoy: '2026-11-05' })

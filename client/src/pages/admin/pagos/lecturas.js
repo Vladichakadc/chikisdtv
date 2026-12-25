@@ -73,7 +73,7 @@ export function tarjetas(d) {
       clave: 'recaudo', titulo: 'Recaudo', valor: fmtPesosCorto(s.ingresos), completo: fmtPesos(s.ingresos),
       nota: `${fmtPesosCorto(s.promedioMensual)} al mes en promedio`, cambio: a && variacion(s.ingresos, a.ingresos),
       queEs: 'Todo lo que entró en el período elegido.',
-      comoSeCalcula: `Suma de los pagos por fecha de pago, sin cortesías ni cambios de plan.${contra(fmtPesos(a?.ingresos))}`,
+      comoSeCalcula: `Suma de todo lo registrado en Pagos, por fecha de pago.${contra(fmtPesos(a?.ingresos))}`,
     },
     {
       clave: 'ticket', titulo: 'Ticket promedio', valor: fmtPesos(s.ticket),
