@@ -35,7 +35,7 @@ const navSections = [
         label: 'Clientes',
         icon: Users,
         subItems: [
-          { to: '/admin/analisis-clientes', label: 'Análisis Demográfico', icon: PieChart },
+          { to: '/admin/analisis-clientes', label: 'Análisis Clientes', icon: PieChart },
         ],
       },
       { to: '/admin/plans', label: 'Planes', icon: Package },
