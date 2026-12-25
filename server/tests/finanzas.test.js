@@ -1,0 +1,93 @@
+// Análisis Financiero: ingresos, costos y ganancia con filtros de línea, año y mes.
+const { test, describe } = require('node:test');
+const assert = require('node:assert/strict');
+const { calcularFinanzas, leerFiltros, tir } = require('../services/finanzas');
+
+const hoy = { anioActual: 2026, mesActual: 3, mesesCerrados: 2 };
+const v = (anio, mes, precioVenta, extra = {}) => ({ anio, mes, precioVenta, tipoPago: 'Renovacion', tipoPlan: 'Plan Mensual', customerId: '1', ...extra });
+const datos = {
+  ventas: [
+    v('2025', 'ENERO', 100), v('2025', 'FEBRERO', 200), v('2025', 'MARZO', 900),
+    v('2026', 'ENERO', 300, { customerId: '2', tipoPlan: 'Plan Anual' }), v('2026', 'FEBRERO', 300), v('2026', 'MARZO', 50),
+    v('2026', 'ENERO', 999, { tipoPago: 'Cambio de Plan' }), v('2026', 'ENERO', 999, { tipoPago: 'Cortesia' }), v('2026', '', 999),
+  ],
+  equipos: [
+    { anio: '2026', mes: 'ENERO', precioVenta: 500, costo: 400, tipoFire: 'ONN 4K', itemQuantity: 1, customerId: '2' },
+    { anio: '2026', mes: 'ENERO', precioVenta: 100, costo: 0, tipoFire: null, itemQuantity: 1, customerId: '3' },
+  ],
+  costos: [
+    { anio: '2025', mes: 'ENERO', costoCOP: 150, impuesto4x100COP: 0, trm: 4000 },
+    { anio: '2026', mes: 'ENERO', costoCOP: 95, impuesto4x100COP: 5, trm: 4200 },
+    { anio: '2026', mes: 'ENERO', costoCOP: 0, impuesto4x100COP: 0, trm: 4400 },
+  ],
+};
+const calc = (f) => calcularFinanzas(datos, f, hoy);
+
+describe('Análisis Financiero', () => {
+  test('sin filtros suma las dos líneas y deja fuera cortesías y cambios de plan', () => {
+    const r = calc();
+    assert.equal(r.totales.ingLicencias, 1850);
+    assert.equal(r.totales.ingEquipos, 600);
+    assert.equal(r.totales.costos, 650);
+    assert.equal(r.totales.ganancia, 1800);
+    assert.equal(r.serie.at(-1).acumulado, 1800);
+    assert.equal(r.serie.find(m => m.mes === '2026-01').trm, 4300);
+    assert.deepEqual(r.opciones.anios, ['2026', '2025']);
+    assert.deepEqual(r.equiposSinCosto, { total: 2, sinCosto: 1 });
+  });
+
+  test('cada línea lleva solo sus propios costos', () => {
+    const lic = calc({ lineas: ['Licencias TV'] });
+    assert.equal(lic.totales.costos, 250);
+    assert.equal(lic.totales.ingEquipos, 0);
+    assert.equal(lic.tiposEquipo.length, 0);
+    const equ = calc({ lineas: ['Equipos'] });
+    assert.equal(equ.totales.costos, 400);
+    assert.equal(equ.totales.ganancia, 200);
+    assert.equal(equ.planes.length, 0);
+    assert.equal(equ.serie.length, 1);
+  });
+
+  test('un año se compara con los mismos meses cerrados del anterior', () => {
+    const c = calc({ anios: ['2026'], lineas: ['Licencias TV'] }).comparacion;
+    assert.equal(c.anio, '2025');
+    assert.equal(c.meses, 2);
+    assert.equal(c.actual.ingresos, 600); // sin marzo, que está en curso
+    assert.equal(c.antes.ingresos, 300); // sin marzo de 2025
+    assert.equal(calc({ anios: ['2025', '2026'] }).comparacion, null);
+    assert.equal(calc({ anios: ['2025'] }).comparacion, null);
+  });
+
+  test('el mes en curso no entra en el promedio ni en el mejor mes', () => {
+    const r = calc({ anios: ['2026'] });
+    assert.equal(r.serie.at(-1).parcial, true);
+    assert.equal(r.mesesCerrados, 2);
+    assert.equal(r.promedioMensual, 350); // (400 + 300) / 2
+    assert.equal(r.mejorMes.mes, '2026-01');
+  });
+
+  test('filtro de meses en todos los años', () => {
+    assert.deepEqual(calc({ meses: ['1'] }).serie.map(m => m.mes), ['2025-01', '2026-01']);
+  });
+
+  test('recuperación: el primer mes desde el que ya no hay pérdida acumulada', () => {
+    const r = calc({ lineas: ['Licencias TV'] });
+    assert.equal(r.serie[0].acumulado, -50);
+    assert.equal(r.retorno.recuperacion, '2025-02');
+    assert.equal(r.retorno.siempreEnVerde, false);
+    assert.equal(calc({ anios: ['2026'] }).retorno.siempreEnVerde, true);
+  });
+
+  test('TIR: solo con pérdidas y ganancias', () => {
+    assert.equal(tir([10, 20]), null);
+    assert.equal(tir([-100, 110]).mensual, 10);
+  });
+
+  test('sin datos no falla y los filtros inválidos se rechazan', () => {
+    const r = calcularFinanzas({ ventas: [], equipos: [], costos: [] }, {}, hoy);
+    assert.equal(r.totales.margen, null);
+    assert.equal(r.mejorMes, null);
+    assert.deepEqual(leerFiltros('{"anios":["2026"],"otro":["x"]}'), { anios: ['2026'] });
+    assert.equal(leerFiltros('{"anios":"2026"}'), null);
+  });
+});
