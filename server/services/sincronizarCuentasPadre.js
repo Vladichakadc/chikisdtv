@@ -36,14 +36,15 @@ function valoresDe(cp) {
 }
 
 // Una fila representativa por cuenta (todas sus pantallas comparten estos datos)
+// y sus pantallas: SUM(pantallas), no filas, igual que el total del Dashboard.
 async function referenciaPorCuenta() {
-  const filas = await Planificador.findAll({ attributes: ['cuentaId', 'password', ...Object.keys(CAMPOS_SYNC)], raw: true });
+  const filas = await Planificador.findAll({ attributes: ['cuentaId', 'password', 'pantallas', ...Object.keys(CAMPOS_SYNC)], raw: true });
   const ref = new Map();
   const conteo = new Map();
   for (const f of filas) {
     const id = String(f.cuentaId || '').trim();
     if (!ref.has(id)) ref.set(id, f);
-    conteo.set(id, (conteo.get(id) || 0) + 1);
+    conteo.set(id, (conteo.get(id) || 0) + (Number(f.pantallas) || 0));
   }
   return { ref, conteo };
 }
@@ -112,14 +113,14 @@ async function sincronizarCuentasPadre({ usuarioEmail } = {}) {
       tienePassword: !!cp.contrasena,
       pantallasAfectadas: pantallas,
     };
-    if (!pantallas) { diff.push({ ...base, status: 'sin_pantallas', cambios: [] }); continue; }
+    if (!ref.has(cuentaId)) { diff.push({ ...base, status: 'sin_pantallas', cambios: [] }); continue; }
     const cambios = creadas.has(cuentaId) ? [] : cambiosDe(cp, ref.get(cuentaId));
     if (cambios.length || creadas.has(cuentaId)) {
-      const [n] = await Planificador.update(valoresDe(cp), { where: { cuentaId } });
+      await Planificador.update(valoresDe(cp), { where: { cuentaId } });
       if (creadas.has(cuentaId) || cambios.some(c => c.campo === 'password')) {
         await copiarContrasena(cuentaId, cp.contrasena);
       }
-      pantallasActualizadas += n;
+      pantallasActualizadas += pantallas;
     }
     diff.push({
       ...base,
