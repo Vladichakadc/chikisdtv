@@ -763,7 +763,7 @@ export default function CuentasPadrePage() {
                   <div className="p-1.5 rounded-lg bg-indigo-50"><FileSpreadsheet size={16} className="text-indigo-600" /></div>
                   <h3 className="font-bold text-slate-800">Carga Masiva</h3>
                 </div>
-                <p className="text-xs text-slate-400">Actualiza las cuentas arrastrando el archivo Excel original.</p>
+                <p className="text-xs text-slate-400">Solo cambia lo que venga escrito en el Excel y sea distinto. Las celdas vacías conservan el dato actual.</p>
               </div>
 
               <label onDragOver={e => { e.preventDefault(); setDragOver(true) }} onDragLeave={() => setDragOver(false)} onDrop={handleDrop}

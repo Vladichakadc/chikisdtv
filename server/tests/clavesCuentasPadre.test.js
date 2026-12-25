@@ -90,3 +90,26 @@ test('deshacer una carga devuelve las claves sin que pasen por el navegador', as
   assert.equal((await api('POST', '/cuentas-padre/restore', [])).status, 409);
   assert.equal(await CuentaPadre.count(), 3);
 });
+
+test('la carga masiva solo cambia lo escrito en el Excel y distinto a lo guardado', async () => {
+  await CuentaPadre.update({ credito: 6, fechaInicio: '2026-01-01', fechaFin: '2026-12-31', smartTv: 'SI', estado: 'Válido' }, { where: { cuentaId: 'M2' } });
+  const foto = async (id) => { const { updatedAt, ...d } = (await CuentaPadre.findByPk(id)).toJSON(); return d; };
+  const [m1, m2, m3] = [await foto('M1'), await foto('M2'), await foto('M3')];
+  const sello = (await CuentaPadre.findByPk('M3')).updatedAt.getTime();
+  const [[cifrada]] = await sequelize.query("SELECT contrasena FROM cuentas_padre WHERE cuentaId='M2'");
+
+  // Sin columnas de fechas, SmartTV ni estado; clave vacía en "dos"; "tres" igual a lo guardado; "nuevo" repetido
+  const r = JSON.parse((await cargar([['DOS', '', 20], ['tres', 'Secreta3', ''], ['nuevo', 'SecretaN', 1], ['nuevo', '', 2]])).texto);
+  assert.deepEqual([r.newCount, r.updatedCount, r.unchangedCount], [1, 1, 1]);
+  assert.deepEqual(r.diff.find(d => d.cuentaId === 'M2').cambios.map(c => c.campo), ['nombreUsuario', 'credito']);
+  assert.deepEqual(await foto('M2'), { ...m2, nombreUsuario: 'DOS', credito: 20 });
+  assert.deepEqual([await foto('M1'), await foto('M3')], [m1, m3]);
+  assert.equal((await CuentaPadre.findByPk('M3')).updatedAt.getTime(), sello);
+  const [[despues]] = await sequelize.query("SELECT contrasena FROM cuentas_padre WHERE cuentaId='M2'");
+  assert.equal(despues.contrasena, cifrada.contrasena);
+  const nuevas = await CuentaPadre.findAll({ where: { nombreUsuario: 'nuevo' } });
+  assert.deepEqual(nuevas.map(n => [n.contrasena, n.credito]), [['SecretaN', 2]]);
+
+  await api('POST', '/cuentas-padre/restore');
+  assert.deepEqual([await foto('M2'), await CuentaPadre.count()], [m2, 3]);
+});

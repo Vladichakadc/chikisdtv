@@ -4,6 +4,7 @@ const path = require('path');
 const XLSX = require('xlsx');
 const { Op } = require('sequelize');
 const multer = require('multer');
+const sequelize = require('../../config/database');
 const { CuentaPadre } = require('../../models');
 const { registrarAccesoCredencial } = require('../../services/bitacoraCredenciales');
 const { datosAvisoCredenciales } = require('../../services/avisoCredenciales');
@@ -191,7 +192,8 @@ router.post('/cuentas-padre/upload', upload.single('file'), asyncHandler(async (
     .map(id => parseInt(id.slice(1), 10));
   let nextNum = mNums.length > 0 ? Math.max(...mNums) + 1 : 100;
 
-  const records = [];
+  // cuentaId → datos escritos en el archivo (sin las celdas vacías)
+  const delArchivo = new Map();
   let newCount = 0;
   let matchedCount = 0;
 
@@ -210,28 +212,23 @@ router.post('/cuentas-padre/upload', upload.single('file'), asyncHandler(async (
       matchedCount++;
     } else {
       cuentaId = `M${nextNum}`; // cuenta nueva: ID automático
+      byUsername[nombreUsuario.toLowerCase()] = cuentaId; // si se repite en el archivo, es la misma
       nextNum++;
       newCount++;
     }
 
-    const contrasena  = val(row, 'contrasena');
-    const credito     = val(row, 'credito');
-    const fechaInicio = val(row, 'fechaInicio');
-    const fechaFin    = val(row, 'fechaFin');
-    const smartTv     = val(row, 'smartTv');
-    const estado      = val(row, 'estado');
-
-    records.push({
-      cuentaId,
-      nombreUsuario,
-      contrasena:  contrasena  != null ? String(contrasena).trim()        : null,
-      credito:     credito     != null ? Number(credito)                  : null,
-      fechaInicio: fechaInicio != null ? fechaISO(fechaInicio) || String(fechaInicio).split(' ')[0] : null,
-      fechaFin: fechaFin != null ? fechaISO(fechaFin) || String(fechaFin).split(' ')[0] : null,
-      smartTv:     smartTv     != null ? String(smartTv).trim()           : null,
-      estado:      estado      != null ? String(estado).trim()            : null,
-    });
+    // Una celda vacía o una columna que falta no dice nada: se conserva lo guardado
+    const texto = (k) => String(val(row, k) ?? '').trim() || undefined;
+    const fecha = (k) => { const v = texto(k); return v && (fechaISO(val(row, k)) || v.split(' ')[0]); };
+    const credito = texto('credito') ? Number(val(row, 'credito')) : NaN;
+    const datos = {
+      nombreUsuario, contrasena: texto('contrasena'), credito: Number.isFinite(credito) ? credito : undefined,
+      fechaInicio: fecha('fechaInicio'), fechaFin: fecha('fechaFin'), smartTv: texto('smartTv'), estado: texto('estado'),
+    };
+    for (const k of Object.keys(datos)) if (datos[k] === undefined) delete datos[k];
+    delArchivo.set(cuentaId, { ...delArchivo.get(cuentaId), ...datos });
   }
+  const records = [...delArchivo].map(([cuentaId, datos]) => ({ cuentaId, ...datos }));
 
   // Calcular diff antes del upsert (estado "antes" vs "después" por registro)
   const diff = records.map(rec => {
@@ -239,7 +236,7 @@ router.post('/cuentas-padre/upload', upload.single('file'), asyncHandler(async (
     if (!old) return { cuentaId: rec.cuentaId, nombreUsuario: rec.nombreUsuario, status: 'nueva', cambios: [] };
     const cambios = [];
     for (const campo of DIFF_FIELDS) {
-      if (fieldChanged(rec[campo], old[campo], NUM_DIFF_FIELDS.has(campo))) {
+      if (rec[campo] !== undefined && fieldChanged(rec[campo], old[campo], NUM_DIFF_FIELDS.has(campo))) {
         const ver = campo === 'contrasena' ? (v => (v ? '••••••' : null)) : (v => v ?? null);
         cambios.push({ campo, antes: ver(old[campo]), despues: ver(rec[campo]) });
       }
@@ -256,11 +253,17 @@ router.post('/cuentas-padre/upload', upload.single('file'), asyncHandler(async (
   const unchangedCount = diff.filter(d => d.status === 'sin_cambio').length;
 
   const copia = await CuentaPadre.findAll({ raw: true });
-  if (records.length > 0) {
-    await CuentaPadre.bulkCreate(records, {
-      updateOnDuplicate: ['nombreUsuario', 'contrasena', 'credito', 'fechaInicio', 'fechaFin', 'smartTv', 'estado'],
-    });
-  }
+  // Se escriben solo los campos que cambiaron, todos o ninguno
+  await sequelize.transaction(async (transaction) => {
+    for (const [i, d] of diff.entries()) {
+      const rec = records[i];
+      if (d.status === 'nueva') await CuentaPadre.create(rec, { transaction });
+      else if (d.cambios.length) {
+        const cambios = Object.fromEntries(d.cambios.map(c => [c.campo, rec[c.campo]]));
+        await CuentaPadre.update(cambios, { where: { cuentaId: rec.cuentaId }, transaction });
+      }
+    }
+  });
   copiaAntesDeCargar = copia;
 
   const all = await listar();
