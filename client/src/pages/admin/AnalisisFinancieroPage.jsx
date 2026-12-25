@@ -208,7 +208,7 @@ export default function AnalisisFinancieroPage() {
             </Panel>
           )}
           {data.tiposEquipo.length > 0 && (
-            <Panel titulo="¿Qué equipos dejan más?" detalle={`Ingresos por tipo de equipo · ${periodo}`}>
+            <Panel titulo="¿Qué equipos venden más?" detalle={`Ingresos por tipo de equipo · ${periodo}`}>
               <Ranking datos={data.tiposEquipo.slice(0, 8)} campo="nombre" valor="ingresos" formato={fmtPesosCorto} color={COLOR.equipos} movil={movil} vacio="Sin ventas de equipos."
                 detalle={(e) => [`Ingresos: ${fmtPesos(e.ingresos)}`, `Costo: ${fmtPesos(e.costo)}`, `Ganancia: ${fmtPesos(e.ganancia)} (${pct1(e.margen)})`, `${e.unidades} unidades`, ...(e.sinCosto ? [`${e.sinCosto} ventas sin costo registrado`] : [])]} />
             </Panel>

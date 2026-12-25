@@ -105,19 +105,22 @@ export function LineaMensual({ datos, campo, formato, color, area, desdeCero, mo
   const alto = valores.indexOf(Math.max(...valores)), bajo = valores.indexOf(Math.min(...valores)), fin = filas.length - 1
   const lejosDelFin = (i) => fin - i >= Math.ceil(filas.length * (movil ? 0.25 : 0.15))
   const rotular = (i) => i === fin || ((i === alto || i === bajo) && lejosDelFin(i))
+  // Sin base en cero, aire abajo y arriba para que los rótulos no toquen el eje
+  const aire = Math.max(50, (valores[alto] - valores[bajo]) * 0.2)
+  const dominio = desdeCero ? undefined : [Math.floor((valores[bajo] - aire) / 100) * 100, Math.ceil((valores[alto] + aire) / 100) * 100]
   const Grafica = area ? AreaChart : LineChart
   const comun = {
     dataKey: campo, stroke: color, strokeWidth: 2, isAnimationActive: false, connectNulls: true,
     dot: filas.length <= 14 ? { r: 3.5, fill: color, stroke: '#fff', strokeWidth: 1.5 } : false,
     children: <LabelList dataKey={campo} content={({ x, y, index, value }) => (x == null || !rotular(index) ? null
-      : <text x={x} y={index === bajo && bajo !== fin ? y + 18 : y - 10} textAnchor={index === fin ? 'end' : index === 0 ? 'start' : 'middle'} fontSize={11} fontWeight={700} fill={TEXTO} {...HALO}>{formato(value)}</text>)} />,
+      : <text x={x} y={index === bajo && bajo !== fin && !(desdeCero && value >= 0) ? y + 18 : y - 10} textAnchor={index === fin ? 'end' : index === 0 ? 'start' : 'middle'} fontSize={11} fontWeight={700} fill={TEXTO} {...HALO}>{formato(value)}</text>)} />,
   }
   return (
     <ResponsiveContainer width="100%" height={250}>
       <Grafica data={filas} margin={{ top: 24, right: 14, left: 0, bottom: 0 }}>
         {cuadricula({ vertical: false })}
         <XAxis dataKey="mes" tick={EJE} axisLine={{ stroke: '#cbd5e1' }} tickLine={false} tickFormatter={tickMes} minTickGap={14} />
-        <YAxis tick={EJE} tickFormatter={formato} axisLine={false} tickLine={false} width={66} domain={desdeCero ? undefined : ['auto', 'auto']} />
+        <YAxis tick={EJE} tickFormatter={formato} axisLine={false} tickLine={false} width={66} domain={dominio} />
         <Tooltip content={<Caja render={(d) => <><p className="font-bold text-slate-900">{nombreMes(d.mes)}{d.parcial ? ' · en curso' : ''}</p><p>{formato(d[campo])}</p></>} />} />
         {desdeCero && <ReferenceLine y={0} stroke="#94a3b8" />}
         {area ? <Area {...comun} fill={color} fillOpacity={0.12} /> : <Line {...comun} />}

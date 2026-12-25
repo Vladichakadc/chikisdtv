@@ -8,6 +8,7 @@ export const COLOR = {
 }
 export const NOMBRES_MES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre']
 
+const puntos = (v) => `${v.toLocaleString('es-CO', { maximumFractionDigits: 1 })} puntos`
 const variacion = (a, b) => (b > 0 ? ((a - b) / b) * 100 : undefined)
 
 export function textoPeriodo({ anios = [], meses = [] }) {
@@ -111,8 +112,8 @@ export function recomendaciones(d) {
   if (c && c.actual.margen != null && c.antes.margen != null && Math.abs(c.actual.margen - c.antes.margen) >= 2) {
     const dif = c.actual.margen - c.antes.margen
     out.push(dif < 0
-      ? { tono: 'mal', texto: `El margen bajó **${fmtPct(-dif, 1).replace('%', ' puntos')}** frente a ${c.anio}. Los costos ${c.actual.costos > c.antes.costos ? 'subieron' : 'bajaron menos'} que los ingresos: revisa precios y costo por pantalla.` }
-      : { tono: 'bien', texto: `El margen subió **${fmtPct(dif, 1).replace('%', ' puntos')}** frente a ${c.anio}: hoy queda más de cada venta.` })
+      ? { tono: 'mal', texto: `El margen bajó **${puntos(-dif)}** frente a ${c.anio}. Los costos ${c.actual.costos > c.antes.costos ? 'subieron' : 'bajaron menos'} que los ingresos: revisa precios y costo por pantalla.` }
+      : { tono: 'bien', texto: `El margen subió **${puntos(dif)}** frente a ${c.anio}: hoy queda más de cada venta.` })
   }
   if (c && c.antes.ingresos > 0) {
     const v = variacion(c.actual.ingresos, c.antes.ingresos)
