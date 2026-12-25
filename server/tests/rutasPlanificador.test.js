@@ -228,4 +228,27 @@ describe('POST /planificador/sync-cuentas-padre', () => {
     assert.equal((await raw("SELECT COUNT(*) n FROM planificador WHERE cuentaId='M777'"))[0].n, 0);
     await CuentaPadre.destroy({ where: { cuentaId: 'M777' } });
   });
+
+  test('cuenta las pantallas de cada fila, no las filas', async () => {
+    await CuentaPadre.create({ cuentaId: 'M888', nombreUsuario: 'multi', fechaFin: daysFromNow(30) });
+    await Planificador.bulkCreate([
+      { idPantalla: 'M888-1', cuentaId: 'M888', cuenta: 'viejo', nickname: 'Multi', pantallas: 3 },
+      { idPantalla: 'M888-2', cuentaId: 'M888', cuenta: 'viejo', nickname: 'Uno', pantallas: 1 },
+    ]);
+    const { body } = await api('POST', '/planificador/sync-cuentas-padre');
+    const m888 = body.diff.find(d => d.cuentaId === 'M888');
+    assert.equal(m888.status, 'actualizada');
+    assert.equal(m888.pantallasAfectadas, 4);
+    assert.equal(body.conCambios, 1);
+    assert.equal(body.pantallasActualizadas, 4);
+    assert.match(body.message, /1 con cambios \(4 pantalla\(s\)\)/);
+
+    // Filas sin el dato de pantallas: la cuenta sigue teniendo registros
+    await Planificador.update({ pantallas: null }, { where: { cuentaId: 'M888' } });
+    const otra = await api('POST', '/planificador/sync-cuentas-padre');
+    assert.equal(otra.body.diff.find(d => d.cuentaId === 'M888').status, 'sin_cambio');
+
+    await Planificador.destroy({ where: { cuentaId: 'M888' } });
+    await CuentaPadre.destroy({ where: { cuentaId: 'M888' } });
+  });
 });
