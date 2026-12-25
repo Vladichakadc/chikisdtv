@@ -286,7 +286,7 @@ export function MomentumAnalysisChart({ data, kMomentum }) {
           <p style={{ fontSize: 11, fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', marginBottom: 6 }}>
             Análisis
           </p>
-          <div style={{ display: 'flex', gap: 6 }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
             {[
               { label: 'Volatilidad', key: 'volatilidad', icon: Activity },
               { label: 'Tendencia', key: 'tendencia', icon: TrendingUp },

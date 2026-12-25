@@ -7,11 +7,16 @@ export const NOMBRE_TIPO = { renovacion: 'Renovaciones', activacion: 'Activacion
 const PALETA_MEDIOS = ['#7c3aed', '#0891b2', '#f97316', '#16a34a', '#e11d48', '#2563eb', '#ca8a04', '#db2777', '#64748b']
 export const colorMedio = (i, nombre) => (nombre === 'Sin registrar' ? '#cbd5e1' : PALETA_MEDIOS[i % PALETA_MEDIOS.length])
 
-export const fmtPesos = (v) => `$${Math.round(Number(v) || 0).toLocaleString('es-CO')}`
+// Los negativos llevan el signo antes del peso: -$1.500
+export function fmtPesos(v) {
+  const n = Math.round(Number(v) || 0)
+  return `${n < 0 ? '-' : ''}$${Math.abs(n).toLocaleString('es-CO')}`
+}
 export function fmtPesosCorto(v) {
   const n = Number(v) || 0
-  if (Math.abs(n) >= 1e6) return `$${(n / 1e6).toLocaleString('es-CO', { maximumFractionDigits: 1 })} M`
-  if (Math.abs(n) >= 1e3) return `$${Math.round(n / 1e3).toLocaleString('es-CO')} mil`
+  if (n < 0) return `-${fmtPesosCorto(-n)}`
+  if (n >= 1e6) return `$${(n / 1e6).toLocaleString('es-CO', { maximumFractionDigits: 1 })} M`
+  if (n >= 1e3) return `$${Math.round(n / 1e3).toLocaleString('es-CO')} mil`
   return `$${Math.round(n).toLocaleString('es-CO')}`
 }
 // Cifra compacta sin signo de pesos para celdas y rótulos estrechos: 2,6M · 431k

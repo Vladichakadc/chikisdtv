@@ -43,18 +43,6 @@ export function renderDonutLabel({ cx, cy, midAngle, innerRadius, outerRadius, p
   )
 }
 
-// Etiqueta de variación % fuera de la barra (arriba si positiva, abajo si negativa)
-export function MomentumValueLabel({ x, y, width, height, value }) {
-  if (value == null) return null
-  const positivo = value >= 0
-  const labelY = positivo ? y - 6 : y + height + 14
-  return (
-    <text x={x + width / 2} y={labelY} textAnchor="middle" fontSize={11} {...LABEL_STYLE}>
-      {`${positivo ? '+' : ''}${value.toFixed(1)}%`}
-    </text>
-  )
-}
-
 export function GrowthBadge({ pct }) {
   if (pct == null) return null
   const up = pct > 0
@@ -217,88 +205,7 @@ export function ChartInsight({ text }) {
 
 // ─── Tags inteligentes de los KPIs de rentabilidad ───────────────────────────
 
-export function tagMarkup(k) {
-  if (k.markupPct >= 150) return { tone: 'good', text: 'Retorno sobre costo alto' }
-  if (k.markupPct >= 80) return { tone: 'info', text: 'Retorno sobre costo saludable' }
-  return { tone: 'warn', text: 'Margen ajustado sobre el costo' }
-}
-
-export function tagCobertura(k) {
-  if (k.coberturaCostos >= 2.5) return { tone: 'good', text: 'Colchón financiero amplio' }
-  if (k.coberturaCostos >= 1.5) return { tone: 'info', text: 'Colchón financiero adecuado' }
-  return { tone: 'bad', text: 'Colchón financiero ajustado' }
-}
-
-export function tagPuntoEquilibrio(k, porAnio) {
-  const cerrados = (porAnio || []).filter(a => a.crecimientoIngresosPct != null)
-  const ref = cerrados[cerrados.length - 1]
-  if (!ref || !k.puntoEquilibrioVentas) return { tone: 'info', text: 'Umbral mínimo de ventas para no perder' }
-  const ratio = ref.numVentas / k.puntoEquilibrioVentas
-  if (ratio >= 1.5) return { tone: 'good', text: `${ref.anio} operó ${ratio.toFixed(1)}× sobre el umbral` }
-  if (ratio >= 1) return { tone: 'info', text: `${ref.anio} superó el umbral` }
-  return { tone: 'bad', text: `${ref.anio} no alcanzó el umbral` }
-}
-
-export function tagConcentracion(k) {
-  if (k.concentracionTop20Pct >= 60) return { tone: 'bad', text: 'Alta dependencia de pocos clientes' }
-  if (k.concentracionTop20Pct >= 45) return { tone: 'warn', text: 'Concentración moderada — vigilar' }
-  return { tone: 'good', text: 'Cartera diversificada' }
-}
-
-export function tagArpu(k) {
-  const ratio = k.ticketPromedio > 0 ? k.arpu / k.ticketPromedio : 0
-  return { tone: 'info', text: `≈ ${ratio.toFixed(1)} compras por cliente en su histórico` }
-}
-
-export function tagPantalla(k) {
-  const margenPct = k.ingresoPorPantalla > 0 ? ((k.ingresoPorPantalla - k.costoPorPantalla) / k.ingresoPorPantalla) * 100 : 0
-  if (margenPct >= 60) return { tone: 'good', text: `Unidad muy rentable (${margenPct.toFixed(0)}% margen)` }
-  if (margenPct >= 40) return { tone: 'info', text: `Margen saludable (${margenPct.toFixed(0)}%)` }
-  return { tone: 'warn', text: `Margen ajustado (${margenPct.toFixed(0)}%)` }
-}
-
-export function tagLtv(ltvPromedio) {
-  if (ltvPromedio >= 200000) return { tone: 'good', text: 'LTV alto' }
-  if (ltvPromedio >= 80000)  return { tone: 'info', text: 'LTV moderado' }
-  return { tone: 'warn', text: 'LTV bajo — priorizar retención' }
-}
-
-export function tagValorEnRiesgo(valorEnRiesgo, ltvPromedio) {
-  if (!ltvPromedio || !valorEnRiesgo) return { tone: 'info', text: 'Sin clientes en riesgo hoy' }
-  const n = Math.round(valorEnRiesgo / ltvPromedio)
-  if (n > 15) return { tone: 'bad',  text: `Equivale a ${n} LTV promedios en juego` }
-  if (n > 5)  return { tone: 'warn', text: `Equivale a ${n} LTV promedios en juego` }
-  return { tone: 'info', text: `Equivale a ${n} LTV promedios en juego` }
-}
-
 // ─── Narrativas de las gráficas movidas fuera del Dashboard ─────────────────
-
-export function narrarPareto(paretoIngresos, kpis) {
-  if (!paretoIngresos?.length) return null
-  const p20 = paretoIngresos.find(p => p.pctClientes === 20)
-  const p50 = paretoIngresos.find(p => p.pctClientes === 50)
-  if (!p20 || !p50) return null
-  const brecha20 = (p20.pctIngresos - 20).toFixed(1)
-  return `Si la cartera estuviera repartida en partes iguales, el 20% de los clientes generaría el 20% del ingreso — esa es la diagonal punteada (distribución equitativa). En la realidad ese 20% genera **${p20.pctIngresos.toFixed(1)}%** del ingreso, **+${brecha20} puntos por encima de la equidad**, y solo la mitad de la cartera ya concentra ${p50.pctIngresos.toFixed(1)}%. ${kpis.concentracionTop20Pct > 50
-    ? 'Cuanto más se "infla" la curva naranja sobre la diagonal, mayor es la dependencia de unos pocos clientes — y mayor el golpe en caja si alguno de ellos cancela. Vale la pena identificar a esos clientes "ancla" y diseñarles un plan de fidelización dedicado.'
-    : 'La curva no se aleja demasiado de la diagonal: el ingreso está razonablemente repartido entre la base de clientes, lo que reduce el riesgo de que la salida de unos pocos golpee la caja de forma material.'}`
-}
-
-export function narrarProductividad(kpis) {
-  const margenPantalla = kpis.ingresoPorPantalla - kpis.costoPorPantalla
-  const margenPct = kpis.ingresoPorPantalla > 0 ? (margenPantalla / kpis.ingresoPorPantalla) * 100 : 0
-  return `Cada una de las ${kpis.totalPantallas} pantallas activas produce, en promedio, ${formatCurrency(kpis.ingresoPorPantalla)} de ingreso y consume ${formatCurrency(kpis.costoPorPantalla)} de costo — dejando **${formatCurrency(margenPantalla)} de margen por pantalla** (${margenPct.toFixed(1)}% de su ingreso). Esta es la "unidad económica" más pequeña del negocio: si el costo por pantalla sube — por ejemplo, por variaciones en la TRM o en el precio de las credenciales — esta barra gris sería la primera en moverse, y el primer lugar donde se vería la presión sobre la rentabilidad.`
-}
-
-export function narrarMomentum(serie, kpis) {
-  if (!serie?.length) return null
-  const positivos = serie.filter(m => m.variacionPct >= 0).length
-  const negativos = serie.length - positivos
-  const ultimo = serie[serie.length - 1]
-  return `De los últimos ${serie.length} meses con actividad, ${positivos} cerraron en **crecimiento** frente al mes anterior y ${negativos} en **caída**. El más reciente (${ultimo.label}) varió ${ultimo.variacionPct >= 0 ? '+' : ''}${ultimo.variacionPct.toFixed(1)}%, y el promedio de esas variaciones — el "momentum" — es de ${kpis.momentumVentasPct >= 0 ? '+' : ''}${kpis.momentumVentasPct.toFixed(1)}% mensual. ${kpis.momentumVentasPct >= 0
-    ? 'Un momentum positivo y sostenido sugiere que el ritmo comercial actual debería seguir empujando los ingresos al alza en los próximos cierres mensuales.'
-    : 'Un momentum negativo no es alarmante por sí solo si el histórico ya muestra estacionalidad (meses bajos seguidos de recuperación), pero si se sostiene dos o tres meses más, es la señal para activar acciones comerciales de reactivación (campañas de renovación, recuperación de cartera).'}`
-}
 
 export function narrarMrr(bi) {
   if (!bi) return null

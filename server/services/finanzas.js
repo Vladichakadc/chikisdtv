@@ -1,0 +1,183 @@
+// Análisis Financiero: ¿cuánto entra, cuánto cuesta y cuánto queda?
+//
+// Reglas:
+//   · Ingresos  → todo lo registrado en Pagos (utils/ingresos.js) + ventas de
+//                 equipos.
+//   · Costos    → licencias: recargas de créditos + 4x1000 (Costo Pantalla);
+//                 equipos: lo que costó cada equipo vendido.
+//   · Ganancia  → ingresos − costos (EBITDA). No hay nómina ni gastos
+//                 administrativos registrados, así que no se descuentan.
+//   · Filtros   → línea de negocio, año y mes. No hay filtro por plan: las
+//                 recargas no se registran por plan y el margen sería falso.
+//   · El mes en curso suma en los totales, pero no entra en promedios, mejor
+//     mes ni comparaciones: está incompleto.
+const { Venta, VentaEquipo, CostoPantalla } = require('../models');
+const { getPeriodoActual, esMesParcial } = require('../utils/dateUtils');
+const { leerFiltros: leer } = require('../utils/leerFiltros');
+const { enCache } = require('../utils/cacheDashboard');
+const { esPago } = require('../utils/ingresos');
+
+const LINEAS = { licencias: 'Licencias TV', equipos: 'Equipos' };
+const MESES = ['ENERO', 'FEBRERO', 'MARZO', 'ABRIL', 'MAYO', 'JUNIO', 'JULIO', 'AGOSTO', 'SEPTIEMBRE', 'OCTUBRE', 'NOVIEMBRE', 'DICIEMBRE'];
+const leerFiltros = (texto) => leer(texto, ['lineas', 'anios', 'meses']);
+
+const num = (v) => Number(v) || 0;
+const pct = (a, b) => (b > 0 ? Math.round((a / b) * 1000) / 10 : null);
+function claveMes(r) {
+  const m = MESES.indexOf(String(r.mes || '').trim().toUpperCase()) + 1;
+  return m && r.anio ? `${r.anio}-${String(m).padStart(2, '0')}` : null;
+}
+const nombrePlan = (p) => String(p || '').replace(/^Plan\s+/i, '').trim() || 'Sin plan';
+
+const VACIO = { ingLicencias: 0, ingEquipos: 0, recargas: 0, impuesto: 0, costoEquipos: 0 };
+const conTotales = (m) => {
+  const ingresos = m.ingLicencias + m.ingEquipos;
+  const costos = m.recargas + m.impuesto + m.costoEquipos;
+  return { ...m, ingresos, costos, ganancia: ingresos - costos, margen: pct(ingresos - costos, ingresos) };
+};
+function sumar(filas) {
+  const t = { ...VACIO };
+  for (const f of filas) for (const k of Object.keys(VACIO)) t[k] += f[k];
+  return conTotales(t);
+}
+
+// Tasa interna de retorno de los flujos mensuales (bisección sobre el valor
+// presente). Solo existe si algún mes dio pérdida y otro ganancia.
+function tir(flujos) {
+  if (!flujos.some(f => f < 0) || !flujos.some(f => f > 0)) return null;
+  const vpn = (r) => flujos.reduce((s, f, t) => s + f / Math.pow(1 + r, t), 0);
+  let lo = -0.99, hi = 10;
+  if (vpn(lo) * vpn(hi) >= 0) return null;
+  for (let i = 0; i < 200; i++) {
+    const mid = (lo + hi) / 2;
+    if (vpn(lo) * vpn(mid) <= 0) hi = mid; else lo = mid;
+  }
+  const r = (lo + hi) / 2;
+  return { mensual: Math.round(r * 10000) / 100, anual: Math.round((Math.pow(1 + r, 12) - 1) * 1000) / 10 };
+}
+
+function calcularFinanzas({ ventas, equipos, costos }, filtros = {}, periodo = getPeriodoActual()) {
+  const elegido = (k, v) => !filtros[k]?.length || filtros[k].includes(v);
+  const conMes = (filas) => filas.map(f => ({ ...f, ym: claveMes(f) })).filter(f => f.ym);
+  // Solo la línea elegida; el período se aplica después (hace falta el año anterior para comparar)
+  const lic = elegido('lineas', LINEAS.licencias) ? conMes(ventas).filter(esPago) : [];
+  const equ = elegido('lineas', LINEAS.equipos) ? conMes(equipos) : [];
+  const rec = elegido('lineas', LINEAS.licencias) ? conMes(costos) : [];
+
+  const porMes = new Map();
+  const mes = (ym) => {
+    if (!porMes.has(ym)) porMes.set(ym, { ...VACIO, ventas: 0, unidades: 0, trmSuma: 0, trmN: 0 });
+    return porMes.get(ym);
+  };
+  for (const v of lic) { const m = mes(v.ym); m.ingLicencias += num(v.precioVenta); m.ventas += 1; }
+  for (const e of equ) { const m = mes(e.ym); m.ingEquipos += num(e.precioVenta); m.costoEquipos += num(e.costo); m.unidades += num(e.itemQuantity) || 1; }
+  for (const c of rec) {
+    const m = mes(c.ym);
+    m.recargas += num(c.costoCOP); m.impuesto += num(c.impuesto4x100COP);
+    if (num(c.trm) > 0) { m.trmSuma += num(c.trm); m.trmN += 1; }
+  }
+  const todos = [...porMes.keys()].sort().map(ym => {
+    const { trmSuma, trmN, ...m } = porMes.get(ym);
+    const [anio, mm] = ym.split('-');
+    return { mes: ym, anio, numMes: String(Number(mm)), ...m, trm: trmN ? Math.round(trmSuma / trmN) : null, parcial: esMesParcial(anio, mm, periodo) };
+  });
+
+  const enPeriodo = (ym) => elegido('anios', ym.slice(0, 4)) && elegido('meses', String(Number(ym.slice(5))));
+  let acumulado = 0;
+  const serie = todos.filter(m => enPeriodo(m.mes)).map(m => {
+    const t = conTotales(m);
+    acumulado += t.ganancia;
+    return { ...t, acumulado };
+  });
+  const cerrados = serie.filter(m => !m.parcial);
+  const totales = sumar(serie);
+  const totCerrados = sumar(cerrados);
+
+  // Con un solo año elegido: los mismos meses, ya cerrados, del año anterior
+  let comparacion = null;
+  if (filtros.anios?.length === 1 && cerrados.length) {
+    const anio = Number(filtros.anios[0]);
+    const antes = todos.filter(m => m.anio === String(anio - 1) && cerrados.some(c => c.numMes === m.numMes));
+    if (antes.length) comparacion = { anio: String(anio - 1), meses: cerrados.length, actual: totCerrados, antes: sumar(antes) };
+  }
+
+  const anual = [...new Set(serie.map(m => m.anio))].map(anio => {
+    const suyos = serie.filter(m => m.anio === anio);
+    return { anio, ...sumar(suyos), parcial: suyos.some(m => m.parcial) };
+  });
+
+  const agrupar = (filas, clave) => {
+    const g = new Map();
+    for (const f of filas) {
+      const k = clave(f);
+      const a = g.get(k) || { nombre: k, ingresos: 0, costo: 0, unidades: 0, sinCosto: 0 };
+      a.ingresos += num(f.precioVenta); a.costo += num(f.costo);
+      a.unidades += num(f.itemQuantity) || 1;
+      if (!(num(f.costo) > 0)) a.sinCosto += 1;
+      g.set(k, a);
+    }
+    return [...g.values()].sort((a, b) => b.ingresos - a.ingresos);
+  };
+  const licSel = lic.filter(v => enPeriodo(v.ym));
+  const equSel = equ.filter(e => enPeriodo(e.ym));
+
+  // Concentración: qué parte del ingreso acumulan los clientes, del que más paga al que menos
+  const porCliente = new Map();
+  for (const f of [...licSel, ...equSel]) {
+    const id = String(f.customerId || '').trim();
+    if (id) porCliente.set(id, (porCliente.get(id) || 0) + num(f.precioVenta));
+  }
+  const pagos = [...porCliente.values()].filter(v => v > 0).sort((a, b) => b - a);
+  const sumaPagos = pagos.reduce((s, v) => s + v, 0);
+  const concentracion = {
+    clientes: pagos.length,
+    porCliente: pagos.length ? Math.round(sumaPagos / pagos.length) : 0,
+    curva: pagos.length < 5 ? [] : Array.from({ length: 10 }, (_, i) => {
+      const n = Math.max(1, Math.round(((i + 1) / 10) * pagos.length));
+      return { pctClientes: (i + 1) * 10, clientes: n, pctIngresos: pct(pagos.slice(0, n).reduce((s, v) => s + v, 0), sumaPagos) };
+    }),
+  };
+
+  const activos = cerrados.filter(m => m.ingresos > 0 || m.costos > 0);
+  const mejor = activos.reduce((a, m) => (!a || m.ganancia > a.ganancia ? m : a), null);
+  const peor = activos.reduce((a, m) => (!a || m.ganancia < a.ganancia ? m : a), null);
+  // Primer mes desde el que lo acumulado ya no vuelve a ser negativo
+  const ultimoNegativo = serie.reduce((u, m, i) => (m.acumulado < 0 ? i : u), -1);
+
+  return {
+    opciones: {
+      lineas: Object.values(LINEAS),
+      anios: [...new Set([...ventas, ...equipos, ...costos].map(claveMes).filter(Boolean).map(ym => ym.slice(0, 4)))].sort().reverse(),
+    },
+    serie, anual, totales, comparacion,
+    promedioMensual: activos.length ? Math.round(sumar(activos).ganancia / activos.length) : null,
+    mesesCerrados: activos.length,
+    mejorMes: mejor && { mes: mejor.mes, ganancia: mejor.ganancia },
+    peorMes: peor && { mes: peor.mes, ganancia: peor.ganancia },
+    retorno: {
+      porPeso: totales.costos > 0 ? Math.round((totales.ganancia / totales.costos) * 100) / 100 : null,
+      tir: tir(cerrados.map(m => m.ganancia)),
+      recuperacion: ultimoNegativo >= 0 && serie[ultimoNegativo + 1] ? serie[ultimoNegativo + 1].mes : null,
+      siempreEnVerde: serie.length > 0 && ultimoNegativo < 0,
+    },
+    planes: agrupar(licSel, v => nombrePlan(v.tipoPlan)).map(({ nombre, ingresos, unidades }) => ({ nombre, ingresos, ventas: unidades })),
+    tiposEquipo: agrupar(equSel, e => String(e.tipoFire || '').trim() || 'Sin clasificar')
+      .map(t => ({ ...t, ganancia: t.ingresos - t.costo, margen: pct(t.ingresos - t.costo, t.ingresos) })),
+    concentracion,
+    equiposSinCosto: { total: equSel.length, sinCosto: equSel.filter(e => !(num(e.costo) > 0)).length },
+  };
+}
+
+async function analisisFinanciero(filtros = {}) {
+  const tablas = await enCache('finanzas', async () => {
+    const [ventas, equipos, costos] = await Promise.all([
+      Venta.findAll({ attributes: ['anio', 'mes', 'precioVenta', 'tipoPago', 'tipoPlan', 'customerId'], raw: true }),
+      VentaEquipo.findAll({ attributes: ['anio', 'mes', 'precioVenta', 'costo', 'tipoFire', 'itemQuantity', 'customerId'], raw: true }),
+      CostoPantalla.findAll({ attributes: ['anio', 'mes', 'costoCOP', 'impuesto4x100COP', 'trm'], raw: true }),
+    ]);
+    return { ventas, equipos, costos };
+  });
+  return calcularFinanzas(tablas, filtros);
+}
+
+module.exports = { analisisFinanciero, calcularFinanzas, leerFiltros, tir };
