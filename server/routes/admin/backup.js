@@ -3,16 +3,27 @@ const router = express.Router();
 const path = require('path');
 const fs = require('fs');
 const multer = require('multer');
+const rateLimit = require('express-rate-limit');
 const sequelize = require('../../config/database');
 const asyncHandler = require('../../middleware/asyncHandler');
+const { estadoCopias, rutaDeCopia } = require('../../services/copiasDiarias');
 
 const dbPath = process.env.DATABASE_PATH || path.join(__dirname, '../../../database.sqlite');
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 100 * 1024 * 1024 } });
 
+// Cada descarga lee la base completa: tope para que un error o un abuso no sature el disco
+const limite = rateLimit({
+  windowMs: 60 * 1000,
+  max: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Demasiadas solicitudes de copias. Espera un minuto.' },
+});
+
 // Descarga una copia del archivo SQLite actual (local o de producción, según
 // donde corra el servidor). El checkpoint consolida el WAL en el archivo
 // principal para que la copia descargada quede completa y consistente.
-router.get('/backup/database', asyncHandler(async (req, res) => {
+router.get('/backup/database', limite, asyncHandler(async (req, res) => {
   await sequelize.query('PRAGMA wal_checkpoint(TRUNCATE)');
 
   if (!fs.existsSync(dbPath)) {
@@ -22,6 +33,14 @@ router.get('/backup/database', asyncHandler(async (req, res) => {
   const fecha = new Date().toISOString().slice(0, 10);
   res.download(dbPath, `chikisdtv-backup-${fecha}.sqlite`);
 }));
+
+// Copias automáticas diarias (services/copiasDiarias.js): estado y descarga
+router.get('/backup/copias', limite, (_req, res) => res.json(estadoCopias()));
+router.get('/backup/copias/:nombre', limite, (req, res) => {
+  const ruta = rutaDeCopia(req.params.nombre);
+  if (!ruta) return res.status(404).json({ error: 'Esa copia no existe' });
+  res.download(ruta, req.params.nombre);
+});
 
 // Restaura la base de datos local a partir de un archivo .sqlite subido
 // (ej. un respaldo descargado de producción). Solo disponible fuera de

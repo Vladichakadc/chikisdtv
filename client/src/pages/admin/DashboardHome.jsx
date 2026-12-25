@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import {
   Tv, DollarSign, AlertCircle, Clock, TrendingUp,
   Wallet, PiggyBank, Percent, BarChart3, Lightbulb, Activity,
-  Trophy, Hourglass, RefreshCw, Calendar, Receipt, Download, Upload, ShieldAlert,
+  Trophy, Hourglass, RefreshCw, Calendar, Receipt, Upload, ShieldAlert,
   Filter, GitCompareArrows, Minus,
 } from 'lucide-react'
 import {
@@ -20,6 +20,7 @@ import { formatCurrency } from '../../utils/excelUtils'
 import { cn } from '../../utils/cn'
 import { diasLabel } from './planificador/rowHelpers'
 import { AlAire, BotonAire, DASH_TIPOS } from './dashboard/AlAire'
+import { Respaldos } from './dashboard/Respaldos'
 import { GuiaRenovaciones } from './dashboard/GuiaRenovaciones'
 import { IndicadoresClave } from './dashboard/IndicadoresClave'
 import { PulsoNegocio } from './dashboard/PulsoNegocio'
@@ -141,7 +142,6 @@ export default function DashboardHome() {
   const [verAnalisis, setVerAnalisis] = useState(null) // null = según pantalla
   const [loading, setLoading] = useState(true)
   const [syncing, setSyncing] = useState(false)
-  const [downloadingBackup, setDownloadingBackup] = useState(false)
   const [restoringBackup, setRestoringBackup] = useState(false)
   const [anioVentasLicencia, setAnioVentasLicencia] = useState(null)
   const [mesVentasLicencia, setMesVentasLicencia] = useState(null)
@@ -185,25 +185,6 @@ export default function DashboardHome() {
       showToast(e.response?.data?.error || e.message, 'error')
     } finally {
       setSyncing(false)
-    }
-  }
-
-  const handleDownloadBackup = async () => {
-    setDownloadingBackup(true)
-    try {
-      const res = await api.get('/admin/backup/database', { responseType: 'blob' })
-      const url = window.URL.createObjectURL(new Blob([res.data]))
-      const a = document.createElement('a')
-      a.href = url
-      a.download = `chikisdtv-backup-${new Date().toISOString().slice(0, 10)}.sqlite`
-      document.body.appendChild(a)
-      a.click()
-      a.remove()
-      window.URL.revokeObjectURL(url)
-    } catch (e) {
-      showToast(e.response?.data?.error || e.message, 'error')
-    } finally {
-      setDownloadingBackup(false)
     }
   }
 
@@ -376,9 +357,7 @@ export default function DashboardHome() {
               </BotonAire>
             </>
           )}
-          <BotonAire icon={Download} onClick={handleDownloadBackup} disabled={downloadingBackup}>
-            {downloadingBackup ? 'Descargando…' : 'Respaldo'}
-          </BotonAire>
+          <Respaldos />
           <BotonAire icon={RefreshCw} primario onClick={handleSync} disabled={syncing} className={syncing ? '[&>svg]:animate-spin' : ''}>
             {syncing ? 'Sincronizando…' : 'Sincronizar'}
           </BotonAire>
