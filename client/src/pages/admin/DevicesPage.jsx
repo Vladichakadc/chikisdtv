@@ -12,6 +12,7 @@ import { formatCurrency } from '../../utils/excelUtils'
 import { cn } from '../../utils/cn'
 import { todayStr } from '../../utils/dateUtils'
 import { KpiCard } from '../../components/ui/KpiCard'
+import { estadoVisible, resumenInventario, resumenDispositivos } from './inventario/resumenInventario'
 
 // Paleta fija por referencia: el mismo color identifica a la referencia en las
 // gráficas y en el punto de color de la tabla (mapeo consistente en toda la vista)
@@ -91,52 +92,6 @@ export default function DevicesPage() {
   const [filterRefInv, setFilterRefInv] = useState([])
   const [search, setSearch] = useState('')
 
-  const stats = useMemo(() => {
-    const total = devices.length
-    const activos = devices.filter(d => d.activo).length
-    const inactivos = devices.filter(d => !d.activo).length
-    const firetv = devices.filter(d => (d.tipo || '').toLowerCase().includes('smart tv') || (d.tipo || '').toLowerCase().includes('fire')).length
-    return { total, activos, inactivos, firetv }
-  }, [devices])
-
-  // Una unidad cuenta como vendida si el serial cruza con una venta de equipo
-  // o si el estado manual del Excel ya no dice "En Bodega"
-  const esVendido = (r) => Boolean(r.venta) || (r.estado || '').toLowerCase() !== 'en bodega'
-
-  // Estado tal como lo muestra la tabla: una venta asociada manda sobre el estado manual
-  const estadoVisible = (r) => {
-    if (!esVendido(r)) return 'En Bodega'
-    return r.venta ? 'Vendido' : ((r.estado || '').trim() || 'Vendido')
-  }
-
-  const invStats = useMemo(() => {
-    const unidades = inventario.reduce((s, r) => s + (Number(r.cantidad) || 0), 0)
-    const vendidos = inventario.filter(esVendido).length
-    const enBodega = inventario.length - vendidos
-    const inversion = inventario.reduce((s, r) => s + (Number(r.costoTotalCOP) || 0), 0)
-    const gananciaPotencial = inventario.filter(r => !esVendido(r)).reduce((s, r) => s + (Number(r.ganancia) || 0), 0)
-
-    // ── Indicadores económico-financieros ──────────────────────────────────
-    // Capital inmovilizado: costo de las unidades que siguen en bodega.
-    const bodega = inventario.filter(r => !esVendido(r))
-    const capitalBodega = bodega.reduce((s, r) => s + (Number(r.costoTotalCOP) || 0), 0)
-    // Valor de venta en bodega: lo que se recuperaría vendiendo todo a precio sugerido.
-    const valorVentaBodega = bodega.reduce((s, r) => s + ((Number(r.precioSugerido) || 0) * (Number(r.cantidad) || 1)), 0)
-    // Realizado: unidades ya vendidas con venta asociada (serie ↔ VentaEquipo.serial).
-    // Usa el precio de venta REAL de la venta, no el sugerido del inventario.
-    const conVenta = inventario.filter(r => r.venta && r.venta.precioVenta != null)
-    const ingresosRealizados = conVenta.reduce((s, r) => s + (Number(r.venta.precioVenta) || 0), 0)
-    const costoRealizado = conVenta.reduce((s, r) => s + (Number(r.costoUniCOP) || 0), 0)
-    const gananciaRealizada = ingresosRealizados - costoRealizado
-    const margenRealizado = ingresosRealizados > 0 ? (gananciaRealizada / ingresosRealizados) * 100 : null
-
-    return {
-      unidades, enBodega, vendidos, inversion, gananciaPotencial,
-      capitalBodega, valorVentaBodega,
-      unidadesConVenta: conVenta.length, ingresosRealizados, gananciaRealizada, margenRealizado,
-    }
-  }, [inventario])
-
   const estadosInv = useMemo(
     () => [...new Set(inventario.map(estadoVisible))],
     [inventario]
@@ -153,8 +108,6 @@ export default function DevicesPage() {
     refs.forEach((ref, i) => { map[ref] = REF_COLORS[i % REF_COLORS.length] })
     return map
   }, [inventario])
-
-  const totalReferencias = useMemo(() => Object.keys(refColor).length, [refColor])
 
   // Vista previa financiera en vivo del formulario (misma aritmética del backend)
   const invPreview = useMemo(() => {
@@ -194,6 +147,23 @@ export default function DevicesPage() {
       return true;
     });
   }, [devices, filterTipo, filterActivo, search])
+
+  // Las tarjetas se calculan sobre lo filtrado: siempre coinciden con la tabla
+  const invStats = useMemo(() => resumenInventario(filteredInventario), [filteredInventario])
+  const stats = useMemo(() => resumenDispositivos(filteredDevices), [filteredDevices])
+
+  const hayFiltros = Boolean(search) || (tab === 'inventario'
+    ? filterEstadoInv.length > 0 || filterRefInv.length > 0
+    : filterTipo.length > 0 || filterActivo !== 'todos')
+  const [mostrados, totalFilas] = tab === 'inventario'
+    ? [filteredInventario.length, inventario.length]
+    : [filteredDevices.length, devices.length]
+
+  const limpiarFiltros = () => {
+    setSearch('')
+    if (tab === 'inventario') { setFilterEstadoInv([]); setFilterRefInv([]) }
+    else { setFilterTipo([]); setFilterActivo('todos') }
+  }
 
   const load = async () => {
     setLoading(true)
@@ -494,9 +464,10 @@ export default function DevicesPage() {
     { key: 'ganancia', label: 'Ganancia', className: numHead, cellClassName: numCell, render: (r) => <span className="font-medium text-green-700">{formatCurrency(r.ganancia || 0)}</span> },
     {
       key: 'estado', label: 'Estado', className: 'text-center', cellClassName: 'text-center',
-      render: (r) => esVendido(r)
-        ? <Badge variant="info">{estadoVisible(r)}</Badge>
-        : <Badge variant="success">En Bodega</Badge>
+      render: (r) => {
+        const estado = estadoVisible(r)
+        return <Badge variant={estado === 'En Bodega' ? 'success' : 'info'}>{estado}</Badge>
+      }
     },
     {
       key: 'venta', label: 'Venta asociada', render: (r) => r.venta
@@ -581,10 +552,10 @@ export default function DevicesPage() {
       {tab === 'inventario' ? (
         <>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-            <KpiCard icon={Package}    label="Unidades"          value={invStats.unidades}                         loading={loading} tone={DEV_TONE_MAP['violet']   || 'indigo'}  delay={2} sub={`${totalReferencias} referencias del lote 2026`} />
-            <KpiCard icon={CheckCircle} label="En Bodega"        value={invStats.enBodega}                         loading={loading} tone="emerald" delay={3} sub={`${invStats.vendidos} vendidas`} />
-            <KpiCard icon={Wallet}      label="Inversión Total"   value={formatCurrency(invStats.inversion)}        loading={loading} tone="amber"   delay={4} sub="Costo total COP del lote" />
-            <KpiCard icon={TrendingUp}  label="Ganancia Potencial" value={formatCurrency(invStats.gananciaPotencial)} loading={loading} tone={DEV_TONE_MAP['fuchsia'] || 'pink'}   delay={5} sub="A precio sugerido" />
+            <KpiCard icon={Package}    label="Unidades"          value={invStats.unidades}                         loading={loading} tone={DEV_TONE_MAP['violet']   || 'indigo'}  delay={2} sub={`${invStats.referencias} referencia(s)`} />
+            <KpiCard icon={CheckCircle} label="En Bodega"        value={invStats.enBodega}                         loading={loading} tone="emerald" delay={3} sub={`${invStats.vendidos} vendidas${invStats.otros > 0 ? ` · ${invStats.otros} en otro estado` : ''}`} />
+            <KpiCard icon={Wallet}      label="Inversión Total"   value={formatCurrency(invStats.inversion)}        loading={loading} tone="amber"   delay={4} sub="Costo total COP" />
+            <KpiCard icon={TrendingUp}  label="Ganancia Potencial" value={formatCurrency(invStats.gananciaPotencial)} loading={loading} tone={DEV_TONE_MAP['fuchsia'] || 'pink'}   delay={5} sub="De lo que está en bodega" />
           </div>
 
           {/* ── Indicadores económico-financieros: bodega vs realizado ── */}
@@ -667,6 +638,15 @@ export default function DevicesPage() {
         )}
       </div>
 
+      {hayFiltros && !loading && (
+        <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 mb-4 text-sm text-slate-600">
+          <span>Mostrando <strong className="tabular-nums">{mostrados}</strong> de <strong className="tabular-nums">{totalFilas}</strong> registros. Las tarjetas reflejan este filtro.</span>
+          <button type="button" onClick={limpiarFiltros} className="inline-flex items-center gap-1 font-semibold text-indigo-600 hover:underline">
+            <X size={14} /> Limpiar filtros
+          </button>
+        </div>
+      )}
+
       <Card className="overflow-hidden">
         <CardBody className="p-0">
           {loading ? (
@@ -675,8 +655,8 @@ export default function DevicesPage() {
               <p className="text-gray-500">Cargando datos…</p>
             </div>
           ) : tab === 'inventario'
-            ? <DataTable columns={invColumns} data={filteredInventario} defaultSortKey="idInventario" defaultSortDir="asc" />
-            : <DataTable columns={columns} data={filteredDevices} defaultSortKey="id" defaultSortDir="desc" />}
+            ? <DataTable columns={invColumns} data={filteredInventario} emptyMessage={hayFiltros ? 'Ningún equipo coincide con los filtros' : undefined} defaultSortKey="idInventario" defaultSortDir="asc" />
+            : <DataTable columns={columns} data={filteredDevices} emptyMessage={hayFiltros ? 'Ningún equipo coincide con los filtros' : undefined} defaultSortKey="id" defaultSortDir="desc" />}
         </CardBody>
       </Card>
 
