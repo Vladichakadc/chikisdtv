@@ -5,8 +5,8 @@
 //                 equipos.
 //   · Costos    → licencias: recargas de créditos + 4x1000 (Costo Pantalla);
 //                 equipos: lo que costó cada equipo vendido.
-//   · Ganancia  → ingresos − costos (EBITDA). No hay nómina ni gastos
-//                 administrativos registrados, así que no se descuentan.
+//   · Ganancia  → ingresos − costos (EBITDA). Los gastos fijos (internet,
+//                 sueldos…) se descuentan aparte, en services/planFinanciero.js.
 //   · Filtros   → línea de negocio, año y mes. No hay filtro por plan: las
 //                 recargas no se registran por plan y el margen sería falso.
 //   · El mes en curso suma en los totales, pero no entra en promedios, mejor
@@ -213,4 +213,4 @@ async function analisisFinanciero(filtros = {}) {
   return calcularFinanzas(tablas, filtros);
 }
 
-module.exports = { analisisFinanciero, calcularFinanzas, leerFiltros, tir };
+module.exports = { analisisFinanciero, calcularFinanzas, claveMes, leerFiltros, tir };

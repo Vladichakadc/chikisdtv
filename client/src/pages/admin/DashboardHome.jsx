@@ -22,6 +22,7 @@ import { diasLabel } from './planificador/rowHelpers'
 import { AlAire, BotonAire, DASH_TIPOS } from './dashboard/AlAire'
 import { Respaldos } from './dashboard/Respaldos'
 import { TareasHoy } from './dashboard/TareasHoy'
+import { ResumenMeta } from './dashboard/ResumenMeta'
 import { GuiaRenovaciones } from './dashboard/GuiaRenovaciones'
 import { IndicadoresClave } from './dashboard/IndicadoresClave'
 import { PulsoNegocio } from './dashboard/PulsoNegocio'
@@ -142,6 +143,7 @@ export default function DashboardHome() {
   const esMovil = useEsMovil()
   const [verAnalisis, setVerAnalisis] = useState(null) // null = según pantalla
   const [tareas, setTareas] = useState(null)
+  const [plan, setPlan] = useState(null) // meta del mes y gastos
   const [loading, setLoading] = useState(true)
   const [syncing, setSyncing] = useState(false)
   const [restoringBackup, setRestoringBackup] = useState(false)
@@ -163,6 +165,7 @@ export default function DashboardHome() {
     api.get('/admin/dashboard-bi', { silent }).then((r) => setBi(r.data)),
     api.get('/admin/dashboard/operacion', { silent }).then((r) => setOperacion(r.data)),
     cargarTareas({ silent }),
+    api.get('/admin/plan-financiero', { silent }).then((r) => setPlan(r.data)).catch(() => {}),
     api.get('/admin/dashboard-bi/retencion', { silent }).then((r) => setRetencion(r.data)).catch(() => {}),
   ])
 
@@ -375,6 +378,8 @@ export default function DashboardHome() {
       <GuiaRenovaciones guia={operacion?.guia} onCliente={verClienteEnPlanificador} />
 
       <IndicadoresClave bi={bi} stats={stats} operacion={operacion} onExplicar={setExplain} onIr={navigate} />
+
+      <ResumenMeta plan={plan} />
 
       {bi && <PulsoNegocio bi={bi} operacion={operacion} retencion={retencion} stats={stats} onExplicar={setExplain} onIr={navigate} />}
 

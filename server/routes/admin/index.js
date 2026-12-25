@@ -25,5 +25,6 @@ router.use(require('./bajas'));
 router.use(require('./costoPantalla'));
 router.use(require('./backup'));
 router.use(require('./settings'));
+router.use(require('./planFinanciero'));
 
 module.exports = router;

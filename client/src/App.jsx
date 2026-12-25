@@ -21,6 +21,7 @@ const AnalisisCostoPantallaPage = lazy(() => import('./pages/admin/AnalisisCosto
 const ProyeccionRecargasPage = lazy(() => import('./pages/admin/ProyeccionRecargasPage'))
 const CuentasPadrePage = lazy(() => import('./pages/admin/CuentasPadrePage'))
 const AnalisisRetencionPage = lazy(() => import('./pages/admin/AnalisisRetencionPage'))
+const GastosMetasPage = lazy(() => import('./pages/admin/GastosMetasPage'))
 const AnalisisFinancieroPage = lazy(() => import('./pages/admin/AnalisisFinancieroPage'))
 const AnalisisDispositivosPage = lazy(() => import('./pages/admin/AnalisisDispositivosPage'))
 const VentaDispositivosPage = lazy(() => import('./pages/admin/VentaDispositivosPage'))
@@ -70,6 +71,7 @@ export default function App() {
           <Route path="proyeccion-recargas" element={<ProyeccionRecargasPage />} />
           <Route path="cuentas-padre" element={<CuentasPadrePage />} />
           <Route path="retencion" element={<AnalisisRetencionPage />} />
+          <Route path="gastos-y-metas" element={<GastosMetasPage />} />
           <Route path="analisis-financiero" element={<AnalisisFinancieroPage />} />
           <Route path="analisis-dispositivos" element={<AnalisisDispositivosPage />} />
           <Route path="analisis-pagos" element={<AnalisisPagosPage />} />
