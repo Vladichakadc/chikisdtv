@@ -4,7 +4,8 @@ const path = require('path');
 const XLSX = require('xlsx');
 const { Op } = require('sequelize');
 const multer = require('multer');
-const { CuentaPadre, AccesoCredencial } = require('../../models');
+const { CuentaPadre } = require('../../models');
+const { registrarAccesoCredencial } = require('../../services/bitacoraCredenciales');
 const { datosAvisoCredenciales } = require('../../services/avisoCredenciales');
 const asyncHandler = require('../../middleware/asyncHandler');
 const { leerExcelOrigen, autoImportarSiDisponible } = require('../../utils/excelOrigen');
@@ -84,8 +85,10 @@ router.get('/cuentas-padre', asyncHandler(async (_req, res) => {
 }));
 
 // GET /cuentas-padre/export — todas las cuentas en Excel
-router.get('/cuentas-padre/export', asyncHandler(async (_req, res) => {
+router.get('/cuentas-padre/export', asyncHandler(async (req, res) => {
   const rows = await CuentaPadre.findAll({ order: [['cuentaId', 'ASC']] });
+  // El Excel incluye contraseñas: queda constancia en la bitácora
+  await registrarAccesoCredencial(req, 'exportar_cuentas_padre', rows.map(r => r.cuentaId));
   const filas = rows.map(r => { const d = r.toJSON(); return { ...d, dias: calcDias(fechaISO(d.fechaFin)) }; });
   const hoy = todayStr();
   const vencidas = filas.filter(f => f.dias != null && f.dias <= 0).length;
@@ -286,13 +289,7 @@ router.get('/cuentas-padre/:cuentaId/aviso-credenciales', asyncHandler(async (re
   const datos = await datosAvisoCredenciales(req.params.cuentaId);
   if (!datos) return res.status(404).json({ error: 'Cuenta padre no encontrada' });
   const { idPantallas, ...respuesta } = datos;
-  try {
-    await AccesoCredencial.create({
-      usuarioId: req.user?.id ?? null, usuarioEmail: req.user?.email ?? null,
-      motivo: 'aviso_mantenimiento', cantidad: idPantallas.length,
-      idPantallas: JSON.stringify(idPantallas), ip: req.ip || null,
-    });
-  } catch (e) { console.warn('[CREDENCIALES] No se pudo registrar el acceso:', e.message); }
+  await registrarAccesoCredencial(req, 'aviso_mantenimiento', idPantallas);
   res.json(respuesta);
 }));
 
