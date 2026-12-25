@@ -2,6 +2,7 @@ import { useEffect, useState, useMemo } from 'react'
 import { Plus, Pencil, Trash2, X, Search, Tv, CheckCircle, XCircle, Package, RefreshCw, Wallet, TrendingUp, ChevronDown, Banknote, PiggyBank, Tag, Percent } from 'lucide-react'
 import api from '../../config/api'
 import { useUi } from '../../context/UiContext'
+import { estadoVisible, resumenInventario, resumenDispositivos } from './inventario/resumenInventario'
 import { Card, CardBody } from '../../components/ui/Card'
 import { Input, Select, Textarea } from '../../components/ui/Input'
 import { CurrencyInput } from '../../components/ui/CurrencyInput'
@@ -12,7 +13,6 @@ import { formatCurrency } from '../../utils/excelUtils'
 import { cn } from '../../utils/cn'
 import { todayStr } from '../../utils/dateUtils'
 import { KpiCard } from '../../components/ui/KpiCard'
-import { estadoVisible, resumenInventario, resumenDispositivos } from './inventario/resumenInventario'
 
 // Paleta fija por referencia: el mismo color identifica a la referencia en las
 // gráficas y en el punto de color de la tabla (mapeo consistente en toda la vista)
