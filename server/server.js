@@ -18,6 +18,7 @@ const { ensureModelColumns, dropStaleBackupTables } = require('./utils/ensureMod
 const { ensureIndexes } = require('./utils/ensureIndexes');
 const { migrarCredenciales } = require('./services/migrarCredenciales');
 const { programarCopias, restaurarSiSePidio } = require('./services/copiasDiarias');
+const { recuperarFechasDeuda } = require('./services/fechaDeuda');
 const { unificarMediosPago } = require('./utils/medioPago');
 
 const app = express();
@@ -173,7 +174,7 @@ async function seedDevicesFromVentas() {
     await ensureModelColumns(Client);
     await ensureModelColumns(CostoPantalla);
     // planificador ganó montoDebeUSD (cartera en dólares) después de su creación
-    await ensureModelColumns(Planificador);
+    const columnasPlan = await ensureModelColumns(Planificador);
     // Cortesía pasó de texto en alertaReal a columna propia: migración idempotente
     await sequelize.query("UPDATE planificador SET cortesia = 1 WHERE UPPER(TRIM(alertaReal)) = 'CORTESIA' AND (cortesia IS NULL OR cortesia = 0)");
     await sequelize.query('UPDATE planificador SET cortesia = 0 WHERE cortesia IS NULL');
@@ -183,6 +184,11 @@ async function seedDevicesFromVentas() {
     // El banco Nu se registra siempre como "NU" (llegaba también como "Nu" o "UN")
     const mediosUnificados = await unificarMediosPago(sequelize);
     if (mediosUnificados > 0) console.log(`[MIGRACION] ${mediosUnificados} pagos con medio "Nu"/"UN" quedaron como "NU".`);
+    // "Debe desde": al estrenar la columna se recupera la fecha del historial
+    if (columnasPlan.includes('debeDesde')) {
+      const f = await recuperarFechasDeuda();
+      console.log(`[MIGRACION] Fecha de deuda: ${f.recuperadas} recuperada(s) del historial, ${f.sinFecha} sin fecha conocida.`);
+    }
     // recordatorios ganó `etapa` (secuencia de cobro antes / día / +3 días)
     await ensureModelColumns(Recordatorio);
     // ventas_equipos también ganó columnas tarde (costo, serial, garantia):

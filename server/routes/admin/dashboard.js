@@ -8,6 +8,7 @@ const { esPago } = require('../../utils/ingresos');
 const asyncHandler = require('../../middleware/asyncHandler');
 const { enCache } = require('../../utils/cacheDashboard');
 const { indicadoresOperacion } = require('../../services/dashboardOperacion');
+const { tareasDiarias } = require('../../services/tareasDiarias');
 const { analisisRetencion, leerFiltros } = require('../../services/retencion');
 const { segmentosLtv } = require('../../services/ltvSegmentos');
 const { analisisFinanciero, leerFiltros: leerFiltrosFinanzas } = require('../../services/finanzas');
@@ -22,6 +23,11 @@ const operacionEnCache = () => enCache('operacion', () => indicadoresOperacion()
 router.get('/dashboard/operacion', asyncHandler(async (_req, res) => {
   const { listas, ...resumen } = await operacionEnCache(); // eslint-disable-line no-unused-vars
   res.json(resumen);
+}));
+
+// Lista diaria de tareas: cobrar, recordar la renovación y llamar a vencidos
+router.get('/dashboard/tareas', asyncHandler(async (_req, res) => {
+  res.json(await enCache('tareas', () => tareasDiarias()));
 }));
 
 // ============ DASHBOARD STATS ============

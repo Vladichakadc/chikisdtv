@@ -9,8 +9,8 @@ const Recordatorio = sequelize.define('Recordatorio', {
   idPantalla:      { type: DataTypes.STRING, allowNull: false },
   nickname:        DataTypes.STRING,
   customerId:      DataTypes.STRING,
-  tipo:            { type: DataTypes.STRING, allowNull: false },   // 'renovacion' | 'comprobante'
-  canal:           { type: DataTypes.STRING, allowNull: false },   // 'whatsapp' | 'copiado'
+  tipo:            { type: DataTypes.STRING, allowNull: false },   // 'renovacion' | 'comprobante' | 'cobro' (deuda)
+  canal:           { type: DataTypes.STRING, allowNull: false },   // 'whatsapp' | 'copiado' | 'manual' (marcado como hecho)
   etapa:           DataTypes.STRING,                                // secuencia de cobro: 'antes' | 'dia' | 'despues'
   estadoAlEnviar:  DataTypes.STRING,                                // VENCIDO / ALERTA / VIGENTE
   diasAlEnviar:    DataTypes.INTEGER,

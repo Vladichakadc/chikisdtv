@@ -17,7 +17,7 @@ export const ACCIONES = {
   deshacer:    { label: 'Deshacer',       cls: 'bg-slate-200 text-slate-700' },
 }
 
-const FECHAS = new Set(['inicio', 'finalizacion', 'inicioReal', 'duracionReal'])
+const FECHAS = new Set(['inicio', 'finalizacion', 'inicioReal', 'duracionReal', 'debeDesde'])
 const DINERO = new Set(['montoDebe'])
 export function valorLegible(campo, v) {
   if (v === null || v === undefined || v === '') return '—'

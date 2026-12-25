@@ -90,7 +90,7 @@ async function registrarRenovacion(idPantalla, datos, usuarioEmail) {
 
     const cambios = {
       inicioReal, duracionPlan: meses, duracionReal,
-      debe: false, montoDebe: null, montoDebeUSD: null,
+      debe: false, montoDebe: null, montoDebeUSD: null, debeDesde: null,
     };
     await Planificador.update(cambios, { where: { idPantalla }, transaction });
     const despues = await Planificador.findByPk(idPantalla, { transaction });

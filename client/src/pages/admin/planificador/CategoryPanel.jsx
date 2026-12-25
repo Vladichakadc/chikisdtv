@@ -57,6 +57,7 @@ export const CATEGORY_CONFIG = {
         {!(p.montoDebe > 0) && !(p.montoDebeUSD > 0) && <span className="font-semibold text-amber-700">{formatCurrency(0)}</span>}
         {p.montoDebe > 0 && <span className="font-semibold text-amber-700">{formatCurrency(p.montoDebe)}</span>}
         {p.montoDebeUSD > 0 && <span className="font-semibold text-emerald-700">US${Number(p.montoDebeUSD).toLocaleString('en-US')}</span>}
+        <span className="text-[11px] text-slate-500">{p.debeDesde ? `Desde el ${formatDate(p.debeDesde)}` : 'Sin fecha registrada'}</span>
       </div>
     ),
     emptyMsg: 'No hay cuentas con saldo pendiente — cartera de cobro al día.',
@@ -127,7 +128,7 @@ export function CategoryPanel({ catKey, screens, onClose, onGenerate, onEdit, on
             'mt-0.5 inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded-full',
             u.renovo ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-600'
           )}
-          title={`${u.total} recordatorio(s) en los últimos ${recordatorios.dias} días · último por ${u.canal === 'whatsapp' ? 'WhatsApp' : 'mensaje copiado'}`}
+          title={`${u.total} recordatorio(s) en los últimos ${recordatorios.dias} días · último por ${u.canal === 'whatsapp' ? 'WhatsApp' : u.canal === 'manual' ? 'otro medio (marcado a mano)' : 'mensaje copiado'}`}
         >
           <MessageCircle size={10} /> Recordado {haceTexto(u.fecha)}{u.total > 1 ? ` · ${u.total}×` : ''}{u.renovo ? ' · renovó' : ''}
         </span>

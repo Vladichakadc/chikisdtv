@@ -1,5 +1,6 @@
 const express = require('express');
 const router = express.Router();
+const { debeDesdeAlEditar } = require('../../services/fechaDeuda');
 const { Op } = require('sequelize');
 const ExcelJS = require('exceljs');
 const { Planificador, CuentaPadre, Venta, Client, Plan, Recordatorio, AccesoCredencial, TablaCliente, PlanificadorCambio } = require('../../models');
@@ -433,9 +434,9 @@ router.get('/planificador/credenciales/accesos', asyncHandler(async (req, res) =
 }));
 
 // POST /planificador/recordatorios — registra un recordatorio/comprobante enviado
-const TIPOS_RECORDATORIO  = new Set(['renovacion', 'comprobante']);
+const TIPOS_RECORDATORIO  = new Set(['renovacion', 'comprobante', 'cobro']);
 const ETAPAS_COBRO = new Set(['antes', 'dia', 'despues']);
-const CANALES_RECORDATORIO = new Set(['whatsapp', 'copiado']);
+const CANALES_RECORDATORIO = new Set(['whatsapp', 'copiado', 'manual']);
 router.post('/planificador/recordatorios', asyncHandler(async (req, res) => {
   const idPantalla = String(req.body?.idPantalla || '').trim();
   const tipo  = String(req.body?.tipo || '').trim();
@@ -463,6 +464,16 @@ router.post('/planificador/recordatorios', asyncHandler(async (req, res) => {
     usuarioEmail:    req.user?.email || null,
   });
   res.status(201).json({ id: rec.id, idPantalla, tipo, canal, etapa: rec.etapa, createdAt: rec.createdAt });
+}));
+
+// DELETE /planificador/recordatorios/:id — desmarca una tarea marcada a mano
+// como hecha. Los mensajes enviados no se borran: son el registro del contacto.
+router.delete('/planificador/recordatorios/:id', asyncHandler(async (req, res) => {
+  const rec = await Recordatorio.findByPk(req.params.id);
+  if (!rec) return res.status(404).json({ error: 'Registro no encontrado' });
+  if (rec.canal !== 'manual') return res.status(400).json({ error: 'Solo se puede desmarcar lo que se marcó a mano.' });
+  await rec.destroy();
+  res.json({ message: 'Tarea pendiente de nuevo' });
 }));
 
 // GET /planificador/recordatorios/resumen?dias=30 — último recordatorio de
@@ -719,6 +730,9 @@ router.put('/planificador/:idPantalla', asyncHandler(async (req, res) => {
 
   // Si se desactiva "Debe", los montos adeudados (COP y USD) no deben persistir
   if (update.debe === false) { update.montoDebe = null; update.montoDebeUSD = null; }
+
+  const debeDesde = debeDesdeAlEditar({ debiaAntes: !!pantalla.debe, debe: update.debe, enviada: req.body.debeDesde });
+  if (debeDesde !== undefined) update.debeDesde = debeDesde;
 
   // Formatos y rangos: pantallas >= 1, meses >= 0, deuda >= 0, fechas reales y
   // fin no anterior al inicio (comparando con lo guardado si solo llega una fecha)

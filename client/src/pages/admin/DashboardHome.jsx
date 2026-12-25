@@ -21,6 +21,7 @@ import { cn } from '../../utils/cn'
 import { diasLabel } from './planificador/rowHelpers'
 import { AlAire, BotonAire, DASH_TIPOS } from './dashboard/AlAire'
 import { Respaldos } from './dashboard/Respaldos'
+import { TareasHoy } from './dashboard/TareasHoy'
 import { GuiaRenovaciones } from './dashboard/GuiaRenovaciones'
 import { IndicadoresClave } from './dashboard/IndicadoresClave'
 import { PulsoNegocio } from './dashboard/PulsoNegocio'
@@ -140,6 +141,7 @@ export default function DashboardHome() {
   // Celular: gráficos más bajos, sin etiquetas que se montan y análisis plegado
   const esMovil = useEsMovil()
   const [verAnalisis, setVerAnalisis] = useState(null) // null = según pantalla
+  const [tareas, setTareas] = useState(null)
   const [loading, setLoading] = useState(true)
   const [syncing, setSyncing] = useState(false)
   const [restoringBackup, setRestoringBackup] = useState(false)
@@ -154,10 +156,13 @@ export default function DashboardHome() {
   // foco de la pestaña) no queremos que un token vencido/ausente en ese instante
   // dispare el cierre de sesión — eso cerraba de golpe cualquier modal abierto
   // mientras el usuario estaba en otra pestaña. Ver client/src/config/api.js.
+  const cargarTareas = ({ silent = true } = {}) =>
+    api.get('/admin/dashboard/tareas', { silent }).then((r) => setTareas(r.data)).catch(() => {})
   const load = ({ silent = false } = {}) => Promise.all([
     api.get('/admin/dashboard-stats', { silent }).then((r) => setStats(r.data)),
     api.get('/admin/dashboard-bi', { silent }).then((r) => setBi(r.data)),
     api.get('/admin/dashboard/operacion', { silent }).then((r) => setOperacion(r.data)),
+    cargarTareas({ silent }),
     api.get('/admin/dashboard-bi/retencion', { silent }).then((r) => setRetencion(r.data)).catch(() => {}),
   ])
 
@@ -363,6 +368,9 @@ export default function DashboardHome() {
           </BotonAire>
         </>}
       />
+
+      <TareasHoy tareas={tareas} onCambio={cargarTareas}
+        onCliente={(t) => verClienteEnPlanificador({ nombre: t.nombre, nicknames: t.motivos.map(m => m.nickname).filter(Boolean) })} />
 
       <GuiaRenovaciones guia={operacion?.guia} onCliente={verClienteEnPlanificador} />
 

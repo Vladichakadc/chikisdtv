@@ -61,6 +61,9 @@ function errorEdicionPlanificador(u) {
       return `El monto que debe (${f === 'montoDebeUSD' ? 'USD' : 'COP'}) debe ser un número mayor o igual a 0`;
     }
   }
+  if (u.debeDesde && (!fechaValida(u.debeDesde) || u.debeDesde > new Date().toLocaleDateString('en-CA'))) {
+    return 'La fecha "Debe desde" no es válida o es posterior a hoy';
+  }
   for (const f of ['inicioReal', 'duracionReal']) {
     if (u[f] && !fechaValida(u[f])) return `La fecha ${f === 'inicioReal' ? 'de inicio' : 'de fin'} no es válida (usa AAAA-MM-DD)`;
   }

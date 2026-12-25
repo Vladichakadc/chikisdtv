@@ -14,7 +14,8 @@ import { diasLabel } from './rowHelpers'
 
 const nombreDe = (p) => [p.nombre, p.apellido].filter(Boolean).join(' ').trim() || p.nickname || p.idPantalla
 
-export function RecordatorioLote({ titulo, screens, recordatorios, onClose, onRegistrado }) {
+// `directo`: empieza de una vez con todas las pantallas recibidas (Dashboard)
+export function RecordatorioLote({ directo = false, titulo, screens, recordatorios, onClose, onRegistrado }) {
   const { showToast } = useUi()
   const [soloPendientes, setSoloPendientes] = useState(true)
   const [iniciado, setIniciado] = useState(false)
@@ -64,6 +65,8 @@ export function RecordatorioLote({ titulo, screens, recordatorios, onClose, onRe
     setIniciado(true)
   }
 
+  useEffect(() => { if (directo) iniciar() }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
   const actual = iniciado ? cola[indice] : null
   const d = actual ? datos[actual.idPantalla] : null
   const etapa = actual ? etapas[actual.idPantalla] : null
@@ -111,11 +114,11 @@ export function RecordatorioLote({ titulo, screens, recordatorios, onClose, onRe
     >
       <div className="bg-slate-100 rounded-2xl shadow-2xl p-4 sm:p-5 my-auto w-full max-w-[440px]" role="dialog" aria-label="Recordatorios en lote">
         <div className="flex items-center justify-between mb-3">
-          <p className="text-sm font-bold text-slate-700 flex items-center gap-2"><ListChecks size={16} /> Recordar a todos · {titulo}</p>
+          <p className="text-sm font-bold text-slate-700 flex items-center gap-2"><ListChecks size={16} /> {directo ? titulo : `Recordar a todos · ${titulo}`}</p>
           <button onClick={onClose} className="text-slate-400 hover:text-slate-600 p-1 rounded-lg" aria-label="Cerrar"><X size={18} /></button>
         </div>
 
-        {!iniciado && (
+        {!iniciado && !directo && (
           <div className="bg-white rounded-xl border border-slate-200 p-4">
             <p className="text-sm text-slate-700">
               Se abrirá el mensaje de cada cliente, uno tras otro. Tú das clic en <b>Enviar</b> y WhatsApp abre el chat con el texto listo.
