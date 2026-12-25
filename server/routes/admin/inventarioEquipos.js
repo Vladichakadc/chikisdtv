@@ -5,6 +5,7 @@ const XLSX = require('xlsx');
 const { Op } = require('sequelize');
 const { InventarioEquipo, VentaEquipo, CostoPantalla } = require('../../models');
 const asyncHandler = require('../../middleware/asyncHandler');
+const { MAX_CANTIDAD_INVENTARIO: MAX_LOTE, errorCantidadInventario } = require('../../utils/validaciones');
 const { leerExcelOrigen, autoImportarSiDisponible } = require('../../utils/excelOrigen');
 
 function excelSerial(n) {
@@ -244,6 +245,8 @@ router.post('/inventario-equipos', asyncHandler(async (req, res) => {
   const existe = await InventarioEquipo.findByPk(idInventario);
   if (existe) return res.status(409).json({ error: `Ya existe un equipo con el ID "${idInventario}"` });
   if (data.cantidad == null) data.cantidad = 1;
+  const errorCantidad = errorCantidadInventario(data.cantidad);
+  if (errorCantidad) return res.status(400).json({ error: errorCantidad });
   if (!data.estado) data.estado = 'En Bodega';
   if (data.costoUniCOP == null) {
     const auto = costoCOPDesdeUSD(data);
@@ -258,8 +261,6 @@ router.post('/inventario-equipos', asyncHandler(async (req, res) => {
 // (igual al patrón ya existente en el Excel importado: p. ej. in001-in004 son
 // 4 "Watch-onn-china" individuales). Los IDs se asignan consecutivamente en
 // esta misma operación para no colisionar con /next-id si se guardan lotes seguidos.
-const MAX_LOTE = 50;
-
 router.post('/inventario-equipos/bulk', asyncHandler(async (req, res) => {
   const data = sanitizeInventarioBody(req.body);
   if (!data.descripcion) return res.status(400).json({ error: 'La descripción es obligatoria' });
@@ -311,6 +312,11 @@ router.put('/inventario-equipos/:idInventario', asyncHandler(async (req, res) =>
   const item = await InventarioEquipo.findByPk(req.params.idInventario);
   if (!item) return res.status(404).json({ error: 'Equipo no encontrado' });
   const data = sanitizeInventarioBody(req.body);
+  // Solo si cambia: un registro antiguo fuera de rango se puede seguir editando
+  if (data.cantidad !== undefined && data.cantidad !== item.cantidad) {
+    const errorCantidad = errorCantidadInventario(data.cantidad);
+    if (errorCantidad) return res.status(400).json({ error: errorCantidad });
+  }
   const merged = { ...item.toJSON(), ...data };
   await item.update({ ...data, ...calcularDerivados(merged) });
   const updated = await InventarioEquipo.findByPk(req.params.idInventario, {
