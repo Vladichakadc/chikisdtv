@@ -20,7 +20,7 @@ import {
   ChevronUp, ChevronDown, ChevronsUpDown,
   Eye, EyeOff, RefreshCw, Upload, Download,
   FileSpreadsheet, CheckCircle2, AlertCircle, Undo2,
-  Layers, TrendingUp, Percent, Lightbulb, Sparkles, AlertTriangle, Megaphone
+  Layers, TrendingUp, Percent, Lightbulb, Sparkles, AlertTriangle, Megaphone, Unplug
 } from 'lucide-react'
 import api from '../../config/api'
 import { useApiResource } from '../../hooks/useApiResource'
@@ -29,6 +29,8 @@ import { KpiExplainModal } from '../../components/ui/KpiExplainModal'
 import { KpiCard } from '../../components/ui/KpiCard'
 import { formatDate } from '../../utils/excelUtils'
 import { AvisoCredencialesModal } from './cuentasPadre/AvisoCredencialesModal'
+import { FallasPanel } from './cuentasPadre/FallasPanel'
+import { FallaModal } from './cuentasPadre/FallaModal'
 
 /* ══════════════════════════════════════════════════════════════
    DESIGN TOKENS (Huashu — brand Indigo/Blue para Cuentas)
@@ -457,6 +459,12 @@ export default function CuentasPadrePage() {
 
   useEffect(() => { api.get('/admin/dashboard-bi').then(r => setOcupacion(r.data.ocupacion)).catch(() => {}) }, [])
 
+  // Fallas: `falla` es null (cerrada), {} (nueva), { cuentaId } o { falla } (editar)
+  const [fallas, setFallas] = useState(null)
+  const [falla, setFalla] = useState(null)
+  const cargarFallas = () => api.get('/admin/fallas-cuenta').then(r => setFallas(r.data)).catch(() => showToast('No se pudo cargar el historial de fallas.', 'error'))
+  useEffect(() => { cargarFallas() }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
   /* ── Stats & Filters ── */
   const stats = useMemo(() => ({
     total: rows.length,
@@ -697,6 +705,7 @@ export default function CuentasPadrePage() {
                             {COLS.map(col => <td key={col.key} className="px-4 py-3 whitespace-nowrap">{renderCell(row, col.key)}</td>)}
                             <td className="px-2 py-3 whitespace-nowrap text-center sticky right-0 bg-white shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.05)] z-10 group-hover:bg-slate-50/50 transition-colors">
                               <div className="flex items-center justify-center gap-1">
+                                {fallas && <button onClick={() => setFalla({ cuentaId: row.cuentaId })} className="cp-action-btn w-7 h-7 rounded-lg flex items-center justify-center text-red-600 hover:bg-red-50" title="Registrar falla" aria-label={`Registrar falla de ${row.cuentaId}`}><Unplug size={13} /></button>}
                                 <button onClick={() => setAvisoCuenta(row.cuentaId)} className="cp-action-btn w-7 h-7 rounded-lg flex items-center justify-center text-amber-600 hover:bg-amber-50" title="Avisar cambio de credenciales (WhatsApp)" aria-label={`Avisar cambio de credenciales de ${row.cuentaId}`}><Megaphone size={13} /></button>
                                 <button onClick={() => openEdit(row)} className="cp-action-btn w-7 h-7 rounded-lg flex items-center justify-center text-indigo-600 hover:bg-indigo-50" title="Editar"><Pencil size={13} /></button>
                                 <button onClick={() => setDeleteTarget(row.cuentaId)} className="cp-action-btn w-7 h-7 rounded-lg flex items-center justify-center text-red-400 hover:bg-red-50" title="Eliminar"><Trash2 size={13} /></button>
@@ -767,6 +776,8 @@ export default function CuentasPadrePage() {
           </div>
         </div>
 
+        {fallas && <FallasPanel datos={fallas} onRegistrar={() => setFalla({})} onEditar={(f) => setFalla({ falla: f })} onCambio={cargarFallas} />}
+
         {/* ── SECCIÓN CAPACIDAD (Ocupación) ── */}
         {ocupacion && (
           <div className="cp-a5 bg-slate-50 rounded-3xl p-6 lg:p-8 border border-slate-200/60 mt-8 shadow-inner">
@@ -789,6 +800,7 @@ export default function CuentasPadrePage() {
       </div>
 
       {avisoCuenta && <AvisoCredencialesModal cuentaId={avisoCuenta} onClose={() => setAvisoCuenta(null)} />}
+      {falla && <FallaModal {...falla} cuentas={fallas.cuentas} tipos={fallas.tipos} onClose={() => setFalla(null)} onGuardado={cargarFallas} />}
       {showForm && <CuentaDrawer editing={editing} form={form} f={f} onSubmit={handleSubmit} onClose={closeForm} />}
       {deleteTarget && <ConfirmDialog id={deleteTarget} onConfirm={confirmDelete} onCancel={() => setDeleteTarget(null)} />}
       {showDiff && diffData.length > 0 && <ImportDiffModal diff={diffData} canUndo={canUndo} onUndo={executeUndo} onClose={() => setShowDiff(false)} undoing={uploading} />}

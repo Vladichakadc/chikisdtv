@@ -12,6 +12,7 @@ const TablaCliente = sequelize.define('TablaCliente', {
   concatenar:  DataTypes.STRING,
   referido:    DataTypes.STRING,
   movil:       DataTypes.STRING,
+  canal:       DataTypes.STRING, // por dónde llegó (utils/canales.js)
 }, {
   tableName: 'tabla_clientes',
   timestamps: true,

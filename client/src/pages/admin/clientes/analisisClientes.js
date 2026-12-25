@@ -1,6 +1,7 @@
 // Cálculos del Análisis de Clientes. Parten de las filas unidas con el estado
 // del servicio (resumenClientes.js) y ya filtradas.
 import { ESTADOS } from './resumenClientes'
+import { SIN_CANAL } from '../../../config/canales'
 
 const txt = (v) => String(v ?? '').trim()
 const clave = (v) => txt(v).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
@@ -46,7 +47,7 @@ export function prepararClientes(filas) {
   }))
 }
 
-const CAMPOS = { estados: '_estado', tipos: '_tipo', paises: '_pais', ciudades: '_ciudad', generos: '_genero', referidos: '_referido' }
+const CAMPOS = { estados: '_estado', tipos: '_tipo', paises: '_pais', ciudades: '_ciudad', generos: '_genero', referidos: '_referido', canales: 'canalLlegada' }
 export const SIN_FILTROS = Object.fromEntries(Object.keys(CAMPOS).map(k => [k, []]))
 
 export const filtrarClientes = (filas, filtros) =>
@@ -104,3 +105,8 @@ export function mejoresClientes(filas, n = 10) {
 }
 
 export const quienRefiere = (filas) => agrupar(filas.filter(r => r._referidoPor), '_referidoPor')
+
+// ¿Qué medio funciona? No basta con traer clientes: importa cuántos siguen con
+// servicio y cuánto pagan. Los que no tienen el dato no entran en la comparación.
+export const porCanal = (filas) => agrupar(filas.filter(r => r.canalLlegada !== SIN_CANAL), 'canalLlegada')
+  .map(g => ({ ...g, pctServicio: (g.conServicio / g.clientes) * 100, porCliente: g.recaudo / g.clientes }))

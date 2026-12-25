@@ -83,7 +83,7 @@ export function MultiSelect({ label, options, selected = [], onChange, placehold
           role="group"
           aria-label={label || placeholder}
           style={{ position: 'fixed', top: rect.top + 4, left: rect.left, width: rect.width }}
-          className="z-50 max-h-64 overflow-y-auto rounded-lg border border-ui-border bg-white shadow-lg py-1"
+          className="z-[90] max-h-64 overflow-y-auto rounded-lg border border-ui-border bg-white shadow-lg py-1"
         >
           {selected.length > 0 && (
             <button

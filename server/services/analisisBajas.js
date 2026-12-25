@@ -77,6 +77,7 @@ function filasDeBajas(bajas, ventas) {
       vidaMeses: vida == null ? null : Math.round(vida * 10) / 10,
       recuperado: !!vuelve,
       fechaRegreso: vuelve ? String(vuelve.fecha).slice(0, 10) : null,
+      valorRegreso: vuelve ? Number(vuelve.precioVenta) || 0 : null,
       ultimaVenta: ultima ? { tipoPlan: ultima.tipoPlan || null, precioVenta: Number(ultima.precioVenta) || 0, fecha: String(ultima.fecha).slice(0, 10) } : null,
     };
   });

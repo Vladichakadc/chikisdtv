@@ -18,7 +18,7 @@ import {
   Search, Users, Globe, Repeat,
   ChevronUp, ChevronDown, ChevronsUpDown,
   Plus, Pencil, Trash2, X, Upload, MapPin, Phone, AlertTriangle, User,
-  Activity, SlidersHorizontal, ClipboardCheck, UserPlus, MessageCircle
+  Activity, SlidersHorizontal, ClipboardCheck, UserPlus, MessageCircle, Megaphone
 } from 'lucide-react'
 
 import { KpiExplainModal } from '../../components/ui/KpiExplainModal'
@@ -33,6 +33,7 @@ import api from '../../config/api'
 import { useApiResource } from '../../hooks/useApiResource'
 import { useUi } from '../../context/UiContext'
 import { PAISES } from '../../config/paises'
+import { CANALES, SIN_CANAL } from '../../config/canales'
 
 
 /* ══════════════════════════════════════════════════════════════
@@ -129,13 +130,14 @@ const COLS = [
   { key: 'ciudad',         label: 'Ciudad' },
   { key: 'movil',          label: 'Móvil' },
   { key: 'genero',         label: 'Género' },
+  { key: 'canalLlegada',   label: 'Cómo llegó' },
   { key: 'referido',       label: 'Referido por' },
 ]
 const ORDEN_ESTADO = { vencido: 0, por_vencer: 1, activo: 2, sin_servicio: 3 }
 
 const EMPTY = {
   customerId: '', nombre: '', apellido: '', genero: '',
-  pais: '', ciudad: '', tipoCliente: 'Final', concatenar: '', referido: '', movil: '',
+  pais: '', ciudad: '', tipoCliente: 'Final', concatenar: '', referido: '', movil: '', canal: '',
 }
 
 /* ══════════════════════════════════════════════════════════════
@@ -308,6 +310,13 @@ function ClientDrawer({ editing, form, f, rows, onSubmit, onClose }) {
                 </select>
               </div>
               <div>
+                <FieldLabel>¿Cómo llegó?</FieldLabel>
+                <select aria-label="¿Cómo llegó?" value={form.canal || ''} onChange={f('canal')} className={selectCls}>
+                  <option value="">-- Sin registrar --</option>
+                  {CANALES.map(c => <option key={c}>{c}</option>)}
+                </select>
+              </div>
+              <div className="col-span-2">
                 <FieldLabel>Referido por</FieldLabel>
                 <select value={form.referido || ''} onChange={e => f('referido')(e.target.value)} className={selectCls}>
                   <option value="">-- Sin referido --</option>
@@ -392,12 +401,13 @@ export default function ClientsPage() {
   useEffect(() => { cargarServicio() }, [])
 
   // Filtros (también se activan tocando las tarjetas)
-  const VACIOS = { estados: [], tipos: [], paises: [], generos: [], faltan: [], referido: [] }
+  const VACIOS = { estados: [], tipos: [], paises: [], generos: [], faltan: [], referido: [], canales: [] }
   const [filtros, setFiltros] = useState(VACIOS)
   const [masFiltros, setMasFiltros] = useState(false)
   const setF = (k) => (v) => setFiltros(f => ({ ...f, [k]: v }))
   const alternarF = (k) => (v) => setFiltros(f => ({ ...f, [k]: f[k].includes(v) ? f[k].filter(x => x !== v) : [...f[k], v] }))
   const hayFiltro = !!(search || Object.values(filtros).some(l => l.length))
+  const nMasFiltros = filtros.generos.length + filtros.faltan.length + filtros.referido.length + filtros.canales.length
   const limpiarFiltros = () => { setSearch(''); setFiltros(VACIOS) }
 
   const datos = useMemo(() => unirConServicio(rows, servicio), [rows, servicio])
@@ -411,17 +421,19 @@ export default function ClientsPage() {
   const cPaises = useMemo(() => conteo(r => String(r.pais || '').trim() || 'Sin país'), [datos]) // eslint-disable-line react-hooks/exhaustive-deps
   const cEstados = useMemo(() => conteo(r => r.estadoServicio), [datos]) // eslint-disable-line react-hooks/exhaustive-deps
   const cGeneros = useMemo(() => conteo(r => r.genero === 'F' ? 'F' : r.genero === 'M' ? 'M' : 'Sin dato'), [datos]) // eslint-disable-line react-hooks/exhaustive-deps
+  const cCanales = useMemo(() => conteo(r => r.canalLlegada), [datos]) // eslint-disable-line react-hooks/exhaustive-deps
   const ordenar = (m) => [...m.entries()].sort((a, b) => b[1] - a[1]).map(([k]) => k)
 
   const seleccion = useMemo(() => {
     let result = datos
-    const { estados, tipos, paises, generos, faltan, referido } = filtros
+    const { estados, tipos, paises, generos, faltan, referido, canales } = filtros
     if (estados.length) result = result.filter(r => estados.includes(r.estadoServicio))
     if (tipos.length) result = result.filter(r => tipos.includes(String(r.tipoCliente || '').trim() || 'Sin tipo'))
     if (paises.length) result = result.filter(r => paises.includes(String(r.pais || '').trim() || 'Sin país'))
     if (generos.length) result = result.filter(r => generos.includes(r.genero === 'F' ? 'F' : r.genero === 'M' ? 'M' : 'Sin dato'))
     if (faltan.length) result = result.filter(r => { const f = faltantes(r); return faltan.some(k => f.includes(k)) })
     if (referido.length) result = result.filter(r => (referido[0] === 'con') === !!String(r.referido || '').trim())
+    if (canales.length) result = result.filter(r => canales.includes(r.canalLlegada))
     if (search) {
       const s = search.toLowerCase()
       result = result.filter(r =>
@@ -476,7 +488,7 @@ export default function ClientsPage() {
       showToast('No se pudo generar el ID del cliente. Vuelve a abrir el formulario.', 'error')
     }
   }
-  const openEdit = (r) => { setEditing(r); setForm({ ...r }); setShowForm(true) }
+  const openEdit = (r) => { setEditing(r); setForm({ ...r, canal: r.canalLlegada === SIN_CANAL ? '' : r.canalLlegada }); setShowForm(true) }
 
   const f = (field) => (e) => {
     const val = e?.target ? e.target.value : e
@@ -485,6 +497,8 @@ export default function ClientsPage() {
       if (field === 'nombre' || field === 'apellido') {
         next.concatenar = `${next.nombre || ''}${next.apellido || ''}`
       }
+      // Quien tiene referido llegó por referido, salvo que se anote otro medio
+      if (field === 'referido' && val && !prev.canal) next.canal = 'Referido'
       // Al elegir el país se pone su indicativo solo si el móvil está vacío
       // (antes se borraba el número ya escrito)
       if (field === 'pais') {
@@ -662,9 +676,9 @@ export default function ClientsPage() {
               onCambio={setF('paises')} contar={(k) => cPaises.get(k) || 0} />
             <button type="button" onClick={() => setMasFiltros(v => !v)} aria-expanded={masFiltros}
               className={cn('flex items-center gap-2 px-3.5 py-2.5 border rounded-xl bg-white shadow-sm text-sm font-medium transition-colors',
-                filtros.generos.length + filtros.faltan.length + filtros.referido.length ? 'border-emerald-500 text-emerald-800 bg-emerald-50/60' : 'border-emerald-200 text-gray-700 hover:bg-emerald-50')}>
+                nMasFiltros ? 'border-emerald-500 text-emerald-800 bg-emerald-50/60' : 'border-emerald-200 text-gray-700 hover:bg-emerald-50')}>
               <SlidersHorizontal size={16} className="text-emerald-500" /> Más filtros
-              {filtros.generos.length + filtros.faltan.length + filtros.referido.length > 0 && ` (${filtros.generos.length + filtros.faltan.length + filtros.referido.length})`}
+              {nMasFiltros > 0 && ` (${nMasFiltros})`}
               <ChevronDown size={14} className={cn('text-gray-400 transition-transform', masFiltros && 'rotate-180')} />
             </button>
             {masFiltros && (
@@ -673,6 +687,8 @@ export default function ClientsPage() {
                   onCambio={setF('faltan')} nombre={(k) => CAMPOS_CLAVE[k]} contar={(k) => datos.filter(r => faltantes(r).includes(k)).length} />
                 <FiltroMultiple etiqueta="Género" icono={User} opciones={ordenar(cGeneros)} seleccion={filtros.generos}
                   onCambio={setF('generos')} nombre={(g) => (g === 'F' ? 'Femenino' : g === 'M' ? 'Masculino' : 'Sin dato')} contar={(g) => cGeneros.get(g) || 0} />
+                <FiltroMultiple etiqueta="Cómo llegó" icono={Megaphone} opciones={ordenar(cCanales)} seleccion={filtros.canales}
+                  onCambio={setF('canales')} contar={(k) => cCanales.get(k) || 0} />
                 <FiltroMultiple etiqueta="Referido" icono={UserPlus} unico opciones={['con', 'sin']} seleccion={filtros.referido}
                   onCambio={setF('referido')} nombre={(v) => (v === 'con' ? 'Llegó referido' : 'Sin referido')} />
               </div>
@@ -688,6 +704,7 @@ export default function ClientsPage() {
                 ...filtros.paises.map(v => ({ k: `p${v}`, t: v, quitar: () => alternarF('paises')(v) })),
                 ...filtros.faltan.map(v => ({ k: `f${v}`, t: CAMPOS_CLAVE[v], quitar: () => alternarF('faltan')(v) })),
                 ...filtros.generos.map(v => ({ k: `g${v}`, t: v === 'F' ? 'Femenino' : v === 'M' ? 'Masculino' : 'Género sin dato', quitar: () => alternarF('generos')(v) })),
+                ...filtros.canales.map(v => ({ k: `c${v}`, t: v === SIN_CANAL ? 'Sin registrar cómo llegó' : v, quitar: () => alternarF('canales')(v) })),
                 ...filtros.referido.map(v => ({ k: `r${v}`, t: v === 'con' ? 'Llegó referido' : 'Sin referido', quitar: () => setF('referido')([]) })),
               ].filter(Boolean).map(c => (
                 <button key={c.k} type="button" onClick={c.quitar} className="inline-flex items-center gap-1 pl-2.5 pr-1.5 py-0.5 rounded-full bg-teal-50 text-teal-800 ring-1 ring-teal-200 text-xs font-semibold hover:bg-teal-100">

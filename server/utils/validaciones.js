@@ -1,5 +1,6 @@
 // Validaciones y fechas compartidas por los formularios del panel.
-// Módulo sin dependencias para poder probarlo aislado (tests/validaciones.test.js).
+// Sin base de datos, para poder probarlo aislado (tests/validaciones.test.js).
+const { CANALES } = require('./canales');
 
 const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 
@@ -101,6 +102,7 @@ function errorTablaCliente(body, { nueva = false, customerId } = {}) {
   if ((nueva || body.nombre !== undefined) && !String(body.nombre ?? '').trim()) return 'El nombre del cliente es obligatorio';
   const referido = String(body.referido ?? '').trim();
   if (referido && id && referido === id) return 'Un cliente no puede ser su propio referido';
+  if (body.canal && !CANALES.includes(body.canal)) return 'Elige de la lista cómo llegó el cliente';
   return null;
 }
 

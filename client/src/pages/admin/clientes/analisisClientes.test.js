@@ -1,7 +1,9 @@
 import { describe, it, expect } from 'vitest'
+import { createRequire } from 'node:module'
 import { unirConServicio } from './resumenClientes'
+import { CANALES, canalDe } from '../../../config/canales'
 import {
-  prepararClientes, filtrarClientes, opcionesClientes, agrupar, porEstado, porTipo, porUltimoPago, mejoresClientes, quienRefiere, SIN_FILTROS,
+  prepararClientes, filtrarClientes, opcionesClientes, agrupar, porEstado, porTipo, porUltimoPago, mejoresClientes, quienRefiere, porCanal, SIN_FILTROS,
 } from './analisisClientes'
 
 const c = (customerId, nombre, ciudad, tipoCliente, extra = {}) => ({ customerId, nombre, apellido: '', pais: 'Colombia', ciudad, tipoCliente, genero: 'F', ...extra })
@@ -55,4 +57,17 @@ it('mejores clientes: concentración y nombres repetidos con ID', () => {
 
 it('quién refiere: muestra el nombre del cliente o el texto guardado', () => {
   expect(quienRefiere(filas).map(g => [g.nombre, g.clientes])).toEqual([['Ana (1)', 2], ['Instagram', 1]])
+})
+
+describe('cómo llegó el cliente', () => {
+  it('misma lista que el servidor', () => {
+    expect(CANALES).toEqual(createRequire(import.meta.url)('../../../../../server/utils/canales.js').CANALES)
+  })
+  it('lo anotado manda; si no, se deduce del referido', () => {
+    expect([{ canal: 'TikTok', referido: '1' }, { referido: '1' }, { referido: 'instagram' }, { canal: '', referido: null }].map(canalDe))
+      .toEqual(['TikTok', 'Referido', 'Instagram', 'Sin registrar'])
+  })
+  it('compara medios sin contar a los que no tienen el dato', () => {
+    expect(porCanal(filas).map(c => [c.nombre, c.clientes, c.pctServicio, c.porCliente])).toEqual([['Referido', 2, 100, 150], ['Instagram', 1, 0, 0]])
+  })
 })
