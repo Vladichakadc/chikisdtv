@@ -1,13 +1,13 @@
 // Vista "Comprobante" del modal: a la izquierda se eligen las cuentas y los
 // datos; a la derecha, el recibo que se copia o se envía como imagen.
 import { useMemo, useState } from 'react'
-import { Tv, Loader2, KeyRound, Building2, CreditCard, Check, AlertTriangle, PenLine } from 'lucide-react'
+import { Tv, Loader2, KeyRound, UserRound, CreditCard, Check, AlertTriangle, PenLine } from 'lucide-react'
 import { cn } from '../../../utils/cn'
 import { formatDate, formatCurrency } from '../../../utils/excelUtils'
 import { MARCA_CLIENTE } from '../../../config/negocio'
-import { TIPOS, cuentasDe, seleccionable, seleccionInicial, atajos, armarComprobante } from './comprobante'
+import { TIPOS, cuentasDe, seleccionable, seleccionInicial, atajos, armarComprobante, fechaClara, mesesDeServicio, planParaCliente } from './comprobante'
 
-const hoy = () => { const d = new Date(); return `${String(d.getDate()).padStart(2, '0')}-${String(d.getMonth() + 1).padStart(2, '0')}-${d.getFullYear()}` }
+const hoy = () => fechaClara(new Date().toLocaleDateString('en-CA'))
 const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`
 const MONO = { fontFamily: 'ui-monospace,monospace' }
 
@@ -26,6 +26,16 @@ function Dato({ etiqueta, children, derecha }) {
     <div className={derecha ? 'text-right' : undefined}>
       <p style={{ fontSize: 10, color: '#64748b' }}>{etiqueta}</p>
       <p style={{ fontSize: 13, fontWeight: 700, color: '#0f172a' }}>{children}</p>
+    </div>
+  )
+}
+
+// Un dato por renglón: etiqueta a la izquierda y valor a la derecha
+function Renglon({ etiqueta, children, fuerte, codigo }) {
+  return (
+    <div className="flex items-baseline justify-between gap-3" style={{ padding: '2px 0' }}>
+      <span className="shrink-0" style={{ fontSize: 12, color: '#64748b' }}>{etiqueta}</span>
+      <span className="text-right" style={{ fontSize: codigo ? 16 : fuerte ? 15 : 13, fontWeight: fuerte ? 800 : 700, color: fuerte || '#0f172a', overflowWrap: 'anywhere', ...(codigo ? MONO : null) }}>{children}</span>
     </div>
   )
 }
@@ -119,7 +129,7 @@ export function ComprobantePago({ row, datos, cargando, receiptRef, passwords, r
           <h3 className="text-sm font-bold text-slate-800 mb-2">Datos que se muestran</h3>
           <div className="flex flex-wrap gap-1.5">
             <Interruptor activo={verMedio} onClick={() => cambiar(setVerMedio)(!verMedio)} icon={CreditCard}>Medio de pago</Interruptor>
-            <Interruptor activo={verCuenta} onClick={() => cambiar(setVerCuenta)(!verCuenta)} icon={Building2}>Cuenta padre</Interruptor>
+            <Interruptor activo={verCuenta} onClick={() => cambiar(setVerCuenta)(!verCuenta)} icon={UserRound}>Usuario</Interruptor>
             <Interruptor activo={verClave} onClick={alternarClave} icon={KeyRound}>Contraseña</Interruptor>
           </div>
           {(verCuenta || verClave) && <p className="flex items-center gap-1.5 text-xs text-amber-700 mt-2"><AlertTriangle size={13} /> La imagen incluirá estos datos de acceso.</p>}
@@ -149,34 +159,38 @@ export function ComprobantePago({ row, datos, cargando, receiptRef, passwords, r
           <div style={{ padding: '14px 20px 0' }}>
             <div className="flex items-start justify-between gap-3">
               <Dato etiqueta="Cliente">{[row.nombre, row.apellido].filter(Boolean).join(' ') || row.nickname || '—'}</Dato>
-              <Dato etiqueta="Fecha de pago" derecha>{c.fechas.length === 0 ? '—' : c.fechas.length === 1 ? formatDate(c.fechas[0]) : 'Ver cada cuenta'}</Dato>
+              <Dato etiqueta="Fecha de pago" derecha>{c.fechas.length === 0 ? '—' : c.fechas.length === 1 ? fechaClara(c.fechas[0]) : 'Ver cada cuenta'}</Dato>
             </div>
             {verMedio && c.medios.length > 0 && <div style={{ marginTop: 8 }}><Dato etiqueta="Medio de pago">{c.medios.join(', ')}</Dato></div>}
           </div>
 
           <ul style={{ padding: '12px 20px 4px' }}>
-            {c.incluidas.map(x => (
-              <li key={x.idPantalla} style={{ background: t.suave, borderRadius: 10, padding: '9px 12px', marginBottom: 6 }}>
-                <div className="flex items-start justify-between gap-3">
-                  <span style={{ fontSize: 13, fontWeight: 700, color: '#0f172a', overflowWrap: 'anywhere' }}>{x.nickname || x.idPantalla}</span>
-                  <span className="whitespace-nowrap" style={{ fontSize: 13, fontWeight: 800, color: t.acento }}>{x.repetida ? 'Incluida' : formatCurrency(x.pago.precioVenta)}</span>
-                </div>
-                <p style={{ fontSize: 11, color: '#475569', marginTop: 1 }}>
-                  {c.mixto && <strong style={{ color: TIPOS[x.tipo].acento }}>{TIPOS[x.tipo].corto} · </strong>}
-                  {x.pago.tipoPlan || 'Plan'} · {plural(Number(x.pantallas) || 1, 'pantalla', 'pantallas')}
-                </p>
-                <p style={{ fontSize: 11, color: '#475569' }}>
-                  {x.inicioPlan ? `Del ${formatDate(x.inicioPlan)} al ` : 'Hasta el '}{x.finPlan ? formatDate(x.finPlan) : '—'}
-                  {c.fechas.length > 1 && x.pago.fecha && ` · pagó ${formatDate(x.pago.fecha)}`}
-                </p>
-                {(verCuenta || verClave) && (
-                  <p style={{ ...MONO, fontSize: 11, color: '#0f172a', marginTop: 3, overflowWrap: 'anywhere' }}>
-                    {verCuenta && <>Cuenta: {x.cuenta || x.cuentaId || '—'}{verClave && <br />}</>}
-                    {verClave && <>Clave: {passwords[x.idPantalla] || '—'}</>}
-                  </p>
-                )}
-              </li>
-            ))}
+            {c.incluidas.map(x => {
+              const meses = mesesDeServicio(x.inicioPlan, x.finPlan)
+              return (
+                <li key={x.idPantalla} style={{ border: '1px solid #e2e8f0', borderRadius: 12, marginBottom: 10, overflow: 'hidden' }}>
+                  <div className="flex items-start justify-between gap-3" style={{ background: t.suave, padding: '9px 12px' }}>
+                    <span style={{ fontSize: 14, fontWeight: 800, color: '#0f172a', overflowWrap: 'anywhere' }}>{x.nickname || x.idPantalla}</span>
+                    <span className="whitespace-nowrap" style={{ fontSize: 14, fontWeight: 800, color: t.acento }}>{x.repetida ? 'Incluida' : formatCurrency(x.pago.precioVenta)}</span>
+                  </div>
+                  <div style={{ padding: '8px 12px 10px' }}>
+                    {c.mixto && <Renglon etiqueta="Concepto">{TIPOS[x.tipo].corto}</Renglon>}
+                    <Renglon etiqueta="Plan">{planParaCliente(x.pago.tipoPlan, meses)}</Renglon>
+                    <Renglon etiqueta="Pantallas">{Number(x.pantallas) || 1}</Renglon>
+                    {c.fechas.length > 1 && x.pago.fecha && <Renglon etiqueta="Fecha de pago">{fechaClara(x.pago.fecha)}</Renglon>}
+                    {x.inicioPlan && <Renglon etiqueta="Inicia">{fechaClara(x.inicioPlan)}</Renglon>}
+                    <Renglon etiqueta="Vence" fuerte={t.acento}>{fechaClara(x.finPlan)}</Renglon>
+                    {(verCuenta || verClave) && (
+                      <div style={{ background: '#f1f5f9', borderRadius: 8, padding: '8px 10px', marginTop: 8 }}>
+                        <p style={{ fontSize: 11, fontWeight: 700, color: '#475569', marginBottom: 2 }}>Datos para ingresar</p>
+                        {verCuenta && <Renglon etiqueta="Usuario" codigo>{x.cuenta || '—'}</Renglon>}
+                        {verClave && <Renglon etiqueta="Contraseña" codigo>{passwords[x.idPantalla] || '—'}</Renglon>}
+                      </div>
+                    )}
+                  </div>
+                </li>
+              )
+            })}
           </ul>
           {vacio && <p style={{ padding: '4px 20px 12px', fontSize: 12, color: '#92400e' }}>{rapidos.todas.length ? 'Elige al menos una cuenta para armar el comprobante.' : 'Este cliente no tiene pagos registrados en el módulo Pagos.'}</p>}
 

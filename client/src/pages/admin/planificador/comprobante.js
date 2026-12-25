@@ -40,6 +40,39 @@ function estadoDe(p) {
   return { clave: 'vigente', texto: 'Vigente', bg: '#dcfce7', color: '#166534' }
 }
 
+// ── Textos para el cliente ───────────────────────────────────────────────────
+const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
+const partes = (f) => String(f || '').match(/^(\d{4})-(\d{2})-(\d{2})/)?.slice(1).map(Number) || null
+
+// '2026-10-11' → '11 oct 2026' (el mes en letras evita confundirlo con el día)
+export function fechaClara(f) {
+  const p = partes(f)
+  return p ? `${p[2]} ${MESES[p[1] - 1]} ${p[0]}` : '—'
+}
+
+// Meses completos entre las dos fechas (±3 días por los finales de mes); null si no son exactos
+export function mesesDeServicio(inicio, fin) {
+  const a = partes(inicio), b = partes(fin)
+  if (!a || !b) return null
+  const n = (b[0] - a[0]) * 12 + b[1] - a[1]
+  return n > 0 && Math.abs(b[2] - a[2]) <= 3 ? n : null
+}
+
+const nMeses = (n) => `${n} ${n === 1 ? 'mes' : 'meses'}`
+
+// Nombre interno del plan → lo que entiende el cliente. "Retención 6 Meses + 1
+// gratis" → "6 meses + 1 mes gratis". En Semestral y Anual el regalo solo se
+// menciona si las fechas de la cuenta de verdad lo incluyen.
+export function planParaCliente(tipoPlan, meses) {
+  const t = String(tipoPlan || '').trim()
+  const promo = t.match(/(\d+)\s*(?:meses|mes)?\s*\+\s*(\d+)/i)
+  if (promo) return `${nMeses(Number(promo[1]))} + ${nMeses(Number(promo[2]))} gratis`
+  if (/semestral/i.test(t)) return meses === 7 ? '6 meses + 1 mes gratis' : 'Semestral'
+  if (/mensual/i.test(t)) return 'Mensual'
+  if (/anual/i.test(t)) return meses === 14 ? '12 meses + 2 meses gratis' : 'Anual'
+  return t.replace(/^(plan|retenci[oó]n)\s+/i, '') || 'Servicio de TV'
+}
+
 // Solo se puede incluir una cuenta con un pago registrado
 export const seleccionable = (c) => c.pago?.precioVenta != null
 
