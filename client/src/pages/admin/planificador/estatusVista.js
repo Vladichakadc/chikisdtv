@@ -25,7 +25,7 @@ export const ESTADO_INFO = {
 
 export const VISTA_INICIAL = {
   busqueda: '',
-  estado: 'ALL',
+  estado: [], // vacío = todos
   soloDeben: false,
   orden: { key: 'dias', dir: 'asc' },
 }
@@ -108,7 +108,7 @@ export function calcularEstatus(pantallas, vista = VISTA_INICIAL, diasAlerta = D
   }
 
   let filas = base
-  if (vista.estado && vista.estado !== 'ALL') filas = filas.filter(p => p._estado === vista.estado)
+  if (vista.estado?.length) filas = filas.filter(p => vista.estado.includes(p._estado))
   if (vista.soloDeben) filas = filas.filter(tieneDeuda)
 
   const { key, dir } = vista.orden || {}

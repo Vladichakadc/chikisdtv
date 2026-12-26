@@ -81,6 +81,20 @@ export function ventasDelAnio(historial, anio, { meses = [], mes = null } = {}) 
   }
 }
 
+// Varios años a la vez: cada uno con sus meses y el total de todos.
+export function ventasDeAnios(historial, anios, { meses = [] } = {}) {
+  const porAnio = anios.map(anio => ({ anio, ...ventasDelAnio(historial, anio, { meses }) }))
+  const cerrados = porAnio.flatMap(a => a.filas.filter(m => m.cerrado).map(m => ({ ...m, anio: a.anio })))
+  const totalIngresos = suma(porAnio, 'totalIngresos'), totalVentas = suma(porAnio, 'totalVentas')
+  return {
+    porAnio, totalIngresos, totalVentas,
+    ticketPromedio: totalVentas ? Math.round(totalIngresos / totalVentas) : 0,
+    promedioMensual: cerrados.length ? Math.round(suma(cerrados, 'ingresos') / cerrados.length) : 0,
+    promedioVentas: cerrados.length ? Number((suma(cerrados, 'movimientos') / cerrados.length).toFixed(1)) : 0,
+    mejorMes: cerrados.filter(m => m.movimientos > 0).reduce((a, b) => (!a || b.ingresos > a.ingresos ? b : a), null),
+  }
+}
+
 // De dónde viene el ingreso: tipos de pago (licencias), equipos, o ambos. Las
 // partes siempre suman el ingreso total y cada una conserva su color.
 export function composicionIngreso({ tipoPago = [], tiposEquipo = [], kpis }, linea) {

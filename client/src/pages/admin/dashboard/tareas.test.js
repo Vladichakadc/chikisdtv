@@ -35,7 +35,8 @@ test('contactosDe y filtrarTareas', () => {
     { idPantalla: 'A', tipo: 'renovacion', canal: 'manual', etapa: 'dia' },
     { idPantalla: 'A', tipo: 'cobro', canal: 'manual' },
   ])
-  expect(filtrarTareas([{ motivos }], 'cobrar').length).toBe(1)
-  expect(filtrarTareas([{ motivos }], 'recordar').length).toBe(0)
-  expect(filtrarTareas([{ motivos }], 'todas').length).toBe(1)
+  expect(filtrarTareas([{ motivos }], ['cobrar']).length).toBe(1)
+  expect(filtrarTareas([{ motivos }], ['recordar']).length).toBe(0)
+  expect(filtrarTareas([{ motivos }], ['recordar', 'cobrar']).length).toBe(1)
+  expect(filtrarTareas([{ motivos }], []).length).toBe(1)
 })

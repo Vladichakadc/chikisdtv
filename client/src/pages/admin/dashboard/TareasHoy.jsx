@@ -8,6 +8,7 @@ import { RecordatorioLote } from '../planificador/RecordatorioLote'
 import { haceTexto } from '../planificador/rowHelpers'
 import { CobroModal } from './CobroModal'
 import { usePlegable } from './usePlegable'
+import { alternar as alternarOpcion } from '../../../utils/filtrosGuardados'
 import { TIPOS, PRIORIDADES, CANAL, textoMotivo, montoDeuda, filtrarTareas, deRenovacion, deDeuda, contactosDe } from './tareas'
 
 const VISIBLES = 8
@@ -70,7 +71,7 @@ function Tarea({ tarea, onCliente, onRecordar, onCobrar, onHecha, ocupada }) {
 export function TareasHoy({ tareas, onCambio, onCliente }) {
   const { showToast } = useUi()
   const [abierta, alternar] = usePlegable('dashboard.tareasHoy.abierta', true)
-  const [tipo, setTipo] = useState('todas')
+  const [tipos, setTipos] = useState([])
   const [todas, setTodas] = useState(false)
   const [lote, setLote] = useState(null)    // { titulo, screens }
   const [cobro, setCobro] = useState(null)  // tarea
@@ -78,8 +79,8 @@ export function TareasHoy({ tareas, onCambio, onCliente }) {
   if (!tareas) return null
 
   const { pendientes, hechasHoy, enEspera, totales, diasSeguimiento } = tareas
-  // Si el filtro elegido se quedó sin tareas se vuelve a mostrar todo
-  const filtro = tipo !== 'todas' && !totales[tipo] ? 'todas' : tipo
+  // Un tipo que se quedó sin tareas deja de filtrar
+  const filtro = tipos.filter(k => totales[k])
   const lista = filtrarTareas(pendientes, filtro)
   const visibles = todas ? lista : lista.slice(0, VISIBLES)
   const porRecordar = pantallasDe(lista).filter(p => p.nickname)
@@ -129,13 +130,16 @@ export function TareasHoy({ tareas, onCambio, onCliente }) {
       {abierta && <div id="tareas-contenido">
       {pendientes.length > 0 && (
         <div className="flex flex-wrap gap-2 mt-4" role="group" aria-label="Filtrar tareas">
-          {[['todas', 'Todas', totales.clientes], ...Object.entries(TIPOS).map(([k, v]) => [k, v.filtro, totales[k]])].map(([k, t, n]) => (
-            <button key={k} type="button" aria-pressed={filtro === k} disabled={!n} onClick={() => { setTipo(k); setTodas(false) }}
+          {[['todas', 'Todas', totales.clientes], ...Object.entries(TIPOS).map(([k, v]) => [k, v.filtro, totales[k]])].map(([k, t, n]) => {
+            const activo = k === 'todas' ? !filtro.length : filtro.includes(k)
+            return (
+            <button key={k} type="button" aria-pressed={activo} disabled={!n} onClick={() => { setTipos(k === 'todas' ? [] : alternarOpcion(filtro, k)); setTodas(false) }}
               className={cn('min-h-[40px] px-3.5 rounded-full text-sm font-semibold border transition-colors disabled:opacity-40',
-                filtro === k ? 'bg-slate-900 border-slate-900 text-white' : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-100')}>
+                activo ? 'bg-slate-900 border-slate-900 text-white' : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-100')}>
               {t} <span className="tabular-nums">{n}</span>
             </button>
-          ))}
+            )
+          })}
         </div>
       )}
 

@@ -35,6 +35,7 @@ import { AccesosPanel } from './cuentasPadre/AccesosPanel'
 import { FallasPanel } from './cuentasPadre/FallasPanel'
 import { FallaModal } from './cuentasPadre/FallaModal'
 import { GuardarFiltros } from '../../components/ui/GuardarFiltros'
+import { MultiSelect } from '../../components/ui/MultiSelect'
 import { filtrosIniciales } from '../../utils/filtrosGuardados'
 
 /* ══════════════════════════════════════════════════════════════
@@ -442,7 +443,7 @@ function tagOcupacionCP(pct) {
 /* ══════════════════════════════════════════════════════════════
    MAIN PAGE
 ══════════════════════════════════════════════════════════════ */
-const FILTROS_VACIOS = { estado: 'ALL' }
+const FILTROS_VACIOS = { estado: [] }
 
 export default function CuentasPadrePage() {
   const { showToast } = useUi()
@@ -496,7 +497,7 @@ export default function CuentasPadrePage() {
       const s = search.toLowerCase()
       result = result.filter(r => (r.cuentaId || '').toLowerCase().includes(s) || (r.nombreUsuario || '').toLowerCase().includes(s) || (r.estado || '').toLowerCase().includes(s))
     }
-    if (filterVariante !== 'ALL') result = result.filter(r => getVariante(r) === filterVariante)
+    if (filterVariante.length) result = result.filter(r => filterVariante.includes(getVariante(r)))
     return [...result].sort((a, b) => {
       let va = a[sortCol] ?? ''; let vb = b[sortCol] ?? ''
       if (typeof va === 'number' && typeof vb === 'number') return sortDir === 'asc' ? va - vb : vb - va
@@ -693,13 +694,10 @@ export default function CuentasPadrePage() {
                 <input type="search" placeholder="Buscar por ID, usuario, estado…" value={search} onChange={e => setSearch(e.target.value)}
                   className="cp-search w-full pl-9 pr-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm text-slate-700 placeholder:text-slate-400 transition-shadow" />
               </div>
-              <select value={filterVariante} onChange={e => setFilterVariante(e.target.value)}
-                className="px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-sm font-medium text-slate-600 focus:ring-2 focus:ring-indigo-400 outline-none transition-all">
-                <option value="ALL">Todos los estados</option>
-                <option value="valida">Vigentes</option>
-                <option value="alerta">En alerta</option>
-                <option value="vencida">Vencidas</option>
-              </select>
+              <div className="w-full sm:w-48">
+                <MultiSelect placeholder="Todos los estados" selected={filterVariante} onChange={setFilterVariante}
+                  options={[{ value: 'valida', label: 'Vigentes' }, { value: 'alerta', label: 'En alerta' }, { value: 'vencida', label: 'Vencidas' }]} />
+              </div>
               <GuardarFiltros modulo="cuentas-padre" valores={{ estado: filterVariante }} vacios={FILTROS_VACIOS} />
               <button onClick={alternarClaves} disabled={cargandoClaves || !conClave.length}
                 aria-label={todasVisibles ? 'Ocultar claves' : 'Mostrar claves'} title={todasVisibles ? '' : 'Muestra las claves de la lista (queda registrado)'}

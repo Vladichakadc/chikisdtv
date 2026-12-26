@@ -1,10 +1,10 @@
 // Desplegable de selección múltiple para los filtros del módulo Pagos.
-// `seleccion` vacía = sin filtro (todos). Con `unico`, se elige una sola opción.
+// `seleccion` vacía = sin filtro (todos).
 import { useEffect, useRef, useState } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { cn } from '../../../utils/cn'
 
-export function FiltroMultiple({ etiqueta, icono: Icono, opciones, seleccion, onCambio, unico = false, nombre = (v) => v, contar }) {
+export function FiltroMultiple({ etiqueta, icono: Icono, opciones, seleccion, onCambio, nombre = (v) => v, contar }) {
   const [abierto, setAbierto] = useState(false)
   const ref = useRef(null)
   useEffect(() => {
@@ -18,7 +18,6 @@ export function FiltroMultiple({ etiqueta, icono: Icono, opciones, seleccion, on
 
   const resumen = !seleccion.length ? 'Todos' : seleccion.length === 1 ? nombre(seleccion[0]) : `${seleccion.length} elegidos`
   const elegir = (o) => {
-    if (unico) { onCambio(seleccion.includes(o) ? [] : [o]); setAbierto(false); return }
     onCambio(seleccion.includes(o) ? seleccion.filter(x => x !== o) : [...seleccion, o])
   }
 
@@ -32,15 +31,15 @@ export function FiltroMultiple({ etiqueta, icono: Icono, opciones, seleccion, on
         <ChevronDown size={14} className={cn('text-gray-400 transition-transform', abierto && 'rotate-180')} />
       </button>
       {abierto && (
-        <div className="absolute z-30 mt-2 w-60 rounded-xl border border-emerald-100 bg-white shadow-lg p-1.5" role="listbox" aria-label={etiqueta} aria-multiselectable={!unico}>
-          <button type="button" onClick={() => { onCambio([]); if (unico) setAbierto(false) }}
+        <div className="absolute z-30 mt-2 w-60 rounded-xl border border-emerald-100 bg-white shadow-lg p-1.5" role="listbox" aria-label={etiqueta} aria-multiselectable="true">
+          <button type="button" onClick={() => onCambio([])}
             className="w-full text-left px-2.5 py-1.5 rounded-lg text-sm font-semibold text-brand-accent hover:bg-emerald-50 border-b border-gray-100 mb-1">
             Todos
           </button>
           <div className="max-h-64 overflow-auto">
             {opciones.map(o => (
               <label key={o} className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-emerald-50 cursor-pointer text-sm text-gray-700">
-                <input type={unico ? 'radio' : 'checkbox'} checked={seleccion.includes(o)} onChange={() => elegir(o)}
+                <input type="checkbox" checked={seleccion.includes(o)} onChange={() => elegir(o)}
                   className="h-4 w-4 border-gray-300 text-emerald-500 focus:ring-emerald-400 rounded" />
                 <span className="flex-1 truncate">{nombre(o)}</span>
                 {contar && <span className="text-[11px] text-gray-400 tabular-nums">{contar(o).toLocaleString('es-CO')}</span>}

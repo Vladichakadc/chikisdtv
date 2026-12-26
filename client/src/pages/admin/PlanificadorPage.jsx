@@ -29,13 +29,14 @@ import { VISTA_INICIAL as ESTATUS_VISTA_INICIAL } from './planificador/estatusVi
 import { usePlanificadorVista } from './planificador/usePlanificadorVista'
 import { SyncDiffModal } from './planificador/SyncDiffModal'
 import { GuardarFiltros } from '../../components/ui/GuardarFiltros'
+import { MultiSelect } from '../../components/ui/MultiSelect'
 import { filtrosIniciales } from '../../utils/filtrosGuardados'
 
 const DIAS_ALERTA_CP = 30
 
 // ─── Página principal ────────────────────────────────────────────────────────
 
-const FILTROS_VACIOS = { estado: 'ALL' }
+const FILTROS_VACIOS = { estado: [] }
 
 export default function PlanificadorPage() {
   const navigate = useNavigate()
@@ -180,7 +181,7 @@ export default function PlanificadorPage() {
     }
     // Desde el Dashboard ("Hoy al aire" / "Guía de renovaciones")
     if (abrirCategoria) setActivePanel(abrirCategoria)
-    if (buscar) { setSearch(buscar); setFilterStatus('ALL') }
+    if (buscar) { setSearch(buscar); setFilterStatus([]) }
     // Limpiar el state para que no se reabra al recargar
     if (openEstatusPanel || abrirCategoria || buscar) window.history.replaceState({}, '')
   }, [location.state, loading])
@@ -541,18 +542,15 @@ export default function PlanificadorPage() {
               className="pl-search w-full pl-9 pr-3 py-2.5 text-sm text-gray-800 placeholder-gray-400"
             />
           </div>
-          <select
-            value={filterStatus}
-            onChange={e => setFilterStatus(e.target.value)}
-            className="pl-select px-3 py-2.5 text-sm text-gray-800"
-          >
-            <option value="ALL">Todos los estados</option>
-            <option value="vigente">Vigente</option>
-            <option value="alerta">Alerta (próx. vencer)</option>
-            <option value="cortesia">Cortesía</option>
-            <option value="vencido">Vencido</option>
-            <option value="libre">Libre</option>
-          </select>
+          <div className="w-full sm:w-52">
+            <MultiSelect placeholder="Todos los estados" selected={filterStatus} onChange={setFilterStatus} options={[
+              { value: 'vigente', label: 'Vigente' },
+              { value: 'alerta', label: 'Alerta (próx. vencer)' },
+              { value: 'cortesia', label: 'Cortesía' },
+              { value: 'vencido', label: 'Vencido' },
+              { value: 'libre', label: 'Libre' },
+            ]} />
+          </div>
           <GuardarFiltros modulo="planificador" valores={{ estado: filterStatus }} vacios={FILTROS_VACIOS} />
           <span className="text-sm text-purple-400 whitespace-nowrap font-semibold">{rows.length} filas</span>
           <button

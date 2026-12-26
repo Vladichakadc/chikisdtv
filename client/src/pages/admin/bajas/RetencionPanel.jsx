@@ -14,7 +14,7 @@ import { OfertasModal } from './OfertasModal'
 import { ResumenOfertas } from './ResumenOfertas'
 import { useUi } from '../../../context/UiContext'
 import { GuardarFiltros } from '../../../components/ui/GuardarFiltros'
-import { filtrosIniciales } from '../../../utils/filtrosGuardados'
+import { alternar, filtrosIniciales } from '../../../utils/filtrosGuardados'
 
 const EST = estrategiaDe()
 
@@ -45,7 +45,10 @@ const VENTANAS = [
   { clave: 0, nombre: 'Todos' },
 ]
 
-const FILTROS_VACIOS = { ventana: 0, estado: 'todos', motivo: 'todos' }
+const FILTROS_VACIOS = { ventana: 0, estado: [], motivo: [] }
+
+// "Todos" queda marcado mientras no se elija nada
+const elegido = (lista, clave) => (clave === 'todos' ? !lista.length : lista.includes(clave))
 
 export function RetencionPanel() {
   const [data, setData] = useState(null)
@@ -75,8 +78,8 @@ export function RetencionPanel() {
   }, [enVentana])
   const lista = useMemo(() => {
     const q = buscar.trim().toLowerCase()
-    return enVentana.filter(c => (motivo === 'todos' || c.categoria === motivo)
-      && (estado === 'todos' || c.estado === estado)
+    return enVentana.filter(c => (!motivo.length || motivo.includes(c.categoria))
+      && (!estado.length || estado.includes(c.estado))
       && (!q || `${c.nombre || ''} ${c.nickname || ''} ${c.customerId || ''}`.toLowerCase().includes(q)))
   }, [enVentana, motivo, estado, buscar])
   const porRecuperar = enVentana.filter(c => c.estado === 'por_recuperar')
@@ -132,19 +135,19 @@ export function RetencionPanel() {
           </div>
           <div className="flex flex-wrap gap-1.5 mb-2" aria-label="Filtrar por estado">
             {[{ clave: 'todos', nombre: 'Todas las bajas', n: enVentana.length }, ...estados].map(e => (
-              <button key={e.clave} onClick={() => setEstado(e.clave)} aria-pressed={estado === e.clave}
+              <button key={e.clave} type="button" onClick={() => setEstado(l => (e.clave === 'todos' ? [] : alternar(l, e.clave)))} aria-pressed={elegido(estado, e.clave)}
                 className={cn('px-2.5 py-1 rounded-full text-xs font-semibold ring-1 transition-colors',
-                  estado === e.clave ? 'bg-emerald-700 text-white ring-emerald-700' : 'bg-white text-slate-600 ring-slate-200 hover:ring-slate-300')}>
+                  elegido(estado, e.clave) ? 'bg-emerald-700 text-white ring-emerald-700' : 'bg-white text-slate-600 ring-slate-200 hover:ring-slate-300')}>
                 {e.nombre} · {e.n}
               </button>
             ))}
           </div>
-          {(motivos.length > 1 || motivo !== 'todos') && (
+          {(motivos.length > 1 || motivo.length > 0) && (
             <div className="flex flex-wrap gap-1.5 mb-3" aria-label="Filtrar por motivo">
               {[{ clave: 'todos', nombre: 'Todos los motivos', n: enVentana.length }, ...motivos].map(m => (
-                <button key={m.clave} onClick={() => setMotivo(m.clave)} aria-pressed={motivo === m.clave}
+                <button key={m.clave} type="button" onClick={() => setMotivo(l => (m.clave === 'todos' ? [] : alternar(l, m.clave)))} aria-pressed={elegido(motivo, m.clave)}
                   className={cn('inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold ring-1 transition-colors',
-                    motivo === m.clave ? 'bg-slate-800 text-white ring-slate-800' : 'bg-white text-slate-600 ring-slate-200 hover:ring-slate-300')}>
+                    elegido(motivo, m.clave) ? 'bg-slate-800 text-white ring-slate-800' : 'bg-white text-slate-600 ring-slate-200 hover:ring-slate-300')}>
                   {m.clave !== 'todos' && <span className="w-2 h-2 rounded-full" style={{ background: COLORES_MOTIVO[m.clave] }} />}
                   {m.nombre} · {m.n}
                 </button>

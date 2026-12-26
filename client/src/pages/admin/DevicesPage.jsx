@@ -67,7 +67,7 @@ const EMPTY_INV = {
 
 // Cada pestaña guarda sus propios filtros
 const VACIOS_INV = { estados: [], referencias: [] }
-const VACIOS_CLIENTE = { tipos: [], activo: 'todos' }
+const VACIOS_CLIENTE = { tipos: [], activo: [] }
 
 export default function DevicesPage() {
   const { showToast } = useUi()
@@ -148,7 +148,7 @@ export default function DevicesPage() {
   const filteredDevices = useMemo(() => {
     return devices.filter(d => {
       if (filterTipo.length > 0 && !filterTipo.includes(d.tipo)) return false;
-      if (filterActivo !== 'todos' && String(d.activo) !== filterActivo) return false;
+      if (filterActivo.length && !filterActivo.includes(String(d.activo))) return false;
       if (search) {
         const s = search.toLowerCase();
         if (!((d.nombre || '').toLowerCase().includes(s) || (d.mac || '').toLowerCase().includes(s) || (d.client?.name || '').toLowerCase().includes(s))) return false;
@@ -163,7 +163,7 @@ export default function DevicesPage() {
 
   const hayFiltros = Boolean(search) || (tab === 'inventario'
     ? filterEstadoInv.length > 0 || filterRefInv.length > 0
-    : filterTipo.length > 0 || filterActivo !== 'todos')
+    : filterTipo.length > 0 || filterActivo.length > 0)
   const [mostrados, totalFilas] = tab === 'inventario'
     ? [filteredInventario.length, inventario.length]
     : [filteredDevices.length, devices.length]
@@ -171,7 +171,7 @@ export default function DevicesPage() {
   const limpiarFiltros = () => {
     setSearch('')
     if (tab === 'inventario') { setFilterEstadoInv([]); setFilterRefInv([]) }
-    else { setFilterTipo([]); setFilterActivo('todos') }
+    else { setFilterTipo([]); setFilterActivo([]) }
   }
 
   const load = async () => {
@@ -621,15 +621,10 @@ export default function DevicesPage() {
                 onChange={setFilterTipo}
               />
             </div>
-            <select
-              value={filterActivo}
-              onChange={(e) => setFilterActivo(e.target.value)}
-              className="border border-slate-200 rounded-xl px-4 py-2 outline-none focus:ring-2 focus:ring-indigo-400 bg-white transition-all shadow-sm"
-            >
-              <option value="todos">Todos los estados</option>
-              <option value="true">Activos</option>
-              <option value="false">Inactivos</option>
-            </select>
+            <div className="w-full sm:w-48">
+              <MultiSelect placeholder="Todos los estados" selected={filterActivo} onChange={setFilterActivo}
+                options={[{ value: 'true', label: 'Activos' }, { value: 'false', label: 'Inactivos' }]} />
+            </div>
             <GuardarFiltros key="cliente" modulo="equipos-cliente" valores={{ tipos: filterTipo, activo: filterActivo }} vacios={VACIOS_CLIENTE} />
           </>
         )}

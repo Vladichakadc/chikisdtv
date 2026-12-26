@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { aServidor, composicionIngreso, hayFiltros, SIN_FILTROS, TEXTOS, ventasDelAnio } from './filtroResultados'
-import { narrarVentasAnio, narrarVentasMes } from './narrativas'
+import { aServidor, composicionIngreso, hayFiltros, SIN_FILTROS, TEXTOS, ventasDeAnios, ventasDelAnio } from './filtroResultados'
+import { narrarVentasAnio, narrarVentasAnios, narrarVentasMes } from './narrativas'
 import { lecturaFinanciera } from './lecturaFinanciera'
 
 const m = (key, lic, equ, x = {}) => ({ key, anio: key.slice(0, 4), ingresos: lic + equ, ingLicencias: lic, ingEquipos: equ, numVentas: lic ? 1 : 0, unidades: equ ? 2 : 0, movimientos: (lic ? 1 : 0) + (equ ? 2 : 0), ...x })
@@ -29,6 +29,15 @@ describe('filtros de resultados', () => {
     const r = ventasDelAnio(historial, 2025)
     expect(r.crecimientoIngresosPct).toBe(null)
     expect(narrarVentasAnio(r, 2025, TEXTOS.equipos)).toContain('No hay ventas de 2024')
+  })
+  it('varios años suman lo de cada uno y promedian solo meses cerrados', () => {
+    const r = ventasDeAnios(historial, [2025, 2026])
+    expect(r.porAnio.map(a => a.totalIngresos)).toEqual([800, 230])
+    expect([r.totalIngresos, r.totalVentas]).toEqual([1030, 9])
+    expect(r.promedioMensual).toBe(71) // 1.000 en 14 meses cerrados: 12 de 2025 y 2 de 2026
+    expect([r.mejorMes.label, r.mejorMes.anio]).toEqual(['Mar', 2025])
+    expect(narrarVentasAnios(r, TEXTOS.todas, '2025 y 2026')).toContain('2026 trajo 33,3% menos que 2025')
+    expect(ventasDeAnios(historial, [2025, 2026], { meses: ['1'] }).totalIngresos).toBe(300)
   })
   it('las partes de la torta suman el ingreso de la línea', () => {
     const d = { tipoPago: [{ tipo: 'Renovacion', total: 70 }, { tipo: 'Otro', total: 5 }], kpis: { ingresosEquipos: 25 }, tiposEquipo: ['a', 'b', 'c', 'd', 'e', 'f'].map(nombre => ({ nombre, ingresos: 10 })) }
