@@ -1,11 +1,12 @@
 // Registros que se llevan a mano: ofertas de regreso y fallas por cuenta padre.
 const express = require('express');
 const router = express.Router();
-const { Baja, OfertaRegreso, FallaCuenta, CuentaPadre } = require('../../models');
+const { Baja, OfertaRegreso, FallaCuenta, AvisoFalla, CuentaPadre } = require('../../models');
 const asyncHandler = require('../../middleware/asyncHandler');
 const { fechaValida } = require('../../utils/validaciones');
 const { todayStr } = require('../../utils/dateUtils');
 const { TIPOS_FALLA, CAUSAS_FALLA, fallasCuenta, nombreCompleto, pantallasEnUso } = require('../../services/fallasCuenta');
+const { ETAPAS, CANALES, datosAvisoFallas } = require('../../services/avisoFallas');
 
 const MEDIOS = ['WhatsApp', 'Copiada', 'Llamada', 'En persona', 'Otro'];
 const RESPUESTAS = ['interesado', 'no'];
@@ -84,6 +85,25 @@ function leerFalla(body) {
 
 router.get('/fallas-cuenta', asyncHandler(async (_req, res) => res.json(await fallasCuenta())));
 
+// Avisos por WhatsApp a los afectados. ?ids=1,2 si la falla cubre varias cuentas
+const idsFalla = (v) => [...new Set((Array.isArray(v) ? v : String(v || '').split(',')).map(Number))].filter(n => Number.isInteger(n) && n > 0);
+
+router.get('/fallas-cuenta/avisos', asyncHandler(async (req, res) => {
+  const ids = idsFalla(req.query.ids);
+  const datos = ids.length ? await datosAvisoFallas(ids) : null;
+  if (!datos) return res.status(404).json({ error: 'Falla no encontrada' });
+  res.json(datos);
+}));
+
+router.post('/fallas-cuenta/avisos', asyncHandler(async (req, res) => {
+  const { clave, etapa, canal } = req.body || {};
+  const ids = idsFalla(req.body?.ids);
+  if (!/^[cp]:.{1,60}$/.test(String(clave || '')) || !ETAPAS.includes(etapa) || !CANALES.includes(canal)) return res.status(400).json({ error: 'El aviso no es válido' });
+  if (!ids.length || await FallaCuenta.count({ where: { id: ids } }) !== ids.length) return res.status(404).json({ error: 'Falla no encontrada' });
+  await AvisoFalla.bulkCreate(ids.map(fallaId => ({ fallaId, clave, etapa, canal, usuarioEmail: req.user?.email })), { ignoreDuplicates: true });
+  res.status(201).json({ ok: true });
+}));
+
 // Reporte de un cliente (`idPantalla`) o falla general, que puede afectar
 // varias cuentas: en ese caso queda un registro por cada una
 router.post('/fallas-cuenta', asyncHandler(async (req, res) => {
@@ -94,11 +114,11 @@ router.post('/fallas-cuenta', asyncHandler(async (req, res) => {
   if (req.body.idPantalla) {
     const [p] = await pantallasEnUso({ idPantalla: String(req.body.idPantalla) });
     if (!p) return res.status(400).json({ error: 'Esa pantalla ya no tiene cliente. Recarga la página' });
-    await FallaCuenta.create({
+    const falla = await FallaCuenta.create({
       ...d, cuentaId: p.cuentaId, idPantalla: p.idPantalla, customerId: p.customerId, cliente: nombreCompleto(p),
       clientes: JSON.stringify(p.customerId ? [p.customerId] : []), pantallas: Number(p.pantallas) || 1, usuarioEmail,
     });
-    return res.status(201).json({ registradas: 1 });
+    return res.status(201).json({ registradas: 1, ids: [falla.id] });
   }
 
   const ids = Array.isArray(req.body.cuentas) ? [...new Set(req.body.cuentas.map(String))] : [];
@@ -112,7 +132,7 @@ router.post('/fallas-cuenta', asyncHandler(async (req, res) => {
       clientes: JSON.stringify([...new Set(suyas.map(p => p.customerId).filter(Boolean))]),
     };
   }));
-  res.status(201).json({ registradas: creadas.length });
+  res.status(201).json({ registradas: creadas.length, ids: creadas.map(f => f.id) });
 }));
 
 router.put('/fallas-cuenta/:id', asyncHandler(async (req, res) => {
@@ -125,6 +145,7 @@ router.put('/fallas-cuenta/:id', asyncHandler(async (req, res) => {
 
 router.delete('/fallas-cuenta/:id', asyncHandler(async (req, res) => {
   if (!await FallaCuenta.destroy({ where: { id: req.params.id } })) return res.status(404).json({ error: 'Falla no encontrada' });
+  await AvisoFalla.destroy({ where: { fallaId: req.params.id } });
   res.json({ ok: true });
 }));
 
