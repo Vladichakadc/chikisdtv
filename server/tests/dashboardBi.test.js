@@ -12,9 +12,9 @@ process.env.JWT_SECRET = process.env.JWT_SECRET || 'pruebas';
 
 const express = require('express');
 const sequelize = require('../config/database');
-const { Venta, Baja, Planificador } = require('../models');
+const { Venta, VentaEquipo, CostoPantalla, Baja, Planificador } = require('../models');
 
-let server, k, bi;
+let server, k, bi, fin;
 before(async () => {
   await sequelize.sync();
   const anio = String(new Date().getFullYear());
@@ -22,31 +22,54 @@ before(async () => {
   await Venta.bulkCreate([
     v(1, 'c1', 20000, 'Renovacion'), v(2, 'c2', 20000, 'Renovacion'), v(3, 'c3', 60000, 'Activacion Pantalla'),
     v(4, 'c1', 0, 'Cortesia'), v(5, null, 300000, 'Renovacion'),
+    v(6, 'c4', 50000, 'Renovacion'), v(7, 'c5', 50000, 'Activacion Pantalla'),
   ]);
+  // Año anterior: empieza en octubre, así que no sirve para medir crecimiento
+  const ant = String(Number(anio) - 1);
+  await Venta.create({ idVM: 'V9', customerId: 'c1', precioVenta: 0, tipoPago: 'Cortesia', tipoPlan: 'Plan Mensual', anio: ant, mes: 'Octubre', fecha: `${ant}-10-05` });
+  await VentaEquipo.bulkCreate([{ idVM: 'E1', customerId: 'c2', anio, mes: 'Enero', fecha: `${anio}-01-06`, precioVenta: 500000, costo: 200000 }, { idVM: 'E2', customerId: 'c2', anio: ant, mes: 'Octubre', fecha: `${ant}-10-06`, precioVenta: 10000, costo: 5000 }]);
+  await CostoPantalla.create({ idRecarga: 'R1', anio, mes: 'Enero', costoCOP: 99000, impuesto4x100COP: 1000, fecha: `${anio}-01-02` });
   const b = (i, motivo) => ({ idBaja: `B${i}`, customerId: `x${i}`, motivo, pantallas: 1, anio, mes: 'Enero' });
   await Baja.bulkCreate([b(1, 'Cambio de cuenta o de pantalla'), b(2, 'Precio o problemas económicos')]);
   await Planificador.create({ idPantalla: 'M1-1', cuentaId: 'M1', nickname: 'uno', customerId: 'c1', pantallas: 3 });
   const app = express();
   app.use(require('../routes/admin/dashboard'));
   await new Promise(r => { server = app.listen(0, r); });
-  bi = await (await fetch(`http://localhost:${server.address().port}/dashboard-bi`)).json();
+  const leer = async (r) => (await fetch(`http://localhost:${server.address().port}/dashboard-bi${r}`)).json();
+  bi = await leer(''); fin = await leer('/finanzas');
   k = bi.kpis;
 });
 after(async () => { server.close(); await sequelize.close(); fs.rmSync(dir, { recursive: true, force: true }); });
 
 test('el ticket y las renovaciones se miden sobre pagos, sin cortesías', () => {
-  assert.equal(k.numPagos, 4);
-  assert.equal(k.ticketPromedio, 100000);
-  assert.equal(k.tasaRenovacionPct, 75);
-  assert.equal(k.ingresoRenovacionPct, 85);
+  assert.equal(k.numPagos, 6);
+  assert.equal(k.ticketPromedio, 83333);
+  assert.equal(k.tasaRenovacionPct, 66.7);
+  assert.equal(k.ingresoRenovacionPct, 78);
 });
 test('las ventas sin cliente suman al ingreso, pero no son un cliente', () => {
-  assert.equal(k.ingresosTotales, 400000);
-  assert.equal(k.numClientesCompradores, 3);
-  assert.equal(k.concentracionTop20Pct, 60);
+  assert.equal(k.ingresosLicencias, 500000);
+  assert.equal(k.numClientesCompradores, 5);
+  assert.equal(k.concentracionTop20Pct, 74.6) // c2: 530.000 de 710.000, con sus equipos;
 });
 test('un cambio de cuenta no cuenta como cancelación', () => {
   assert.equal(k.pantallasCanceladas, 1);
   assert.equal(k.churnPct, 25);
-  assert.equal(bi.porAnio[0].numBajas, 1);
+  assert.equal(bi.porAnio.at(-1).numBajas, 1);
+});
+test('Dashboard y Análisis Financiero muestran las mismas cifras', () => {
+  assert.deepEqual([k.ingresosTotales, k.costosTotales, k.gananciaTotal, k.margenPctTotal],
+    [fin.totales.ingresos, fin.totales.costos, fin.totales.ganancia, fin.totales.margen]);
+  assert.equal(k.ingresosTotales, 1010000); // licencias + equipos
+  assert.equal(k.costosTotales, 305000);    // recargas + 4x1000 + equipos
+  const cifras = (l, clave) => l.map(x => [x[clave], x.ingresos, x.costos, x.ganancia, x.parcial]);
+  assert.deepEqual(cifras(bi.porMes, 'mes'), cifras(fin.serie, 'mes'));
+  assert.deepEqual(cifras(bi.porAnio, 'anio'), cifras(fin.anual, 'anio'));
+  assert.equal(k.concentracionTop20Pct, fin.concentracion.curva.find(p => p.pctClientes === 20).pctIngresos);
+  assert.equal(k.arpu, fin.concentracion.porCliente);
+});
+test('un año incompleto no se usa para medir el crecimiento', () => {
+  assert.deepEqual(bi.porAnio.map(a => a.completo), [false, false]);
+  assert.ok(bi.porAnio.every(a => a.crecimientoIngresosPct === null));
+  assert.equal(bi.porAnio.at(-1).parcial, true); // aunque el mes actual no tenga movimientos
 });

@@ -120,3 +120,13 @@ describe('Análisis Financiero', () => {
     assert.equal(leerFiltros('{"anios":"2026"}'), null);
   });
 });
+
+test('un mes sin ventas este año también se compara con el del año anterior', () => {
+  const v = (anio, mes, precioVenta) => ({ anio, mes, precioVenta, tipoPago: 'Renovacion', tipoPlan: 'Plan Mensual', customerId: 'c' });
+  const r = calcularFinanzas({ ventas: [v('2025', 'Enero', 100), v('2025', 'Febrero', 100), v('2026', 'Enero', 100)], equipos: [], costos: [] },
+    { anios: ['2026'] }, { anioActual: 2026, mesActual: 3, mesesCerrados: 2 });
+  assert.equal(r.comparacion.antes.ingresos, 200);
+  assert.equal(r.comparacion.actual.ingresos, 100);
+  assert.equal(r.comparacion.meses, 2);
+  assert.equal(r.anual[0].parcial, true); // marzo aún no tiene datos, pero 2026 no ha terminado
+});

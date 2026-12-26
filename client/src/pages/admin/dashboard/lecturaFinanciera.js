@@ -42,7 +42,7 @@ function anioCorrido({ comparativoYTD: y }) {
   if (!y) return null
   const title = `${y.etiqueta} ${y.anioActual} frente a ${y.anioAnterior}`
   if (!(y.ingresosAnterior > 0)) {
-    return { tone: 'neutro', title, text: `Entraron **${pesos(y.ingresosActual)}** y las recargas costaron ${pesos(y.costosActual)}. No hay ingresos de ${y.anioAnterior} en esos meses para comparar.` }
+    return { tone: 'neutro', title, text: `Entraron **${pesos(y.ingresosActual)}** y los costos fueron ${pesos(y.costosActual)}. No hay ingresos de ${y.anioAnterior} en esos meses para comparar.` }
   }
   const v = variacion(y.ingresosActual, y.ingresosAnterior), c = variacion(y.costosActual, y.costosAnterior)
   const mA = margen(y.ingresosActual, y.costosActual), mB = margen(y.ingresosAnterior, y.costosAnterior)
@@ -53,8 +53,8 @@ function anioCorrido({ comparativoYTD: y }) {
     tone: v < -10 || (comparable && gana < ganaba * 0.9) ? 'bad' : v < 0 || (comparable && gana < ganaba) ? 'neutral' : 'good',
     title,
     text: `Los ingresos ${movio(v)} (${pesos(y.ingresosAnterior)} → **${pesos(y.ingresosActual)}**)`
-      + (c == null ? `. Las recargas costaron ${pesos(y.costosActual)}; no hay costos de ${y.anioAnterior} para comparar.`
-        : ` y los costos de recargas ${movio(c)} (${pesos(y.costosAnterior)} → ${pesos(y.costosActual)}).`)
+      + (c == null ? `. Los costos fueron ${pesos(y.costosActual)}; no hay costos de ${y.anioAnterior} para comparar.`
+        : ` y los costos ${movio(c)} (${pesos(y.costosAnterior)} → ${pesos(y.costosActual)}).`)
       + (comparable ? ` Quedaron **${pesos(gana)}**, ${gana >= ganaba ? 'más' : 'menos'} que los ${pesos(ganaba)} del año pasado${puntos == null ? '' : `, con un margen de ${pct(mA)} (${puntos === 0 ? 'igual' : `${num(Math.abs(puntos))} puntos ${puntos > 0 ? 'más' : 'menos'}`})`}.` : ''),
     accion: v < 0 ? '**Recuperar ingresos**: empieza por los clientes vencidos y las ofertas de regreso de Análisis de Bajas.'
       : comparable && gana < ganaba ? '**Cuidar el costo**: entra más dinero pero queda menos. Revisa las últimas recargas y las pantallas libres que ya pagaste.' : null,
@@ -79,17 +79,17 @@ function ritmo({ porMes }, hoy) {
 
 function rentabilidad({ kpis: k, porAnio }) {
   if (!(k.ingresosTotales > 0)) return null
-  const sinCosto = porAnio.filter(a => a.ingresos > 0 && !(a.costos > 0)).map(a => a.anio)
+  const sinCosto = porAnio.filter(a => a.ingLicencias > 0 && !(a.costoLicencias > 0)).map(a => a.anio)
   const pagos = k.numPagos ?? 0, cubre = pagos >= k.puntoEquilibrioVentas
   const m = k.margenPctTotal
   return {
     tone: m < 40 ? 'bad' : m < 60 || sinCosto.length ? 'neutral' : 'good',
     title: 'Cuánto queda de cada venta',
-    text: `En toda la historia entraron ${pesos(k.ingresosTotales)} y las recargas costaron ${pesos(k.costosTotales)}: de cada $100 quedan **$${num(m, 0)}**. Es antes de gastos fijos y equipos, que están en Gastos y metas.`
-      + ` Cada pago es de ${pesos(k.ticketPromedio)} en promedio.`
-      + (k.costosTotales > 0 ? ` Para cubrir las recargas hacían falta ${cuantos(k.puntoEquilibrioVentas, 'pago', 'pagos')} y hubo ${num(pagos, 0)}: ${cubre ? 'están cubiertas' : '**todavía no se cubren**'}.` : '')
-      + (sinCosto.length ? ` **Ojo**: ${sinCosto.join(', ')} ${sinCosto.length === 1 ? 'tiene' : 'tienen'} ventas pero no costos registrados, así que el margen real es menor.` : ''),
-    accion: sinCosto.length ? `**Completar los costos** de ${sinCosto.join(', ')} en Costo Pantalla para conocer el margen real.`
+    text: `En toda la historia entraron ${pesos(k.ingresosTotales)} y los costos (recargas y equipos) fueron ${pesos(k.costosTotales)}: de cada $100 quedan **$${num(m, 0)}**. Es antes de gastos fijos, que están en Gastos y metas.`
+      + ` Cada pago de licencia es de ${pesos(k.ticketPromedio)} en promedio.`
+      + (k.costosLicencias > 0 ? ` Para cubrir las recargas hacían falta ${cuantos(k.puntoEquilibrioVentas, 'pago', 'pagos')} y hubo ${num(pagos, 0)}: ${cubre ? 'están cubiertas' : '**todavía no se cubren**'}.` : '')
+      + (sinCosto.length ? ` **Ojo**: ${sinCosto.join(', ')} ${sinCosto.length === 1 ? 'tiene' : 'tienen'} ventas pero no recargas registradas, así que el margen real es menor.` : ''),
+    accion: sinCosto.length ? `**Completar las recargas** de ${sinCosto.join(', ')} en Costo Pantalla para conocer el margen real.`
       : m < 40 ? '**Subir el margen**: revisa el precio de los planes que menos dejan en Planes.' : null,
   }
 }
@@ -101,7 +101,7 @@ function origen({ kpis: k, tipoPago = [] }) {
   return {
     tone: 'neutro',
     title: 'De dónde viene el dinero',
-    text: `Las renovaciones traen el **${pct(r)} del ingreso** (${pct(k.tasaRenovacionPct)} de los pagos)${act ? ` y las activaciones el ${pct(act.pctTotal)}` : ''}. `
+    text: `Las renovaciones traen el **${pct(r)} del ingreso de licencias** (${pct(k.tasaRenovacionPct)} de los pagos)${act ? ` y las activaciones el ${pct(act.pctTotal)}` : ''}. `
       + (r >= 50 ? 'El negocio vive sobre todo de los clientes que ya tiene.' : 'El negocio depende más de vender a clientes nuevos que de renovar.'),
   }
 }
@@ -128,7 +128,7 @@ function dependencia({ kpis: k }) {
   return {
     tone: c < 50 ? 'good' : c < 65 ? 'neutral' : 'bad',
     title: 'Dependencia de pocos clientes',
-    text: `El 20% de los clientes que más paga aporta el **${pct(c)}** del ingreso. Cada cliente ha dejado en promedio ${pesos(k.arpu)} en toda su historia (${num(k.numClientesCompradores, 0)} clientes).`,
+    text: `El 20% de los clientes que más paga aporta el **${pct(c)}** del ingreso. Cada cliente ha dejado en promedio ${pesos(k.arpu)} en toda su historia, con equipos incluidos (${num(k.numClientesCompradores, 0)} clientes).`,
     accion: c >= 50 ? '**Cuidar a los que más pagan**: contáctalos antes de que venzan. La lista está en Ingreso por cliente.' : null,
   }
 }

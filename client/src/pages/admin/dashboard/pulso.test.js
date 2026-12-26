@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest'
 import { calcularPulso, serieCerrada } from './pulso'
 
 const hoy = new Date(2026, 10, 15) // 15 nov 2026 (30 días)
-const mes = (key, ingresos, costos = 0, mrr = 0) => ({ key, ingresos, costos, mrr })
+const mes = (key, ingresos, costos = 0, mrr = 0) => ({ key, ingresos, costos, mrr, ingLicencias: ingresos, costoLicencias: costos })
 const porMes = [
   // 12 meses anteriores (nov 2024 – oct 2025): 1.000.000 c/u, costo 400.000
   ...Array.from({ length: 12 }, (_, i) => {
@@ -16,7 +16,7 @@ const porMes = [
   }),
   mes('2026-11', 500000, 0, 0), // mes en curso
 ]
-const bi = { porMes, kpis: { ticketPromedio: 50000 }, ltv: { segmentos: { concentracion: { pctIngresoTop: 47.9 } } } }
+const bi = { porMes, kpis: { ticketPromedio: 50000, concentracionTop20Pct: 47.9 } }
 const operacion = {
   pantallas: { ocupadas: 100, total: 120, libres: 20 },
   guia: [{ pantallas: 3, valor: 90000, sinPago: 1, clientes: [{}, {}] }, { pantallas: 1, valor: 15000, sinPago: 0, clientes: [{}] }],

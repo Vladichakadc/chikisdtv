@@ -5,7 +5,7 @@ const hoy = new Date(2026, 11, 15)
 const mes = (key, ingresos) => ({ key, anio: key.slice(0, 4), ingresos })
 const bi = (x = {}) => ({
   porAnio: [
-    { anio: '2024', ingresos: 240000, costos: 100000 },
+    { anio: '2024', ingresos: 240000, costos: 100000, ingLicencias: 240000, costoLicencias: 100000 },
     { anio: '2025', ingresos: 4320000, costos: 900000 },
     { anio: '2026', ingresos: 3030000, costos: 500000, parcial: true },
   ],
@@ -13,7 +13,7 @@ const bi = (x = {}) => ({
     ...['06', '07', '08', '09', '10', '11'].map((m, i) => mes(`2026-${m}`, i % 2 ? 100000 : 50000))],
   tipoPago: [{ tipo: 'Renovacion', pctTotal: 68.4 }, { tipo: 'Activacion Pantalla', pctTotal: 31.6 }],
   comparativoYTD: { etiqueta: 'Ene–Nov', anioActual: 2026, anioAnterior: 2025, ingresosActual: 3030000, ingresosAnterior: 3960000, costosActual: 500000, costosAnterior: 900000, bajasActual: 1, bajasAnterior: 0 },
-  kpis: { ingresosTotales: 7590000, costosTotales: 1500000, margenPctTotal: 80.2, ticketPromedio: 34658, puntoEquilibrioVentas: 44, numPagos: 219, tasaRenovacionPct: 94.5, ingresoRenovacionPct: 68.4, churnPct: 4.8, pantallasCanceladas: 1, concentracionTop20Pct: 40, arpu: 300000, numClientesCompradores: 20 },
+  kpis: { ingresosTotales: 7590000, costosTotales: 1500000, costosLicencias: 1500000, margenPctTotal: 80.2, ticketPromedio: 34658, puntoEquilibrioVentas: 44, numPagos: 219, tasaRenovacionPct: 94.5, ingresoRenovacionPct: 68.4, churnPct: 4.8, pantallasCanceladas: 1, concentracionTop20Pct: 40, arpu: 300000, numClientesCompradores: 20 },
   ...x,
 })
 const texto = (b) => lecturaFinanciera(b, hoy).map(i => `${i.title} ${i.text}`).join('\n')
@@ -36,18 +36,18 @@ describe('lecturaFinanciera', () => {
     const i = item(bi(), 'Ene–Nov')
     expect(i.tone).toBe('bad')
     expect(i.text).toContain('Los ingresos bajaron 23,5%')
-    expect(i.text).toContain('los costos de recargas bajaron 44,4%')
+    expect(i.text).toContain('los costos bajaron 44,4%')
   })
   it('meses que suben y bajan no dan un crecimiento falso', () => {
     // 50+100+50 → 100+50+100: compara sumas, no promedia porcentajes
     expect(item(bi(), 'Ritmo').text).toContain('subieron 25%')
   })
   it('separa el ingreso de las renovaciones de su número de pagos', () => {
-    expect(item(bi(), 'De dónde').text).toContain('68,4% del ingreso** (94,5% de los pagos)')
+    expect(item(bi(), 'De dónde').text).toContain('68,4% del ingreso de licencias** (94,5% de los pagos)')
   })
   it('avisa si un año tiene ventas sin costos', () => {
-    const b = bi(); b.porAnio[0].costos = 0
-    expect(item(b, 'Cuánto queda').text).toContain('2024 tiene ventas pero no costos')
+    const b = bi(); b.porAnio[0].costoLicencias = 0
+    expect(item(b, 'Cuánto queda').text).toContain('2024 tiene ventas pero no recargas')
     expect(item(b, 'Cuánto queda').tone).toBe('neutral')
   })
   it('dice cuando los pagos no cubren las recargas', () => {

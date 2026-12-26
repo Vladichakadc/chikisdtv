@@ -20,7 +20,8 @@ export function formatDate(date) {
 // Pesos colombianos: $1.234.567 (sin decimales, separador de miles con punto)
 export function formatCurrency(value) {
   if (value == null || value === '' || isNaN(value)) return '$0'
-  return '$' + Math.round(Number(value)).toLocaleString('es-CO')
+  const n = Math.round(Number(value))
+  return `${n < 0 ? '-' : ''}$${Math.abs(n).toLocaleString('es-CO')}`
 }
 
 // Dólares: $1,234.50 (dos decimales, separador de miles con coma)

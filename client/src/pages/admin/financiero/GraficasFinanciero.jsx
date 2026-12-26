@@ -44,8 +44,8 @@ export function MesAMes({ serie, medida, movil }) {
       <ResponsiveContainer width="100%" height={movil ? 260 : 310}>
         <ComposedChart key={medida + apiladas.map(s => s[0]).join()} data={filas} margin={{ top: 22, right: 8, left: 0, bottom: 4 }}>
           {cuadricula({ vertical: false })}
-          <XAxis dataKey="mes" tick={EJE} axisLine={false} tickLine={false} tickFormatter={tickMes} minTickGap={movil ? 10 : 4} />
-          <YAxis tick={EJE} tickFormatter={fmtPesosCorto} axisLine={false} tickLine={false} width={66} />
+          <XAxis dataKey="mes" tick={EJE} axisLine={false} tickLine={false} tickFormatter={tickMes} minTickGap={movil ? 10 : 8} />
+          <YAxis tick={EJE} tickFormatter={fmtPesosCorto} axisLine={false} tickLine={false} width={76} />
           <Tooltip cursor={{ fill: '#f8fafc' }} content={<Caja render={(d) => <DetalleMes d={d} />} />} />
           <ReferenceLine y={0} stroke="#94a3b8" />
           {apiladas.length ? apiladas.map(([k, , color], i) => (
@@ -164,7 +164,7 @@ export function IngresoRepartido({ filas, vista, movil }) {
       <ResponsiveContainer width="100%" height={movil ? 260 : 310}>
         <BarChart key={vista + series.map(s => s[0]).join()} data={filas} margin={{ top: 22, right: 8, left: 0, bottom: 4 }} barGap={1}>
           {cuadricula({ vertical: false })}
-          <XAxis dataKey="mes" tick={EJE} axisLine={false} tickLine={false} tickFormatter={tickMes} minTickGap={movil ? 10 : 4} />
+          <XAxis dataKey="mes" tick={EJE} axisLine={false} tickLine={false} tickFormatter={tickMes} minTickGap={movil ? 10 : 8} />
           <YAxis tick={EJE} tickFormatter={fmtPesosCorto} axisLine={false} tickLine={false} width={66} />
           <Tooltip cursor={{ fill: '#f8fafc' }} content={<Caja render={(d) => (<>
             <p className="font-bold text-slate-900">{nombreMes(d.mes)}{d.parcial ? ' · en curso' : d.futuro ? ' · ya cobrado' : ''}</p>

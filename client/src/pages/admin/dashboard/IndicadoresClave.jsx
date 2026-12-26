@@ -46,14 +46,14 @@ export function IndicadoresClave({ bi, stats, operacion, onExplicar, onIr }) {
         <Cifra
           etiqueta={`Ingresos de ${m.mes} (en curso)`}
           valor={formatCurrency(m.ingresos)}
-          detalle={`${m.ventas} ${m.ventas === 1 ? 'venta' : 'ventas'} · ${m.mesAnterior}: ${formatCurrency(m.ingresosAnterior)}`}
+          detalle={`${m.ventas} ${m.ventas === 1 ? 'pago' : 'pagos'} de licencias · ${m.mesAnterior}: ${formatCurrency(m.ingresosAnterior)}`}
           tono="text-brand-primary"
           onClick={() => onExplicar({
             title: `Ingresos de ${m.mes}`, value: formatCurrency(m.ingresos),
-            queEs: 'Lo vendido en licencias durante el mes en curso. El mes todavía no termina, así que se compara con el total del mes anterior como referencia.',
-            comoSeCalcula: 'Se suma el **precio de venta** de las ventas de licencias registradas este mes (módulo Pagos → Ventas de licencias).',
-            origen: `Ventas de licencias: ${m.ventas} este mes; ${m.mesAnterior} cerró en ${formatCurrency(m.ingresosAnterior)}.`,
-            action: { label: 'Ver ventas', onClick: () => onIr('/admin/payments') },
+            queEs: 'Lo que ha entrado por licencias y equipos en el mes en curso: la misma cifra de Análisis Financiero y de la meta del mes. El mes todavía no termina, así que se compara con el total del mes anterior como referencia.',
+            comoSeCalcula: 'Se suma lo registrado este mes en **Pagos** y en **Venta Dispositivos**.',
+            origen: `${m.ventas} pagos de licencias este mes; ${m.mesAnterior} cerró en ${formatCurrency(m.ingresosAnterior)}.`,
+            action: { label: 'Ver Análisis Financiero', onClick: () => onIr('/admin/analisis-financiero') },
           })}
         />
         <Cifra
