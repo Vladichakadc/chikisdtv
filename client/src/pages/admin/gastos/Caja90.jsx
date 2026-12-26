@@ -1,3 +1,4 @@
+import { Valor } from '../../../components/ui/Valor'
 import { useState } from 'react'
 import api from '../../../config/api'
 import { useUi } from '../../../context/UiContext'
@@ -46,7 +47,7 @@ export function Caja90({ caja, movil, onCambio }) {
         {cifras.map(([titulo, valor, nota]) => (
           <div key={titulo} className="rounded-xl bg-slate-50 px-4 py-3">
             <dt className="text-xs font-semibold text-slate-600">{titulo}</dt>
-            <dd className={cn('dash-num text-2xl font-bold tabular-nums', valor < 0 ? 'text-red-700' : 'text-slate-900')}>{fmtPesos(valor)}</dd>
+            <dd><Valor className={cn('dash-num text-2xl font-bold tabular-nums', valor < 0 ? 'text-red-700' : 'text-slate-900')}>{fmtPesos(valor)}</Valor></dd>
             <dd className="text-xs text-slate-500">{nota}</dd>
           </div>
         ))}

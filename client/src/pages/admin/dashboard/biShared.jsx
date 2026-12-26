@@ -1,6 +1,7 @@
 // Piezas compartidas de las vistas BI (DashboardHome, AnalisisFinancieroPage,
 // BajasPage, ClientsPage): tarjetas KPI, tooltips, etiquetas de valor, tags
 // inteligentes y narrativas generadas desde los datos.
+import { Valor } from '../../../components/ui/Valor'
 import { useState } from 'react'
 import { TrendingUp, TrendingDown, Minus, Sparkles, Lightbulb } from 'lucide-react'
 import { formatCurrency } from '../../../utils/excelUtils'
@@ -95,10 +96,13 @@ export function BiCard({ icon: Icon, label, value, growth, growthLabel, sub, var
         onKeyDown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick() } },
       } : {})}
     >
-      <div className="flex items-center justify-between gap-2">
-        <div className="min-w-0">
-          <p className={`text-[13px] sm:text-sm font-medium leading-snug ${variant === 'solid' ? 'opacity-90' : ''}`}>{label}</p>
-          <p className="text-lg sm:text-2xl font-bold mt-1 break-words leading-tight">{value}</p>
+      <div className="flex items-start justify-between gap-2">
+        <p className={`min-w-0 text-[13px] sm:text-sm font-medium leading-snug ${variant === 'solid' ? 'opacity-90' : ''}`}>{label}</p>
+        <div className={`${iconBg[variant]} rounded-lg p-2 hidden sm:block flex-shrink-0`}>
+          <Icon size={18} />
+        </div>
+      </div>
+      <Valor className="text-xl sm:text-[26px] font-bold mt-1 leading-tight tabular-nums">{value}</Valor>
           {tag && <div className="mt-1.5"><SmartTag tone={tag.tone}>{tag.text}</SmartTag></div>}
           <div className="flex items-center gap-2 mt-1.5 flex-wrap">
             {growth != null && <GrowthBadge pct={growth} />}
@@ -111,11 +115,6 @@ export function BiCard({ icon: Icon, label, value, growth, growthLabel, sub, var
               {clickHint}
             </p>
           )}
-        </div>
-        <div className={`${iconBg[variant]} rounded-lg p-3 hidden sm:block flex-shrink-0`}>
-          <Icon size={22} />
-        </div>
-      </div>
     </div>
   )
 }
@@ -146,9 +145,9 @@ export function ModuleStatCard({ icon: Icon, label, value, sub, variant, onClick
       } : {})}
     >
       <div className="flex items-center justify-between">
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <p className={`text-sm font-medium ${variant === 'solid' ? 'opacity-90' : ''}`}>{label}</p>
-          <p className="text-3xl font-bold mt-1 truncate">{value}</p>
+          <Valor className="text-3xl font-bold mt-1">{value}</Valor>
           {sub && <p className={`text-xs mt-1 ${variant === 'solid' ? 'opacity-75' : 'text-orange-500'}`}>{sub}</p>}
           {interactive && (
             <p className={`text-xs font-semibold mt-1.5 ${variant === 'solid' ? 'text-white/90' : 'text-brand-primary'}`}>¿Cómo se calcula?</p>

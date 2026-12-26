@@ -12,6 +12,7 @@
  *  – Tabla con scroll horizontal y acciones hover
  */
 
+import { Valor } from '../../components/ui/Valor'
 import { useState, useMemo, useEffect } from 'react'
 import {
   Search, Plus, Pencil, Trash2, X,
@@ -412,9 +413,9 @@ function BiCardCP({ icon: Icon, label, value, sub, variant = 'light', tag, onCli
   return (
     <div className={`rounded-2xl p-5 transition-all hover:-translate-y-0.5 ${styles[variant]} ${onClick ? 'cursor-pointer hover:shadow-lg' : ''}`} onClick={onClick}>
       <div className="flex items-start justify-between gap-3">
-        <div>
+        <div className="min-w-0 flex-1">
           <p className={`text-xs font-bold uppercase tracking-wider mb-1 ${variant === 'solid' ? 'text-indigo-100' : 'text-slate-400'}`}>{label}</p>
-          <p className="text-3xl font-extrabold tabular-nums leading-none">{value}</p>
+          <Valor className="text-3xl font-extrabold tabular-nums leading-none">{value}</Valor>
           {tag && (
             <div className="mt-2">
               <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${
@@ -669,7 +670,7 @@ export default function CuentasPadrePage() {
         </div>
 
         {/* ── KPI CARDS ── */}
-        <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
+        <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
           <KpiCard icon={Server} label="Total Cuentas" value={stats.total} loading={loading} gradFrom="#4f46e5" gradTo="#6366f1" delay={2} sub="Histórico completo" />
           <KpiCard icon={ShieldCheck} label="Válidas" value={stats.validas} loading={loading} gradFrom="#10b981" gradTo="#34d399" delay={3} sub="Cuentas operativas" />
           <KpiCard icon={Monitor} label="Crédito" value={stats.credito} loading={loading} gradFrom="#0ea5e9" gradTo="#38bdf8" delay={3} sub="Saldo registrado" />

@@ -1,3 +1,4 @@
+import { Valor } from '../../../components/ui/Valor'
 import { useMemo, useState } from 'react'
 import { ResponsiveContainer, AreaChart, Area, BarChart, Bar, Cell, Tooltip, YAxis } from 'recharts'
 import { ArrowDownRight, ArrowUpRight, Minus, ChevronRight } from 'lucide-react'
@@ -110,7 +111,7 @@ function Tarjeta({ t, onAbrir }) {
           </span>
         )}
       </span>
-      <span className="dash-num text-[32px] font-bold leading-tight text-slate-900 mt-1 tabular-nums truncate">{formatear(t.valor, t.formato, t.signo)}</span>
+      <Valor condensada className="dash-num text-[32px] font-bold leading-tight text-slate-900 mt-1 tabular-nums">{formatear(t.valor, t.formato, t.signo)}</Valor>
       <Delta t={t} />
       <span className="dash-txt text-[12.5px] text-slate-500 leading-snug mt-1">{t.detalle}</span>
       {t.barra && <BarraParte b={t.barra} />}

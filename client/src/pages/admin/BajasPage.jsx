@@ -353,7 +353,7 @@ export default function BajasPage() {
       <KpiExplainModal info={explain} onClose={() => setExplain(null)} />
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-6">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4 mb-6">
         <BajaCard icon={UserX} label="Total Bajas" value={stats.total} variant="solid" sub="Histórico completo"
           onClick={() => setExplain({
             title: 'Total Bajas', value: stats.total, icon: UserX,

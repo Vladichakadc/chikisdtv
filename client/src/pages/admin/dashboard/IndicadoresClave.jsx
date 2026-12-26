@@ -1,3 +1,4 @@
+import { Valor } from '../../../components/ui/Valor'
 import { formatCurrency } from '../../../utils/excelUtils'
 import { cn } from '../../../utils/cn'
 
@@ -26,7 +27,7 @@ function Cifra({ etiqueta, valor, detalle, tono, onClick }) {
     <button type="button" onClick={onClick}
       className="text-left px-3.5 sm:px-5 py-4 hover:bg-slate-50 focus-visible:bg-slate-50 focus-visible:outline-none transition-colors min-w-0">
       <span className="dash-txt block text-[13px] font-medium text-slate-500">{etiqueta}</span>
-      <span className={cn('dash-num block text-[27px] sm:text-[38px] font-bold leading-tight break-words', tono || 'text-slate-900')}>{valor}</span>
+      <Valor condensada className={cn('dash-num text-[27px] sm:text-[38px] font-bold leading-tight', tono || 'text-slate-900')}>{valor}</Valor>
       <span className="dash-txt block text-[13px] text-slate-500 leading-snug">{detalle}</span>
     </button>
   )

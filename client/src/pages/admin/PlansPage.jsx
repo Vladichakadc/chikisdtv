@@ -12,6 +12,7 @@
  *  – Tabla con scroll horizontal y acciones hover
  */
 
+import { Valor } from '../../components/ui/Valor'
 import { useState, useMemo, useEffect } from 'react'
 import {
   Search, Plus, Pencil, Trash2, X,
@@ -282,7 +283,7 @@ function PlanPerfCard({ p, anioActual }) {
       </div>
 
       <div>
-        <p className="text-2xl font-extrabold text-slate-800 tabular-nums">{formatCurrency(p.ingresos)}</p>
+        <Valor className="text-2xl font-extrabold text-slate-800 tabular-nums">{formatCurrency(p.ingresos)}</Valor>
         <div className="flex items-center gap-2 mt-1.5">
           <div className="flex-1 h-1.5 bg-slate-100 rounded-full overflow-hidden">
             <div className="h-full rounded-full" style={{ width: `${Math.min(p.pctIngresos, 100)}%`, background: color }} />

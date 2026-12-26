@@ -1,5 +1,6 @@
 // Tarjetas del módulo Clientes. Reflejan el filtro de la tabla y filtran al
 // tocarlas: estado del servicio, tipo de cliente, país y datos faltantes.
+import { Valor } from '../../../components/ui/Valor'
 import { Info, Users, Wallet, Repeat, Globe, ClipboardCheck } from 'lucide-react'
 import { cn } from '../../../utils/cn'
 import { ESTADOS, CAMPOS_CLAVE } from './resumenClientes'
@@ -47,14 +48,14 @@ export function TarjetasClientes({ r, filtros, onEstado, onTipo, onPais, onFalta
           comoSeCalcula: '**Activo**: la próxima pantalla vence en más de 7 días (o es cortesía). **Por vencer**: alguna vence en los próximos 7 días. **Vencido**: alguna ya venció. **Sin servicio**: no tiene pantallas asignadas. Toca un estado para filtrar la tabla.',
           origen: 'Tabla de clientes + Planificador.',
         })} />
-        <p className="dash-num text-[40px] font-bold leading-none text-slate-900 mt-2 tabular-nums">{num(r.total)}</p>
+        <Valor className="dash-num text-[40px] font-bold leading-none text-slate-900 mt-2 tabular-nums">{num(r.total)}</Valor>
         <p className="text-xs text-slate-500 mt-1.5">{num(r.conServicio)} con servicio · {num(r.pantallas)} pantallas · {r.pantallasPorCliente.toLocaleString('es-CO', { maximumFractionDigits: 1 })} por cliente</p>
         <div className="flex h-3.5 rounded-full overflow-hidden mt-3 ring-1 ring-slate-100" role="img" aria-label="Clientes por estado del servicio">
           {Object.entries(r.porEstado).filter(([, n]) => n).map(([k, n]) => (
             <span key={k} title={`${ESTADOS[k].nombre}: ${n}`} style={{ width: `${(n / total) * 100}%`, background: ESTADOS[k].color, opacity: filtros.estados.length && !filtros.estados.includes(k) ? 0.3 : 1 }} />
           ))}
         </div>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-3">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 mt-3">
           {Object.entries(ESTADOS).map(([k, e]) => (
             <button key={k} type="button" onClick={() => onEstado(k)} aria-pressed={filtros.estados.includes(k)}
               className={cn('text-left rounded-xl px-3 py-2 ring-1 transition-colors', filtros.estados.includes(k) ? 'ring-2 ring-slate-800 bg-slate-50' : 'ring-slate-200 hover:ring-slate-300 hover:bg-slate-50')}>
@@ -74,7 +75,7 @@ export function TarjetasClientes({ r, filtros, onEstado, onTipo, onPais, onFalta
           comoSeCalcula: 'Suma de todos sus pagos de licencias de los últimos 12 meses. **Valor por cliente** = total pagado en toda la historia ÷ clientes que han pagado algo.',
           origen: 'Tabla de ventas (Pagos), por Customer ID.',
         })} />
-        <p className="dash-num text-[40px] font-bold leading-none text-slate-900 mt-2 tabular-nums">{corto(r.recaudo12m)}</p>
+        <Valor className="dash-num text-[40px] font-bold leading-none text-slate-900 mt-2 tabular-nums">{corto(r.recaudo12m)}</Valor>
         <p className="text-xs text-slate-500 mt-1.5">en los últimos 12 meses · pagaron {num(r.pagaron12m)} clientes</p>
         <dl className="mt-3 grid grid-cols-2 gap-2">
           <div className="rounded-lg bg-emerald-50/70 px-3 py-2">
@@ -147,7 +148,7 @@ export function TarjetasClientes({ r, filtros, onEstado, onTipo, onPais, onFalta
           origen: 'Tabla de clientes.',
         })} />
         <div className="flex items-end gap-3 mt-2">
-          <p className="dash-num text-[40px] font-bold leading-none text-slate-900 tabular-nums">{Math.round(r.pctCompletos)}%</p>
+          <Valor className="dash-num text-[40px] font-bold leading-none text-slate-900 tabular-nums">{Math.round(r.pctCompletos)}%</Valor>
           <p className="text-xs text-slate-500 pb-1">{num(r.completos)} de {num(r.total)} fichas completas · {num(r.referidos)} llegaron referidos</p>
         </div>
         <div className="flex flex-wrap gap-1.5 mt-3">

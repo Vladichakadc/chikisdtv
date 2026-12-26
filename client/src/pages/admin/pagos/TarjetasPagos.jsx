@@ -1,6 +1,7 @@
 // Tarjetas del módulo Pagos. Reflejan el filtro de la tabla (búsqueda, año,
 // mes, tipo y medio) y sirven para filtrar: tocar un tipo de pago o un medio
 // filtra la tabla, y "Mes en curso" lleva la tabla al mes actual.
+import { Valor } from '../../../components/ui/Valor'
 import { Info, ArrowUpRight, ArrowDownRight, Minus, CalendarClock, Wallet, Receipt, Users } from 'lucide-react'
 import { cn } from '../../../utils/cn'
 import { TIPOS } from './resumenPagos'
@@ -90,7 +91,7 @@ export function TarjetasPagos({ resumen: r, mes, filtroActivo, tipoActivo, medio
             comoSeCalcula: `Suma del precio de venta de **${r.pagos.toLocaleString('es-CO')} pagos**. Suma todo lo registrado, sin importar el tipo de pago; las cortesías en $0 no se cuentan como pago.`,
             origen: 'Tabla de ventas de este módulo.',
           })} />
-        <p className="dash-num text-[34px] sm:text-[40px] font-bold leading-none text-slate-900 mt-2 tabular-nums">{pesos(r.recaudo)}</p>
+        <Valor className="dash-num text-[34px] sm:text-[40px] font-bold leading-none text-slate-900 mt-2 tabular-nums">{pesos(r.recaudo)}</Valor>
         <p className="text-xs text-slate-500 mt-1.5">
           {r.pagos.toLocaleString('es-CO')} pagos · {r.clientes.toLocaleString('es-CO')} clientes · {r.pagosPorCliente.toLocaleString('es-CO', { maximumFractionDigits: 1 })} pagos por cliente
           {r.registros !== r.pagos && ` · ${(r.registros - r.pagos).toLocaleString('es-CO')} registros sin ingreso`}
@@ -107,7 +108,7 @@ export function TarjetasPagos({ resumen: r, mes, filtroActivo, tipoActivo, medio
             comoSeCalcula: `Pagos del 1 al ${mes.dia} de este mes. Se compara con lo que había entrado el mes anterior hasta el mismo día (**${pesos(mes.mismaFechaAnterior)}**). La proyección es el ritmo diario × ${mes.diasMes} días.`,
             origen: 'Tabla de ventas de este módulo, por fecha del pago.',
           })} />
-        <p className="dash-num text-[34px] sm:text-[40px] font-bold leading-none text-slate-900 mt-2 tabular-nums">{corto(mes.recaudo)}</p>
+        <Valor className="dash-num text-[34px] sm:text-[40px] font-bold leading-none text-slate-900 mt-2 tabular-nums">{corto(mes.recaudo)}</Valor>
         <Variacion valor={mes.variacion} texto={mes.variacion == null ? 'Sin pagos el mes anterior a esta fecha' : 'vs. el mes anterior a la misma fecha'} />
         <div className="mt-3 space-y-2">
           <div>
@@ -136,7 +137,7 @@ export function TarjetasPagos({ resumen: r, mes, filtroActivo, tipoActivo, medio
             comoSeCalcula: `Recaudo ÷ número de pagos. La **mediana** (${pesos(r.mediana)}) es el pago del medio: la mitad paga menos y la otra mitad más; si está muy por debajo del promedio, unos pocos pagos grandes están subiendo el promedio.`,
             origen: 'Tabla de ventas de este módulo.',
           })} />
-        <p className="dash-num text-[34px] font-bold leading-none text-slate-900 mt-2 tabular-nums">{pesos(r.ticket)}</p>
+        <Valor className="dash-num text-[34px] font-bold leading-none text-slate-900 mt-2 tabular-nums">{pesos(r.ticket)}</Valor>
         <dl className="mt-3 grid grid-cols-3 gap-2 text-center">
           {[['Mediana', r.mediana], ['Mínimo', r.minimo], ['Máximo', r.maximo]].map(([k, v]) => (
             <div key={k} className="rounded-lg bg-orange-50/70 px-1.5 py-1.5">
@@ -168,7 +169,7 @@ export function TarjetasPagos({ resumen: r, mes, filtroActivo, tipoActivo, medio
             <span key={k} title={`${TIPOS[k].nombre}: ${t.ventas}`} style={{ width: `${(t.ventas / totalTipos) * 100}%`, background: TIPOS[k].color, opacity: tipoActivo && tipoActivo !== k ? 0.3 : 1 }} />
           ))}
         </div>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-3">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 mt-3">
           {Object.entries(r.porTipo).map(([k, t]) => (
             <button key={k} type="button" onClick={() => onTipo(k)} aria-pressed={tipoActivo === k} disabled={!t.ventas && tipoActivo !== k}
               className={cn('text-left rounded-xl px-3 py-2 ring-1 transition-colors disabled:opacity-40',

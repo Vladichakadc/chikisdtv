@@ -606,7 +606,7 @@ export default function DashboardHome() {
                     const { mesActual, mesAnteriorAnio, ticketPromedioMes, crecimientoIngresosMesPct, crecimientoVentasMesPct, pctDelAnio } = resumenVentasLicencia.mesDetalle
                     const nombreMes = MES_LABELS[mesVentasLicencia - 1]
                     return (
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-4">
+                      <div className="grid grid-cols-2 xl:grid-cols-4 gap-4 mb-4">
                         <BiCard
                           icon={Receipt} variant="solid" label={`Ventas ${nombreMes} ${anioVentasLicencia}`}
                           value={mesActual.numVentas}
@@ -632,7 +632,7 @@ export default function DashboardHome() {
                       </div>
                     )
                   })() : (
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-4">
+                    <div className="grid grid-cols-2 xl:grid-cols-4 gap-4 mb-4">
                       <BiCard
                         icon={Receipt} variant="solid" label={`Ventas de licencias ${anioVentasLicencia}`}
                         value={resumenVentasLicencia.totalVentas}
