@@ -103,7 +103,8 @@ async function resultadosNegocio({ ventas, cancelaciones }, filtros = {}, period
       anioAnterior: Number(a.anio) - 1, etiqueta: etiquetaMeses(c.meses), todos: c.meses.length === mesesSel.length,
       ingresos: Math.round(c.act.ingresos), ingresosAnterior: Math.round(c.ant.ingresos),
       ganancia: Math.round(c.act.ganancia), gananciaAnterior: Math.round(c.ant.ganancia),
-      crecimientoIngresosPct: c.crecimientoIngresosPct, crecimientoGananciaPct: c.crecimientoGananciaPct,
+      costos: Math.round(c.act.costos), costosAnterior: Math.round(c.ant.costos),
+      crecimientoIngresosPct: c.crecimientoIngresosPct, crecimientoCostosPct: c.crecimientoCostosPct, crecimientoGananciaPct: c.crecimientoGananciaPct,
     };
   });
   const porAnio = aniosBase.filter(a => !anios.length || anios.includes(a.anio));

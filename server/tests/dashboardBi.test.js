@@ -72,6 +72,7 @@ test('el año en curso crece contra los mismos meses cerrados del anterior', () 
   const c = bi.porAnio.at(-1).comparacion, y = bi.comparativoYTD;
   if (!c) return assert.equal(y?.crecimientoIngresosPct ?? null, null); // enero: aún no hay meses cerrados
   assert.deepEqual([c.ingresos, c.ingresosAnterior, c.etiqueta, c.crecimientoIngresosPct], [y.ingresosActual, y.ingresosAnterior, y.etiqueta, y.crecimientoIngresosPct]);
+  assert.deepEqual([c.costos, c.costosAnterior, c.crecimientoCostosPct], [y.costosActual, y.costosAnterior, y.crecimientoCostosPct]);
   assert.equal(bi.porAnio[0].comparacion, null); // antes del primer año no hay nada
 });
 

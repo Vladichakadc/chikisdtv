@@ -111,11 +111,11 @@ const CSS = `
 // ─── Página principal ─────────────────────────────────────────────────────────
 
 // Crecimiento frente a los mismos meses del año anterior, bajo la cifra
-function Crece({ c, campo }) {
+function Crece({ c, campo, invertido }) {
   if (c?.[campo] == null) return null
   return (
     <span className="mt-1 flex flex-col items-end gap-0.5 font-normal">
-      <GrowthBadge pct={c[campo]} />
+      <GrowthBadge pct={c[campo]} invertido={invertido} />
       <span className="text-[11px] text-gray-500">{c.todos ? '' : `${c.etiqueta} `}vs. {c.anioAnterior}</span>
     </span>
   )
@@ -446,7 +446,7 @@ export default function DashboardHome() {
             <Card className="border-orange-100 lg:col-span-3">
               <CardHeader className="border-orange-50">
                 <CardTitle>Comparativo año a año</CardTitle>
-                <p className="text-sm text-gray-400 mt-0.5">{t.de[0].toUpperCase() + t.de.slice(1)} · {periodo}. Bajo cada cifra, cuánto creció frente a los mismos meses del año anterior, ya cerrados.</p>
+                <p className="text-sm text-gray-400 mt-0.5">{t.de[0].toUpperCase() + t.de.slice(1)} · {periodo}. Bajo cada cifra, cuánto creció frente a los mismos meses del año anterior, ya cerrados. En costos, verde es que bajaron.</p>
               </CardHeader>
               <CardBody className="p-0 overflow-x-auto">
                 <table className="w-full text-[13px]">
@@ -481,7 +481,7 @@ export default function DashboardHome() {
                             </span>
                           </td>
                         <td className="px-2 first:pl-4 last:pr-4 py-2.5 whitespace-nowrap align-top text-right">{formatCurrency(r.ingresos)}<Crece c={r.comparacion} campo="crecimientoIngresosPct" /></td>
-                        <td className="px-2 first:pl-4 last:pr-4 py-2.5 whitespace-nowrap align-top text-right text-gray-500">{formatCurrency(r.costos)}</td>
+                        <td className="px-2 first:pl-4 last:pr-4 py-2.5 whitespace-nowrap align-top text-right text-gray-500">{formatCurrency(r.costos)}<Crece c={r.comparacion} campo="crecimientoCostosPct" invertido /></td>
                         <td className={cn('px-2 first:pl-4 last:pr-4 py-2.5 whitespace-nowrap align-top text-right font-semibold', r.ganancia < 0 && 'text-red-700')}>{formatCurrency(r.ganancia)}<Crece c={r.comparacion} campo="crecimientoGananciaPct" /></td>
                         <td className="px-2 first:pl-4 last:pr-4 py-2.5 whitespace-nowrap align-top text-right font-semibold text-emerald-700">{fmtPct(r.margenPct, 1)}</td>
                         </tr>
