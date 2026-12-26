@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { narrarComposicion, narrarIngresosCostosAnio, narrarTendenciaMensual, narrarVentasLicenciaComparativo } from './narrativas'
+import { narrarComposicion, narrarIngresosCostosAnio, narrarTendenciaMensual, narrarVentasComparativo } from './narrativas'
 
 const limpio = (t) => expect(t).not.toMatch(/NaN|null|undefined|Infinity/)
 
@@ -24,16 +24,16 @@ describe('lecturas de los gráficos del Dashboard', () => {
     limpio(t)
   })
   it('contra el año anterior: solo los meses que existen en los dos años', () => {
-    const t = narrarVentasLicenciaComparativo([
+    const t = narrarVentasComparativo([
       { label: 'Sep', ingresos: 500, ingresosAnterior: null, comparable: false },
       { label: 'Oct', ingresos: 150, ingresosAnterior: 100, comparable: true },
       { label: 'Nov', ingresos: 50, ingresosAnterior: 100, comparable: true },
     ], 2025)
     expect(t).toContain('1 de 2 meses cerrados')
     expect(t).toContain('$200 frente a $200: **igual**')
-    expect(narrarVentasLicenciaComparativo([], 2025)).toContain('No hay meses cerrados')
+    expect(narrarVentasComparativo([], 2025)).toContain('No hay meses cerrados')
   })
   it('composición en español', () => {
-    expect(narrarComposicion([{ tipo: 'Renovacion', pctTotal: 68.5, total: 1000, cantidad: 1 }])).toContain('**Renovación** trae el 68,5%')
+    expect(narrarComposicion([{ nombre: 'Equipos', valor: 315 }, { nombre: 'Renovaciones', valor: 685 }])).toContain('**Renovaciones** trae el 68,5%')
   })
 })

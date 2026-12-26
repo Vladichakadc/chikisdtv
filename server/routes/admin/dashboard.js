@@ -4,7 +4,7 @@ const { Op } = require('sequelize');
 const { Client, Plan, Baja, Venta, VentaEquipo, CostoPantalla, Planificador, TablaCliente, CuentaPadre } = require('../../models');
 const { calcDias, alertaFromDias, varianteDe } = require('../../utils/planificadorAlerta');
 const { crearExcel, enviarExcel, fechaCorta } = require('../../utils/excelCorporativo');
-const { todayStr, getPeriodoActual } = require('../../utils/dateUtils');
+const { todayStr } = require('../../utils/dateUtils');
 const { esPago } = require('../../utils/ingresos');
 const { categoriaMotivo } = require('../../utils/motivosBaja');
 const esCancelacion = (b) => categoriaMotivo(b.motivo).clave !== 'cambio_cuenta';
@@ -14,7 +14,8 @@ const { indicadoresOperacion, claveCliente } = require('../../services/dashboard
 const { tareasDiarias } = require('../../services/tareasDiarias');
 const { analisisRetencion, leerFiltros } = require('../../services/retencion');
 const { segmentosLtv } = require('../../services/ltvSegmentos');
-const { analisisFinanciero, leerFiltros: leerFiltrosFinanzas } = require('../../services/finanzas');
+const { analisisFinanciero, claveMes, leerFiltros: leerFiltrosFinanzas } = require('../../services/finanzas');
+const { resultadosNegocio, mrrDe } = require('../../services/resultadosNegocio');
 
 const operacionEnCache = () => enCache('operacion', () => indicadoresOperacion());
 
@@ -133,12 +134,6 @@ router.get('/dashboard-stats', asyncHandler(async (_req, res) => {
 }));
 
 // ============ BUSINESS INTELLIGENCE (Ventas vs Costos) ============
-const MES_NUM = {
-  ENERO: 1, FEBRERO: 2, MARZO: 3, ABRIL: 4, MAYO: 5, JUNIO: 6,
-  JULIO: 7, AGOSTO: 8, SEPTIEMBRE: 9, OCTUBRE: 10, NOVIEMBRE: 11, DICIEMBRE: 12,
-};
-const mesNum = (m) => MES_NUM[(m || '').toString().trim().toUpperCase()] || 0;
-
 // /dashboard-bi recalcula MRR/LTV/cohortes/Pareto sobre 5 tablas: se guarda en
 // la caché del Dashboard (utils/cacheDashboard.js), que se borra sola con cada
 // escritura — una venta o renovación nueva se ve de inmediato.
@@ -146,18 +141,21 @@ router.get('/dashboard-bi', asyncHandler(async (_req, res) => {
   res.json(await enCache('bi', calcularDashboardBi));
 }));
 
+// GET /dashboard-bi/resultados?filtros={"lineas":[…],"anios":[…],"meses":[…]}
+// La parte de "Resultados del negocio" con los filtros del Dashboard.
+router.get('/dashboard-bi/resultados', asyncHandler(async (req, res) => {
+  const filtros = leerFiltrosFinanzas(req.query.filtros);
+  if (!filtros) return res.status(400).json({ error: 'Los filtros no tienen un formato válido.' });
+  const tablas = await enCache('resultados', async () => ({
+    ventas: await Venta.findAll({ attributes: ['anio', 'mes', 'precioVenta', 'tipoPago', 'tipoPlan'], raw: true }),
+    cancelaciones: (await Baja.findAll({ attributes: ['anio', 'mes', 'motivo'], raw: true })).filter(esCancelacion),
+  }));
+  res.json(await resultadosNegocio(tablas, filtros));
+}));
+
 async function calcularDashboardBi() {
 
-  // Referencia única para marcar qué mes/año de las series de abajo está EN CURSO
-  // (parcial, incompleto) — ver utils/dateUtils.js para el porqué.
-  const periodo = getPeriodoActual();
-
   const ventas = await Venta.findAll({ attributes: ['anio', 'mes', 'precioVenta', 'tipoPago', 'estado', 'customerId', 'tipoPlan', 'fecha'] });
-  // Ingresos, costos y ganancia salen del mismo cálculo de Análisis Financiero
-  // (services/finanzas.js): licencias + equipos. Así las dos pantallas no pueden
-  // mostrar cifras distintas. Lo que es solo de licencias (ticket, MRR, tipo de
-  // pago, por pantalla) usa ingLicencias y costoLicencias.
-  const fin = await analisisFinanciero();
   // Atributos combinados: cubre tanto el agregado por año/mes (abajo) como el
   // desglose por tipo de dispositivo más adelante (antes eran dos SELECT separados)
   // customerId/fechaBaja/tipoPlan se usan para reconstruir la vida real del cliente (ver "vida real" más abajo).
@@ -165,79 +163,28 @@ async function calcularDashboardBi() {
   // Un cambio de cuenta o de pantalla no es un cliente perdido (igual que en Análisis de Bajas)
   const cancelaciones = bajas.filter(esCancelacion);
 
-  const countBy = (arr, keyFn) => {
-    const m = {};
-    for (const r of arr) { const k = keyFn(r); m[k] = (m[k] || 0) + 1; }
-    return m;
-  };
-
-  const bajasCountPorAnio = countBy(cancelaciones, b => String(b.anio));
-  // Altas reales: numVentas mezcla renovaciones con activaciones
-  const ventasActivacion = ventas.filter(v => v.tipoPago === 'Activacion Pantalla');
-  const activacionesCountPorAnio = countBy(ventasActivacion, v => v.anio);
-
-  const variacion = (a, b) => (b > 0 ? Number((((a - b) / b) * 100).toFixed(1)) : null);
-  const conLinea = ({ margen, ...m }) => ({ ...m, margenPct: margen, costoLicencias: m.recargas + m.impuesto });
-  const monthKey = (anio, mes) => `${anio}-${String(mesNum(mes)).padStart(2, '0')}`;
-  const primerMes = fin.serie[0]?.mes || '';
-
-  // ─── Por año ──────────────────────────────────────────────────────────────
-  // Solo se mide el crecimiento entre dos años completos: ni el año en curso ni
-  // un primer año que no empieza en enero sirven para comparar.
-  const porAnio = fin.anual.map(conLinea).map(a => ({
-    ...a,
-    completo: !a.parcial && (a.anio !== primerMes.slice(0, 4) || primerMes.endsWith('-01')),
-    numVentas: a.ventas,
-    numActivaciones: activacionesCountPorAnio[a.anio] || 0,
-    numBajas: bajasCountPorAnio[a.anio] || 0,
-  }));
-  porAnio.forEach((a, i) => {
-    const ant = porAnio[i - 1];
-    const comparable = a.completo && ant?.completo;
-    a.crecimientoIngresosPct = comparable ? variacion(a.ingresos, ant.ingresos) : null;
-    a.crecimientoCostosPct = comparable ? variacion(a.costos, ant.costos) : null;
-    a.crecimientoGananciaPct = comparable ? variacion(a.ganancia, ant.ganancia) : null;
-  });
-
-  // ─── Por mes ──────────────────────────────────────────────────────────────
-  const MES_LABEL = ['', 'Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
-  const activacionesCountPorMes = countBy(ventasActivacion, v => monthKey(v.anio, v.mes));
-  const porMes = fin.serie.map(conLinea).map(m => ({
-    ...m,
-    key: m.mes,
-    label: `${MES_LABEL[Number(m.numMes)]} ${m.anio.slice(2)}`,
-    numVentas: m.ventas,
-    numActivaciones: activacionesCountPorMes[m.mes] || 0,
-  }));
+  // Ingresos, costos, años, meses y tipo de pago (services/resultadosNegocio.js):
+  // el mismo cálculo que usa el Dashboard cuando se aplican filtros.
+  const resultados = await resultadosNegocio({ ventas, cancelaciones });
+  const { porMes } = resultados;
+  const totalIngresos = resultados.kpis.ingresosLicencias; // solo licencias
+  const totalCostos = resultados.kpis.costosLicencias; // solo licencias
 
   // ─── MRR normalizado por tipo de plan ────────────────────────────────────
   // Cada venta se normaliza a su equivalente mensual según la duración del
   // plan vendido, eliminando el efecto "lump-sum" de los planes anuales o
   // semestrales que distorsiona el momentum si se usan ingresos brutos.
-  const MESES_POR_PLAN = { 'Plan Mensual': 1, 'Plan Semestral': 6, 'Plan Anual': 12 };
-  const mrrPorMesMap = {};
   const mrrPorTipoPlanMap = {};
   for (const v of ventas) {
-    if (!esPago(v)) continue;
-    const key = monthKey(v.anio, v.mes);
-    if (key.split('-')[1] === '00') continue;
-    const divisor = MESES_POR_PLAN[v.tipoPlan] || 1;
-    const contrib = (Number(v.precioVenta) || 0) / divisor;
-    mrrPorMesMap[key] = (mrrPorMesMap[key] || 0) + contrib;
+    if (!esPago(v) || !claveMes(v)) continue;
     const planKey = v.tipoPlan || 'Sin clasificar';
-    mrrPorTipoPlanMap[planKey] = (mrrPorTipoPlanMap[planKey] || 0) + contrib;
+    mrrPorTipoPlanMap[planKey] = (mrrPorTipoPlanMap[planKey] || 0) + mrrDe(v);
   }
-
-  // Añadir mrr a cada elemento de porMes
-  const porMesConMrr = porMes.map(m => ({
-    ...m,
-    mrr: Math.round(mrrPorMesMap[m.key] || 0),
-  }));
 
   // KPIs de MRR: mes más reciente CERRADO, anterior, crecimiento MoM, ARR — el mes
   // en curso (parcial) queda fuera: si ya tiene 1 venta el día 1, aparecería como
   // "mrrActual" con una caída falsa frente a un mes anterior completo.
-  const mesesConMrr = porMesConMrr.filter(m => m.mrr > 0 && !m.parcial);
+  const mesesConMrr = porMes.filter(m => m.mrr > 0 && !m.parcial);
   const ultimoMesObj  = mesesConMrr[mesesConMrr.length - 1] || null;
   const penultimoMesObj = mesesConMrr[mesesConMrr.length - 2] || null;
   const mrrActual   = ultimoMesObj?.mrr || 0;
@@ -264,40 +211,6 @@ async function calcularDashboardBi() {
     if (prev > 0) { sumaMrrCrec += ((cur - prev) / prev) * 100; conteoMrrCrec++; }
   }
   const momentumMrrPct = conteoMrrCrec > 0 ? Number((sumaMrrCrec / conteoMrrCrec).toFixed(1)) : 0;
-
-  // ─── Desglose por tipo de pago ────────────────────────────────────────────
-  const totalIngresos = fin.totales.ingLicencias; // solo licencias
-  const tipoPagoMap = {};
-  for (const v of ventas) {
-    if (!esPago(v)) continue;
-    const tipo = v.tipoPago || 'Sin clasificar';
-    if (!tipoPagoMap[tipo]) tipoPagoMap[tipo] = { tipo, cantidad: 0, total: 0 };
-    tipoPagoMap[tipo].cantidad += 1;
-    tipoPagoMap[tipo].total += Number(v.precioVenta) || 0;
-  }
-  const tipoPago = Object.values(tipoPagoMap)
-    .map(t => ({ ...t, total: Math.round(t.total), pctTotal: totalIngresos > 0 ? Number(((t.total / totalIngresos) * 100).toFixed(1)) : 0 }))
-    .sort((a, b) => b.total - a.total);
-
-  // ─── KPIs generales ───────────────────────────────────────────────────────
-  const totalCostos = fin.totales.recargas + fin.totales.impuesto; // solo licencias
-  // Las cortesías en $0 no son un pago: contarlas baja el ticket (utils/ingresos.js)
-  const numPagos = ventas.filter(esPago).length;
-  const ticketPromedio = numPagos > 0 ? Math.round(totalIngresos / numPagos) : 0;
-  const renovacion = tipoPagoMap.Renovacion || { cantidad: 0, total: 0 };
-  const tasaRenovacionPct = numPagos > 0 ? Number(((renovacion.cantidad / numPagos) * 100).toFixed(1)) : 0; // de cada 100 pagos
-  const ingresoRenovacionPct = totalIngresos > 0 ? Number(((renovacion.total / totalIngresos) * 100).toFixed(1)) : 0; // de cada $100
-  // Último año CERRADO (no el año en curso): las tarjetas de cabecera dicen
-  // "vs. año anterior (año cerrado)" y deben comparar dos años completos, nunca
-  // el año en curso (parcial) contra uno cerrado.
-  const aniosCerrados = porAnio.filter(a => !a.parcial);
-  const ultimo = aniosCerrados[aniosCerrados.length - 1] || null;
-  const penultimo = aniosCerrados[aniosCerrados.length - 2] || null;
-
-  const puntoEquilibrioVentas = ticketPromedio > 0 ? Math.ceil(totalCostos / ticketPromedio) : 0;
-
-  // Concentración e ingreso por cliente: los mismos de Análisis Financiero
-  const concentracionTop20Pct = fin.concentracion.curva.find(p => p.pctClientes === 20)?.pctIngresos ?? null;
 
   // pantallas = SUM(columna #): una fila puede representar más de una pantalla
   // cuando un cliente tiene varias configuradas. Usar COUNT(*) subestima el total.
@@ -453,37 +366,6 @@ async function calcularDashboardBi() {
   }
   const momentumVentasPct = conteoCrecMensual > 0 ? Number((sumaCrecMensual / conteoCrecMensual).toFixed(1)) : 0;
 
-  // ─── Comparativo YTD (año corrido: Ene–último mes CERRADO vs mismo período año
-  // anterior) ── Tope en `mesesCerrados`, NO en el mes en curso: comparar "Ene–Ago
-  // 2026" (1 día de agosto) contra "Ene–Ago 2025" (agosto completo) infla la caída
-  // artificialmente. Con el tope en el último mes cerrado, ambos lados sí son
-  // period-to-period comparables.
-  const anioHoy      = periodo.anioActual;
-  const mesesCerrados = periodo.mesesCerrados;
-  const anioYTDAnt   = anioHoy - 1;
-  const corrido = (anio) => porMes.filter(m => Number(m.anio) === anio && Number(m.numMes) <= mesesCerrados)
-    .reduce((t, m) => ({ ingresos: t.ingresos + m.ingresos, costos: t.costos + m.costos }), { ingresos: 0, costos: 0 });
-  const ytd = corrido(anioHoy), ytdAnt = corrido(anioYTDAnt);
-  const bajasYTD = (anio) => cancelaciones.filter(b => Number(b.anio) === anio && mesNum(b.mes) <= mesesCerrados && mesNum(b.mes) > 0).length;
-  const comparativoYTD = mesesCerrados > 0 && (ytd.ingresos > 0 || ytdAnt.ingresos > 0) ? {
-    etiqueta:           `Ene–${MES_LABEL[mesesCerrados]}`,
-    anioActual:          anioHoy,
-    anioAnterior:        anioYTDAnt,
-    mesesCerrados,
-    ingresosActual:      Math.round(ytd.ingresos),
-    costosActual:        Math.round(ytd.costos),
-    gananciaActual:      Math.round(ytd.ingresos - ytd.costos),
-    ingresosAnterior:    Math.round(ytdAnt.ingresos),
-    costosAnterior:      Math.round(ytdAnt.costos),
-    gananciaAnterior:    Math.round(ytdAnt.ingresos - ytdAnt.costos),
-    bajasActual:         bajasYTD(anioHoy),
-    bajasAnterior:       bajasYTD(anioYTDAnt),
-    // Sin datos desde enero del año anterior no hay contra qué comparar
-    crecimientoIngresosPct: primerMes <= `${anioYTDAnt}-01` ? variacion(ytd.ingresos, ytdAnt.ingresos) : null,
-    crecimientoCostosPct:   primerMes <= `${anioYTDAnt}-01` ? variacion(ytd.costos, ytdAnt.costos) : null,
-    crecimientoGananciaPct: primerMes <= `${anioYTDAnt}-01` ? variacion(ytd.ingresos - ytd.costos, ytdAnt.ingresos - ytdAnt.costos) : null,
-  } : null;
-
   // ─── Clientes en riesgo de churn: VENCIDO / PROXIMO A VENCER + LTV ───────
   const ltvByCid = {};
   for (const c of ltvRows) ltvByCid[c.cid] = c.ingresos;
@@ -539,9 +421,7 @@ async function calcularDashboardBi() {
   const activacionPorCliente = primeraActiv;
 
   const payload = {
-    porAnio,
-    porMes: porMesConMrr,
-    tipoPago,
+    ...resultados,
     mrrPorTipoPlan,
     activacionPorCliente,
     paisesClientes,
@@ -554,7 +434,6 @@ async function calcularDashboardBi() {
       pctOcupacionGlobal,
       detalle: ocupacionDetalle.slice(0, 30),
     },
-    comparativoYTD,
     clientesEnRiesgo,
     clientesEnRiesgoResumen,
     ltv: {
@@ -568,33 +447,9 @@ async function calcularDashboardBi() {
       segmentos: ltvSegmentos,
     },
     kpis: {
-      ingresosTotales: Math.round(fin.totales.ingresos),
-      ingresosLicencias: Math.round(totalIngresos),
-      ingresosEquipos: Math.round(fin.totales.ingEquipos),
-      costosTotales: Math.round(fin.totales.costos),
-      costosLicencias: Math.round(totalCostos),
-      costosEquipos: Math.round(fin.totales.costoEquipos),
-      gananciaTotal: Math.round(fin.totales.ganancia),
-      margenPctTotal: fin.totales.margen,
-      ticketPromedio,
-      numPagos,
-      tasaRenovacionPct,
-      ingresoRenovacionPct,
+      ...resultados.kpis,
       churnPct,
       pantallasCanceladas: bajasYTDChurn,
-      anioActual: ultimo?.anio || null,
-      anioAnterior: penultimo?.anio || null,
-      crecimientoIngresosUltimo: ultimo?.crecimientoIngresosPct ?? null,
-      crecimientoCostosUltimo: ultimo?.crecimientoCostosPct ?? null,
-      crecimientoGananciaUltimo: ultimo?.crecimientoGananciaPct ?? null,
-      margenPctUltimo: ultimo?.margenPct ?? null,
-      margenPctAnterior: penultimo?.margenPct ?? null,
-      // Rentabilidad
-      puntoEquilibrioVentas,
-      // Ventas
-      concentracionTop20Pct,
-      numClientesCompradores: fin.concentracion.clientes,
-      arpu: fin.concentracion.porCliente,
       totalPantallas,
       ingresoPorPantalla,
       costoPorPantalla,

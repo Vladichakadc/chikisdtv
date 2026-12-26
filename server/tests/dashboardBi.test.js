@@ -14,7 +14,7 @@ const express = require('express');
 const sequelize = require('../config/database');
 const { Venta, VentaEquipo, CostoPantalla, Baja, Planificador } = require('../models');
 
-let server, k, bi, fin;
+let server, k, bi, fin, leer;
 before(async () => {
   await sequelize.sync();
   const anio = String(new Date().getFullYear());
@@ -35,7 +35,7 @@ before(async () => {
   const app = express();
   app.use(require('../routes/admin/dashboard'));
   await new Promise(r => { server = app.listen(0, r); });
-  const leer = async (r) => (await fetch(`http://localhost:${server.address().port}/dashboard-bi${r}`)).json();
+  leer = async (r) => (await fetch(`http://localhost:${server.address().port}/dashboard-bi${r}`)).json();
   bi = await leer(''); fin = await leer('/finanzas');
   k = bi.kpis;
 });
@@ -50,7 +50,7 @@ test('el ticket y las renovaciones se miden sobre pagos, sin cortesías', () => 
 test('las ventas sin cliente suman al ingreso, pero no son un cliente', () => {
   assert.equal(k.ingresosLicencias, 500000);
   assert.equal(k.numClientesCompradores, 5);
-  assert.equal(k.concentracionTop20Pct, 74.6) // c2: 530.000 de 710.000, con sus equipos;
+  assert.equal(k.concentracionTop20Pct, 74.6); // c2: 530.000 de 710.000, con sus equipos
 });
 test('un cambio de cuenta no cuenta como cancelación', () => {
   assert.equal(k.pantallasCanceladas, 1);
@@ -72,4 +72,25 @@ test('un año incompleto no se usa para medir el crecimiento', () => {
   assert.deepEqual(bi.porAnio.map(a => a.completo), [false, false]);
   assert.ok(bi.porAnio.every(a => a.crecimientoIngresosPct === null));
   assert.equal(bi.porAnio.at(-1).parcial, true); // aunque el mes actual no tenga movimientos
+});
+test('los filtros por línea se reparten el total y coinciden con Análisis Financiero', async () => {
+  const con = (f, ruta = '/resultados') => leer(`${ruta}?filtros=${encodeURIComponent(JSON.stringify(f))}`);
+  const lic = await con({ lineas: ['Licencias TV'] }), equ = await con({ lineas: ['Equipos'] });
+  for (const c of ['ingresosTotales', 'costosTotales', 'gananciaTotal']) assert.equal(lic.kpis[c] + equ.kpis[c], k[c], c);
+  assert.equal(equ.kpis.numPagos, 0);
+  assert.equal(equ.tipoPago.length, 0);
+  assert.ok(equ.porMes.every(m => m.mrr === 0 && m.ingLicencias === 0));
+  const anio = bi.porAnio.at(-1).anio, f = { lineas: ['Equipos'], anios: [anio], meses: ['1'] };
+  const r = await con(f), a = await con(f, '/finanzas');
+  assert.deepEqual([r.kpis.ingresosTotales, r.kpis.costosTotales, r.kpis.margenPctTotal], [a.totales.ingresos, a.totales.costos, a.totales.margen]);
+  assert.deepEqual(r.porMes.map(m => m.mes), [`${anio}-01`]);
+  assert.deepEqual(r.porAnio.map(x => x.anio), [anio]);
+  assert.equal(new Set(r.historial.map(m => m.anio)).size, 2); // conserva el año anterior para comparar
+  assert.equal((await fetch(`http://localhost:${server.address().port}/dashboard-bi/resultados?filtros=[1]`)).status, 400);
+});
+test('sin filtros, los resultados son los mismos del Dashboard', async () => {
+  const r = await leer('/resultados');
+  assert.deepEqual(r.porMes, bi.porMes);
+  assert.deepEqual(r.porAnio, bi.porAnio);
+  assert.deepEqual(r.comparativoYTD, bi.comparativoYTD);
 });
