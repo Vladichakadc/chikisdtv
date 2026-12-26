@@ -46,6 +46,15 @@ export function narrarVentasAnio(resumen, anio, t, cuando = anio) {
       : ` En ${periodo}, el ingreso fue ${cambio(crecimientoIngresosPct)} que en ${anio - 1}${crecimientoVentasPct == null ? '' : ` y la cantidad, ${cambio(crecimientoVentasPct)}`}.`)
 }
 
+const lista = (l) => (l.length > 1 ? `${l.slice(0, -1).join(', ')} y ${l.at(-1)}` : l[0])
+
+// `r`: ventasDeAnios(); los años van del más antiguo al más reciente
+export function narrarVentasAnios(r, t, cuando) {
+  const [antes, ult] = r.porAnio.slice(-2)
+  return `En **${cuando}** entraron **${formatCurrency(r.totalIngresos)}** en ${cuantas(r.totalVentas, t)}: ${lista([...r.porAnio].reverse().map(a => `${formatCurrency(a.totalIngresos)} en ${a.anio}`))}.`
+    + (antes.anio !== ult.anio - 1 || ult.crecimientoIngresosPct == null ? '' : ` Comparando los mismos meses cerrados (${ult.periodo}), ${ult.anio} trajo ${cambio(ult.crecimientoIngresosPct)} que ${antes.anio}.`)
+}
+
 export function narrarVentasMes(m, anio, t) {
   const antes = m.movimientosAnterior ? `${formatCurrency(m.ingresosAnterior)} en ${cuantas(m.movimientosAnterior, t)}` : null
   if (m.movimientos === 0) {

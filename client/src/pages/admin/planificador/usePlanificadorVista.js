@@ -43,10 +43,7 @@ export function usePlanificadorVista(data, { search, filterStatus, sortConfig })
         )
       })
     }
-    if (filterStatus !== 'ALL') {
-      const target = filterStatus.toLowerCase()
-      filtered = filtered.filter(p => getRowVariant(p, diasAlerta) === target)
-    }
+    if (filterStatus.length) filtered = filtered.filter(p => filterStatus.includes(getRowVariant(p, diasAlerta)))
 
     filtered = [...filtered].sort((a, b) => {
       if (sortConfig.key) {

@@ -26,7 +26,7 @@ import { KpiCard } from '../../components/ui/KpiCard'
 import { CategoryPanel, screenToVentaPrefill, CATEGORY_CONFIG } from './planificador/CategoryPanel'
 import { calcDias, getRowVariant, getPlanSortVal } from './planificador/rowHelpers'
 import { GuardarFiltros } from '../../components/ui/GuardarFiltros'
-import { filtrosIniciales } from '../../utils/filtrosGuardados'
+import { alternar, filtrosIniciales } from '../../utils/filtrosGuardados'
 
 /* ══════════════════════════════════════════════════════════════
    DESIGN TOKENS
@@ -317,7 +317,7 @@ function SubscriptionDrawer({ editing, form, setForm, clients, plans, onSubmit, 
 /* ══════════════════════════════════════════════════════════════
    MAIN PAGE
 ══════════════════════════════════════════════════════════════ */
-const FILTROS_VACIOS = { estado: 'Todos' }
+const FILTROS_VACIOS = { estado: [] }
 
 export default function SubscriptionsPage() {
   const { showToast } = useUi()
@@ -496,8 +496,8 @@ export default function SubscriptionsPage() {
         (p.customerId || '').toLowerCase().includes(sq)
       )
     }
-    if (filterEstado !== 'Todos') {
-      filtered = filtered.filter(p => getRowVariant(p, diasAlerta) === filterEstado)
+    if (filterEstado.length) {
+      filtered = filtered.filter(p => filterEstado.includes(getRowVariant(p, diasAlerta)))
     }
     filtered = [...filtered].sort((a, b) => {
       if (sortConfig.key) {
@@ -524,7 +524,7 @@ export default function SubscriptionsPage() {
     }
   }, [planData, search, filterEstado, sortConfig])
 
-  const hasFilters = search.trim() !== '' || filterEstado !== 'Todos'
+  const hasFilters = search.trim() !== '' || filterEstado.length > 0
   const isLoading  = loadingSubs || loadingPlan
 
   /* ════════════════════════════════════════════════════════════
@@ -599,15 +599,18 @@ export default function SubscriptionsPage() {
                 { key: 'alerta',  active: 'bg-amber-500 text-white border-amber-500'     },
                 { key: 'vencido', active: 'bg-red-500 text-white border-red-500'         },
                 { key: 'libre',   active: 'bg-slate-400 text-white border-slate-400'     },
-              ].map(({ key, active }) => (
-                <button key={key}
-                  onClick={() => setFilterEstado(key)}
+              ].map(({ key, active }) => {
+                const activo = key === 'Todos' ? !filterEstado.length : filterEstado.includes(key)
+                return (
+                <button key={key} type="button" aria-pressed={activo}
+                  onClick={() => setFilterEstado(l => (key === 'Todos' ? [] : alternar(l, key)))}
                   data-testid={`filter-${key}`}
                   className={`sp-filter-btn px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all
-                    ${filterEstado === key ? active : 'border-slate-200 text-slate-500 hover:border-slate-300'}`}>
+                    ${activo ? active : 'border-slate-200 text-slate-500 hover:border-slate-300'}`}>
                   {key === 'Todos' ? 'Todos' : key.charAt(0).toUpperCase() + key.slice(1)}
                 </button>
-              ))}
+                )
+              })}
               <GuardarFiltros modulo="suscripciones" valores={{ estado: filterEstado }} vacios={FILTROS_VACIOS} />
               {!loadingPlan && planRows.length > 0 && (
                 <span className="text-xs text-slate-400 ml-1">{planRows.length} filas</span>
@@ -623,7 +626,7 @@ export default function SubscriptionsPage() {
                 ? <EmptyState
                     hasFilters={hasFilters}
                     onNew={openNew}
-                    onClear={() => { setSearch(''); setFilterEstado('Todos') }}
+                    onClear={() => { setSearch(''); setFilterEstado([]) }}
                   />
                 : <PlanificadorTable
                     rows={planRows}

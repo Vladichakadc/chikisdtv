@@ -436,7 +436,7 @@ export default function ClientsPage() {
     if (paises.length) result = result.filter(r => paises.includes(String(r.pais || '').trim() || 'Sin país'))
     if (generos.length) result = result.filter(r => generos.includes(r.genero === 'F' ? 'F' : r.genero === 'M' ? 'M' : 'Sin dato'))
     if (faltan.length) result = result.filter(r => { const f = faltantes(r); return faltan.some(k => f.includes(k)) })
-    if (referido.length) result = result.filter(r => (referido[0] === 'con') === !!String(r.referido || '').trim())
+    if (referido.length === 1) result = result.filter(r => (referido[0] === 'con') === !!String(r.referido || '').trim())
     if (canales.length) result = result.filter(r => canales.includes(r.canalLlegada))
     if (search) {
       const s = search.toLowerCase()
@@ -695,7 +695,7 @@ export default function ClientsPage() {
                   onCambio={setF('generos')} nombre={(g) => (g === 'F' ? 'Femenino' : g === 'M' ? 'Masculino' : 'Sin dato')} contar={(g) => cGeneros.get(g) || 0} />
                 <FiltroMultiple etiqueta="Cómo llegó" icono={Megaphone} opciones={ordenar(cCanales)} seleccion={filtros.canales}
                   onCambio={setF('canales')} contar={(k) => cCanales.get(k) || 0} />
-                <FiltroMultiple etiqueta="Referido" icono={UserPlus} unico opciones={['con', 'sin']} seleccion={filtros.referido}
+                <FiltroMultiple etiqueta="Referido" icono={UserPlus} opciones={['con', 'sin']} seleccion={filtros.referido}
                   onCambio={setF('referido')} nombre={(v) => (v === 'con' ? 'Llegó referido' : 'Sin referido')} />
               </div>
             )}
@@ -711,7 +711,7 @@ export default function ClientsPage() {
                 ...filtros.faltan.map(v => ({ k: `f${v}`, t: CAMPOS_CLAVE[v], quitar: () => alternarF('faltan')(v) })),
                 ...filtros.generos.map(v => ({ k: `g${v}`, t: v === 'F' ? 'Femenino' : v === 'M' ? 'Masculino' : 'Género sin dato', quitar: () => alternarF('generos')(v) })),
                 ...filtros.canales.map(v => ({ k: `c${v}`, t: v === SIN_CANAL ? 'Sin registrar cómo llegó' : v, quitar: () => alternarF('canales')(v) })),
-                ...filtros.referido.map(v => ({ k: `r${v}`, t: v === 'con' ? 'Llegó referido' : 'Sin referido', quitar: () => setF('referido')([]) })),
+                ...filtros.referido.map(v => ({ k: `r${v}`, t: v === 'con' ? 'Llegó referido' : 'Sin referido', quitar: () => setF('referido')(filtros.referido.filter(x => x !== v)) })),
               ].filter(Boolean).map(c => (
                 <button key={c.k} type="button" onClick={c.quitar} className="inline-flex items-center gap-1 pl-2.5 pr-1.5 py-0.5 rounded-full bg-teal-50 text-teal-800 ring-1 ring-teal-200 text-xs font-semibold hover:bg-teal-100">
                   {c.t} <X size={12} aria-label={`Quitar ${c.t}`} />

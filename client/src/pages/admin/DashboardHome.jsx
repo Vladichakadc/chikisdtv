@@ -305,16 +305,10 @@ export default function DashboardHome() {
           </div>
 
           <section aria-label="Filtros de resultados" className="rounded-xl border border-orange-100 bg-white p-4 shadow-sm">
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[auto_1fr_1fr] gap-3 items-end">
-              <div className="sm:col-span-2 lg:col-span-1">
-                <p className="mb-1 text-sm font-medium text-gray-700">Línea de negocio</p>
-                <div role="group" aria-label="Línea de negocio" className="flex rounded-lg bg-slate-100 p-1 text-sm font-semibold">
-                  {LINEAS.map(([clave, texto]) => (
-                    <button key={clave} type="button" aria-pressed={filtros.linea === clave} onClick={() => poner('linea')(clave)}
-                      className={cn('flex-1 min-h-[36px] sm:min-h-[30px] px-4 rounded-md transition-colors', filtros.linea === clave ? 'bg-white text-orange-700 shadow-sm' : 'text-slate-600 hover:text-slate-800')}>{texto}</button>
-                  ))}
-                </div>
-              </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {/* Con las dos líneas marcadas se ve el total, igual que sin marcar ninguna */}
+              <MultiSelect label="Línea de negocio" placeholder="Licencias y equipos" selected={filtros.linea === 'todas' ? [] : [filtros.linea]}
+                onChange={v => poner('linea')(v.length === 1 ? v[0] : 'todas')} options={LINEAS.filter(([c]) => c !== 'todas').map(([value, label]) => ({ value, label }))} />
               <MultiSelect label="Año" placeholder="Todos" selected={filtros.anios} onChange={poner('anios')} options={(bi.opciones?.anios || []).map(v => ({ value: v, label: v }))} />
               <MultiSelect label="Mes" placeholder="Todos" selected={filtros.meses} onChange={poner('meses')} options={NOMBRES_MES.map((m, i) => ({ value: String(i + 1), label: m }))} />
             </div>

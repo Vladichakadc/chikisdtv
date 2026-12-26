@@ -13,7 +13,6 @@ import { KpiCard } from '../../components/ui/KpiCard'
 import { KpiExplainModal } from '../../components/ui/KpiExplainModal'
 import { MultiSelect } from '../../components/ui/MultiSelect'
 import { DataTable } from '../../components/ui/DataTable'
-import { SelectorMedida } from '../../components/ui/Panel'
 import { Torta, Ranking, Columnas } from './inventario/GraficasInventario'
 import { causaDelMes, duracionDeIdos, gruposConfiables, recomendaciones, tarjetas, textoDeDiez, textoMes, titular } from './retencion/lecturas'
 import { HALO, etiquetaEnIndices, fmtCorto } from './retencion/etiquetas'
@@ -305,22 +304,24 @@ const COLUMNAS_CLIENTES = [
 ]
 
 function DetalleClientes({ clientes }) {
-  const [ver, setVer] = useState('idos')
+  const [ver, setVer] = useState(['idos'])
   const [busca, setBusca] = useState('')
   const lista = useMemo(() => {
     const q = busca.trim().toLowerCase()
-    return clientes.filter(c => (ver === 'todos' || c.sigue === (ver === 'siguen')) && (!q || c.nombre.toLowerCase().includes(q) || c.id.toLowerCase().includes(q)))
+    return clientes.filter(c => (ver.length !== 1 || c.sigue === (ver[0] === 'siguen')) && (!q || c.nombre.toLowerCase().includes(q) || c.id.toLowerCase().includes(q)))
   }, [clientes, ver, busca])
   return (
-    <Bloque titulo="Cliente por cliente" bajada="Quiénes se fueron y quiénes siguen. Sirve para llamar primero a los que se fueron hace poco."
-      accion={<SelectorMedida opciones={[['idos', 'Se fueron'], ['siguen', 'Siguen'], ['todos', 'Todos']]} valor={ver} onChange={setVer} />}>
-      <label className="relative block max-w-xs mb-3">
+    <Bloque titulo="Cliente por cliente" bajada="Quiénes se fueron y quiénes siguen. Sirve para llamar primero a los que se fueron hace poco.">
+      <div className="flex flex-wrap gap-2 mb-3">
+      <div className="w-full sm:w-44"><MultiSelect placeholder="Todos los clientes" selected={ver} onChange={setVer} options={[{ value: 'idos', label: 'Se fueron' }, { value: 'siguen', label: 'Siguen' }]} /></div>
+      <label className="relative block w-full sm:w-72">
         <span className="sr-only">Buscar cliente</span>
         <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
         <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar por nombre o ID"
           className="dash-txt w-full pl-9 pr-3 py-2 rounded-lg border border-ui-border text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary/40" />
       </label>
-      <DataTable key={ver} columns={COLUMNAS_CLIENTES} data={lista} defaultSortKey="hasta" defaultSortDir="desc" emptyMessage="Ningún cliente con estos filtros" />
+      </div>
+      <DataTable key={ver.join()} columns={COLUMNAS_CLIENTES} data={lista} defaultSortKey="hasta" defaultSortDir="desc" emptyMessage="Ningún cliente con estos filtros" />
     </Bloque>
   )
 }

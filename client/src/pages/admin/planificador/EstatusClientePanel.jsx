@@ -21,6 +21,7 @@ import {
   ESTADOS_ESTATUS, ESTADO_INFO, VISTA_INICIAL, calcularEstatus, progresoPlan, siguienteOrden, nombreCompleto,
   ORDENES_MOVIL, claveOrden, ordenDesdeValor,
 } from './estatusVista'
+import { alternar } from '../../../utils/filtrosGuardados'
 
 // Ancho desde el que se usa la tabla (breakpoint "sm" de Tailwind)
 const esEscritorio = () => typeof window !== 'undefined' && window.matchMedia?.('(min-width: 640px)').matches
@@ -187,8 +188,8 @@ export function EstatusClientePanel({
     [pantallas, vista, diasAlerta],
   )
   const total = pantallas?.length || 0
-  const hayFiltros = !!vista.busqueda || vista.estado !== 'ALL' || vista.soloDeben
-  const limpiarFiltros = () => onVistaChange(v => ({ ...v, busqueda: '', estado: 'ALL', soloDeben: false }))
+  const hayFiltros = !!vista.busqueda || vista.estado.length > 0 || vista.soloDeben
+  const limpiarFiltros = () => onVistaChange(v => ({ ...v, busqueda: '', estado: [], soloDeben: false }))
   const ordenarPor = (k) => set({ orden: siguienteOrden(vista.orden, k) })
 
   // Si el Planificador se recarga, la página descarta las contraseñas
@@ -398,14 +399,14 @@ export function EstatusClientePanel({
             role="group" aria-label="Filtrar por estado"
           >
             {ESTADOS_ESTATUS.map(({ key, label }) => {
-              const activo = vista.estado === key
+              const activo = key === 'ALL' ? !vista.estado.length : vista.estado.includes(key)
               const n = conteos[key] || 0
               return (
                 <button
                   key={key}
                   type="button"
                   aria-pressed={activo}
-                  onClick={() => set({ estado: activo && key !== 'ALL' ? 'ALL' : key })}
+                  onClick={() => set({ estado: key === 'ALL' ? [] : alternar(vista.estado, key) })}
                   disabled={!activo && n === 0 && key !== 'ALL'}
                   className={cn(chip, activo ? TONO[key].activo : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300', !activo && n === 0 && key !== 'ALL' && 'hidden sm:inline-flex')}
                 >

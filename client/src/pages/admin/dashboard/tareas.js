@@ -35,8 +35,8 @@ export function textoMotivo(m) {
   return `Vence en ${dias(m.dias)}`
 }
 
-const deTipo = (tipo) => (t) => tipo === 'todas' || t.motivos.some(m => m.tipo === tipo)
-export const filtrarTareas = (tareas, tipo) => tareas.filter(deTipo(tipo))
+// `tipos` vacío = todas
+export const filtrarTareas = (tareas, tipos) => (tipos.length ? tareas.filter(t => t.motivos.some(m => tipos.includes(m.tipo))) : tareas)
 
 export const deRenovacion = (t) => t.motivos.filter(m => m.tipo !== 'cobrar')
 export const deDeuda = (t) => t.motivos.filter(m => m.tipo === 'cobrar')

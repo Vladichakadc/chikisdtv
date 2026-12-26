@@ -22,7 +22,7 @@ import { FiltroMultiple } from './pagos/FiltroMultiple'
 import { RenombrarClienteModal } from './pagos/RenombrarClienteModal'
 import { resumenPagos, mesEnCurso, tipoDe, medioDe, mesBonito, etiquetaTipoPago, TIPOS } from './pagos/resumenPagos'
 import { GuardarFiltros } from '../../components/ui/GuardarFiltros'
-import { filtrosIniciales } from '../../utils/filtrosGuardados'
+import { alternar, filtrosIniciales } from '../../utils/filtrosGuardados'
 
 
 // ─── Icono de orden ───────────────────────────────────────────────────────────
@@ -211,7 +211,7 @@ const EMPTY = {
 // ─── Página principal ─────────────────────────────────────────────────────────
 
 // null = sin filtro (los menús de año y mes marcan todos)
-const FILTROS_VACIOS = { anios: null, meses: null, tipo: null, medios: [], planes: [], estados: [], valor: null, desde: '', hasta: '' }
+const FILTROS_VACIOS = { anios: null, meses: null, tipo: [], medios: [], planes: [], estados: [], valor: [], desde: '', hasta: '' }
 
 export default function PaymentsPage() {
   const { showToast } = useUi()
@@ -586,12 +586,11 @@ export default function PaymentsPage() {
       const wanted = new Set(selectedMonths.map(normMes))
       result = result.filter(r => wanted.has(normMes(r.mes)))
     }
-    if (tipoFiltro) result = result.filter(r => tipoDe(r.tipoPago) === tipoFiltro)
+    if (tipoFiltro.length) result = result.filter(r => tipoFiltro.includes(tipoDe(r.tipoPago)))
     if (mediosFiltro.length) result = result.filter(r => mediosFiltro.includes(medioDe(r.medioPago)))
     if (planesFiltro.length) result = result.filter(r => planesFiltro.includes(String(r.tipoPlan || '').trim() || 'Sin plan'))
     if (estadosFiltro.length) result = result.filter(r => estadosFiltro.includes(String(r.estado || '').trim() || 'Sin estado'))
-    if (valorFiltro === 'con') result = result.filter(r => Number(r.precioVenta) > 0)
-    if (valorFiltro === 'cero') result = result.filter(r => !(Number(r.precioVenta) > 0))
+    if (valorFiltro.length === 1) result = result.filter(r => (Number(r.precioVenta) > 0) === (valorFiltro[0] === 'con'))
     if (fechaDesde) result = result.filter(r => String(r.fecha || '').slice(0, 10) >= fechaDesde)
     if (fechaHasta) result = result.filter(r => r.fecha && String(r.fecha).slice(0, 10) <= fechaHasta)
     if (search) {
@@ -613,11 +612,11 @@ export default function PaymentsPage() {
   const resumen = useMemo(() => resumenPagos(searched), [searched])
   const mesActual = useMemo(() => mesEnCurso(rows), [rows])
   const stats = { total: rows.length }
-  const hayFiltro = !!(search || selectedYears !== null || selectedMonths !== null || tipoFiltro || mediosFiltro.length
-    || planesFiltro.length || estadosFiltro.length || valorFiltro || fechaDesde || fechaHasta)
+  const hayFiltro = !!(search || selectedYears !== null || selectedMonths !== null || tipoFiltro.length || mediosFiltro.length
+    || planesFiltro.length || estadosFiltro.length || valorFiltro.length || fechaDesde || fechaHasta)
   const limpiarFiltros = () => {
-    setSearch(''); setSelectedYears(null); setSelectedMonths(null); setTipoFiltro(null); setMediosFiltro([])
-    setPlanesFiltro([]); setEstadosFiltro([]); setValorFiltro(null); setFechaDesde(''); setFechaHasta('')
+    setSearch(''); setSelectedYears(null); setSelectedMonths(null); setTipoFiltro([]); setMediosFiltro([])
+    setPlanesFiltro([]); setEstadosFiltro([]); setValorFiltro([]); setFechaDesde(''); setFechaHasta('')
   }
   // Opciones de los filtros con su conteo (sobre todas las ventas), de la más usada a la menos
   const conteo = (clave) => {
@@ -630,7 +629,7 @@ export default function PaymentsPage() {
   const cuentaEstados = useMemo(() => conteo(r => String(r.estado || '').trim() || 'Sin estado'), [rows]) // eslint-disable-line react-hooks/exhaustive-deps
   const cuentaTipos = useMemo(() => conteo(r => tipoDe(r.tipoPago)), [rows]) // eslint-disable-line react-hooks/exhaustive-deps
   const ordenar = (m) => [...m.entries()].sort((a, b) => b[1] - a[1]).map(([k]) => k)
-  const filtrosSecundarios = estadosFiltro.length + (valorFiltro ? 1 : 0) + (fechaDesde ? 1 : 0) + (fechaHasta ? 1 : 0)
+  const filtrosSecundarios = estadosFiltro.length + valorFiltro.length + (fechaDesde ? 1 : 0) + (fechaHasta ? 1 : 0)
   const irAMesEnCurso = () => {
     const [y, m] = mesActual.mes.split('-').map(Number)
     setSelectedYears([String(y)]); setSelectedMonths([MESES[m - 1]])
@@ -703,8 +702,8 @@ export default function PaymentsPage() {
       {/* Tarjetas: reflejan el filtro de la tabla y filtran al tocarlas */}
       {!loading && !error && (
         <TarjetasPagos resumen={resumen} mes={mesActual} filtroActivo={hayFiltro}
-          tipoActivo={tipoFiltro} mediosActivos={mediosFiltro}
-          onTipo={(t) => setTipoFiltro(v => (v === t ? null : t))}
+          tiposActivos={tipoFiltro} mediosActivos={mediosFiltro}
+          onTipo={(t) => setTipoFiltro(l => alternar(l, t))}
           onMedio={(m) => setMediosFiltro(l => (l.includes(m) ? l.filter(x => x !== m) : [...l, m]))}
           onMesEnCurso={irAMesEnCurso}
           onExplicar={setExplain} />
@@ -809,8 +808,8 @@ export default function PaymentsPage() {
           )}
         </div>
 
-        <FiltroMultiple etiqueta="Tipo" icono={Tag} unico opciones={ordenar(cuentaTipos)} seleccion={tipoFiltro ? [tipoFiltro] : []}
-          onCambio={(v) => setTipoFiltro(v[0] || null)} nombre={(t) => TIPOS[t]?.nombre || t} contar={(t) => cuentaTipos.get(t) || 0} />
+        <FiltroMultiple etiqueta="Tipo" icono={Tag} opciones={ordenar(cuentaTipos)} seleccion={tipoFiltro}
+          onCambio={setTipoFiltro} nombre={(t) => TIPOS[t]?.nombre || t} contar={(t) => cuentaTipos.get(t) || 0} />
         <FiltroMultiple etiqueta="Medio" icono={Wallet} opciones={ordenar(cuentaMedios)} seleccion={mediosFiltro}
           onCambio={setMediosFiltro} contar={(m) => cuentaMedios.get(m) || 0} />
         <FiltroMultiple etiqueta="Plan" icono={Layers} opciones={ordenar(cuentaPlanes)} seleccion={planesFiltro}
@@ -843,8 +842,8 @@ export default function PaymentsPage() {
             </div>
             <FiltroMultiple etiqueta="Estado" icono={CircleDot} opciones={ordenar(cuentaEstados)} seleccion={estadosFiltro}
               onCambio={setEstadosFiltro} contar={(e) => cuentaEstados.get(e) || 0} />
-            <FiltroMultiple etiqueta="Valor" icono={BadgeDollarSign} unico opciones={['con', 'cero']} seleccion={valorFiltro ? [valorFiltro] : []}
-              onCambio={(v) => setValorFiltro(v[0] || null)} nombre={(v) => (v === 'con' ? 'Con valor' : 'En $0')} />
+            <FiltroMultiple etiqueta="Valor" icono={BadgeDollarSign} opciones={['con', 'cero']} seleccion={valorFiltro}
+              onCambio={setValorFiltro} nombre={(v) => (v === 'con' ? 'Con valor' : 'En $0')} />
           </div>
         )}
       </div>
@@ -855,11 +854,11 @@ export default function PaymentsPage() {
             search && { k: 's', t: `“${search}”`, quitar: () => setSearch('') },
             ...(selectedYears || []).map(y => ({ k: `a${y}`, t: y, quitar: () => setSelectedYears(l => { const n = l.filter(x => x !== y); return n.length ? n : null }) })),
             ...(selectedMonths || []).map(m => ({ k: `m${m}`, t: m, quitar: () => setSelectedMonths(l => { const n = l.filter(x => x !== m); return n.length ? n : null }) })),
-            tipoFiltro && { k: 't', t: TIPOS[tipoFiltro].nombre, quitar: () => setTipoFiltro(null) },
+            ...tipoFiltro.map(t => ({ k: `t${t}`, t: TIPOS[t]?.nombre || t, quitar: () => setTipoFiltro(l => l.filter(x => x !== t)) })),
             ...mediosFiltro.map(m => ({ k: `d${m}`, t: m, quitar: () => setMediosFiltro(l => l.filter(x => x !== m)) })),
             ...planesFiltro.map(p => ({ k: `p${p}`, t: p, quitar: () => setPlanesFiltro(l => l.filter(x => x !== p)) })),
             ...estadosFiltro.map(e => ({ k: `e${e}`, t: e, quitar: () => setEstadosFiltro(l => l.filter(x => x !== e)) })),
-            valorFiltro && { k: 'v', t: valorFiltro === 'con' ? 'Con valor' : 'En $0', quitar: () => setValorFiltro(null) },
+            ...valorFiltro.map(v => ({ k: `v${v}`, t: v === 'con' ? 'Con valor' : 'En $0', quitar: () => setValorFiltro(l => l.filter(x => x !== v)) })),
             fechaDesde && { k: 'fd', t: `Desde ${formatDate(fechaDesde)}`, quitar: () => setFechaDesde('') },
             fechaHasta && { k: 'fh', t: `Hasta ${formatDate(fechaHasta)}`, quitar: () => setFechaHasta('') },
           ].filter(Boolean).map(c => (

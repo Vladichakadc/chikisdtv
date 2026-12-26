@@ -24,6 +24,11 @@ const PANTALLAS = [
 const vista = (extra = {}) => ({ ...VISTA_INICIAL, ...extra })
 
 describe('calcularEstatus', () => {
+  it('suma varios estados a la vez', () => {
+    const { filas, conteos } = calcularEstatus(PANTALLAS, vista({ estado: ['alerta', 'vencido'] }), 8)
+    expect(conteos.alerta && conteos.vencido).toBeTruthy()
+    expect(filas).toHaveLength(conteos.alerta + conteos.vencido)
+  })
   it('clasifica cada pantalla y cuenta los estados', () => {
     const { conteos } = calcularEstatus(PANTALLAS, vista(), 8)
     expect(conteos).toEqual({ ALL: 5, vencido: 1, alerta: 1, vigente: 1, cortesia: 1, libre: 1, deben: 3 })
@@ -36,7 +41,7 @@ describe('calcularEstatus', () => {
   })
 
   it('filtra por estado sin cambiar los contadores', () => {
-    const { filas, conteos } = calcularEstatus(PANTALLAS, vista({ estado: 'alerta' }), 8)
+    const { filas, conteos } = calcularEstatus(PANTALLAS, vista({ estado: ['alerta'] }), 8)
     expect(filas.map(f => f.idPantalla)).toEqual(['M001-2'])
     expect(conteos.ALL).toBe(5)
   })

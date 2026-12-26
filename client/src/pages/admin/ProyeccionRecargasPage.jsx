@@ -2,7 +2,7 @@ import { Valor } from '../../components/ui/Valor'
 import { useState, useMemo, useEffect } from 'react'
 import {
   CalendarClock, Zap, Package, DollarSign, X, Sparkles, Lightbulb, Pencil, TrendingUp,
-  Save, Loader2, CalendarDays,
+  Save, Loader2,
 } from 'lucide-react'
 import {
   ResponsiveContainer, ComposedChart, Bar, Line, XAxis, YAxis, CartesianGrid,
@@ -14,6 +14,7 @@ import { useUi } from '../../context/UiContext'
 import { Card, CardHeader, CardBody, CardTitle } from '../../components/ui/Card'
 import { formatDate, formatCurrency } from '../../utils/excelUtils'
 import { GuardarFiltros } from '../../components/ui/GuardarFiltros'
+import { MultiSelect } from '../../components/ui/MultiSelect'
 import { filtrosIniciales } from '../../utils/filtrosGuardados'
 
 const MES_ORDEN = {
@@ -247,6 +248,9 @@ function narrarProyeccion(proyeccion, precioPack100, saldoInicial) {
   return `En los próximos **12 meses**, **${total} cuenta${total !== 1 ? 's' : ''} padre** requerirán recarga (${totalCreditos} créditos).${coberturaTxt} Solo hacen falta **${totalPacks} pack${totalPacks !== 1 ? 's' : ''} de 100 Cr en ${mesesConCompra} mes${mesesConCompra !== 1 ? 'es' : ''}** gracias al arrastre del saldo. Mes pico: **${mesPico.mesLabel}** con **${mesPico.cuentas} cuenta${mesPico.cuentas !== 1 ? 's' : ''}** por vencer.${hayPrecio ? ` Costo estimado: **${fmtC(totalCOP)}** (ref.: ${fmtC(Math.round(precioPack100))} por pack de 100 Cr).` : ' Carga datos de costo para ver la proyección en COP.'}`
 }
 
+// Al abrir se ve el año en curso
+const filtroInicial = () => ({ anio: [String(new Date().getFullYear())] })
+
 export default function ProyeccionRecargasPage() {
   const { showToast } = useUi()
   const { data: rows, loading } = useApiResource('/admin/payments/costo-pantalla')
@@ -258,7 +262,7 @@ export default function ProyeccionRecargasPage() {
   const [guardandoSaldo, setGuardandoSaldo] = useState(false)
   // Filtro de año: la proyección es una ventana rodante de 12 meses desde hoy
   // (normalmente cruza dos años calendario) — por defecto se muestra el año actual.
-  const [filtroAnio, setFiltroAnio] = useState(() => filtrosIniciales('proyeccion-recargas', { anio: new Date().getFullYear() }).anio)
+  const [filtroAnio, setFiltroAnio] = useState(() => filtrosIniciales('proyeccion-recargas', filtroInicial()).anio) // vacío = los 12 meses
 
   useEffect(() => {
     api.get('/admin/cuentas-padre')
@@ -382,20 +386,18 @@ export default function ProyeccionRecargasPage() {
   // cero para un año recortado. El filtro solo decide qué parte de esa
   // simulación ya calculada se muestra en las tarjetas, el gráfico y la tabla.
   const aniosDisponibles = useMemo(() => (
-    [...new Set(proyeccion.map(m => Number(m.key.split('-')[0])))].sort((a, b) => a - b)
+    [...new Set(proyeccion.map(m => m.key.slice(0, 4)))].sort()
   ), [proyeccion])
 
-  useEffect(() => {
-    if (aniosDisponibles.length && !aniosDisponibles.includes(filtroAnio)) {
-      setFiltroAnio(aniosDisponibles.includes(new Date().getFullYear())
-        ? new Date().getFullYear()
-        : aniosDisponibles[0])
-    }
+  const aniosVistos = useMemo(() => {
+    const v = aniosDisponibles.filter(a => filtroAnio.includes(a))
+    return v.length ? v : aniosDisponibles
   }, [aniosDisponibles, filtroAnio])
+  const textoAnios = aniosVistos.join(' y ')
 
   const proyeccionFiltrada = useMemo(() => (
-    proyeccion.filter(m => Number(m.key.split('-')[0]) === filtroAnio)
-  ), [proyeccion, filtroAnio])
+    proyeccion.filter(m => aniosVistos.includes(m.key.slice(0, 4)))
+  ), [proyeccion, aniosVistos])
 
   const fmtC = (v) => new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 }).format(v)
   // Punto de partida real del saldo AL ENTRAR al año filtrado (arrastrado desde
@@ -482,29 +484,19 @@ export default function ProyeccionRecargasPage() {
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto min-w-0">
               {/* Filtro dinámico por año: la ventana de 12 meses suele cruzar dos
                   años calendario — por defecto se muestra el año actual */}
               {aniosDisponibles.length > 1 && (
-                <div className="flex items-center gap-1 bg-white border-2 border-indigo-200 rounded-2xl p-1 shadow-sm">
-                  <CalendarDays size={14} className="text-indigo-400 flex-shrink-0 ml-1.5" />
-                  {aniosDisponibles.map(anio => (
-                    <button
-                      key={anio}
-                      onClick={() => setFiltroAnio(anio)}
-                      className={`px-3 py-1 rounded-xl text-sm font-bold transition-colors ${
-                        filtroAnio === anio ? 'bg-indigo-600 text-white shadow-sm' : 'text-gray-500 hover:bg-indigo-50'
-                      }`}
-                    >
-                      {anio}
-                    </button>
-                  ))}
+                <div className="w-full sm:w-48">
+                  <MultiSelect placeholder="Los 12 meses" selected={filtroAnio.filter(a => aniosDisponibles.includes(a))} onChange={setFiltroAnio}
+                    options={aniosDisponibles.map(a => ({ value: a, label: a }))} />
                 </div>
               )}
-              {aniosDisponibles.length > 1 && <GuardarFiltros modulo="proyeccion-recargas" valores={{ anio: filtroAnio }} vacios={{ anio: new Date().getFullYear() }} />}
+              {aniosDisponibles.length > 1 && <GuardarFiltros modulo="proyeccion-recargas" valores={{ anio: filtroAnio }} vacios={filtroInicial()} />}
 
               {/* Campo interactivo: saldo actual de créditos — alimenta toda la proyección de abajo */}
-              <label className="flex items-center gap-2.5 bg-white border-2 border-indigo-200 rounded-2xl pl-4 pr-2 py-2 shadow-sm">
+              <label className="flex flex-wrap sm:flex-nowrap items-center max-w-full gap-2.5 bg-white border-2 border-indigo-200 rounded-2xl pl-4 pr-2 py-2 shadow-sm">
                 <Pencil size={14} className="text-indigo-400 flex-shrink-0" />
                 <span className="text-sm font-semibold text-gray-500 whitespace-nowrap">Saldo actual de créditos</span>
                 <input
@@ -531,16 +523,16 @@ export default function ProyeccionRecargasPage() {
           </div>
 
           <div className="grid grid-cols-2 xl:grid-cols-4 gap-4 mb-4">
-            <BiCardCP icon={CalendarClock} variant="solid"   label={`CPs a renovar (${filtroAnio})`} value={totalCuentas}
-              sub="cuentas padre con vencimiento en el año seleccionado"
+            <BiCardCP icon={CalendarClock} variant="solid"   label={`CPs a renovar (${textoAnios})`} value={totalCuentas}
+              sub="cuentas padre con vencimiento en el período elegido"
               tag={{ tone: totalCuentas > 20 ? 'warn' : 'info', text: `${totalCuentas} renovaciones proyectadas` }} />
             <BiCardCP icon={Zap}           variant="light"   label="Créditos necesarios" value={totalCreditos}
-              sub={`${totalCuentas} cuentas × 6 Cr · Saldo al iniciar ${filtroAnio}: ${saldoInicioFiltro} Cr`}
+              sub={`${totalCuentas} cuentas × 6 Cr · Saldo al iniciar ${aniosVistos[0]}: ${saldoInicioFiltro} Cr`}
               tag={{ tone: 'info', text: '6 créditos = 6 meses por cuenta' }} />
             <BiCardCP icon={Package}       variant="outline" label="Packs de 100 Cr"      value={totalPacks}
-              sub={`Con saldo acumulado · Saldo final ${filtroAnio}: ${saldoFinal} Cr sobrantes`}
+              sub={`Con saldo acumulado · Saldo final ${textoAnios}: ${saldoFinal} Cr sobrantes`}
               tag={{ tone: totalPacks > 5 ? 'warn' : 'good', text: `${totalPacks} compras en el período` }} />
-            <BiCardCP icon={DollarSign}    variant={hayCost ? 'solid' : 'outline'} label={`Costo estimado (${filtroAnio})`}
+            <BiCardCP icon={DollarSign}    variant={hayCost ? 'solid' : 'outline'} label={`Costo estimado (${textoAnios})`}
               value={hayCost ? fmtC(totalCOP) : '—'}
               sub={hayCost ? `Ref.: ${fmtC(Math.round(precioPack100))} por pack de 100 Cr (TRM vigente $${Math.round(trmVigente).toLocaleString('es-CO')})` : 'Sin datos de costo pantalla'}
               tag={hayCost
@@ -550,13 +542,13 @@ export default function ProyeccionRecargasPage() {
 
           {!haySaldoFiltrado && (
             <div className="mb-4 px-4 py-3 bg-amber-50 border border-amber-200 rounded-xl text-sm text-amber-700">
-              Ninguna cuenta padre vence en <strong>{filtroAnio}</strong> dentro de esta ventana de 12 meses — prueba con el otro año disponible arriba.
+              Ninguna cuenta padre vence en <strong>{textoAnios}</strong> dentro de esta ventana de 12 meses — elige otro año arriba.
             </div>
           )}
 
           <Card className="border-indigo-100 mb-4">
             <CardHeader className="border-indigo-50">
-              <CardTitle>Recargas proyectadas mes a mes · {filtroAnio}</CardTitle>
+              <CardTitle>Recargas proyectadas mes a mes · {textoAnios}</CardTitle>
               <p className="text-sm text-gray-400 mt-0.5">
                 <span className="inline-flex items-center gap-1 mr-2">
                   <span className="inline-block w-3 h-3 rounded-sm bg-indigo-500" /> Cubierto con saldo
@@ -598,7 +590,7 @@ export default function ProyeccionRecargasPage() {
                   <Legend wrapperStyle={{ fontSize: 11 }} iconType="square" />
                   <ReferenceLine yAxisId="left" y={saldoInicioFiltro}
                     stroke="#10b981" strokeDasharray="5 3" strokeWidth={1.5}
-                    label={{ value: `Saldo al iniciar ${filtroAnio}: ${saldoInicioFiltro} Cr`, position: 'insideTopRight', fontSize: 9, fill: '#059669', dy: -4 }}
+                    label={{ value: `Saldo al iniciar ${aniosVistos[0]}: ${saldoInicioFiltro} Cr`, position: 'insideTopRight', fontSize: 9, fill: '#059669', dy: -4 }}
                   />
                   <Bar yAxisId="left" dataKey="cuentas" name="CPs que vencen" radius={[5, 5, 0, 0]} maxBarSize={44}>
                     {proyeccionFiltrada.map((m, i) => (
@@ -629,9 +621,9 @@ export default function ProyeccionRecargasPage() {
           {/* ── Detalle mensual de recargas ── */}
           <Card className="border-indigo-100 overflow-hidden mb-6">
             <CardHeader className="border-indigo-50">
-              <CardTitle>Detalle mensual de recargas · {filtroAnio}</CardTitle>
+              <CardTitle>Detalle mensual de recargas · {textoAnios}</CardTitle>
               <div className="flex items-center flex-wrap gap-2 mt-1">
-                <p className="text-xs text-gray-400">Saldo al iniciar {filtroAnio}: <strong className="text-indigo-600">{saldoInicioFiltro} Cr</strong> · Los créditos no usados pasan al siguiente mes</p>
+                <p className="text-xs text-gray-400">Saldo al iniciar {aniosVistos[0]}: <strong className="text-indigo-600">{saldoInicioFiltro} Cr</strong> · Los créditos no usados pasan al siguiente mes</p>
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-700">Verde = cubierto con saldo</span>
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-orange-100 text-orange-700">Naranja = requiere compra de pack</span>
               </div>
@@ -699,7 +691,7 @@ export default function ProyeccionRecargasPage() {
                     </tr>
                   ))}
                   <tr className="bg-indigo-50 border-t-2 border-indigo-200 font-bold">
-                    <td className="px-4 py-3 text-indigo-800">Total {filtroAnio}</td>
+                    <td className="px-4 py-3 text-indigo-800">Total {textoAnios}</td>
                     <td className="px-4 py-3 text-center text-indigo-800">{totalCuentas}</td>
                     <td className="px-4 py-3 text-center text-indigo-500 text-sm">
                       {proyeccionFiltrada.reduce((s, m) => s + m.pct, 0)}%

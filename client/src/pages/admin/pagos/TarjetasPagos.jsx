@@ -74,7 +74,7 @@ function Serie({ serie }) {
   )
 }
 
-export function TarjetasPagos({ resumen: r, mes, filtroActivo, tipoActivo, mediosActivos, onTipo, onMedio, onMesEnCurso, onExplicar }) {
+export function TarjetasPagos({ resumen: r, mes, filtroActivo, tiposActivos, mediosActivos, onTipo, onMedio, onMesEnCurso, onExplicar }) {
   const totalTipos = Object.values(r.porTipo).reduce((s, t) => s + t.ventas, 0) || 1
   const mesTexto = MESES[Number(mes.mes.slice(5, 7)) - 1]
   const avanceMes = mes.dia / mes.diasMes
@@ -161,19 +161,19 @@ export function TarjetasPagos({ resumen: r, mes, filtroActivo, tipoActivo, medio
         <Encabezado icono={Users} titulo="Tipo de pago" onExplicar={() => onExplicar({
           title: 'Tipo de pago', value: `${r.registros.toLocaleString('es-CO')} registros`,
           queEs: 'Cómo se reparten los registros de la selección: renovaciones (clientes que vuelven a pagar), activaciones (pantallas nuevas), cortesías y cambios de plan.',
-          comoSeCalcula: 'Conteo y suma del precio por el campo "Tipo de pago". Toca un tipo para filtrar la tabla; tócalo otra vez para quitar el filtro.',
+          comoSeCalcula: 'Conteo y suma del precio por el campo "Tipo de pago". Toca uno o varios tipos para filtrar la tabla; tócalos otra vez para quitarlos.',
           origen: 'Tabla de ventas de este módulo.',
         })} />
         <div className="flex h-3.5 rounded-full overflow-hidden mt-3 ring-1 ring-slate-100" role="img" aria-label="Reparto por tipo de pago">
           {Object.entries(r.porTipo).filter(([, t]) => t.ventas).map(([k, t]) => (
-            <span key={k} title={`${TIPOS[k].nombre}: ${t.ventas}`} style={{ width: `${(t.ventas / totalTipos) * 100}%`, background: TIPOS[k].color, opacity: tipoActivo && tipoActivo !== k ? 0.3 : 1 }} />
+            <span key={k} title={`${TIPOS[k].nombre}: ${t.ventas}`} style={{ width: `${(t.ventas / totalTipos) * 100}%`, background: TIPOS[k].color, opacity: tiposActivos.length && !tiposActivos.includes(k) ? 0.3 : 1 }} />
           ))}
         </div>
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 mt-3">
           {Object.entries(r.porTipo).map(([k, t]) => (
-            <button key={k} type="button" onClick={() => onTipo(k)} aria-pressed={tipoActivo === k} disabled={!t.ventas && tipoActivo !== k}
+            <button key={k} type="button" onClick={() => onTipo(k)} aria-pressed={tiposActivos.includes(k)} disabled={!t.ventas && !tiposActivos.includes(k)}
               className={cn('text-left rounded-xl px-3 py-2 ring-1 transition-colors disabled:opacity-40',
-                tipoActivo === k ? 'ring-2 ring-slate-800 bg-slate-50' : 'ring-slate-200 hover:ring-slate-300 hover:bg-slate-50')}>
+                tiposActivos.includes(k) ? 'ring-2 ring-slate-800 bg-slate-50' : 'ring-slate-200 hover:ring-slate-300 hover:bg-slate-50')}>
               <span className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-600"><span className="w-2 h-2 rounded-full" style={{ background: TIPOS[k].color }} />{TIPOS[k].nombre}</span>
               <span className="block dash-num text-xl font-bold text-slate-900 tabular-nums leading-tight mt-0.5">{t.ventas.toLocaleString('es-CO')}</span>
               <span className="block text-[11px] text-slate-500 tabular-nums">{corto(t.monto)} · {Math.round((t.ventas / totalTipos) * 100)}%</span>

@@ -23,8 +23,16 @@ describe('filtros guardados', () => {
     expect(mismosFiltros({ e: ['a', 'b'] }, { e: ['b', 'a'] })).toBe(true)
     expect(mismosFiltros({ e: ['a'] }, { e: [] })).toBe(false)
   })
+  it('conserva lo guardado cuando el filtro era de una sola opción', () => {
+    datos['chikisdtv:filtros:a'] = JSON.stringify({ estados: 'x' })
+    expect(filtrosIniciales('a', VACIOS).estados).toEqual(['x'])
+    datos['chikisdtv:filtros:a'] = JSON.stringify({ estados: 2027 })
+    expect(filtrosIniciales('a', VACIOS).estados).toEqual(['2027'])
+    datos['chikisdtv:filtros:a'] = JSON.stringify({ estados: 'ALL' })
+    expect(filtrosIniciales('a', VACIOS).estados).toEqual([])
+  })
   it('descarta datos dañados, de otra forma o de filtros que ya no existen', () => {
-    datos['chikisdtv:filtros:a'] = JSON.stringify({ estados: 'x', activo: 3, viejo: 1 })
+    datos['chikisdtv:filtros:a'] = JSON.stringify({ estados: { x: 1 }, activo: 3, viejo: 1 })
     expect(filtrosIniciales('a', VACIOS)).toEqual(VACIOS)
     datos['chikisdtv:filtros:a'] = '{roto'
     expect(filtrosIniciales('a', VACIOS)).toEqual(VACIOS)

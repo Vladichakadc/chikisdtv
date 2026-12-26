@@ -32,7 +32,7 @@ import { formatCurrency } from '../../utils/excelUtils'
 import { GrowthBadge, ChartInsight, ChartTooltip, renderDonutLabel, formatCompactCurrency, LABEL_STYLE } from './dashboard/biShared'
 import { OfertaRapidaModal } from './plans/OfertaRapidaModal'
 import { GuardarFiltros } from '../../components/ui/GuardarFiltros'
-import { filtrosIniciales } from '../../utils/filtrosGuardados'
+import { alternar, filtrosIniciales } from '../../utils/filtrosGuardados'
 
 /* ══════════════════════════════════════════════════════════════
    DESIGN TOKENS (Huashu — brand Cyan/Sky para Planes)
@@ -160,22 +160,24 @@ function useIsMobile() {
 // ── Controles del gráfico de serie mensual: año + planes visibles ──
 // En móvil cada grupo se desliza horizontalmente (sin cortar targets táctiles);
 // en escritorio conviven en una sola fila con wrap.
-function SerieControls({ anios, anio, onAnio, keys, activos, onToggle }) {
+function SerieControls({ anios, elegidos, onAnios, keys, activos, onToggle }) {
   return (
     <div className="space-y-2 sm:space-y-0 sm:flex sm:items-center sm:gap-x-4 sm:gap-y-2 sm:flex-wrap">
       <div className="overflow-x-auto pb-1 sm:pb-0 sm:overflow-visible">
         <div className="flex bg-slate-100 p-1 rounded-xl text-xs font-semibold w-max">
           <button
-            onClick={() => onAnio(null)}
-            className={`px-3 sm:px-2.5 py-1.5 sm:py-1 rounded-lg whitespace-nowrap transition-all ${anio == null ? 'bg-white shadow text-sky-600' : 'text-slate-500 hover:text-slate-700'}`}
+            type="button" aria-pressed={!elegidos.length}
+            onClick={() => onAnios([])}
+            className={`px-3 sm:px-2.5 py-1.5 sm:py-1 rounded-lg whitespace-nowrap transition-all ${!elegidos.length ? 'bg-white shadow text-sky-600' : 'text-slate-500 hover:text-slate-700'}`}
           >
             Últimos 12m
           </button>
           {anios.map(a => (
             <button
               key={a}
-              onClick={() => onAnio(a)}
-              className={`px-3 sm:px-2.5 py-1.5 sm:py-1 rounded-lg whitespace-nowrap transition-all ${anio === a ? 'bg-white shadow text-sky-600' : 'text-slate-500 hover:text-slate-700'}`}
+              type="button" aria-pressed={elegidos.includes(a)}
+              onClick={() => onAnios(alternar(elegidos, a))}
+              className={`px-3 sm:px-2.5 py-1.5 sm:py-1 rounded-lg whitespace-nowrap transition-all ${elegidos.includes(a) ? 'bg-white shadow text-sky-600' : 'text-slate-500 hover:text-slate-700'}`}
             >
               {a}
             </button>
@@ -231,7 +233,7 @@ function SeriePlanChart({ data, keys, className, compact = false }) {
           {/* Línea invisible que sostiene la etiqueta del total del mes en el
               tope del stack, sin depender de qué serie quede de última */}
           <Line type="monotone" dataKey="__total" name="Total mes" stroke="#475569" strokeWidth={0} dot={false} activeDot={false} legendType="none" isAnimationActive={false}>
-            {!compact && (
+            {!compact && data.length <= 24 && (
               <LabelList dataKey="__total" position="top" formatter={(v) => (v > 0 ? formatCompactCurrency(v) : '')} style={{ ...LABEL_STYLE, fontSize: 10 }} />
             )}
           </Line>
@@ -539,7 +541,7 @@ function PlanDrawer({ editing, form, setForm, onSubmit, onClose }) {
 /* ══════════════════════════════════════════════════════════════
    MAIN PAGE
 ══════════════════════════════════════════════════════════════ */
-const FILTROS_VACIOS = { anio: null, ocultos: [] } // del gráfico de ingresos por plan
+const FILTROS_VACIOS = { anio: [], ocultos: [] } // del gráfico de ingresos por plan
 
 export default function PlansPage() {
   const { showToast } = useUi()
@@ -628,7 +630,7 @@ export default function PlansPage() {
 
   /* ── Serie mensual: ventana por año, planes visibles y lupa ── */
   const [inicial] = useState(() => filtrosIniciales('catalogo', FILTROS_VACIOS))
-  const [serieAnio, setSerieAnio] = useState(inicial.anio)          // null = últimos 12 meses
+  const [serieAnio, setSerieAnio] = useState(inicial.anio)          // años; vacío = últimos 12 meses
   const [seriePlanesOcultos, setSeriePlanesOcultos] = useState(() => new Set(inicial.ocultos))
   const [chartZoom, setChartZoom] = useState(false)
 
@@ -644,9 +646,9 @@ export default function PlansPage() {
 
   const serieVisible = useMemo(() => {
     if (!perf) return []
-    const rows = serieAnio == null
+    const rows = !serieAnio.length
       ? perf.serieMensual.slice(-12)
-      : perf.serieMensual.filter(m => m.key.startsWith(serieAnio))
+      : perf.serieMensual.filter(m => serieAnio.includes(m.key.slice(0, 4)))
     return rows.map(r => {
       const out = { ...r }
       let total = 0
@@ -670,7 +672,7 @@ export default function PlansPage() {
     })
   }
 
-  const tituloSerie = serieAnio == null ? 'últimos 12 meses' : serieAnio
+  const tituloSerie = !serieAnio.length ? 'últimos 12 meses' : [...serieAnio].sort().join(', ')
 
   // Cerrar la lupa con Escape
   useEffect(() => {
@@ -841,7 +843,7 @@ export default function PlansPage() {
                 </button>
               </div>
               <div className="mb-3 flex flex-wrap items-center gap-3">
-                <SerieControls anios={aniosSerie} anio={serieAnio} onAnio={setSerieAnio} keys={serieKeys} activos={serieActivos} onToggle={toggleSeriePlan} />
+                <SerieControls anios={aniosSerie} elegidos={serieAnio} onAnios={setSerieAnio} keys={serieKeys} activos={serieActivos} onToggle={toggleSeriePlan} />
                 <GuardarFiltros modulo="catalogo" valores={{ anio: serieAnio, ocultos: [...seriePlanesOcultos] }} vacios={FILTROS_VACIOS} />
               </div>
               {serieVisible.length > 0
@@ -1038,7 +1040,7 @@ export default function PlansPage() {
               </button>
             </div>
             <div className="px-4 sm:px-6 py-4 space-y-4 overflow-y-auto flex-1">
-              <SerieControls anios={aniosSerie} anio={serieAnio} onAnio={setSerieAnio} keys={serieKeys} activos={serieActivos} onToggle={toggleSeriePlan} />
+              <SerieControls anios={aniosSerie} elegidos={serieAnio} onAnios={setSerieAnio} keys={serieKeys} activos={serieActivos} onToggle={toggleSeriePlan} />
               {serieVisible.length > 0
                 ? <SeriePlanChart data={serieVisible} keys={keysVisibles} className="h-[60vh] sm:h-[460px]" compact={isMobile} />
                 : <div className="py-16 text-center text-sm text-slate-400">Sin ventas registradas en {tituloSerie}.</div>}
