@@ -14,14 +14,14 @@ const SERIES = {
   costos: [['recargas', 'Recargas', COLOR.recargas], ['costoEquipos', 'Equipos vendidos', COLOR.equipos], ['impuesto', 'Impuesto 4x1000', COLOR.otros]],
 }
 // El año aparece en el primer mes visible y en cada enero
-const tickMes = (m, i) => `${nombreMes(m, { corto: true, conAnio: false })}${i === 0 || m.endsWith('-01') ? ` ${m.slice(2, 4)}` : ''}`
-const espaciados = (n, max) => { const paso = Math.max(1, Math.ceil(n / max)); return (i) => i % paso === (n - 1) % paso }
+export const tickMes = (m, i) => `${nombreMes(m, { corto: true, conAnio: false })}${i === 0 || m.endsWith('-01') ? ` ${m.slice(2, 4)}` : ''}`
+export const espaciados = (n, max) => { const paso = Math.max(1, Math.ceil(n / max)); return (i) => i % paso === (n - 1) % paso }
 
 // Rótulo de una barra vertical: arriba si es positiva, debajo si es negativa
-function RotuloBarra({ x, y, width, height, value }) {
+export function RotuloBarra({ x, y, width, height, value, formato = fmtCompacto }) {
   if (!value || x == null) return null
   const yTexto = value < 0 ? Math.max(y, y + height) + 13 : Math.min(y, y + height) - 6
-  return <text x={x + width / 2} y={yTexto} textAnchor="middle" fontSize={10.5} fontWeight={700} fill={TEXTO} {...HALO}>{fmtCompacto(value)}</text>
+  return <text x={x + width / 2} y={yTexto} textAnchor="middle" fontSize={10.5} fontWeight={700} fill={TEXTO} {...HALO}>{formato(value)}</text>
 }
 
 function DetalleMes({ d }) {

@@ -8,11 +8,11 @@ import { KpiCard } from '../../../components/ui/KpiCard'
 import { KpiExplainModal } from '../../../components/ui/KpiExplainModal'
 import { Panel } from '../../../components/ui/Panel'
 import { ChartInsight, narrarLtv, narrarMrr } from '../dashboard/biShared'
-import { MomentumAnalysisChart } from '../dashboard/MomentumAnalysisChart'
 import { SegmentosLtv } from '../dashboard/SegmentosLtv'
 import { Columnas, Torta } from '../inventario/GraficasInventario'
 import { fmtPesos, fmtPesosCorto, fmtPct } from '../pagos/lecturas'
 import { COLOR, porPlan } from './lecturas'
+import { RitmoVentas } from './RitmoVentas'
 
 const signo = (v) => (v == null ? '—' : `${v > 0 ? '+' : ''}${fmtPct(v, 1)}`)
 
@@ -58,6 +58,7 @@ export function ValorClientes({ bi: datos, movil }) {
       <div className="grid gap-5 lg:grid-cols-2">
         <Panel titulo="¿Qué plan sostiene el ingreso recurrente?" detalle="Aporte de cada plan al MRR de todo el historial">
           <Torta movil={movil} datos={planes} formato={fmtPesos} centro={{ valor: fmtPesosCorto(totalMrr), texto: 'MRR acumulado' }} />
+          <ChartInsight text={narrarMrr(bi)} />
         </Panel>
         <Panel titulo="¿Cuánto ha pagado cada cliente?" detalle="Clientes ordenados de menor a mayor valor">
           <Columnas datos={percentiles} campo="nombre" valor="valor" formato={fmtPesosCorto} color={COLOR.equipos} anchoEje={66}
@@ -67,10 +68,7 @@ export function ValorClientes({ bi: datos, movil }) {
           <SegmentosLtv datos={ltv.segmentos} onVerCliente={(c) => navigate('/admin/planificador', { state: { buscar: c.nickname || c.nombre } })} />
           <ChartInsight text={narrarLtv(ltv)} />
         </Panel>
-        <Panel titulo="¿Las ventas aceleran o frenan?" detalle="Variación mes a mes, volatilidad y tendencia" className="lg:col-span-2">
-          <MomentumAnalysisChart data={bi.porMes} kMomentum={k.momentumVentasPct} />
-          <ChartInsight text={narrarMrr(bi)} />
-        </Panel>
+        <RitmoVentas porMes={datos.porMes} movil={movil} className="lg:col-span-2" />
       </div>
     </section>
   )
