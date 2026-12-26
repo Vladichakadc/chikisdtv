@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ListChecks, MessageCircle, Wallet, Check, CheckCircle2, Undo2 } from 'lucide-react'
+import { ChevronDown, ListChecks, MessageCircle, Wallet, Check, CheckCircle2, Undo2 } from 'lucide-react'
 import api from '../../../config/api'
 import { useUi } from '../../../context/UiContext'
 import { formatCurrency } from '../../../utils/excelUtils'
@@ -7,6 +7,7 @@ import { cn } from '../../../utils/cn'
 import { RecordatorioLote } from '../planificador/RecordatorioLote'
 import { haceTexto } from '../planificador/rowHelpers'
 import { CobroModal } from './CobroModal'
+import { usePlegable } from './usePlegable'
 import { TIPOS, PRIORIDADES, CANAL, textoMotivo, montoDeuda, filtrarTareas, deRenovacion, deDeuda, contactosDe } from './tareas'
 
 const VISIBLES = 8
@@ -68,6 +69,7 @@ function Tarea({ tarea, onCliente, onRecordar, onCobrar, onHecha, ocupada }) {
 // "Tareas de hoy": a quién contactar, en qué orden y cuánto hay en juego.
 export function TareasHoy({ tareas, onCambio, onCliente }) {
   const { showToast } = useUi()
+  const [abierta, alternar] = usePlegable('dashboard.tareasHoy.abierta', true)
   const [tipo, setTipo] = useState('todas')
   const [todas, setTodas] = useState(false)
   const [lote, setLote] = useState(null)    // { titulo, screens }
@@ -113,11 +115,18 @@ export function TareasHoy({ tareas, onCambio, onCliente }) {
               : 'No queda nadie por contactar hoy.'}
           </p>
         </div>
-        {porRecordar.length > 1 && (
-          <Accion icon={MessageCircle} primaria onClick={() => setLote({ titulo: 'Recordar uno por uno', screens: porRecordar })}>Recordar uno por uno ({porRecordar.length})</Accion>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {abierta && porRecordar.length > 1 && (
+            <Accion icon={MessageCircle} primaria onClick={() => setLote({ titulo: 'Recordar uno por uno', screens: porRecordar })}>Recordar uno por uno ({porRecordar.length})</Accion>
+          )}
+          <button type="button" onClick={alternar} aria-expanded={abierta} aria-controls="tareas-contenido"
+            className="min-h-[44px] sm:min-h-[36px] px-2 flex items-center gap-1.5 text-sm font-semibold text-brand-primary hover:underline">
+            {abierta ? 'Ocultar' : 'Ver tareas'} <ChevronDown size={20} className={cn('transition-transform', abierta && 'rotate-180')} />
+          </button>
+        </div>
       </div>
 
+      {abierta && <div id="tareas-contenido">
       {pendientes.length > 0 && (
         <div className="flex flex-wrap gap-2 mt-4" role="group" aria-label="Filtrar tareas">
           {[['todas', 'Todas', totales.clientes], ...Object.entries(TIPOS).map(([k, v]) => [k, v.filtro, totales[k]])].map(([k, t, n]) => (
@@ -170,6 +179,7 @@ export function TareasHoy({ tareas, onCambio, onCliente }) {
         Al enviar un mensaje o marcar «Hecha», el cliente sale de la lista. Si sigue vencido o debiendo, vuelve a los {diasSeguimiento} días.
         {enEspera > 0 && ` Ahora hay ${enEspera} en espera.`}
       </p>
+      </div>}
 
       {lote && <RecordatorioLote directo titulo={lote.titulo} screens={lote.screens} recordatorios={null} onClose={() => setLote(null)} onRegistrado={onCambio} />}
       {cobro && <CobroModal tarea={cobro} onClose={() => setCobro(null)} onRegistrado={onCambio} />}

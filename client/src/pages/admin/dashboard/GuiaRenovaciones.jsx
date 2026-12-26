@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { CalendarClock, ChevronDown } from 'lucide-react'
 import { cn } from '../../../utils/cn'
 import { parseFechaLocal } from '../planificador/rowHelpers'
+import { usePlegable } from './usePlegable'
 
 // Guía de renovaciones: los próximos 14 días como la guía de programación de
 // un canal — cada día muestra los clientes cuyo plan termina ese día.
@@ -64,21 +65,11 @@ function CeldaDia({ dia, onCliente, compacta }) {
   )
 }
 
-// La guía arranca oculta; la preferencia se recuerda en este navegador
-const CLAVE_ABIERTA = 'dashboard.guiaRenovaciones.abierta'
-function leerAbierta() {
-  try { return localStorage.getItem(CLAVE_ABIERTA) === '1' } catch { return false }
-}
-
 export function GuiaRenovaciones({ guia = [], onCliente }) {
-  const [abierta, setAbierta] = useState(leerAbierta)
+  const [abierta, alternar] = usePlegable('dashboard.guiaRenovaciones.abierta', false) // arranca oculta
   const total = guia.reduce((s, d) => s + d.clientes.length, 0)
   const hoy = guia[0]?.clientes.length || 0
   const semanas = [guia.slice(0, 7), guia.slice(7, 14)]
-  const alternar = () => setAbierta(a => {
-    try { localStorage.setItem(CLAVE_ABIERTA, a ? '0' : '1') } catch { /* sin almacenamiento */ }
-    return !a
-  })
   return (
     <section aria-labelledby="guia-titulo" className={cn('rounded-[28px] bg-slate-50 ring-1 ring-slate-200/70 mb-6', abierta ? 'p-4 sm:p-6' : 'px-4 sm:px-6 py-3')}>
       <button type="button" onClick={alternar} aria-expanded={abierta} aria-controls="guia-contenido"
