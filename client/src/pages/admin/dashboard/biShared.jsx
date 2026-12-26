@@ -229,9 +229,6 @@ export function narrarMrr(bi) {
       : principal?.plan === 'Plan Semestral'
       ? `un buen balance entre flujo de caja anticipado y flexibilidad para el cliente.`
       : `lo que genera **flujo de caja anticipado** pero puede dificultar detectar churn temprano (el cliente "desaparece" 12 meses después).`,
-    kpis.momentumMrrPct != null
-      ? ` El **momentum MRR** (variación promedio MoM normalizado) es ${kpis.momentumMrrPct >= 0 ? '+' : ''}${kpis.momentumMrrPct.toFixed(1)}%${Math.abs(kpis.momentumMrrPct) < Math.abs(kpis.momentumVentasPct) ? `, más moderado que el momentum bruto de ${kpis.momentumVentasPct >= 0 ? '+' : ''}${kpis.momentumVentasPct.toFixed(1)}% — la diferencia confirma que parte de la volatilidad del indicador bruto era ruido de planes largos, no señal de crecimiento real` : ''}.`
-      : '',
   ].join('')
 }
 
