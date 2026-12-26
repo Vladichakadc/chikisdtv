@@ -44,8 +44,16 @@ describe('anioMesVenta', () => {
   test('respeta año y mes elegidos (pago del 28-dic por Enero del año siguiente)', () => {
     assert.deepEqual(anioMesVenta('2026-12-28', '2027', 'Enero'), { anio: '2027', mes: 'Enero' });
   });
-  test('un año mal escrito se ignora y se toma el de la fecha', () => {
-    assert.deepEqual(anioMesVenta('2026-12-28', '27', 'Enero'), { anio: '2026', mes: 'Enero' });
+  test('un año mal escrito se ignora y se deduce del mes facturado', () => {
+    assert.deepEqual(anioMesVenta('2026-12-28', '27', 'Enero'), { anio: '2027', mes: 'Enero' });
+    assert.deepEqual(anioMesVenta('2026-07-10', '27', 'Agosto'), { anio: '2026', mes: 'Agosto' });
+  });
+  test('renovación: llega el mes sin año y se toma el del mes más cercano al pago', () => {
+    assert.deepEqual(anioMesVenta('2026-12-28', undefined, 'Enero'), { anio: '2027', mes: 'Enero' });
+    assert.deepEqual(anioMesVenta('2027-01-03', undefined, 'Diciembre'), { anio: '2026', mes: 'Diciembre' });
+    assert.deepEqual(anioMesVenta('2026-12-28', undefined, 'Diciembre'), { anio: '2026', mes: 'Diciembre' });
+    assert.deepEqual(anioMesVenta('2026-11-20', undefined, 'Febrero'), { anio: '2027', mes: 'Febrero' });
+    assert.deepEqual(anioMesVenta('2026-05-15', undefined, 'Marzo'), { anio: '2026', mes: 'Marzo' });
   });
 });
 
