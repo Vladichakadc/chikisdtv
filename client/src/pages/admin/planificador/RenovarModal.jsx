@@ -10,7 +10,7 @@ import { useUi } from '../../../context/UiContext'
 import { todayStr } from '../../../utils/dateUtils'
 import { formatDate, formatCurrency, formatUSD } from '../../../utils/excelUtils'
 import { CurrencyInput } from '../../../components/ui/CurrencyInput'
-import { planesParaRenovar, tipoPlanDePagos, mesesPorPlan, precioPorPlan, sumarMeses, inicioSugerido, diasRestantesDe, datosPagoSugeridos, esMedioUSD, usdAPesos, pesosAUsd } from './renovacion'
+import { planesParaRenovar, tipoPlanDePagos, mesesPorPlan, precioPorPlan, sumarMeses, inicioSugerido, anioFacturado, diasRestantesDe, datosPagoSugeridos, esMedioUSD, usdAPesos, pesosAUsd } from './renovacion'
 import { TIPOS_FIRE, MESES, tipoFireDeSku } from '../../../config/equipos'
 import { PlanesRenovacion } from './PlanesRenovacion'
 import { diasLabel } from './rowHelpers'
@@ -151,6 +151,7 @@ export function RenovarModal({ row, onClose, onRenovado, onAbrirPagos }) {
         tipoPantalla: form.tipoPantalla || null,
         cuentaDedicada: form.cuentaDedicada || null,
         mes: form.mes || null,
+        anio: form.mes ? String(anioFacturado(form.fecha, form.mes) ?? '') || null : null,
       })
       const enDolares = enUSD ? ` (US${formatUSD(Number(String(precioUSD).replace(',', '.')))} a TRM ${Number(trm.valor).toLocaleString('es-CO', { maximumFractionDigits: 2 })} = ${formatCurrency(precioPesos)})` : ''
       showToast(`Renovación registrada: venta ${r.data.venta.idVM}${enDolares} · ${row.nickname} vigente hasta ${formatDate(r.data.duracionReal)}.`, 'success')
@@ -301,7 +302,7 @@ export function RenovarModal({ row, onClose, onRenovado, onAbrirPagos }) {
                       {['NO', 'SI'].map(o => <option key={o}>{o}</option>)}
                     </select>
                   </Campo>
-                  <Campo label="Mes facturado">
+                  <Campo label={`Mes facturado${form.mes && anioFacturado(form.fecha, form.mes) ? ` (${form.mes} ${anioFacturado(form.fecha, form.mes)})` : ''}`}>
                     <select className={inputCls} value={form.mes} onChange={set('mes')}>
                       {MESES.map(m => <option key={m}>{m}</option>)}
                     </select>

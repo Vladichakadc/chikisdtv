@@ -250,6 +250,19 @@ export function sumarMeses(fecha, meses) {
   return [anio, String(mes + 1).padStart(2, '0'), String(dia).padStart(2, '0')].join('-')
 }
 
+// Año del mes facturado: el del mes más cercano a la fecha del pago (misma
+// regla que el servidor). Pago del 28-dic-2026 por Enero → 2027.
+const MESES_FACT = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
+export function anioFacturado(fecha, mes) {
+  const m = String(fecha || '').match(/^(\d{4})-(\d{2})/)
+  if (!m) return null
+  const anio = Number(m[1])
+  const i = MESES_FACT.indexOf(String(mes || '').trim().toLowerCase())
+  if (i < 0) return anio
+  const diff = (i + 1) - Number(m[2])
+  return diff > 6 ? anio - 1 : diff < -6 ? anio + 1 : anio
+}
+
 // El nuevo período arranca en la fecha de vencimiento actual (vigente o ya
 // vencido); solo sin fecha de fin se usa la fecha del pago. Igual que el servidor.
 export function inicioSugerido(finActual, fechaPago) {

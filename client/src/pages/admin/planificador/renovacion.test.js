@@ -179,7 +179,7 @@ describe('secuencia de cobro (antes / día / +3 días)', () => {
   })
 })
 
-import { mesesPorPlan, precioPorPlan, sumarMeses, inicioSugerido } from './renovacion'
+import { mesesPorPlan, precioPorPlan, sumarMeses, inicioSugerido, anioFacturado } from './renovacion'
 
 describe('registrar renovación: sugerencias del formulario', () => {
   it('meses según el catálogo (y respaldo por familia)', () => {
@@ -279,5 +279,15 @@ describe('plan actual y plan siguiente', () => {
   it('traduce el plan del catálogo al nombre que usa Pagos', () => {
     expect(tipoPlanDePagos('Anual', ['Retención Anual', 'Plan Anual', 'Plan Mensual'])).toBe('Plan Anual')
     expect(tipoPlanDePagos('Anual', ['Plan Mensual'])).toBeNull()
+  })
+})
+
+describe('año del mes facturado en la renovación', () => {
+  it('el del mes más cercano a la fecha del pago (igual que el servidor)', () => {
+    expect(anioFacturado('2026-12-28', 'Enero')).toBe(2027)
+    expect(anioFacturado('2027-01-03', 'Diciembre')).toBe(2026)
+    expect(anioFacturado('2026-12-28', 'Diciembre')).toBe(2026)
+    expect(anioFacturado('2026-05-15', 'Marzo')).toBe(2026)
+    expect(anioFacturado('', 'Enero')).toBe(null)
   })
 })

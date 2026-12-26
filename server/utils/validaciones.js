@@ -32,13 +32,25 @@ function sumarMeses(fecha, meses) {
 // Año y mes facturados de una venta. Por defecto salen de la fecha del pago,
 // pero si el formulario los trae se respetan (un pago del 28-dic puede ser el
 // mes de Enero del año siguiente). Antes el año siempre se pisaba con el de la fecha.
+// Año del mes facturado cuando el formulario trae el mes pero no el año (la
+// renovación del Planificador): el del mes más cercano a la fecha del pago.
+// Pago del 28-dic-2026 por Enero → 2027; pago del 3-ene-2027 por Diciembre → 2026.
+function anioDelMesFacturado(anioPago, mesPago, mesFacturado) {
+  const i = MESES.findIndex(x => x.toLowerCase() === String(mesFacturado || '').trim().toLowerCase());
+  if (i < 0) return anioPago;
+  const diff = (i + 1) - mesPago; // -11..11
+  if (diff > 6) return anioPago - 1;
+  if (diff < -6) return anioPago + 1;
+  return anioPago;
+}
+
 function anioMesVenta(fecha, anio, mes) {
   const out = {};
   const m = String(fecha || '').match(/^(\d{4})-(\d{2})-\d{2}/);
   const anioTxt = String(anio ?? '').trim();
   const mesTxt = String(mes ?? '').trim();
   if (/^\d{4}$/.test(anioTxt)) out.anio = anioTxt;
-  else if (m) out.anio = m[1];
+  else if (m) out.anio = String(anioDelMesFacturado(Number(m[1]), Number(m[2]), mesTxt));
   if (mesTxt) out.mes = mesTxt;
   else if (m) {
     const i = Number(m[2]) - 1;
@@ -150,4 +162,4 @@ function errorCantidadInventario(cantidad) {
   return null;
 }
 
-module.exports = { MAX_CANTIDAD_INVENTARIO, errorCantidadInventario, MESES, fechaValida, sumarMeses, anioMesVenta, errorEdicionPlanificador, errorVenta, errorTablaCliente, errorBaja, errorPlan };
+module.exports = { MAX_CANTIDAD_INVENTARIO, errorCantidadInventario, MESES, fechaValida, sumarMeses, anioMesVenta, anioDelMesFacturado, errorEdicionPlanificador, errorVenta, errorTablaCliente, errorBaja, errorPlan };

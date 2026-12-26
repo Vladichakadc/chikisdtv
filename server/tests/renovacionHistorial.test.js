@@ -84,6 +84,15 @@ describe('registrarRenovacion', () => {
     assert.equal(r.duracionReal, '2027-01-01');
   });
 
+  test('pago de diciembre por Enero: la venta queda en Enero del año siguiente', async () => {
+    const r = await registrarRenovacion('M001-2', { fecha: '2026-12-28', meses: 1, precioVenta: 15000, tipoPlan: 'Plan Mensual', mes: 'Enero' });
+    assert.equal(r.venta.mes, 'Enero');
+    assert.equal(String(r.venta.anio), '2027');
+    const sinMes = await registrarRenovacion('M001-2', { fecha: '2026-12-28', meses: 1, precioVenta: 15000, tipoPlan: 'Plan Mensual' });
+    assert.equal(sinMes.venta.mes, 'Diciembre');
+    assert.equal(String(sinMes.venta.anio), '2026');
+  });
+
   test('valida datos y no deja nada a medias', async () => {
     const ventasAntes = await Venta.count();
     await assert.rejects(registrarRenovacion('M001-3', { meses: 1, precioVenta: 1, tipoPlan: 'Plan Mensual' }), /titular/);

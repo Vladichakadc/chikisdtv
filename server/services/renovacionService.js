@@ -86,6 +86,9 @@ async function registrarRenovacion(idPantalla, datos, usuarioEmail) {
       pantallas: elegir('pantallas'), itemQuantity: elegir('itemQuantity'),
       tipoPantalla: elegir('tipoPantalla'), cuentaDedicada: elegir('cuentaDedicada'),
       mes: datos.mes || undefined, // mes facturado (si no, el de la fecha)
+      // año del mes facturado: el que envíe el formulario o, sin él, el del mes
+      // más cercano a la fecha (pago del 28-dic por Enero → año siguiente)
+      anio: datos.anio || undefined,
     }), { transaction });
 
     const cambios = {
