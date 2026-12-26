@@ -16,6 +16,8 @@ import { unirConServicio, resumenClientes, ESTADOS, CAMPOS_CLAVE } from './clien
 import {
   prepararClientes, filtrarClientes, opcionesClientes, agrupar, porEstado, porTipo, porUltimoPago, mejoresClientes, quienRefiere, porCanal, SIN_FILTROS, SIN_CIUDAD,
 } from './clientes/analisisClientes'
+import { GuardarFiltros } from '../../components/ui/GuardarFiltros'
+import { filtrosIniciales } from '../../utils/filtrosGuardados'
 
 const CSS = `
   @keyframes cl-fade-up { from { opacity:0; transform:translateY(18px) } to { opacity:1; transform:translateY(0) } }
@@ -64,7 +66,7 @@ export default function AnalisisClientesPage() {
   const [datos, setDatos] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
-  const [filtros, setFiltros] = useState(SIN_FILTROS)
+  const [filtros, setFiltros] = useState(() => filtrosIniciales('analisis-clientes', SIN_FILTROS))
   const [medidaEstado, setMedidaEstado] = useState('clientes')
   const [medidaTipo, setMedidaTipo] = useState('clientes')
   const [medidaCanal, setMedidaCanal] = useState('clientes')
@@ -145,6 +147,7 @@ export default function AnalisisClientesPage() {
               ? <>Analizando <strong>{num(filas.length)}</strong> de <strong>{num(datos.length)}</strong> clientes. Tarjetas, gráficas y tabla usan este filtro.</>
               : <>Analizando los <strong>{num(datos.length)}</strong> clientes.</>}</span>
             {hayFiltros && <button type="button" onClick={() => setFiltros(SIN_FILTROS)} className="inline-flex items-center gap-1 font-semibold text-indigo-600 hover:underline"><X size={14} /> Limpiar filtros</button>}
+            <GuardarFiltros modulo="analisis-clientes" valores={filtros} vacios={SIN_FILTROS} className="ml-auto" />
           </p>
         )}
       </section>

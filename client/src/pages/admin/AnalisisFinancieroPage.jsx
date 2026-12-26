@@ -17,6 +17,8 @@ import { COLOR, NOMBRES_MES, porPlan, recomendaciones, repartoDelIngreso, tarjet
 import { Concentracion, LineaMensual, MesAMes, PorAnio } from './financiero/GraficasFinanciero'
 import { RepartoMensual } from './financiero/RepartoMensual'
 import { ValorClientes } from './financiero/ValorClientes'
+import { GuardarFiltros } from '../../components/ui/GuardarFiltros'
+import { filtrosIniciales } from '../../utils/filtrosGuardados'
 
 // Análisis Financiero: "¿cuánto entra, cuánto cuesta y cuánto queda?".
 // Datos y reglas: GET /admin/dashboard-bi/finanzas (server/services/finanzas.js).
@@ -84,7 +86,7 @@ function Metodologia() {
 export default function AnalisisFinancieroPage() {
   const movil = useEsMovil()
   const { state } = useLocation() // el Dashboard abre esta página con sus mismos filtros
-  const [filtros, setFiltros] = useState({ ...VACIOS, ...state?.filtros })
+  const [filtros, setFiltros] = useState(() => (state?.filtros ? { ...VACIOS, ...state.filtros } : filtrosIniciales('analisis-financiero', VACIOS)))
   const [data, setData] = useState(null)
   const [bi, setBi] = useState(null)
   const [error, setError] = useState(null)
@@ -137,7 +139,10 @@ export default function AnalisisFinancieroPage() {
           <MultiSelect label="Año" placeholder="Todos" selected={filtros.anios} onChange={poner('anios')} options={data.opciones.anios.map(v => ({ value: v, label: v }))} />
           <MultiSelect label="Mes" placeholder="Todos" selected={filtros.meses} onChange={poner('meses')} options={NOMBRES_MES.map((m, i) => ({ value: String(i + 1), label: m }))} />
         </div>
-        {activos && <button type="button" onClick={() => setFiltros(VACIOS)} className="mt-3 text-sm font-semibold text-emerald-700 hover:underline">Limpiar filtros</button>}
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          <GuardarFiltros modulo="analisis-financiero" valores={filtros} vacios={VACIOS} />
+          {activos && <button type="button" onClick={() => setFiltros(VACIOS)} className="text-sm font-semibold text-emerald-700 hover:underline">Limpiar filtros</button>}
+        </div>
       </section>
 
       <p role="status" className="mb-4 text-sm text-slate-600">

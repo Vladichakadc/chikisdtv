@@ -34,6 +34,8 @@ import { narrarIngresosCostosAnio, narrarTendenciaMensual, narrarComposicion, Fi
 import {
   BiCard, GrowthBadge, SmartTag, ChartInsight,
 } from './dashboard/biShared'
+import { GuardarFiltros } from '../../components/ui/GuardarFiltros'
+import { filtrosIniciales } from '../../utils/filtrosGuardados'
 
 const CSS = `
   @keyframes dash-fade-up { from { opacity:0; transform:translateY(18px) } to { opacity:1; transform:translateY(0) } }
@@ -100,26 +102,6 @@ const CSS = `
   .dash-chart-card:hover {
     box-shadow: 0 12px 32px rgba(0,0,0,.12);
   }
-  .dash-chart-controls { display: flex; flex-wrap: wrap; gap: 4px; background: #f1f5f9; border-radius: 10px; padding: 3px; }
-  .dash-chart-btn {
-    padding: 5px 12px; border-radius: 8px; font-size: 11.5px; font-weight: 700;
-    cursor: pointer; transition: all .18s; border: none; background: transparent; color: #64748b;
-    white-space: nowrap; display: inline-flex; align-items: center; gap: 5px;
-  }
-  .dash-chart-btn.active { background: #fff; color: #c2410c; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
-  .dash-chart-btn.active.blue { color: #1d4ed8; }
-  .dash-chart-btn:not(.active):hover { color: #334155; }
-  .dash-filter-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-  @media (max-width: 639px) {
-    .dash-chart-controls { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; scrollbar-width: none; }
-    .dash-chart-controls::-webkit-scrollbar { display: none }
-    .dash-chart-btn { padding: 8px 12px; }
-    .dash-filter-row { width: 100%; flex-wrap: nowrap; }
-  }
-  .dash-filter-tag {
-    display: inline-flex; align-items: center; gap: 4px;
-    font-size: 10px; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: .06em;
-  }
   @media (prefers-reduced-motion: reduce) {
     .dash-a1, .dash-a2, .dash-a3, .dash-orb-1, .dash-orb-2, .dash-card, .dash-kpi { animation: none !important; transition: none !important }
     .dash-kpi::before { display: none !important }
@@ -148,7 +130,7 @@ export default function DashboardHome() {
   const [restoringBackup, setRestoringBackup] = useState(false)
   // Filtros de "Resultados del negocio". `resultado` guarda las cifras junto con
   // los filtros que las produjeron: los textos nunca describen otra selección.
-  const [filtros, setFiltros] = useState(SIN_FILTROS)
+  const [filtros, setFiltros] = useState(() => filtrosIniciales('dashboard', SIN_FILTROS))
   const [resultado, setResultado] = useState(null)
   const [errorFiltros, setErrorFiltros] = useState(null)
   const pedido = useRef(0)
@@ -341,7 +323,10 @@ export default function DashboardHome() {
                 {actualizando ? 'Actualizando…' : <>Mostrando <strong>{t.de}</strong> · {periodo}. Cambian las tarjetas, los gráficos y la lectura de abajo.</>}
                 {errorFiltros && <span className="block text-red-600">{errorFiltros}</span>}
               </p>
-              {hayFiltros(filtros) && <button type="button" onClick={() => setFiltros(SIN_FILTROS)} className="font-semibold text-orange-700 hover:underline">Limpiar filtros</button>}
+              <div className="flex flex-wrap items-center gap-3">
+                {hayFiltros(filtros) && <button type="button" onClick={() => setFiltros(SIN_FILTROS)} className="font-semibold text-orange-700 hover:underline">Limpiar filtros</button>}
+                <GuardarFiltros modulo="dashboard" valores={filtros} vacios={SIN_FILTROS} />
+              </div>
             </div>
           </section>
 

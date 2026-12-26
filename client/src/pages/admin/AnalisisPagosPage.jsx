@@ -14,6 +14,7 @@ import {
   EvolucionMensual, AnioContraAnio, MediosDePago, MixDePlanes, DiasDePago, MapaEstacionalidad, ConcentracionClientes,
 } from './pagos/GraficasPagos'
 import { FiltrosPagos, FILTROS_VACIOS, aParametros, textoPeriodo, alternar, filtrosActivos } from './pagos/FiltrosPagos'
+import { filtrosIniciales } from '../../utils/filtrosGuardados'
 
 // Análisis de Pagos: "¿cuánto entra, cuándo, por qué canal, de qué planes y de
 // quién?". Datos y reglas: GET /admin/payments/analisis
@@ -114,7 +115,7 @@ export default function AnalisisPagosPage() {
   const movil = useEsMovil()
   const [data, setData] = useState(null)
   const [error, setError] = useState(null)
-  const [filtros, setFiltros] = useState(FILTROS_VACIOS)
+  const [filtros, setFiltros] = useState(() => filtrosIniciales('analisis-pagos', FILTROS_VACIOS))
   const [cargando, setCargando] = useState(false)
   const pedido = useRef(0)
   const [explicar, setExplicar] = useState(null)

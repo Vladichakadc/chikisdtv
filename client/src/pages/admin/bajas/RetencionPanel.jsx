@@ -13,6 +13,8 @@ import { RetencionModal } from './RetencionModal'
 import { OfertasModal } from './OfertasModal'
 import { ResumenOfertas } from './ResumenOfertas'
 import { useUi } from '../../../context/UiContext'
+import { GuardarFiltros } from '../../../components/ui/GuardarFiltros'
+import { filtrosIniciales } from '../../../utils/filtrosGuardados'
 
 const EST = estrategiaDe()
 
@@ -43,12 +45,15 @@ const VENTANAS = [
   { clave: 0, nombre: 'Todos' },
 ]
 
+const FILTROS_VACIOS = { ventana: 0, estado: 'todos', motivo: 'todos' }
+
 export function RetencionPanel() {
   const [data, setData] = useState(null)
   const [error, setError] = useState(null)
-  const [ventana, setVentana] = useState(0)
-  const [estado, setEstado] = useState('todos')
-  const [motivo, setMotivo] = useState('todos')
+  const [inicial] = useState(() => filtrosIniciales('plan-retencion', FILTROS_VACIOS))
+  const [ventana, setVentana] = useState(inicial.ventana)
+  const [estado, setEstado] = useState(inicial.estado)
+  const [motivo, setMotivo] = useState(inicial.motivo)
   const [buscar, setBuscar] = useState('')
   const [abierto, setAbierto] = useState(null)
   const [historial, setHistorial] = useState(null) // id de la baja con el historial abierto
@@ -123,6 +128,7 @@ export function RetencionPanel() {
               <input value={buscar} onChange={e => setBuscar(e.target.value)} placeholder="Buscar cliente" aria-label="Buscar cliente"
                 className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-300" />
             </label>
+            <GuardarFiltros modulo="plan-retencion" valores={{ ventana, estado, motivo }} vacios={FILTROS_VACIOS} className="self-start" />
           </div>
           <div className="flex flex-wrap gap-1.5 mb-2" aria-label="Filtrar por estado">
             {[{ clave: 'todos', nombre: 'Todas las bajas', n: enVentana.length }, ...estados].map(e => (
@@ -133,7 +139,7 @@ export function RetencionPanel() {
               </button>
             ))}
           </div>
-          {motivos.length > 1 && (
+          {(motivos.length > 1 || motivo !== 'todos') && (
             <div className="flex flex-wrap gap-1.5 mb-3" aria-label="Filtrar por motivo">
               {[{ clave: 'todos', nombre: 'Todos los motivos', n: enVentana.length }, ...motivos].map(m => (
                 <button key={m.clave} onClick={() => setMotivo(m.clave)} aria-pressed={motivo === m.clave}

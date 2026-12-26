@@ -28,10 +28,14 @@ import { EstatusClientePanel } from './planificador/EstatusClientePanel'
 import { VISTA_INICIAL as ESTATUS_VISTA_INICIAL } from './planificador/estatusVista'
 import { usePlanificadorVista } from './planificador/usePlanificadorVista'
 import { SyncDiffModal } from './planificador/SyncDiffModal'
+import { GuardarFiltros } from '../../components/ui/GuardarFiltros'
+import { filtrosIniciales } from '../../utils/filtrosGuardados'
 
 const DIAS_ALERTA_CP = 30
 
 // ─── Página principal ────────────────────────────────────────────────────────
+
+const FILTROS_VACIOS = { estado: 'ALL' }
 
 export default function PlanificadorPage() {
   const navigate = useNavigate()
@@ -42,7 +46,7 @@ export default function PlanificadorPage() {
   const [exporting, setExporting]         = useState(false)
   const [error, setError]                 = useState(null)
   const [search, setSearch]               = useState('')
-  const [filterStatus, setFilterStatus]   = useState('ALL')
+  const [filterStatus, setFilterStatus]   = useState(() => filtrosIniciales('planificador', FILTROS_VACIOS).estado)
   const [pwdVisible, setPwdVisible]       = useState({})
   const { passwords, revelar, olvidar }   = useCredenciales()
   const [editRow, setEditRow]             = useState(null)
@@ -169,10 +173,14 @@ export default function PlanificadorPage() {
   useEffect(() => {
     if (loading || !location.state) return
     const { openEstatusPanel, abrirCategoria, buscar } = location.state
-    if (openEstatusPanel) abrirEstatus()
+    // Quien llega a ver algo puntual no debe toparse con el filtro guardado
+    if (openEstatusPanel) {
+      setEstatusVista(v => ({ ...v, busqueda: '', estado: 'ALL', soloDeben: false }))
+      setShowEstatusPanel(true)
+    }
     // Desde el Dashboard ("Hoy al aire" / "Guía de renovaciones")
     if (abrirCategoria) setActivePanel(abrirCategoria)
-    if (buscar) setSearch(buscar)
+    if (buscar) { setSearch(buscar); setFilterStatus('ALL') }
     // Limpiar el state para que no se reabra al recargar
     if (openEstatusPanel || abrirCategoria || buscar) window.history.replaceState({}, '')
   }, [location.state, loading])
@@ -545,6 +553,7 @@ export default function PlanificadorPage() {
             <option value="vencido">Vencido</option>
             <option value="libre">Libre</option>
           </select>
+          <GuardarFiltros modulo="planificador" valores={{ estado: filterStatus }} vacios={FILTROS_VACIOS} />
           <span className="text-sm text-purple-400 whitespace-nowrap font-semibold">{rows.length} filas</span>
           <button
             onClick={() => (showEstatusPanel ? setShowEstatusPanel(false) : abrirEstatus())}

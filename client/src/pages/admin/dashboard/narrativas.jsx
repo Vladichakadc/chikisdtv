@@ -38,9 +38,9 @@ export function narrarTendenciaMensual(porMes, campo = 'ganancia', conPeriodo = 
 }
 
 // `t`: textos de la línea elegida (filtroResultados.js)
-export function narrarVentasAnio(resumen, anio, t) {
+export function narrarVentasAnio(resumen, anio, t, cuando = anio) {
   const { totalIngresos, totalVentas, ticketPromedio, mejorMes, peorMes, crecimientoIngresosPct, crecimientoVentasPct, periodo } = resumen
-  return `En **${anio}** entraron **${formatCurrency(totalIngresos)}** en ${cuantas(totalVentas, t)}, ${formatCurrency(ticketPromedio)} por cada ${t.uno} en promedio.`
+  return `En **${cuando}** entraron **${formatCurrency(totalIngresos)}** en ${cuantas(totalVentas, t)}, ${formatCurrency(ticketPromedio)} por cada ${t.uno} en promedio.`
     + (mejorMes && peorMes && mejorMes.mes !== peorMes.mes ? ` El mejor mes cerrado fue **${mejorMes.label}** (${formatCurrency(mejorMes.ingresos)}) y el más bajo con ventas, **${peorMes.label}** (${formatCurrency(peorMes.ingresos)}).` : '')
     + (crecimientoIngresosPct == null ? ` No hay ventas de ${anio - 1} para comparar.`
       : ` En ${periodo}, el ingreso fue ${cambio(crecimientoIngresosPct)} que en ${anio - 1}${crecimientoVentasPct == null ? '' : ` y la cantidad, ${cambio(crecimientoVentasPct)}`}.`)

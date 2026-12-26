@@ -16,6 +16,8 @@ import {
 import {
   Torta, ExistenciasPorReferencia, CapitalYGanancia, Ranking, ComprasYVentas, Antiguedad, Vacio,
 } from './inventario/GraficasInventario'
+import { GuardarFiltros } from '../../components/ui/GuardarFiltros'
+import { filtrosIniciales } from '../../utils/filtrosGuardados'
 
 const CSS = `
   @keyframes iv-fade-up { from { opacity:0; transform:translateY(18px) } to { opacity:1; transform:translateY(0) } }
@@ -43,7 +45,7 @@ export default function AnalisisInventarioPage() {
   const [inventario, setInventario] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
-  const [filtros, setFiltros] = useState(SIN_FILTROS)
+  const [filtros, setFiltros] = useState(() => filtrosIniciales('analisis-inventario', SIN_FILTROS))
   const [medida, setMedida] = useState('unidades')
   const movil = useEsMovil()
 
@@ -102,6 +104,7 @@ export default function AnalisisInventarioPage() {
               ? <>Analizando <strong>{filas.length}</strong> de <strong>{inventario.length}</strong> registros. Tarjetas, gráficas y tabla usan este filtro.</>
               : <>Analizando los <strong>{inventario.length}</strong> registros del inventario.</>}</span>
             {hayFiltros && <button type="button" onClick={() => setFiltros(SIN_FILTROS)} className="inline-flex items-center gap-1 font-semibold text-indigo-600 hover:underline"><X size={14} /> Limpiar filtros</button>}
+            <GuardarFiltros modulo="analisis-inventario" valores={filtros} vacios={SIN_FILTROS} className="ml-auto" />
           </p>
         )}
       </section>

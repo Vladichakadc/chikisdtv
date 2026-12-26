@@ -17,6 +17,8 @@ import {
   NOMBRES_MES, analizar, coloresDeMedios, escenariosDolar, margenPorPlan, mesesDeMeta, normalizar, recomendaciones, tarjetas, textoPeriodo, titular,
 } from './costoPantalla/lecturas'
 import { COLOR, IngresoVsCosto, LineaDolar, MesAMes, MetaDelAnio } from './costoPantalla/GraficasCosto'
+import { GuardarFiltros } from '../../components/ui/GuardarFiltros'
+import { filtrosIniciales } from '../../utils/filtrosGuardados'
 
 // Análisis Costo Pantalla: "¿cuánto cuesta cada pantalla y vamos bajando ese costo?".
 // Los filtros se aplican en el navegador sobre las recargas; margen por plan y
@@ -62,7 +64,7 @@ export default function AnalisisCostoPantallaPage() {
   const { data: recargas, loading, error } = useApiResource('/admin/payments/costo-pantalla')
   const [perf, setPerf] = useState(null)
   const [errorPerf, setErrorPerf] = useState(false)
-  const [filtros, setFiltros] = useState(VACIOS)
+  const [filtros, setFiltros] = useState(() => filtrosIniciales('analisis-costo-pantalla', VACIOS))
   const [medida, setMedida] = useState('porPantalla')
   const [explicar, setExplicar] = useState(null)
   useEffect(() => { api.get('/admin/plans/performance').then(r => setPerf(r.data)).catch(() => setErrorPerf(true)) }, [])
@@ -109,7 +111,10 @@ export default function AnalisisCostoPantallaPage() {
           <MultiSelect label="Medio de pago" selected={filtros.medios} onChange={poner('medios')} options={opciones.medios.map(opcion)} />
           {opciones.acciones.length > 1 && <MultiSelect label="Acción" placeholder="Todas" selected={filtros.acciones} onChange={poner('acciones')} options={opciones.acciones.map(opcion)} />}
         </div>
-        {activos && <button type="button" onClick={() => setFiltros(VACIOS)} className="mt-3 text-sm font-semibold text-orange-700 hover:underline">Limpiar filtros</button>}
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          <GuardarFiltros modulo="analisis-costo-pantalla" valores={filtros} vacios={VACIOS} />
+          {activos && <button type="button" onClick={() => setFiltros(VACIOS)} className="text-sm font-semibold text-orange-700 hover:underline">Limpiar filtros</button>}
+        </div>
       </section>
 
       <p role="status" className="mb-4 text-sm text-slate-600">

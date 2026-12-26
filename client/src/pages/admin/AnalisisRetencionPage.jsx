@@ -18,6 +18,8 @@ import { Torta, Ranking, Columnas } from './inventario/GraficasInventario'
 import { causaDelMes, duracionDeIdos, gruposConfiables, recomendaciones, tarjetas, textoDeDiez, textoMes, titular } from './retencion/lecturas'
 import { HALO, etiquetaEnIndices, fmtCorto } from './retencion/etiquetas'
 import { AntiguedadActual, COLORES_PLAN, CurvasPorPlan, MovimientoMensual, RetencionPorAnio } from './retencion/GraficasRetencion'
+import { GuardarFiltros } from '../../components/ui/GuardarFiltros'
+import { filtrosIniciales } from '../../utils/filtrosGuardados'
 
 // Análisis de Retención: "de los clientes que activamos, ¿cuántos siguen con
 // nosotros y cuándo se van?". Los datos y las reglas vienen de
@@ -283,7 +285,10 @@ function Filtros({ filtros, opciones, onCambio, cargando }) {
             options={opciones[k].map(v => ({ value: v, label: v }))} onChange={(v) => onCambio({ ...filtros, [k]: v })} />
         ))}
       </div>
-      {hay && <button type="button" onClick={() => onCambio(SIN_FILTROS)} className="mt-3 text-sm font-semibold text-brand-dark hover:underline">Limpiar filtros</button>}
+      <div className="mt-3 flex flex-wrap items-center gap-3">
+        <GuardarFiltros modulo="analisis-retencion" valores={filtros} vacios={SIN_FILTROS} />
+        {hay && <button type="button" onClick={() => onCambio(SIN_FILTROS)} className="text-sm font-semibold text-brand-dark hover:underline">Limpiar filtros</button>}
+      </div>
     </section>
   )
 }
@@ -323,7 +328,7 @@ function DetalleClientes({ clientes }) {
 export default function AnalisisRetencionPage() {
   const [data, setData] = useState(null)
   const [error, setError] = useState(null)
-  const [filtros, setFiltros] = useState(SIN_FILTROS)
+  const [filtros, setFiltros] = useState(() => filtrosIniciales('analisis-retencion', SIN_FILTROS))
   const [cargando, setCargando] = useState(true)
   const [explicar, setExplicar] = useState(null)
   const pedido = useRef(0)

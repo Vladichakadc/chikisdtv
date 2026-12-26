@@ -64,6 +64,7 @@ export function ventasDelAnio(historial, anio, { meses = [], mes = null } = {}) 
     totalIngresos, totalVentas,
     ticketPromedio: totalVentas ? Math.round(totalIngresos / totalVentas) : 0,
     promedioMensual: cerrados.length ? Math.round(suma(cerrados, 'ingresos') / cerrados.length) : 0,
+    promedioVentas: cerrados.length ? Number((suma(cerrados, 'movimientos') / cerrados.length).toFixed(1)) : 0,
     mejorMes: conVentas.reduce((a, b) => (!a || b.ingresos > a.ingresos ? b : a), null),
     peorMes: conVentas.reduce((a, b) => (!a || b.ingresos < a.ingresos ? b : a), null),
     periodo: !comparables.length ? null : comparables.length === 1 ? comparables[0].label
