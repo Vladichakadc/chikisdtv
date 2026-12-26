@@ -2,18 +2,21 @@ const express = require('express');
 const router = express.Router();
 const path = require('path');
 const XLSX = require('xlsx');
+const sequelize = require('../../config/database');
 const { CostoPantalla } = require('../../models');
 const asyncHandler = require('../../middleware/asyncHandler');
 const { leerExcelOrigen, autoImportarSiDisponible } = require('../../utils/excelOrigen');
 
 // ============ COSTO PANTALLA (DB + Excel import) ============
 
-async function importCostoPantalla() {
+// Con reemplazar, el archivo pasa a ser la tabla completa. Se lee antes de
+// borrar nada: sin archivo, o sin recargas en él, la tabla queda como estaba.
+async function importCostoPantalla(reemplazar = false) {
   const filePath = path.join(__dirname, '../../../Tablas/Tabla_Costo_Pantalla.xlsx');
   const wb = leerExcelOrigen(filePath);
   const ws = wb.Sheets[wb.SheetNames[0]];
   const raw = XLSX.utils.sheet_to_json(ws, { header: 1 });
-  const headers = raw[0].map(h => (h || '').toString().trim());
+  const headers = (raw[0] || []).map(h => (h || '').toString().trim());
 
   // Mapeo posicional basado en headers reales del Excel
   const HEADER_TO_FIELD = {
@@ -61,15 +64,19 @@ async function importCostoPantalla() {
         record[field] = String(val).trim();
       }
     });
-    records.push(record);
+    if (Object.keys(record).length) records.push(record);
   }
-  if (records.length > 0) await CostoPantalla.bulkCreate(records);
+  if (reemplazar && !records.length) throw new Error('El archivo Tabla_Costo_Pantalla.xlsx no trae recargas. No se cambió nada.');
+  await sequelize.transaction(async (transaction) => {
+    if (reemplazar) await CostoPantalla.destroy({ where: {}, transaction });
+    if (records.length > 0) await CostoPantalla.bulkCreate(records, { transaction });
+  });
   return records.length;
 }
 
 router.get('/payments/costo-pantalla', asyncHandler(async (_req, res) => {
   const count = await CostoPantalla.count();
-  if (count === 0) await autoImportarSiDisponible(importCostoPantalla);
+  if (count === 0) await autoImportarSiDisponible(() => importCostoPantalla());
   const rows = await CostoPantalla.findAll({ order: [['id', 'DESC']] });
   res.json(rows);
 }));
@@ -87,8 +94,7 @@ router.get('/payments/costo-pantalla/next-id', asyncHandler(async (_req, res) =>
 }));
 
 router.post('/payments/costo-pantalla/import', asyncHandler(async (_req, res) => {
-  await CostoPantalla.destroy({ where: {}, truncate: true });
-  const count = await importCostoPantalla();
+  const count = await importCostoPantalla(true);
   res.json({ message: `${count} registros de costo pantalla importados desde Excel` });
 }));
 

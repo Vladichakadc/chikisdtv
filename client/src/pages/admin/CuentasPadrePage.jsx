@@ -595,11 +595,11 @@ export default function CuentasPadrePage() {
     finally { setUploading(false) }
   }
   const handleRestoreOriginal = async () => {
-    if (!confirm('¿Restaurar desde Tabla_Cuentaspadre.xlsx?\nSe perderán cambios no guardados en el Excel original.')) return
+    if (!confirm('¿Reemplazar todas las cuentas padre por las del archivo del servidor (Tabla_Cuentaspadre.xlsx)?\nLo que hayas cambiado en la app y no esté en ese archivo se pierde. Podrás deshacerlo mientras el servidor no se reinicie.')) return
     setUploading(true); setUploadResult(null)
     try {
       const { data } = await api.post('/admin/cuentas-padre/import')
-      setRows(data.rows); setCanUndo(false); olvidar(); setUploadResult({ ok: true, message: data.message })
+      setRows(data.rows); setCanUndo(true); olvidar(); setUploadResult({ ok: true, message: data.message })
     } catch (e) { setUploadResult({ ok: false, message: e.response?.data?.error || e.message }) }
     finally { setUploading(false) }
   }
