@@ -1,3 +1,4 @@
+import { Valor } from '../../components/ui/Valor'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Tv, ChevronDown, AlertTriangle, TrendingUp, Users, Info, UserPlus, UserMinus, UserCheck, CalendarCheck, Hourglass, Heart, Clock, Search } from 'lucide-react'
 import {
@@ -66,7 +67,7 @@ function Titular({ data, filtrado }) {
         {data.hitos.map(h => (
           <li key={h.mes} className="px-5 sm:px-6 py-4">
             <span className="dash-txt block text-[13px] text-slate-300/80 first-letter:uppercase">{textoMes(h.mes)}</span>
-            <span className="dash-num block text-[34px] sm:text-[40px] font-bold leading-tight text-white">{fmtPct(h.pct)}</span>
+            <Valor className="dash-num text-[34px] sm:text-[40px] font-bold leading-tight text-white">{fmtPct(h.pct)}</Valor>
             <span className="dash-txt block text-[13px] text-slate-400">{textoDeDiez(h.pct)}</span>
           </li>
         ))}

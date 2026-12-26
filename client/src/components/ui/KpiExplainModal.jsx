@@ -1,3 +1,4 @@
+import { Valor } from './Valor'
 import { X, HelpCircle, Calculator, Database, ArrowRight, Table2 } from 'lucide-react'
 import { Button } from './Button'
 
@@ -101,15 +102,15 @@ export function KpiExplainModal({ info, onClose }) {
 
         {/* Header */}
         <div className="bg-gradient-to-r from-orange-500 to-orange-600 sm:rounded-t-2xl px-5 py-4 flex items-start justify-between gap-3 flex-shrink-0">
-          <div className="flex items-center gap-3 min-w-0">
+          <div className="flex items-center gap-3 min-w-0 flex-1">
             {Icon && (
               <div className="bg-white/20 rounded-lg p-2.5 flex-shrink-0">
                 <Icon size={20} className="text-white" />
               </div>
             )}
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1">
               <p className="text-white/80 text-xs font-semibold uppercase tracking-wide">{title}</p>
-              <p className="text-white text-2xl font-bold truncate">{value}</p>
+              <Valor className="text-white text-2xl font-bold">{value}</Valor>
             </div>
           </div>
           <button onClick={onClose} className="text-white hover:bg-white/20 rounded-lg p-1.5 transition-colors flex-shrink-0" aria-label="Cerrar">

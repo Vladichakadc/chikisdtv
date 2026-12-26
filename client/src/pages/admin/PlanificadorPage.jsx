@@ -411,7 +411,7 @@ export default function PlanificadorPage() {
       </div>
 
       {/* Indicadores financieros y de negocio */}
-      <div className="pl-a3 grid grid-cols-2 lg:grid-cols-6 gap-4 mb-6">
+      <div className="pl-a3 grid grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6 gap-4 mb-6">
         <StatCard icon={XCircle}    label="Vencidas"            value={stats.vencidas}                    variant="outline" tone="red"     sub="Requieren acción inmediata"
           onClick={() => setActivePanel('vencido')} />
         <StatCard icon={Wallet}     label="Cuentas que deben"   value={stats.deudores}                    variant="outline" tone="amber"   sub="Pendientes de cobro"

@@ -27,6 +27,8 @@
  *   className  — Clases adicionales
  */
 
+import { Valor } from './Valor'
+
 const TONES = {
   indigo:  { from: '#6366f1', to: '#818cf8',  glow: 'rgba(99,102,241,0.4)'   },
   purple:  { from: '#a855f7', to: '#c084fc',  glow: 'rgba(168,85,247,0.4)'   },
@@ -167,29 +169,40 @@ export function KpiCard({
       }} />
 
       {/* Content */}
-      <div style={{ position: 'relative', padding: '18px 20px 16px', display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '12px' }}>
-        {/* Text */}
-        <div style={{ minWidth: 0, flex: 1 }}>
+      <div style={{ position: 'relative', padding: '16px 18px 16px' }}>
+        <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '10px', marginBottom: '8px' }}>
           <p style={{
             fontSize: '10px', fontWeight: 700, letterSpacing: '0.13em',
             textTransform: 'uppercase', color: 'rgba(255,255,255,0.4)',
-            marginBottom: '8px', fontFamily: "'Plus Jakarta Sans','Inter',sans-serif",
-            lineHeight: 1,
+            fontFamily: "'Plus Jakarta Sans','Inter',sans-serif",
+            lineHeight: 1.35, minWidth: 0, paddingTop: '2px',
           }}>
             {label}
           </p>
-
+        {Icon && (
+          <div style={{
+            width: '36px', height: '36px', borderRadius: '12px', flexShrink: 0,
+            background: `linear-gradient(135deg, ${from}25, ${to}35)`,
+            border: `1px solid ${from}45`,
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            boxShadow: `0 0 18px ${glow}`,
+          }}>
+            <Icon size={17} style={{ color: from }} />
+          </div>
+        )}
+        </div>
+        <div>
           {loading ? (
             <div className="kpi-dark-shimmer" />
           ) : (
-            <p style={{
+            <Valor style={{
               fontSize: '1.9rem', fontWeight: 800, color: '#f0f0fa',
-              lineHeight: 1, letterSpacing: '-0.02em',
+              lineHeight: 1.1, letterSpacing: '-0.02em',
               fontFamily: "'Plus Jakarta Sans','Inter',sans-serif",
               fontVariantNumeric: 'tabular-nums',
             }}>
               {value}
-            </p>
+            </Valor>
           )}
 
           {/* Sub + trend en la misma línea */}
@@ -234,19 +247,6 @@ export function KpiCard({
             </p>
           )}
         </div>
-
-        {/* Icon badge */}
-        {Icon && (
-          <div style={{
-            width: '42px', height: '42px', borderRadius: '12px', flexShrink: 0,
-            background: `linear-gradient(135deg, ${from}25, ${to}35)`,
-            border: `1px solid ${from}45`,
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            boxShadow: `0 0 18px ${glow}`,
-          }}>
-            <Icon size={19} style={{ color: from }} />
-          </div>
-        )}
       </div>
     </div>
   )

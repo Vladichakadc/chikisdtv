@@ -1,6 +1,7 @@
 // "¿Cómo se vería el ingreso mes a mes?": cada pago de licencia repartido en los
 // meses de servicio que cubre, con los de regalo. No cambia el ingreso del
 // negocio, que se sigue contando completo en el mes en que se cobra.
+import { Valor } from '../../../components/ui/Valor'
 import { useState } from 'react'
 import { Panel, SelectorMedida } from '../../../components/ui/Panel'
 import { DataTable } from '../../../components/ui/DataTable'
@@ -33,7 +34,7 @@ export function RepartoMensual({ datos, filtros, movil }) {
         {cifras.map(([titulo, valor, nota]) => (
           <div key={titulo} className="rounded-xl bg-slate-50 px-4 py-3">
             <dt className="text-xs font-semibold text-slate-600">{titulo}</dt>
-            <dd className="dash-num text-2xl font-bold text-slate-900 tabular-nums">{valor}</dd>
+            <dd><Valor className="dash-num text-2xl font-bold text-slate-900 tabular-nums">{valor}</Valor></dd>
             <dd className="text-xs text-slate-500">{nota}</dd>
           </div>
         ))}

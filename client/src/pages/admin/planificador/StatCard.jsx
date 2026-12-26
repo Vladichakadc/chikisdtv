@@ -1,3 +1,4 @@
+import { Valor } from '../../../components/ui/Valor'
 /**
  * StatCard — Huashu Dark Edition
  * Skills: ui-ux-pro-max · huashu-design · taste-skill
@@ -70,24 +71,35 @@ export function StatCard({ icon: Icon, label, value, sub, variant = 'light', ton
       }} />
 
       {/* Content */}
-      <div style={{ position: 'relative', padding: '20px 20px 18px', display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '12px' }}>
-        {/* Text block */}
-        <div style={{ minWidth: 0, flex: 1 }}>
+      <div style={{ position: 'relative', padding: '16px 18px 16px' }}>
+        <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '10px', marginBottom: '8px' }}>
           <p style={{
             fontSize: '10px', fontWeight: 700, letterSpacing: '0.12em',
             textTransform: 'uppercase', color: 'rgba(255,255,255,0.45)',
-            marginBottom: '8px', fontFamily: "'Plus Jakarta Sans', sans-serif",
+            fontFamily: "'Plus Jakarta Sans', sans-serif",
+            lineHeight: 1.35, minWidth: 0, paddingTop: '2px',
           }}>
             {label}
           </p>
-          <p style={{
+        <div style={{
+          width: '36px', height: '36px', borderRadius: '12px', flexShrink: 0,
+          background: `linear-gradient(135deg, ${t.from}22, ${t.to}33)`,
+          border: `1px solid ${t.from}40`,
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
+          boxShadow: `0 0 16px ${t.glow}`,
+        }}>
+          <Icon size={17} style={{ color: t.icon }} />
+        </div>
+        </div>
+        <div>
+          <Valor style={{
             fontSize: '2rem', fontWeight: 800, color: '#f0f0fa',
-            lineHeight: 1, tabularNums: 'numeric',
+            lineHeight: 1.1, tabularNums: 'numeric',
             fontFamily: "'Plus Jakarta Sans', sans-serif",
             letterSpacing: '-0.02em',
           }}>
             {value}
-          </p>
+          </Valor>
           {sub && (
             <p style={{
               fontSize: '11px', color: 'rgba(255,255,255,0.38)',
@@ -104,17 +116,6 @@ export function StatCard({ icon: Icon, label, value, sub, variant = 'light', ton
               Ver detalle →
             </p>
           )}
-        </div>
-
-        {/* Icon badge */}
-        <div style={{
-          width: '44px', height: '44px', borderRadius: '12px', flexShrink: 0,
-          background: `linear-gradient(135deg, ${t.from}22, ${t.to}33)`,
-          border: `1px solid ${t.from}40`,
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-          boxShadow: `0 0 16px ${t.glow}`,
-        }}>
-          <Icon size={20} style={{ color: t.icon }} />
         </div>
       </div>
 

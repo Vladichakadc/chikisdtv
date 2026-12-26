@@ -1,3 +1,4 @@
+import { Valor } from '../../components/ui/Valor'
 import { useState, useMemo, useEffect } from 'react'
 import {
   CalendarClock, Zap, Package, DollarSign, X, Sparkles, Lightbulb, Pencil, TrendingUp,
@@ -69,10 +70,10 @@ function BiCardCP({ icon: Icon, label, value, sub, variant = 'light', tag }) {
   const iconBg  = { solid: 'bg-white/20', light: 'bg-sky-100', outline: 'bg-sky-200/60' }
   return (
     <div className={`${styles[variant]} rounded-xl p-5 shadow-md hover:shadow-lg transition-all hover:-translate-y-0.5`}>
-      <div className="flex items-center justify-between">
-        <div>
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0 flex-1">
           <p className={`text-sm font-medium ${variant === 'solid' ? 'opacity-90' : ''}`}>{label}</p>
-          <p className="text-2xl font-bold mt-1">{value}</p>
+          <Valor className="text-2xl font-bold mt-1">{value}</Valor>
           {tag && <div className="mt-1.5"><SmartTagCP tone={tag.tone}>{tag.text}</SmartTagCP></div>}
           {sub && <p className={`text-xs mt-1 ${variant === 'solid' ? 'opacity-75' : 'text-gray-400'}`}>{sub}</p>}
         </div>
@@ -526,7 +527,7 @@ export default function ProyeccionRecargasPage() {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-4">
+          <div className="grid grid-cols-2 xl:grid-cols-4 gap-4 mb-4">
             <BiCardCP icon={CalendarClock} variant="solid"   label={`CPs a renovar (${filtroAnio})`} value={totalCuentas}
               sub="cuentas padre con vencimiento en el año seleccionado"
               tag={{ tone: totalCuentas > 20 ? 'warn' : 'info', text: `${totalCuentas} renovaciones proyectadas` }} />

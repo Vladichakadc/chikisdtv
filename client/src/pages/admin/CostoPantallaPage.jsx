@@ -430,7 +430,7 @@ export default function CostoPantallaPage() {
       <KpiExplainModal info={explain} onClose={() => setExplain(null)} />
 
       {/* KPIs */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-6 iv-a2">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4 mb-6 iv-a2">
         <KpiCard icon={Monitor}     label="Total Recargas"    value={stats.total.toLocaleString()}   loading={loading} gradFrom="#f97316" gradTo="#fb923c" delay={2} sub="Histórico completo"
           onClick={() => setExplain({
             title: 'Total Recargas', value: stats.total.toLocaleString(), icon: Monitor,
