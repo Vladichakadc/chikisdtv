@@ -12,7 +12,7 @@
 //   · El mes en curso suma en los totales, pero no entra en promedios, mejor
 //     mes ni comparaciones: está incompleto.
 const { Venta, VentaEquipo, CostoPantalla } = require('../models');
-const { getPeriodoActual, esMesParcial } = require('../utils/dateUtils');
+const { getPeriodoActual, esMesParcial, esAnioParcial } = require('../utils/dateUtils');
 const { leerFiltros: leer } = require('../utils/leerFiltros');
 const { enCache } = require('../utils/cacheDashboard');
 const { esPago } = require('../utils/ingresos');
@@ -129,13 +129,16 @@ function calcularFinanzas({ ventas, equipos, costos }, filtros = {}, periodo = g
   let comparacion = null;
   if (filtros.anios?.length === 1 && cerrados.length) {
     const anio = Number(filtros.anios[0]);
-    const antes = todos.filter(m => m.anio === String(anio - 1) && cerrados.some(c => c.numMes === m.numMes));
-    if (antes.length) comparacion = { anio: String(anio - 1), meses: cerrados.length, actual: totCerrados, antes: sumar(antes) };
+    // Un mes sin movimientos este año también cuenta: quitarlo del año anterior escondería la caída
+    const limite = anio === periodo.anioActual ? periodo.mesesCerrados : 12;
+    const meses = Array.from({ length: limite }, (_, i) => String(i + 1)).filter(m => elegido('meses', m));
+    const antes = todos.filter(m => m.anio === String(anio - 1) && meses.includes(m.numMes));
+    if (antes.length) comparacion = { anio: String(anio - 1), meses: meses.length, actual: totCerrados, antes: sumar(antes) };
   }
 
   const anual = [...new Set(serie.map(m => m.anio))].map(anio => {
     const suyos = serie.filter(m => m.anio === anio);
-    return { anio, ...sumar(suyos), parcial: suyos.some(m => m.parcial) };
+    return { anio, ...sumar(suyos), parcial: esAnioParcial(anio, periodo) };
   });
 
   const agrupar = (filas, clave) => {

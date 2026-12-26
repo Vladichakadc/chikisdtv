@@ -16,7 +16,9 @@ import { COLOR, porPlan } from './lecturas'
 
 const signo = (v) => (v == null ? '—' : `${v > 0 ? '+' : ''}${fmtPct(v, 1)}`)
 
-export function ValorClientes({ bi, movil }) {
+export function ValorClientes({ bi: datos, movil }) {
+  // Esta sección es solo de licencias; porMes.ingresos incluye equipos
+  const bi = { ...datos, porMes: datos.porMes.map(m => ({ ...m, ingresos: m.ingLicencias })) }
   const navigate = useNavigate()
   const [explicar, setExplicar] = useState(null)
   const { kpis: k, ltv } = bi

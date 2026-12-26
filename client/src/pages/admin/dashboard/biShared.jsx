@@ -44,12 +44,13 @@ export function renderDonutLabel({ cx, cy, midAngle, innerRadius, outerRadius, p
   )
 }
 
-export function GrowthBadge({ pct }) {
+// `invertido`: para costos, donde subir es malo
+export function GrowthBadge({ pct, invertido }) {
   if (pct == null) return null
   const up = pct > 0
   const flat = Math.abs(pct) < 0.05
   const Icon = flat ? Minus : up ? TrendingUp : TrendingDown
-  const color = flat ? 'text-gray-500 bg-gray-100' : up ? 'text-emerald-700 bg-emerald-100' : 'text-red-700 bg-red-100'
+  const color = flat ? 'text-gray-500 bg-gray-100' : up !== !!invertido ? 'text-emerald-700 bg-emerald-100' : 'text-red-700 bg-red-100'
   return (
     <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold ${color}`}>
       <Icon size={12} />
@@ -75,7 +76,7 @@ export function SmartTag({ tone = 'info', icon: Icon = Sparkles, children }) {
 
 // Tarjeta KPI estilo BI. `onClick` la vuelve interactiva (abre el modal
 // explicativo del cálculo, o el panel de detalle que decida el padre).
-export function BiCard({ icon: Icon, label, value, growth, growthLabel, sub, variant = 'light', tag, onClick, clickHint = '¿Cómo se calcula?' }) {
+export function BiCard({ icon: Icon, label, value, growth, growthInvertido, growthLabel, sub, variant = 'light', tag, onClick, clickHint = '¿Cómo se calcula?' }) {
   const styles = {
     solid:   'bg-gradient-to-br from-orange-500 to-orange-600 text-white',
     light:   'bg-white border-2 border-orange-200 text-orange-700',
@@ -105,7 +106,7 @@ export function BiCard({ icon: Icon, label, value, growth, growthLabel, sub, var
       <Valor className="text-xl sm:text-[26px] font-bold mt-1 leading-tight tabular-nums">{value}</Valor>
           {tag && <div className="mt-1.5"><SmartTag tone={tag.tone}>{tag.text}</SmartTag></div>}
           <div className="flex items-center gap-2 mt-1.5 flex-wrap">
-            {growth != null && <GrowthBadge pct={growth} />}
+            {growth != null && <GrowthBadge pct={growth} invertido={growthInvertido} />}
             {(growthLabel || sub) && (
               <span className={`text-xs ${variant === 'solid' ? 'opacity-75' : 'text-gray-400'}`}>{growthLabel || sub}</span>
             )}

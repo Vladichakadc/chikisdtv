@@ -68,12 +68,14 @@ export function calcularPulso({ bi, operacion, retencion, stats } = {}, { compar
     return { ...m, valor: m.valor > 0 ? r1(((m.valor - c) / m.valor) * 100) : 0 }
   })
 
-  // ── 6. Economía por pantalla (mensual)
+  // ── 6. Economía por pantalla (mensual): solo licencias, los equipos no ocupan pantallas
+  const lic12 = serieCerrada(porMes, 'ingLicencias', 12, hoy).reduce((s, m) => s + m.valor, 0)
+  const cosLic12 = serieCerrada(porMes, 'costoLicencias', 12, hoy).reduce((s, m) => s + m.valor, 0)
   const ocupadas = operacion?.pantallas?.ocupadas || 0
   const libres = operacion?.pantallas?.libres || 0
-  const ingresoPorPantalla = ocupadas > 0 ? Math.round(ing12 / 12 / ocupadas) : 0
+  const ingresoPorPantalla = ocupadas > 0 ? Math.round(lic12 / 12 / ocupadas) : 0
   // Las libres también cuestan: ese costo lo pagan las ocupadas
-  const costoPorPantalla = ocupadas > 0 ? Math.round(cos12 / 12 / ocupadas) : 0
+  const costoPorPantalla = ocupadas > 0 ? Math.round(cosLic12 / 12 / ocupadas) : 0
   const contribucion = ingresoPorPantalla - costoPorPantalla
 
   // ── 7. Ingresos en juego: renovaciones de los próximos 14 días (según el último pago de cada una)
@@ -85,11 +87,11 @@ export function calcularPulso({ bi, operacion, retencion, stats } = {}, { compar
 
   // ── 8. Cartera: por cobrar frente a la venta diaria promedio
   const deuda = stats?.montoDeudaTotal || 0
-  const ventaDiaria = ing12 / 365
+  const ventaDiaria = lic12 / 365
   const diasCartera = ventaDiaria > 0 ? r1(deuda / ventaDiaria) : null
 
   // ── 9. Dependencia de los clientes Top (concentración)
-  const top = bi.ltv?.segmentos?.concentracion?.pctIngresoTop ?? bi.kpis?.concentracionTop20Pct ?? null
+  const top = bi.kpis?.concentracionTop20Pct ?? null
 
   // ── 10. Regla del 40: crecimiento de ingresos (12 m) + margen
   const crecimiento12 = variacion(ing12, ing24)
@@ -106,7 +108,7 @@ export function calcularPulso({ bi, operacion, retencion, stats } = {}, { compar
       explicacion: {
         queEs: 'Lo que se venderá este mes si el ritmo diario de ventas se mantiene hasta el último día.',
         comoSeCalcula: `Ventas del mes en curso ÷ días transcurridos × días del mes. Se compara con ${etiquetaRef}. Es una estimación: las renovaciones no llegan parejas todos los días.`,
-        origen: 'Ventas de licencias (Pagos).',
+        origen: 'Pagos y Venta Dispositivos.',
       },
     },
     {
@@ -154,13 +156,13 @@ export function calcularPulso({ bi, operacion, retencion, stats } = {}, { compar
       id: 'margen', grupo: 'economico', titulo: 'Margen bruto (12 meses)',
       valor: margen12, formato: 'pct',
       delta: margen12 != null && margenAnt != null ? r1(margen12 - margenAnt) : null, deltaTexto: 'pts vs 12 meses anteriores', deltaPuntos: true,
-      detalle: `De cada $100 vendidos quedan $${margen12 != null ? Math.round(margen12) : '—'} después del costo de las pantallas`,
+      detalle: `De cada $100 vendidos quedan $${margen12 != null ? Math.round(margen12) : '—'} después de recargas y equipos`,
       tono: margen12 == null ? 'neutro' : tono(margen12 >= 60, margen12 >= 40),
       serie: margenSerie, serieFormato: 'pct',
       explicacion: {
-        queEs: 'Qué parte de cada venta queda después de pagar el costo de las cuentas/pantallas.',
-        comoSeCalcula: '(Ingresos − costos de pantalla) ÷ ingresos, sumando los últimos 12 meses cerrados. La flecha compara con los 12 meses anteriores, en puntos porcentuales.',
-        origen: 'Ventas de licencias (Pagos) y Costo Pantalla.',
+        queEs: 'Qué parte de cada venta queda después de pagar las recargas y los equipos vendidos. Es la misma regla de Análisis Financiero.',
+        comoSeCalcula: '(Ingresos − costos) ÷ ingresos, sumando los últimos 12 meses cerrados. La flecha compara con los 12 meses anteriores, en puntos porcentuales.',
+        origen: 'Pagos, Venta Dispositivos y Costo Pantalla.',
         action: { label: 'Ver Análisis Financiero', ruta: '/admin/analisis-financiero' },
       },
     },
@@ -173,7 +175,7 @@ export function calcularPulso({ bi, operacion, retencion, stats } = {}, { compar
       barra: ingresoPorPantalla > 0 ? { parte: costoPorPantalla, total: ingresoPorPantalla, etiquetaParte: 'costo', etiquetaResto: 'ganancia' } : null,
       explicacion: {
         queEs: 'Cuánto deja cada pantalla ocupada al mes después de su costo: la economía unitaria del negocio.',
-        comoSeCalcula: 'Ingreso mensual promedio (últimos 12 meses) menos el costo mensual promedio, todo ÷ pantallas ocupadas. El costo de las pantallas libres lo cubren las ocupadas.',
+        comoSeCalcula: 'Solo licencias: ingreso mensual promedio (últimos 12 meses) menos el costo mensual promedio, todo ÷ pantallas ocupadas. El costo de las pantallas libres lo cubren las ocupadas.',
         origen: 'Ventas de licencias, Costo Pantalla y Planificador.',
       },
     },
@@ -186,7 +188,7 @@ export function calcularPulso({ bi, operacion, retencion, stats } = {}, { compar
       explicacion: {
         queEs: 'Una medida de salud de los negocios de suscripción: un negocio sano suma 40 o más entre lo que crece y el margen que deja.',
         comoSeCalcula: 'Crecimiento de ingresos de los últimos 12 meses frente a los 12 anteriores (%) + margen bruto de los últimos 12 meses (%).',
-        origen: 'Ventas de licencias y Costo Pantalla.',
+        origen: 'Pagos, Venta Dispositivos y Costo Pantalla.',
       },
     },
     {
@@ -223,8 +225,8 @@ export function calcularPulso({ bi, operacion, retencion, stats } = {}, { compar
       tono: top == null ? 'neutro' : tono(top < 50, top < 65),
       explicacion: {
         queEs: 'Qué tan concentrado está el ingreso en pocos clientes. Si es muy alto, perder a uno de ellos pesa mucho.',
-        comoSeCalcula: 'Ingreso histórico del 20% de clientes con mayor LTV ÷ ingreso total. Por debajo de 50% el riesgo es bajo.',
-        origen: 'Análisis Financiero → Distribución del LTV.',
+        comoSeCalcula: 'Ingreso histórico del 20% de clientes que más han pagado ÷ ingreso de todos los clientes identificados. Por debajo de 50% el riesgo es bajo.',
+        origen: 'Análisis Financiero → ¿De cuántos clientes depende?',
         action: { label: 'Ver Análisis Financiero', ruta: '/admin/analisis-financiero' },
       },
     },
