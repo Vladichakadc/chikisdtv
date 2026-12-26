@@ -110,6 +110,17 @@ const CSS = `
 
 // ─── Página principal ─────────────────────────────────────────────────────────
 
+// Crecimiento frente a los mismos meses del año anterior, bajo la cifra
+function Crece({ c, campo }) {
+  if (c?.[campo] == null) return null
+  return (
+    <span className="mt-1 flex flex-col items-end gap-0.5 font-normal">
+      <GrowthBadge pct={c[campo]} />
+      <span className="text-[11px] text-gray-500">{c.todos ? '' : `${c.etiqueta} `}vs. {c.anioAnterior}</span>
+    </span>
+  )
+}
+
 export default function DashboardHome() {
   const navigate = useNavigate()
   const { showToast } = useUi()
@@ -435,7 +446,7 @@ export default function DashboardHome() {
             <Card className="border-orange-100 lg:col-span-3">
               <CardHeader className="border-orange-50">
                 <CardTitle>Comparativo año a año</CardTitle>
-                <p className="text-sm text-gray-400 mt-0.5">{t.de[0].toUpperCase() + t.de.slice(1)} · {periodo}. El crecimiento solo compara {f.meses.length ? 'meses cerrados' : 'años completos'}.</p>
+                <p className="text-sm text-gray-400 mt-0.5">{t.de[0].toUpperCase() + t.de.slice(1)} · {periodo}. Bajo cada cifra, cuánto creció frente a los mismos meses del año anterior, ya cerrados.</p>
               </CardHeader>
               <CardBody className="p-0 overflow-x-auto">
                 <table className="w-full text-[13px]">
@@ -446,7 +457,6 @@ export default function DashboardHome() {
                       <th className="px-2 first:pl-4 last:pr-4 py-2.5 whitespace-nowrap font-semibold text-right">Costos</th>
                       <th className="px-2 first:pl-4 last:pr-4 py-2.5 whitespace-nowrap font-semibold text-right">Ganancia</th>
                       <th className="px-2 first:pl-4 last:pr-4 py-2.5 whitespace-nowrap font-semibold text-right">Margen</th>
-                      <th className="px-2 first:pl-4 last:pr-4 py-2.5 whitespace-nowrap font-semibold text-right">Crecimiento</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -459,8 +469,8 @@ export default function DashboardHome() {
                       const anioEnCurso = vista.porAnio.find(r => r.parcial)?.anio
                       return vista.porAnio.map((r, i) => (
                         <tr key={r.anio} className={`border-b border-orange-50 ${i % 2 === 0 ? 'bg-white' : 'bg-orange-50/30'}`}>
-                          <td className="px-2 first:pl-4 last:pr-4 py-2.5 whitespace-nowrap font-bold text-orange-700">
-                            <span className="inline-flex items-center gap-1.5">
+                          <td className="px-2 first:pl-4 last:pr-4 py-2.5 whitespace-nowrap align-top font-bold text-orange-700">
+                            <span className="flex flex-col items-start gap-1">
                               {r.anio}
                               {mejorAnio && r.anio === mejorAnio.anio && (
                                 <SmartTag tone="good" icon={Trophy}>Mejor año</SmartTag>
@@ -470,13 +480,10 @@ export default function DashboardHome() {
                               )}
                             </span>
                           </td>
-                        <td className="px-2 first:pl-4 last:pr-4 py-2.5 whitespace-nowrap text-right">{formatCurrency(r.ingresos)}</td>
-                        <td className="px-2 first:pl-4 last:pr-4 py-2.5 whitespace-nowrap text-right text-gray-500">{formatCurrency(r.costos)}</td>
-                        <td className={cn('px-2 first:pl-4 last:pr-4 py-2.5 whitespace-nowrap text-right font-semibold', r.ganancia < 0 && 'text-red-700')}>{formatCurrency(r.ganancia)}</td>
-                        <td className="px-2 first:pl-4 last:pr-4 py-2.5 whitespace-nowrap text-right font-semibold text-emerald-700">{fmtPct(r.margenPct, 1)}</td>
-                        <td className="px-2 first:pl-4 last:pr-4 py-2.5 whitespace-nowrap text-right">
-                          {r.crecimientoIngresosPct != null ? <GrowthBadge pct={r.crecimientoIngresosPct} /> : <span className="text-gray-300">—</span>}
-                        </td>
+                        <td className="px-2 first:pl-4 last:pr-4 py-2.5 whitespace-nowrap align-top text-right">{formatCurrency(r.ingresos)}<Crece c={r.comparacion} campo="crecimientoIngresosPct" /></td>
+                        <td className="px-2 first:pl-4 last:pr-4 py-2.5 whitespace-nowrap align-top text-right text-gray-500">{formatCurrency(r.costos)}</td>
+                        <td className={cn('px-2 first:pl-4 last:pr-4 py-2.5 whitespace-nowrap align-top text-right font-semibold', r.ganancia < 0 && 'text-red-700')}>{formatCurrency(r.ganancia)}<Crece c={r.comparacion} campo="crecimientoGananciaPct" /></td>
+                        <td className="px-2 first:pl-4 last:pr-4 py-2.5 whitespace-nowrap align-top text-right font-semibold text-emerald-700">{fmtPct(r.margenPct, 1)}</td>
                         </tr>
                       ))
                     })()}

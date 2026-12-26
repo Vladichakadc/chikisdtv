@@ -14,7 +14,9 @@ export function narrarIngresosCostosAnio(porAnio) {
   const completos = (porAnio || []).filter(a => a.completo)
   const [ant, ult] = completos.slice(-2)
   const enCurso = porAnio?.find(a => a.parcial)
-  const nota = enCurso ? ` **${enCurso.anio}** no ha terminado: para compararlo mira la comparación de meses cerrados, arriba.` : ''
+  const c = enCurso?.comparacion
+  const nota = !enCurso ? '' : c?.crecimientoGananciaPct == null ? ` **${enCurso.anio}** no ha terminado y todavía no se puede comparar.`
+    : ` **${enCurso.anio}** no ha terminado: en ${c.etiqueta} van ${formatCurrency(c.ganancia)}, ${cambio(c.crecimientoGananciaPct)} que en los mismos meses de ${c.anioAnterior}.`
   if (!ult) return `Hace falta tener dos años completos para medir el crecimiento.${nota}`
   const frases = [`En **${ult.anio}** quedaron ${formatCurrency(ult.ganancia)}`]
   frases.push(ult.crecimientoGananciaPct == null ? `, frente a ${formatCurrency(ant.ganancia)} en ${ant.anio}.` : `: ${cambio(ult.crecimientoGananciaPct)} que en ${ant.anio}.`)
