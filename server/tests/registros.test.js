@@ -14,7 +14,6 @@ const express = require('express');
 const sequelize = require('../config/database');
 const { Baja, Venta, CuentaPadre, Planificador } = require('../models');
 const { unirOfertas, resumenOfertas } = require('../services/ofertasRegreso');
-const { resumenPorCuenta, pantallasPorCuenta } = require('../services/fallasCuenta');
 const { errorTablaCliente } = require('../utils/validaciones');
 const { ensureModelColumns } = require('../utils/ensureModelColumns');
 const TablaCliente = require('../models/TablaCliente');
@@ -46,16 +45,6 @@ describe('ofertas de regreso', () => {
     assert.deepEqual(r.porDescuento.map(d => [d.descuento, d.clientes, d.volvieron]), [[30, 2, 1], [null, 1, 0]]);
     assert.equal(resumenOfertas([]).pct, null);
   });
-});
-
-test('fallas por cuenta: ventana de 90 días, abiertas, días en resolver y orden', () => {
-  const f = (cuentaId, fecha, solucionada = null, tipo = 'Sin señal') => ({ cuentaId, fecha, solucionada, tipo });
-  const r = resumenPorCuenta([
-    f('M2', '2026-03-01', '2026-03-03'), f('M2', '2026-02-01', '2026-02-02', 'Se congela'), f('M2', '2026-03-09', null, 'Se congela'),
-    f('M10', '2025-01-01', '2025-01-01'), f('M1', '2026-03-10'),
-  ], pantallasPorCuenta([{ cuentaId: 'M2', nickname: 'a', pantallas: 3 }, { cuentaId: 'M2', nickname: 'Libre', pantallas: 1 }, { cuentaId: 'M2', nickname: null }]), HOY);
-  assert.deepEqual(r.map(x => [x.cuentaId, x.recientes, x.total, x.abiertas, x.diasEnResolver, x.problematica]), [['M2', 3, 3, 1, 1.5, true], ['M1', 1, 1, 1, null, false], ['M10', 0, 1, 0, 0, false]]);
-  assert.deepEqual([r[0].pantallas, r[0].tipoFrecuente, r[0].ultima], [3, 'Se congela', '2026-03-09']);
 });
 
 test('canal: solo de la lista, y vacío se permite', () => {
@@ -128,5 +117,22 @@ describe('rutas', () => {
     assert.equal((await api('PUT', `/fallas-cuenta/${m1.id}`, { solucionada: daysFromNow(-5) })).status, 400);
     assert.equal((await api('PUT', `/fallas-cuenta/${m1.id}`, { solucionada: todayStr() })).body.solucionada, todayStr());
     assert.equal((await api('DELETE', `/fallas-cuenta/${m1.id}`)).status, 200);
+  });
+  test('falla de un cliente: guarda cuenta y afectados, y al arreglarla la causa', async () => {
+    await Planificador.create({ idPantalla: 'M1-2', cuentaId: 'M1', nickname: 'luz1', nombre: 'Luz', apellido: 'Paz', customerId: '77', pantallas: 1 });
+    await Planificador.create({ idPantalla: 'M1-3', cuentaId: 'M1', nickname: 'Libre' });
+    const f = { idPantalla: 'M1-2', fecha: todayStr(), tipo: 'Se congela' };
+    assert.equal((await api('POST', '/fallas-cuenta', f)).status, 201);
+    assert.equal((await api('POST', '/fallas-cuenta', { ...f, idPantalla: 'M1-3' })).status, 400);
+    assert.equal((await api('POST', '/fallas-cuenta', { ...f, cuentas: [], idPantalla: '' })).status, 400);
+    await api('POST', '/fallas-cuenta', { cuentas: ['M1'], fecha: todayStr(), tipo: 'Otra' });
+    const r = (await api('GET', '/fallas-cuenta')).body;
+    const x = r.fallas.find(y => y.idPantalla === 'M1-2');
+    assert.deepEqual([x.cuentaId, x.cliente, x.customerId, x.clientes, x.pantallas], ['M1', 'Luz Paz', '77', ['77'], 1]);
+    assert.deepEqual(r.fallas.find(y => y.cuentaId === 'M1' && !y.idPantalla && y.tipo === 'Otra').clientes, ['77']);
+    assert.ok(r.pantallas.every(p => p.idPantalla !== 'M1-3'));
+    assert.equal((await api('PUT', `/fallas-cuenta/${x.id}`, { causa: 'Rara' })).status, 400);
+    const y = (await api('PUT', `/fallas-cuenta/${x.id}`, { solucionada: todayStr(), causa: 'Equipo del cliente', solucion: 'Reinició' })).body;
+    assert.deepEqual([y.causa, y.solucion, y.cliente], ['Equipo del cliente', 'Reinició', 'Luz Paz']);
   });
 });

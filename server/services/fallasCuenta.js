@@ -1,53 +1,42 @@
-// Historial de fallas por cuenta padre: cuáles dan más problemas.
-const { FallaCuenta, CuentaPadre, Planificador } = require('../models');
+// Fallas y soporte: reportes de clientes y caídas de cuentas padre, con los
+// datos para saber qué cuentas dan problemas y qué bajas vinieron después.
+// Los resúmenes se arman en la página (client: pages/admin/fallas/resumen.js),
+// porque cambian con los filtros.
+const { FallaCuenta, CuentaPadre, Planificador, Baja } = require('../models');
 const { todayStr } = require('../utils/dateUtils');
+const { categoriaMotivo } = require('../utils/motivosBaja');
 
 const TIPOS_FALLA = ['Sin señal', 'Se congela', 'Faltan canales', 'Clave o acceso', 'Cuenta bloqueada', 'Otra'];
-const VENTANA = 90;       // días que mide la lista
-const MUCHAS = 3;         // desde cuántas fallas en la ventana conviene cambiarla
+// Las dos del cliente no cuentan contra la cuenta padre (copia en resumen.js)
+const CAUSAS_FALLA = ['Proveedor o cuenta padre', 'Clave o aplicación', 'Internet del cliente', 'Equipo del cliente', 'Otra'];
 
-const dias = (a, b) => Math.round((new Date(`${b}T00:00:00`) - new Date(`${a}T00:00:00`)) / 86400000);
 const enUso = (p) => !!p.nickname && !/libre/i.test(p.nickname);
+const nombreCompleto = (p) => [p.nombre, p.apellido].map(v => String(v || '').trim()).filter(Boolean).join(' ') || p.nickname || null;
+const porId = (a, b) => a.localeCompare(b, 'es', { numeric: true });
 
-function pantallasPorCuenta(pantallas) {
-  const m = new Map();
-  for (const p of pantallas) if (p.cuentaId && enUso(p)) m.set(p.cuentaId, (m.get(p.cuentaId) || 0) + (Number(p.pantallas) || 1));
-  return m;
-}
-
-function resumenPorCuenta(fallas, enUsoHoy, hoy) {
-  const cuentas = new Map();
-  for (const f of fallas) cuentas.set(f.cuentaId, [...(cuentas.get(f.cuentaId) || []), f]);
-  return [...cuentas].map(([cuentaId, l]) => {
-    const recientes = l.filter(f => dias(f.fecha, hoy) < VENTANA);
-    const resueltas = l.filter(f => f.solucionada);
-    const tipos = new Map();
-    for (const f of l) tipos.set(f.tipo, (tipos.get(f.tipo) || 0) + 1);
-    return {
-      cuentaId, total: l.length, recientes: recientes.length,
-      abiertas: l.filter(f => !f.solucionada).length,
-      diasEnResolver: resueltas.length ? Math.round((resueltas.reduce((s, f) => s + dias(f.fecha, f.solucionada), 0) / resueltas.length) * 10) / 10 : null,
-      ultima: l.map(f => f.fecha).sort().at(-1),
-      tipoFrecuente: [...tipos].sort((a, b) => b[1] - a[1])[0][0],
-      pantallas: enUsoHoy.get(cuentaId) || 0,
-      problematica: recientes.length >= MUCHAS,
-    };
-  }).sort((a, b) => b.recientes - a.recientes || b.abiertas - a.abiertas || b.total - a.total || a.cuentaId.localeCompare(b.cuentaId, 'es', { numeric: true }));
+// Aquí nunca viajan usuario ni contraseña de la cuenta
+async function pantallasEnUso(where = {}) {
+  const l = await Planificador.findAll({ where, attributes: ['idPantalla', 'cuentaId', 'customerId', 'nombre', 'apellido', 'nickname', 'pantallas'], raw: true });
+  return l.filter(enUso);
 }
 
 async function fallasCuenta() {
-  const hoy = todayStr();
-  // Solo el ID de la cuenta: aquí nunca viajan usuario ni contraseña
-  const [fallas, cuentas, pantallas] = await Promise.all([
+  const [fallas, cuentas, pantallas, bajas] = await Promise.all([
     FallaCuenta.findAll({ order: [['fecha', 'DESC'], ['id', 'DESC']], raw: true }),
     CuentaPadre.findAll({ attributes: ['cuentaId'], raw: true }),
-    Planificador.findAll({ attributes: ['cuentaId', 'nickname', 'pantallas'], raw: true }),
+    pantallasEnUso(),
+    Baja.findAll({ attributes: ['idBaja', 'customerId', 'nombre', 'apellido', 'nickname', 'fechaBaja', 'motivo'], raw: true }),
   ]);
   return {
-    hoy, tipos: TIPOS_FALLA, ventana: VENTANA, muchas: MUCHAS, fallas,
-    cuentas: cuentas.map(c => c.cuentaId).sort((a, b) => a.localeCompare(b, 'es', { numeric: true })),
-    porCuenta: resumenPorCuenta(fallas, pantallasPorCuenta(pantallas), hoy),
+    hoy: todayStr(), tipos: TIPOS_FALLA, causas: CAUSAS_FALLA,
+    fallas: fallas.map(f => ({ ...f, clientes: f.clientes ? JSON.parse(f.clientes) : [] })),
+    cuentas: cuentas.map(c => c.cuentaId).sort(porId),
+    pantallas: pantallas.map(p => ({ idPantalla: p.idPantalla, cuentaId: p.cuentaId, customerId: p.customerId, nickname: p.nickname, pantallas: Number(p.pantallas) || 1, cliente: nombreCompleto(p) }))
+      .sort((a, b) => a.cliente.localeCompare(b.cliente, 'es') || porId(a.idPantalla, b.idPantalla)),
+    // Un cambio de cuenta no es un cliente que se fue
+    bajas: bajas.filter(b => b.fechaBaja).map(b => ({ idBaja: b.idBaja, customerId: b.customerId, cliente: nombreCompleto(b), fechaBaja: b.fechaBaja, motivo: b.motivo, clave: categoriaMotivo(b.motivo).clave }))
+      .filter(b => b.clave !== 'cambio_cuenta'),
   };
 }
 
-module.exports = { TIPOS_FALLA, pantallasPorCuenta, resumenPorCuenta, fallasCuenta };
+module.exports = { TIPOS_FALLA, CAUSAS_FALLA, nombreCompleto, pantallasEnUso, fallasCuenta };
