@@ -13,6 +13,7 @@ describe('lecturas de los gráficos del Dashboard', () => {
     expect(t).toContain('20% menos que en 2024')
     expect(t).toContain('El margen bajó 10 puntos')
     expect(t).toContain('**2026** no ha terminado')
+    expect(narrarIngresosCostosAnio([{ anio: '2026', parcial: true, comparacion: { etiqueta: 'Ene–Nov', anioAnterior: 2025, ganancia: 500, crecimientoGananciaPct: 25 } }])).toContain('en Ene–Nov van $500, 25% más que en los mismos meses de 2025')
     limpio(t)
     expect(narrarIngresosCostosAnio([{ anio: '2025', completo: true, ganancia: 1, margenPct: 1 }])).toContain('dos años completos')
   })
