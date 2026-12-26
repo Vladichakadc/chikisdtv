@@ -10,6 +10,7 @@ const { categoriaMotivo } = require('../../utils/motivosBaja');
 const esCancelacion = (b) => categoriaMotivo(b.motivo).clave !== 'cambio_cuenta';
 const asyncHandler = require('../../middleware/asyncHandler');
 const { enCache } = require('../../utils/cacheDashboard');
+const { cambioTrimestral } = require('../../utils/ritmo');
 const { indicadoresOperacion, claveCliente } = require('../../services/dashboardOperacion');
 const { tareasDiarias } = require('../../services/tareasDiarias');
 const { analisisRetencion, leerFiltros } = require('../../services/retencion');
@@ -202,15 +203,9 @@ async function calcularDashboardBi() {
     }))
     .sort((a, b) => b.mrr - a.mrr);
 
-  // Momentum corregido: variación promedio MoM sobre MRR (no ingresos brutos)
-  const ultimosMrr = mesesConMrr.slice(-7);
-  let sumaMrrCrec = 0, conteoMrrCrec = 0;
-  for (let i = 1; i < ultimosMrr.length; i++) {
-    const prev = ultimosMrr[i - 1].mrr;
-    const cur  = ultimosMrr[i].mrr;
-    if (prev > 0) { sumaMrrCrec += ((cur - prev) / prev) * 100; conteoMrrCrec++; }
-  }
-  const momentumMrrPct = conteoMrrCrec > 0 ? Number((sumaMrrCrec / conteoMrrCrec).toFixed(1)) : 0;
+  // Ritmo del recurrente: últimos 3 meses cerrados contra los 3 anteriores
+  const primerMrr = porMes.findIndex(m => m.mrr > 0);
+  const momentumMrrPct = primerMrr < 0 ? null : cambioTrimestral(porMes.slice(primerMrr).filter(m => !m.parcial).map(m => m.mrr));
 
   // pantallas = SUM(columna #): una fila puede representar más de una pantalla
   // cuando un cliente tiene varias configuradas. Usar COUNT(*) subestima el total.
@@ -347,25 +342,6 @@ async function calcularDashboardBi() {
     ltvRows.filter(c => clientesRiesgoSet.has(c.cid)).reduce((s, c) => s + c.ingresos, 0)
   );
 
-  // Momentum de ventas: variación promedio mes a mes de ingresos en los
-  // últimos meses con actividad registrada — sirve como "velocímetro" de
-  // corto plazo, complementario al CAGR (que mide tendencia estructural).
-  // Excluye el mes en curso (parcial): compararlo contra un mes cerrado
-  // completo siempre arroja una caída falsa, sobre todo los primeros días del mes.
-  const mesesConVentas = porMes.filter(m => m.numVentas > 0 && !m.parcial); // solo licencias, como el MRR
-  const ultimosMeses = mesesConVentas.slice(-7);
-  let sumaCrecMensual = 0;
-  let conteoCrecMensual = 0;
-  for (let i = 1; i < ultimosMeses.length; i++) {
-    const prev = ultimosMeses[i - 1].ingLicencias;
-    const cur = ultimosMeses[i].ingLicencias;
-    if (prev > 0) {
-      sumaCrecMensual += ((cur - prev) / prev) * 100;
-      conteoCrecMensual++;
-    }
-  }
-  const momentumVentasPct = conteoCrecMensual > 0 ? Number((sumaCrecMensual / conteoCrecMensual).toFixed(1)) : 0;
-
   // ─── Clientes en riesgo de churn: VENCIDO / PROXIMO A VENCER + LTV ───────
   const ltvByCid = {};
   for (const c of ltvRows) ltvByCid[c.cid] = c.ingresos;
@@ -453,7 +429,6 @@ async function calcularDashboardBi() {
       totalPantallas,
       ingresoPorPantalla,
       costoPorPantalla,
-      momentumVentasPct,
       // MRR / ARR normalizados
       mrrActual,
       arrActual,
