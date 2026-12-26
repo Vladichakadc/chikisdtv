@@ -1,7 +1,7 @@
 import { useState, useMemo, useEffect } from 'react'
 import { MOTIVOS_BAJA, nombresMotivos } from '../../config/motivosBaja'
 import { useUi } from '../../context/UiContext'
-import { Plus, Pencil, Trash2, X, Search, UserX, Tv, ArrowDownCircle, BarChart3, Calendar, ChevronUp, ChevronDown, ChevronsUpDown } from 'lucide-react'
+import { Plus, Gift, Pencil, Trash2, X, Search, UserX, Tv, ArrowDownCircle, BarChart3, Calendar, ChevronUp, ChevronDown, ChevronsUpDown } from 'lucide-react'
 
 import { KpiExplainModal } from '../../components/ui/KpiExplainModal'
 import { KpiCard } from '../../components/ui/KpiCard'
@@ -14,6 +14,8 @@ import { Input, Select, Textarea } from '../../components/ui/Input'
 import { Badge } from '../../components/ui/Badge'
 import { formatDate } from '../../utils/excelUtils'
 import { todayStr } from '../../utils/dateUtils'
+import { cn } from '../../utils/cn'
+import { RetencionModal } from './bajas/RetencionModal'
 
 const ANIO_ACTUAL = new Date().getFullYear()
 const MESES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre']
@@ -81,10 +83,39 @@ function SortIcon({ sortKey, sortCol, sortDir }) {
   return sortDir === 'asc' ? <ChevronUp size={14} /> : <ChevronDown size={14} />
 }
 
+// Botón de retención: abre la oferta de regreso (la misma de Análisis de Bajas)
+function BotonRetencion({ candidato, onClick }) {
+  const oferta = candidato?.ofertas?.[0]
+  const fallecido = candidato?.estado === 'fallecimiento'
+  const texto = !candidato ? 'Retención'
+    : fallecido ? 'Sin oferta: baja por fallecimiento'
+    : oferta ? `Volver a ofrecer (última oferta: ${formatDate(oferta.fecha)})` : 'Retención: enviar oferta de regreso'
+  return (
+    <button type="button" onClick={onClick} disabled={!candidato || fallecido} title={texto} aria-label={texto}
+      className={cn('relative p-2 rounded-lg transition-colors disabled:opacity-30 disabled:cursor-not-allowed',
+        !candidato || candidato.estado === 'por_recuperar' ? 'text-emerald-600 hover:bg-emerald-100' : 'text-slate-500 hover:bg-slate-100')}>
+      <Gift size={20} />
+      {oferta && <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-emerald-500 ring-2 ring-white" />}
+    </button>
+  )
+}
+
 export default function BajasPage() {
   const { showToast } = useUi()
   const { data: bajas = [], loading, reload: load } = useApiResource('/admin/bajas')
   
+  // Estado, teléfono y último plan de cada baja, para la oferta de regreso.
+  // Se vuelve a leer cuando cambian las bajas.
+  const [retencion, setRetencion] = useState({ planes: [], porId: new Map() })
+  const [ofrecer, setOfrecer] = useState(null)
+  const cargarRetencion = () => api.get('/admin/bajas/retencion')
+    .then(r => setRetencion({ planes: r.data.planes, porId: new Map(r.data.candidatos.map(c => [c.id, c])) }))
+    .catch(() => showToast('No se pudieron cargar los datos de retención. Recarga la página para usar ese botón.', 'error'))
+  useEffect(() => { if (!loading && bajas.length) cargarRetencion() }, [bajas, loading]) // eslint-disable-line react-hooks/exhaustive-deps
+  const registrarOferta = (c, oferta) => api.post('/admin/ofertas-regreso', { ...oferta, idBaja: c.idBaja })
+    .then(cargarRetencion)
+    .catch(() => showToast('El mensaje salió, pero no se pudo guardar la oferta. Anótala en Análisis de Bajas.', 'error'))
+
   const [editing, setEditing] = useState(null)
   const [form, setForm] = useState(EMPTY)
   const [showForm, setShowForm] = useState(false)
@@ -415,8 +446,9 @@ export default function BajasPage() {
                       ))}
                       <td className="px-3 py-2.5 whitespace-nowrap text-center sticky right-0 z-10 bg-white shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.1)]">
                         <div className="flex gap-1 justify-center">
-                          <button onClick={() => openEdit(b)} className="text-orange-600 hover:bg-orange-100 p-2 rounded-lg transition-colors"><Pencil size={20} /></button>
-                          <button onClick={() => handleDelete(b.id)} className="text-red-500 hover:bg-red-100 p-2 rounded-lg transition-colors"><Trash2 size={20} /></button>
+                          <BotonRetencion candidato={retencion.porId.get(b.id)} onClick={() => setOfrecer(retencion.porId.get(b.id))} />
+                          <button onClick={() => openEdit(b)} title="Editar" aria-label="Editar baja" className="text-orange-600 hover:bg-orange-100 p-2 rounded-lg transition-colors"><Pencil size={20} /></button>
+                          <button onClick={() => handleDelete(b.id)} title="Eliminar" aria-label="Eliminar baja" className="text-red-500 hover:bg-red-100 p-2 rounded-lg transition-colors"><Trash2 size={20} /></button>
                         </div>
                       </td>
                     </tr>
@@ -431,6 +463,8 @@ export default function BajasPage() {
           <span>Ordenado por <strong className="text-brand-accent">{TABLE_COLUMNS.find(c => c.key === sortCol)?.label}</strong> ({sortDir === 'asc' ? '↑ ascendente' : '↓ descendente'})</span>
         </div>
       </Card>
+
+      {ofrecer && <RetencionModal candidato={ofrecer} planes={retencion.planes} onClose={() => setOfrecer(null)} onEnviada={registrarOferta} />}
 
       {/* Form Drawer (PRO MAX Drawer) */}
       {showForm && (
