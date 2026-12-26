@@ -74,7 +74,8 @@ describe('Análisis Financiero', () => {
     assert.equal(equ.totales.costos, 400);
     assert.equal(equ.totales.ganancia, 200);
     assert.equal(equ.planes.length, 0);
-    assert.equal(equ.serie.length, 1);
+    // Los meses sin ventas de equipos salen en $0 hasta el último mes del negocio
+    assert.deepEqual(equ.serie.map(m => [m.mes, m.ingresos]), [['2026-01', 600], ['2026-02', 0], ['2026-03', 0]]);
   });
 
   test('un año se compara con los mismos meses cerrados del anterior', () => {
@@ -129,4 +130,11 @@ test('un mes sin ventas este año también se compara con el del año anterior',
   assert.equal(r.comparacion.actual.ingresos, 100);
   assert.equal(r.comparacion.meses, 2);
   assert.equal(r.anual[0].parcial, true); // marzo aún no tiene datos, pero 2026 no ha terminado
+});
+
+test('si el año anterior empezó tarde, solo compara los meses que existen en los dos', () => {
+  const v = (anio, mes, precioVenta) => ({ anio, mes, precioVenta, tipoPago: 'Renovacion', tipoPlan: 'Plan Mensual', customerId: 'c' });
+  const r = calcularFinanzas({ ventas: [v('2025', 'Febrero', 100), v('2026', 'Enero', 900), v('2026', 'Febrero', 150)], equipos: [], costos: [] },
+    { anios: ['2026'] }, { anioActual: 2026, mesActual: 3, mesesCerrados: 2 });
+  assert.deepEqual([r.comparacion.meses, r.comparacion.actual.ingresos, r.comparacion.antes.ingresos], [1, 150, 100]);
 });

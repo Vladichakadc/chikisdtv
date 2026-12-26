@@ -108,6 +108,11 @@ function calcularFinanzas({ ventas, equipos, costos }, filtros = {}, periodo = g
     m.recargas += num(c.costoCOP); m.impuesto += num(c.impuesto4x100COP);
     if (num(c.trm) > 0) { m.trmSuma += num(c.trm); m.trmN += 1; }
   }
+  // Sin huecos: un mes sin ventas de la línea es un mes en $0, hasta el último
+  // mes con registros del negocio.
+  const inicio = [...porMes.keys()].sort()[0];
+  const fin = [...ventas, ...equipos, ...costos].map(claveMes).filter(Boolean).sort().at(-1);
+  for (let ym = inicio; ym && ym <= fin; ym = sumarMeses(ym, 1)) mes(ym);
   const todos = [...porMes.keys()].sort().map(ym => {
     const { trmSuma, trmN, ...m } = porMes.get(ym);
     const [anio, mm] = ym.split('-');
@@ -131,14 +136,18 @@ function calcularFinanzas({ ventas, equipos, costos }, filtros = {}, periodo = g
     const anio = Number(filtros.anios[0]);
     // Un mes sin movimientos este año también cuenta: quitarlo del año anterior escondería la caída
     const limite = anio === periodo.anioActual ? periodo.mesesCerrados : 12;
-    const meses = Array.from({ length: limite }, (_, i) => String(i + 1)).filter(m => elegido('meses', m));
+    const meses = Array.from({ length: limite }, (_, i) => String(i + 1))
+      // Antes del primer registro de la línea no hay dato que comparar
+      .filter(m => elegido('meses', m) && `${anio - 1}-${m.padStart(2, '0')}` >= inicio);
     const antes = todos.filter(m => m.anio === String(anio - 1) && meses.includes(m.numMes));
-    if (antes.length) comparacion = { anio: String(anio - 1), meses: meses.length, actual: totCerrados, antes: sumar(antes) };
+    if (antes.length) comparacion = { anio: String(anio - 1), meses: meses.length, actual: sumar(cerrados.filter(m => meses.includes(m.numMes))), antes: sumar(antes) };
   }
 
+  // Un año en curso ya no es parcial si solo se eligieron meses cerrados
+  const sinCerrar = !filtros.meses?.length || filtros.meses.some(m => Number(m) > periodo.mesesCerrados);
   const anual = [...new Set(serie.map(m => m.anio))].map(anio => {
     const suyos = serie.filter(m => m.anio === anio);
-    return { anio, ...sumar(suyos), parcial: esAnioParcial(anio, periodo) };
+    return { anio, ...sumar(suyos), parcial: esAnioParcial(anio, periodo) && sinCerrar };
   });
 
   const agrupar = (filas, clave) => {

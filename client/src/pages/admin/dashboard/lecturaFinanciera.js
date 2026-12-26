@@ -18,7 +18,7 @@ export function aniosCompletos(porAnio = [], porMes = []) {
   const primero = cerrados[0]
   if (!primero) return { anios: [], incompleto: null }
   const mesInicial = porMes.filter(m => String(m.anio) === String(primero.anio) && m.ingresos > 0).map(m => m.key).sort()[0]
-  const incompleto = !!mesInicial && !mesInicial.endsWith('-01')
+  const incompleto = primero.completo != null ? !primero.completo : !!mesInicial && !mesInicial.endsWith('-01')
   return { anios: incompleto ? cerrados.slice(1) : cerrados, incompleto: incompleto ? primero.anio : null }
 }
 
@@ -38,7 +38,7 @@ function crecimiento({ porAnio, porMes }) {
   }
 }
 
-function anioCorrido({ comparativoYTD: y }) {
+function anioCorrido({ comparativoYTD: y }, linea) {
   if (!y) return null
   const title = `${y.etiqueta} ${y.anioActual} frente a ${y.anioAnterior}`
   if (!(y.ingresosAnterior > 0)) {
@@ -56,12 +56,13 @@ function anioCorrido({ comparativoYTD: y }) {
       + (c == null ? `. Los costos fueron ${pesos(y.costosActual)}; no hay costos de ${y.anioAnterior} para comparar.`
         : ` y los costos ${movio(c)} (${pesos(y.costosAnterior)} → ${pesos(y.costosActual)}).`)
       + (comparable ? ` Quedaron **${pesos(gana)}**, ${gana >= ganaba ? 'más' : 'menos'} que los ${pesos(ganaba)} del año pasado${puntos == null ? '' : `, con un margen de ${pct(mA)} (${puntos === 0 ? 'igual' : `${num(Math.abs(puntos))} puntos ${puntos > 0 ? 'más' : 'menos'}`})`}.` : ''),
-    accion: v < 0 ? '**Recuperar ingresos**: empieza por los clientes vencidos y las ofertas de regreso de Análisis de Bajas.'
+    accion: linea === 'equipos' ? (v < 0 ? '**Mover los equipos**: ofrécelos a los clientes que ya tienes y revisa qué hay disponible en Inventario Equipos.' : null)
+      : v < 0 ? '**Recuperar ingresos**: empieza por los clientes vencidos y las ofertas de regreso de Análisis de Bajas.'
       : comparable && gana < ganaba ? '**Cuidar el costo**: entra más dinero pero queda menos. Revisa las últimas recargas y las pantallas libres que ya pagaste.' : null,
   }
 }
 
-function ritmo({ porMes }, hoy) {
+function ritmo({ porMes }, hoy, linea) {
   const s = serieCerrada(porMes, 'ingresos', 15, hoy)
   const ult = suma(s.slice(-3)), ant = suma(s.slice(-6, -3)), anio = suma(s.slice(0, 3))
   const v = variacion(ult, ant), va = variacion(ult, anio)
@@ -72,20 +73,31 @@ function ritmo({ porMes }, hoy) {
     title: 'Ritmo de los últimos 3 meses cerrados',
     text: `De ${s[12].etiqueta} a ${s[14].etiqueta} entraron **${pesos(ult)}**. Los ingresos ${movio(v)} frente a los 3 meses anteriores (${pesos(ant)})`
       + (va == null ? '.' : ` y ${movio(va)} frente a los mismos meses del año pasado (${pesos(anio)}).`)
-      + ' Los planes semestrales y anuales entran completos en el mes del pago, así que unos pocos pueden mover mucho estas cifras.',
-    accion: base < 0 ? '**Mover el corto plazo**: contacta a quienes vencen en los próximos 14 días (Guía de renovaciones).' : null,
+      + (linea === 'equipos' ? '' : ' Los planes semestrales y anuales entran completos en el mes del pago, así que unos pocos pueden mover mucho estas cifras.'),
+    accion: base < 0 && linea !== 'equipos' ? '**Mover el corto plazo**: contacta a quienes vencen en los próximos 14 días (Guía de renovaciones).' : null,
   }
 }
 
-function rentabilidad({ kpis: k, porAnio }) {
+function rentabilidad({ kpis: k, porAnio }, linea, periodo) {
   if (!(k.ingresosTotales > 0)) return null
   const sinCosto = porAnio.filter(a => a.ingLicencias > 0 && !(a.costoLicencias > 0)).map(a => a.anio)
   const pagos = k.numPagos ?? 0, cubre = pagos >= k.puntoEquilibrioVentas
   const m = k.margenPctTotal
+  const cuando = periodo ? 'En el período elegido' : 'En toda la historia'
+  // Los equipos dejan otro margen que las licencias: no se les pone la misma vara
+  if (linea === 'equipos') {
+    return {
+      tone: m < 0 ? 'bad' : 'neutro',
+      title: 'Cuánto queda de cada equipo',
+      text: `${cuando} se vendieron ${cuantos(k.unidadesEquipos ?? 0, 'equipo', 'equipos')} por ${pesos(k.ingresosTotales)} y costaron ${pesos(k.costosTotales)}: ${k.gananciaTotal >= 0 ? `de cada $100 quedan **$${num(m, 0)}**` : `**se perdieron ${pesos(-k.gananciaTotal)}**`}.`,
+      accion: m < 0 ? '**Revisar el precio de los equipos**: se venden por menos de lo que cuestan. Revísalos en Venta Dispositivos.' : null,
+    }
+  }
+  const costos = linea === 'licencias' ? 'las recargas' : 'los costos (recargas y equipos)'
   return {
     tone: m < 40 ? 'bad' : m < 60 || sinCosto.length ? 'neutral' : 'good',
     title: 'Cuánto queda de cada venta',
-    text: `En toda la historia entraron ${pesos(k.ingresosTotales)} y los costos (recargas y equipos) fueron ${pesos(k.costosTotales)}: de cada $100 quedan **$${num(m, 0)}**. Es antes de gastos fijos, que están en Gastos y metas.`
+    text: `${cuando} entraron ${pesos(k.ingresosTotales)} y ${costos} ${linea === 'licencias' ? 'costaron' : 'fueron'} ${pesos(k.costosTotales)}: de cada $100 quedan **$${num(m, 0)}**. Es antes de gastos fijos, que están en Gastos y metas.`
       + ` Cada pago de licencia es de ${pesos(k.ticketPromedio)} en promedio.`
       + (k.costosLicencias > 0 ? ` Para cubrir las recargas hacían falta ${cuantos(k.puntoEquilibrioVentas, 'pago', 'pagos')} y hubo ${num(pagos, 0)}: ${cubre ? 'están cubiertas' : '**todavía no se cubren**'}.` : '')
       + (sinCosto.length ? ` **Ojo**: ${sinCosto.join(', ')} ${sinCosto.length === 1 ? 'tiene' : 'tienen'} ventas pero no recargas registradas, así que el margen real es menor.` : ''),
@@ -96,7 +108,7 @@ function rentabilidad({ kpis: k, porAnio }) {
 
 function origen({ kpis: k, tipoPago = [] }) {
   const act = tipoPago.find(t => t.tipo === 'Activacion Pantalla')
-  if (!(k.ingresosTotales > 0) || k.ingresoRenovacionPct == null) return null
+  if (!(k.numPagos ?? k.ingresosTotales) || k.ingresoRenovacionPct == null) return null
   const r = k.ingresoRenovacionPct
   return {
     tone: 'neutro',
@@ -122,21 +134,27 @@ function cancelaciones({ kpis: k, porAnio, comparativoYTD: y }) {
   }
 }
 
-function dependencia({ kpis: k }) {
+function dependencia({ kpis: k }, linea, periodo) {
   if (!(k.numClientesCompradores >= 5)) return null
   const c = k.concentracionTop20Pct
   return {
     tone: c < 50 ? 'good' : c < 65 ? 'neutral' : 'bad',
     title: 'Dependencia de pocos clientes',
-    text: `El 20% de los clientes que más paga aporta el **${pct(c)}** del ingreso. Cada cliente ha dejado en promedio ${pesos(k.arpu)} en toda su historia, con equipos incluidos (${num(k.numClientesCompradores, 0)} clientes).`,
-    accion: c >= 50 ? '**Cuidar a los que más pagan**: contáctalos antes de que venzan. La lista está en Ingreso por cliente.' : null,
+    text: `El 20% de los clientes que más paga aporta el **${pct(c)}** del ingreso. Cada cliente ha dejado en promedio ${pesos(k.arpu)} ${periodo ? 'en el período elegido' : 'en toda su historia'}${linea === 'todas' ? ', con equipos incluidos' : ''} (${num(k.numClientesCompradores, 0)} clientes).`,
+    accion: c >= 50 && linea !== 'equipos' ? '**Cuidar a los que más pagan**: contáctalos antes de que venzan. La lista está en Ingreso por cliente.' : null,
   }
 }
 
-export function lecturaFinanciera(bi, hoy = new Date()) {
+// `filtros`: los del Dashboard. Lo que no aplica a la línea o al período elegido se omite.
+export function lecturaFinanciera(bi, hoy = new Date(), { linea = 'todas', anios = [], meses = [] } = {}) {
   if (!bi?.kpis || !bi.porAnio?.length) return null
   const d = { ...bi, porMes: bi.porMes || [] }
-  const items = [anioCorrido(d), ritmo(d, hoy), crecimiento(d), rentabilidad(d), origen(d), cancelaciones(d), dependencia(d)].filter(Boolean)
+  const periodo = anios.length > 0 || meses.length > 0
+  const equipos = linea === 'equipos'
+  const items = [
+    anioCorrido(d, linea), !periodo && ritmo(d, hoy, linea), crecimiento(d), rentabilidad(d, linea, periodo),
+    !equipos && origen(d), !equipos && !meses.length && cancelaciones(d), dependencia(d, linea, periodo),
+  ].filter(Boolean)
   if (!items.length) return null
   const peso = { bad: 0, neutral: 1 }
   const acciones = items.filter(i => i.accion).sort((a, b) => (peso[a.tone] ?? 2) - (peso[b.tone] ?? 2)).slice(0, 4)

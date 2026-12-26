@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useLocation } from 'react-router-dom'
 import { Loader2, ChevronDown, Info, Lightbulb, DollarSign, Wallet, PiggyBank, Percent, CalendarDays, Trophy, TrendingUp, Banknote, Users } from 'lucide-react'
 import api from '../../config/api'
 import { cn } from '../../utils/cn'
@@ -82,7 +83,8 @@ function Metodologia() {
 
 export default function AnalisisFinancieroPage() {
   const movil = useEsMovil()
-  const [filtros, setFiltros] = useState(VACIOS)
+  const { state } = useLocation() // el Dashboard abre esta página con sus mismos filtros
+  const [filtros, setFiltros] = useState({ ...VACIOS, ...state?.filtros })
   const [data, setData] = useState(null)
   const [bi, setBi] = useState(null)
   const [error, setError] = useState(null)

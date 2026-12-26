@@ -1,26 +1,22 @@
-import { useEffect, useState, useMemo } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
-  Tv, DollarSign, AlertCircle, Clock, TrendingUp,
+  DollarSign, AlertCircle, Clock, TrendingUp,
   Wallet, PiggyBank, Percent, BarChart3, Lightbulb, Activity,
-  Trophy, Hourglass, RefreshCw, Calendar, Receipt, Upload, ShieldAlert,
-  Filter, GitCompareArrows, Minus,
+  Trophy, Hourglass, RefreshCw, Upload, ShieldAlert,
 } from 'lucide-react'
-import {
-  ResponsiveContainer, ComposedChart, Bar, Line, XAxis, YAxis, CartesianGrid,
-  Tooltip, Legend, Cell, LabelList, ReferenceLine,
-} from 'recharts'
 import api from '../../config/api'
 import { useUi } from '../../context/UiContext'
 import { useEsMovil } from '../../hooks/useEsMovil'
 import { Card, CardHeader, CardBody, CardTitle } from '../../components/ui/Card'
 import { Button } from '../../components/ui/Button'
 import { KpiExplainModal } from '../../components/ui/KpiExplainModal'
+import { MultiSelect } from '../../components/ui/MultiSelect'
 import { Panel, SelectorMedida } from '../../components/ui/Panel'
 import { formatCurrency } from '../../utils/excelUtils'
 import { Torta } from './inventario/GraficasInventario'
 import { LineaMensual, MesAMes, PorAnio } from './financiero/GraficasFinanciero'
-import { COLOR } from './financiero/lecturas'
+import { COLOR, NOMBRES_MES, textoPeriodo } from './financiero/lecturas'
 import { fmtPct, fmtPesos, fmtPesosCorto } from './pagos/lecturas'
 import { cn } from '../../utils/cn'
 import { diasLabel } from './planificador/rowHelpers'
@@ -32,12 +28,11 @@ import { GuiaRenovaciones } from './dashboard/GuiaRenovaciones'
 import { IndicadoresClave } from './dashboard/IndicadoresClave'
 import { PulsoNegocio } from './dashboard/PulsoNegocio'
 import { IngresoPorClientePanel } from './dashboard/IngresoPorClientePanel'
+import { VentasPorMes } from './dashboard/VentasPorMes'
+import { aServidor, composicionIngreso, hayFiltros, hayPeriodo, LINEAS, SIN_FILTROS, TEXTOS } from './dashboard/filtroResultados'
+import { narrarIngresosCostosAnio, narrarTendenciaMensual, narrarComposicion, FinancialAnalysis } from './dashboard/narrativas'
 import {
-  narrarIngresosCostosAnio, narrarTendenciaMensual, narrarVentasLicenciaAnio, narrarVentasLicenciaMes,
-  narrarVentasLicenciaComparativo, narrarComposicion, FinancialAnalysis,
-} from './dashboard/narrativas'
-import {
-  BiCard, GrowthBadge, SmartTag, ChartInsight, MES_LABELS, LABEL_STYLE, formatCompactCurrency,
+  BiCard, GrowthBadge, SmartTag, ChartInsight,
 } from './dashboard/biShared'
 
 const CSS = `
@@ -151,12 +146,13 @@ export default function DashboardHome() {
   const [loading, setLoading] = useState(true)
   const [syncing, setSyncing] = useState(false)
   const [restoringBackup, setRestoringBackup] = useState(false)
-  const [anioVentasLicencia, setAnioVentasLicencia] = useState(null)
-  const [mesVentasLicencia, setMesVentasLicencia] = useState(null)
-  const [modoVistaVentas, setModoVistaVentas] = useState('mensual') // 'mensual' | 'comparar'
-  const [medidaVentas, setMedidaVentas] = useState('ingresos') // 'ingresos' | 'numVentas'
+  // Filtros de "Resultados del negocio". `resultado` guarda las cifras junto con
+  // los filtros que las produjeron: los textos nunca describen otra selección.
+  const [filtros, setFiltros] = useState(SIN_FILTROS)
+  const [resultado, setResultado] = useState(null)
+  const [errorFiltros, setErrorFiltros] = useState(null)
+  const pedido = useRef(0)
   const [medidaMes, setMedidaMes] = useState('ganancia')
-  const [mostrarPromedioVentas, setMostrarPromedioVentas] = useState(false)
   const [showArpuPanel, setShowArpuPanel] = useState(false)
   const [explain, setExplain] = useState(null)
 
@@ -187,6 +183,17 @@ export default function DashboardHome() {
       clearInterval(interval)
     }
   }, [])
+
+  // También se repite cuando `bi` se recarga (cada minuto, al volver a la pestaña
+  // o al sincronizar): las cifras filtradas no se quedan viejas.
+  useEffect(() => {
+    const n = ++pedido.current
+    if (!hayFiltros(filtros)) { setResultado(null); setErrorFiltros(null); return }
+    if (!bi) return
+    api.get('/admin/dashboard-bi/resultados', { params: { filtros: JSON.stringify(aServidor(filtros)) }, silent: true })
+      .then(r => { if (n === pedido.current) { setResultado({ filtros, data: r.data }); setErrorFiltros(null) } })
+      .catch(() => { if (n === pedido.current) setErrorFiltros('No se pudo aplicar el filtro. Se muestran las cifras anteriores.') })
+  }, [filtros, bi])
 
   const handleSync = async () => {
     setSyncing(true)
@@ -222,14 +229,6 @@ export default function DashboardHome() {
     }
   }
 
-  // Ingreso de licencias por tipo de pago; cada tipo conserva su color
-  const composicion = useMemo(() => {
-    const COLORES = { Renovacion: ['Renovaciones', COLOR.licencias], 'Activacion Pantalla': ['Activaciones', COLOR.equipos], 'Cambio de Plan': ['Cambios de plan', COLOR.recargas] }
-    const partes = Object.entries(COLORES).map(([tipo, [nombre, color]]) => ({ nombre, color, valor: bi?.tipoPago.find(t => t.tipo === tipo)?.total || 0 }))
-    const otros = (bi?.tipoPago || []).filter(t => !COLORES[t.tipo]).reduce((s, t) => s + t.total, 0)
-    return [...partes, { nombre: 'Otros', color: COLOR.otros, valor: otros }].filter(p => p.valor > 0)
-  }, [bi])
-
   const diasAlerta = operacion?.diasAlerta ?? 8
 
   const valorEnRiesgo = bi?.ltv?.valorEnRiesgo || 0
@@ -240,105 +239,31 @@ export default function DashboardHome() {
   const abrirEnPlanificador = (clave) => navigate('/admin/planificador', { state: { abrirCategoria: CATEGORIA_AIRE[clave] } })
   const verClienteEnPlanificador = (c) => navigate('/admin/planificador', { state: { buscar: c.nicknames[0] || c.nombre } })
 
-  // ─── Ventas de licencias — mes a mes, filtrable por año ────────────────────
-  const aniosVentasLicencia = useMemo(() => {
-    if (!bi) return []
-    return [...new Set(bi.porMes.map(m => Number(m.anio)))].filter(Boolean).sort((a, b) => b - a)
-  }, [bi])
-
-  useEffect(() => {
-    if (anioVentasLicencia == null && aniosVentasLicencia.length > 0) {
-      setAnioVentasLicencia(aniosVentasLicencia[0])
-    }
-  }, [aniosVentasLicencia, anioVentasLicencia])
-
-  const ventasLicenciaPorMes = useMemo(() => {
-    if (!bi || anioVentasLicencia == null) return []
-    const porMesMap = {}
-    for (const m of bi.porMes) {
-      if (Number(m.anio) === anioVentasLicencia) porMesMap[Number(m.key.split('-')[1])] = m
-    }
-    const hoy = new Date()
-    const esAnioActual = anioVentasLicencia === hoy.getFullYear()
-    const mesHoy = hoy.getMonth() + 1
-    return MES_LABELS.map((label, i) => {
-      const m = porMesMap[i + 1]
-      return {
-        mes: i + 1, label, ingresos: m?.ingLicencias || 0, numVentas: m?.numVentas || 0,
-        // Mes en curso: su valor es parcial y no es comparable con un mes cerrado.
-        parcial: esAnioActual && (i + 1) === mesHoy,
-      }
-    })
-  }, [bi, anioVentasLicencia])
-
-  // ─── Comparativo mes a mes vs. año anterior (misma escala, para leer si el
-  // negocio va mejor o peor que el año pasado, mes por mes) ─────────────────
-  const ventasLicenciaComparativo = useMemo(() => {
-    if (!bi || anioVentasLicencia == null) return []
-    const porMesMapAnt = {}
-    for (const m of bi.porMes) {
-      if (Number(m.anio) === anioVentasLicencia - 1) porMesMapAnt[Number(m.key.split('-')[1])] = m
-    }
-    const enCurso = ventasLicenciaPorMes.find(m => m.parcial)?.mes ?? 13
-    const primero = bi.porMes[0]?.key || ''
-    return ventasLicenciaPorMes.map(m => {
-      // Antes del primer registro del negocio no hay dato: no es un mes en cero
-      const hayAnterior = `${anioVentasLicencia - 1}-${String(m.mes).padStart(2, '0')}` >= primero
-      return { ...m, ingresosAnterior: hayAnterior ? porMesMapAnt[m.mes]?.ingLicencias || 0 : null, comparable: hayAnterior && m.mes < enCurso }
-    })
-  }, [bi, ventasLicenciaPorMes, anioVentasLicencia])
-
-  const resumenVentasLicencia = useMemo(() => {
-    if (!bi || !ventasLicenciaPorMes.length) return null
-    // El mes en curso (parcial) queda fuera de "mejor/peor mes" y del promedio
-    // mensual: comparado contra meses cerrados siempre "pierde" por incompleto.
-    const conDatos = ventasLicenciaPorMes.filter(m => m.numVentas > 0 && !m.parcial)
-    const totalIngresos = ventasLicenciaPorMes.reduce((s, m) => s + m.ingresos, 0)
-    const totalVentas = ventasLicenciaPorMes.reduce((s, m) => s + m.numVentas, 0)
-    const ticketPromedio = totalVentas > 0 ? Math.round(totalIngresos / totalVentas) : 0
-    const promedioMensual = conDatos.length > 0
-      ? Math.round(conDatos.reduce((s, m) => s + m.ingresos, 0) / conDatos.length) : 0
-    const mejorMes = conDatos.length ? conDatos.reduce((a, b) => (b.ingresos > a.ingresos ? b : a)) : null
-    const peorMes = conDatos.length ? conDatos.reduce((a, b) => (b.ingresos < a.ingresos ? b : a)) : null
-
-    // Solo se comparan meses cerrados que existen en los dos años
-    const comparables = ventasLicenciaComparativo.filter(m => m.comparable)
-    const periodo = comparables.length ? `${comparables[0].label} a ${comparables.at(-1).label}` : null
-    const anterior = bi.porMes.filter(m => Number(m.anio) === anioVentasLicencia - 1)
-    const sumar = (l, k) => l.reduce((s, m) => s + m[k], 0)
-    const totalIngresosComparable = sumar(comparables, 'ingresos'), totalVentasComparable = sumar(comparables, 'numVentas')
-    const totalIngresosAnterior = sumar(comparables, 'ingresosAnterior')
-    const totalVentasAnterior = anterior.filter(m => comparables.some(c => c.mes === Number(m.key.slice(5)))).reduce((s, m) => s + m.numVentas, 0)
-    const crecimientoIngresosPct = totalIngresosAnterior > 0
-      ? Number((((totalIngresosComparable - totalIngresosAnterior) / totalIngresosAnterior) * 100).toFixed(1)) : null
-    const crecimientoVentasPct = totalVentasAnterior > 0
-      ? Number((((totalVentasComparable - totalVentasAnterior) / totalVentasAnterior) * 100).toFixed(1)) : null
-
-    let mesDetalle = null
-    if (mesVentasLicencia != null) {
-      const mesActual = ventasLicenciaPorMes.find(m => m.mes === mesVentasLicencia)
-      const mesAnteriorAnio = anterior.find(m => Number(m.key.split('-')[1]) === mesVentasLicencia) || null
-      const ticketPromedioMes = mesActual.numVentas > 0 ? Math.round(mesActual.ingresos / mesActual.numVentas) : 0
-      const crecimientoIngresosMesPct = !mesActual.parcial && mesAnteriorAnio?.ingLicencias > 0
-        ? Number((((mesActual.ingresos - mesAnteriorAnio.ingLicencias) / mesAnteriorAnio.ingLicencias) * 100).toFixed(1)) : null
-      const crecimientoVentasMesPct = !mesActual.parcial && mesAnteriorAnio?.numVentas > 0
-        ? Number((((mesActual.numVentas - mesAnteriorAnio.numVentas) / mesAnteriorAnio.numVentas) * 100).toFixed(1)) : null
-      const pctDelAnio = totalIngresos > 0 ? Number(((mesActual.ingresos / totalIngresos) * 100).toFixed(1)) : 0
-      mesDetalle = { mesActual, mesAnteriorAnio, ticketPromedioMes, crecimientoIngresosMesPct, crecimientoVentasMesPct, pctDelAnio }
-    }
-
-    return {
-      totalIngresos, totalVentas, ticketPromedio, promedioMensual, mejorMes, peorMes,
-      crecimientoIngresosPct, crecimientoVentasPct, periodo, mesDetalle,
-    }
-  }, [bi, ventasLicenciaPorMes, ventasLicenciaComparativo, anioVentasLicencia, mesVentasLicencia])
-
   if (loading) return <p className="text-gray-500">Cargando estadísticas…</p>
   if (!stats) return <p className="text-red-500">Error al cargar datos</p>
 
-  const enPagos = modoVistaVentas === 'mensual' && medidaVentas === 'numVentas'
-  const k = bi?.kpis
-  const vsCerrado = k?.crecimientoIngresosUltimo != null ? `${k.anioActual} vs. ${k.anioAnterior}` : 'falta un segundo año completo para comparar'
+  // Cifras y filtros que se están mostrando (los nuevos entran cuando llegan sus datos)
+  const aplicado = hayFiltros(filtros) && resultado ? resultado : { filtros: SIN_FILTROS, data: bi }
+  const vista = bi && { ...bi, ...aplicado.data, kpis: { ...bi.kpis, ...aplicado.data.kpis } }
+  const f = aplicado.filtros
+  const actualizando = JSON.stringify(f) !== JSON.stringify(filtros) && !errorFiltros
+  const atenuar = cn('transition-opacity', actualizando && 'opacity-60')
+  const t = TEXTOS[f.linea]
+  const conPeriodo = hayPeriodo(f)
+  const periodo = textoPeriodo(f)
+  const k = vista?.kpis
+  const partes = vista ? composicionIngreso(vista, f.linea) : []
+  const medida = f.linea === 'equipos' && medidaMes === 'mrr' ? 'ganancia' : medidaMes // los equipos no son recurrentes
+  // Con año o mes elegidos se compara ese período; sin ellos, los dos últimos años completos
+  const y = vista?.comparativoYTD
+  const cambios = conPeriodo
+    ? { ingresos: y?.crecimientoIngresosPct, costos: y?.crecimientoCostosPct, ganancia: y?.crecimientoGananciaPct, texto: y && `${y.etiqueta} ${y.anioActual} vs. ${y.anioAnterior}`, falta: 'sin año anterior para comparar', antes: y?.anioAnterior }
+    : { ingresos: k?.crecimientoIngresosUltimo, costos: k?.crecimientoCostosUltimo, ganancia: k?.crecimientoGananciaUltimo, texto: k && `${k.anioActual} vs. ${k.anioAnterior}`, falta: 'falta un segundo año completo para comparar', antes: k?.anioAnterior }
+  const contra = (clave) => (cambios[clave] != null ? cambios.texto : cambios.ingresos != null ? `sin ${clave} en ${cambios.antes} para comparar` : cambios.falta)
+  const nombreKpi = (n) => (conPeriodo ? n : `${n} históric${n === 'Ganancia' ? 'a' : 'os'}`)
+  const verFinanciero = () => navigate('/admin/analisis-financiero', { state: { filtros: aServidor(f) } })
+  const irFinanciero = { label: 'Ver Análisis Financiero', onClick: verFinanciero }
+  const poner = (clave) => (v) => setFiltros(x => ({ ...x, [clave]: v }))
 
   return (
     <div className="space-y-8">
@@ -383,7 +308,7 @@ export default function DashboardHome() {
 
       {bi && (
         <>
-          {/* ─── Encabezado BI ─────────────────────────────────────────────── */}
+          {/* ─── Resultados del negocio, con filtros ───────────────────────── */}
           <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
             <div className="flex items-center gap-3 min-w-0">
               <div className="bg-gradient-to-br from-orange-500 to-orange-600 rounded-xl p-2.5 shadow-md">
@@ -391,310 +316,147 @@ export default function DashboardHome() {
               </div>
               <div className="min-w-0">
                 <h2 className="text-xl font-bold text-brand-accent">Resultados del negocio</h2>
-                <p className="text-sm text-gray-500">Licencias y equipos, todo el historial. Son las mismas cifras de Análisis Financiero.</p>
+                <p className="text-sm text-gray-500">Las mismas cifras de Análisis Financiero.</p>
               </div>
             </div>
-            <Button variant="secondary" onClick={() => navigate('/admin/analisis-financiero')}>Ver Análisis Financiero</Button>
+            <Button variant="secondary" onClick={verFinanciero}>Ver Análisis Financiero</Button>
           </div>
 
-          {/* ─── KPIs comparativos BI ──────────────────────────────────────── */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mt-6 dash-a3">
+          <section aria-label="Filtros de resultados" className="rounded-xl border border-orange-100 bg-white p-4 shadow-sm">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[auto_1fr_1fr] gap-3 items-end">
+              <div className="sm:col-span-2 lg:col-span-1">
+                <p className="mb-1 text-sm font-medium text-gray-700">Línea de negocio</p>
+                <div role="group" aria-label="Línea de negocio" className="flex rounded-lg bg-slate-100 p-1 text-sm font-semibold">
+                  {LINEAS.map(([clave, texto]) => (
+                    <button key={clave} type="button" aria-pressed={filtros.linea === clave} onClick={() => poner('linea')(clave)}
+                      className={cn('flex-1 min-h-[36px] sm:min-h-[30px] px-4 rounded-md transition-colors', filtros.linea === clave ? 'bg-white text-orange-700 shadow-sm' : 'text-slate-600 hover:text-slate-800')}>{texto}</button>
+                  ))}
+                </div>
+              </div>
+              <MultiSelect label="Año" placeholder="Todos" selected={filtros.anios} onChange={poner('anios')} options={(bi.opciones?.anios || []).map(v => ({ value: v, label: v }))} />
+              <MultiSelect label="Mes" placeholder="Todos" selected={filtros.meses} onChange={poner('meses')} options={NOMBRES_MES.map((m, i) => ({ value: String(i + 1), label: m }))} />
+            </div>
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm">
+              <p role="status" className="text-slate-600">
+                {actualizando ? 'Actualizando…' : <>Mostrando <strong>{t.de}</strong> · {periodo}. Cambian las tarjetas, los gráficos y la lectura de abajo.</>}
+                {errorFiltros && <span className="block text-red-600">{errorFiltros}</span>}
+              </p>
+              {hayFiltros(filtros) && <button type="button" onClick={() => setFiltros(SIN_FILTROS)} className="font-semibold text-orange-700 hover:underline">Limpiar filtros</button>}
+            </div>
+          </section>
+
+          {/* ─── Tarjetas ──────────────────────────────────────────────────── */}
+          <div className={cn('grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mt-6 dash-a3', atenuar)}>
             <BiCard
-              icon={Wallet} variant="solid" label="Ingresos históricos"
+              icon={Wallet} variant="solid" label={nombreKpi('Ingresos')}
               value={formatCurrency(k.ingresosTotales)}
-              growth={k.crecimientoIngresosUltimo} growthLabel={vsCerrado}
+              growth={cambios.ingresos} growthLabel={contra('ingresos')}
               onClick={() => setExplain({
-                title: 'Ingresos históricos', value: formatCurrency(k.ingresosTotales), icon: Wallet,
-                queEs: 'Todo lo que ha entrado por licencias y venta de equipos desde que hay registros.',
-                comoSeCalcula: `Licencias **${formatCurrency(k.ingresosLicencias)}** + equipos **${formatCurrency(k.ingresosEquipos)}**. El porcentaje compara los dos últimos años completos.`,
-                origen: 'Pagos y Venta Dispositivos.',
-                action: { label: 'Ver Análisis Financiero', onClick: () => navigate('/admin/analisis-financiero') },
+                title: nombreKpi('Ingresos'), value: formatCurrency(k.ingresosTotales), icon: Wallet,
+                queEs: `Todo lo que ha entrado por ${t.de} · ${periodo}.`,
+                comoSeCalcula: `${f.linea === 'todas' ? `Licencias **${formatCurrency(k.ingresosLicencias)}** + equipos **${formatCurrency(k.ingresosEquipos)}**.` : f.linea === 'licencias' ? `Suma de **${k.numPagos}** pagos de licencias.` : `Suma de **${k.unidadesEquipos}** equipos vendidos.`} ${conPeriodo ? 'El porcentaje compara los mismos meses, ya cerrados, del año anterior.' : 'El porcentaje compara los dos últimos años completos.'}`,
+                origen: t.origenIngreso, action: irFinanciero,
               })}
             />
             <BiCard
-              icon={PiggyBank} variant="light" label="Costos históricos"
+              icon={PiggyBank} variant="light" label={nombreKpi('Costos')}
               value={formatCurrency(k.costosTotales)}
-              growth={k.crecimientoCostosUltimo} growthInvertido
-              growthLabel={k.crecimientoCostosUltimo == null && k.crecimientoIngresosUltimo != null ? `sin costos en ${k.anioAnterior} para comparar` : vsCerrado}
+              growth={cambios.costos} growthInvertido growthLabel={contra('costos')}
               onClick={() => setExplain({
-                title: 'Costos históricos', value: formatCurrency(k.costosTotales), icon: PiggyBank,
-                queEs: 'Lo que han costado las recargas de créditos y los equipos vendidos.',
-                comoSeCalcula: `Recargas con su 4x1000 **${formatCurrency(k.costosLicencias)}** + equipos vendidos **${formatCurrency(k.costosEquipos)}**. No incluye gastos fijos como internet o publicidad: esos están en Gastos y metas.`,
-                origen: 'Costo Pantalla y Venta Dispositivos.',
-                action: { label: 'Ver Costo Pantalla', onClick: () => navigate('/admin/costo-pantalla') },
+                title: nombreKpi('Costos'), value: formatCurrency(k.costosTotales), icon: PiggyBank,
+                queEs: `Lo que han costado: ${t.costos} · ${periodo}.`,
+                comoSeCalcula: `${[f.linea !== 'equipos' && `Recargas con su 4x1000 **${formatCurrency(k.costosLicencias)}**`, f.linea !== 'licencias' && `Equipos vendidos **${formatCurrency(k.costosEquipos)}**`].filter(Boolean).join(' + ')}. No incluye gastos fijos como internet o publicidad: esos están en Gastos y metas.`,
+                origen: t.origenCosto, action: irFinanciero,
               })}
             />
             <BiCard
-              icon={TrendingUp} variant="solid" label="Ganancia histórica"
+              icon={TrendingUp} variant="solid" label={nombreKpi('Ganancia')}
               value={formatCurrency(k.gananciaTotal)}
-              growth={k.crecimientoGananciaUltimo} growthLabel={vsCerrado}
+              growth={cambios.ganancia} growthLabel={contra('ganancia')}
               onClick={() => setExplain({
-                title: 'Ganancia histórica', value: formatCurrency(k.gananciaTotal), icon: TrendingUp,
-                queEs: 'Lo que queda después de pagar recargas y equipos, antes de los gastos fijos.',
+                title: nombreKpi('Ganancia'), value: formatCurrency(k.gananciaTotal), icon: TrendingUp,
+                queEs: `Lo que queda después de pagar ${t.costos}, antes de los gastos fijos · ${periodo}.`,
                 comoSeCalcula: `**${formatCurrency(k.ingresosTotales)}** de ingresos − **${formatCurrency(k.costosTotales)}** de costos.`,
-                origen: 'Pagos, Venta Dispositivos y Costo Pantalla.',
-                action: { label: 'Ver Análisis Financiero', onClick: () => navigate('/admin/analisis-financiero') },
+                origen: t.origen, action: irFinanciero,
               })}
             />
             <BiCard
               icon={Percent} variant="outline" label="Margen bruto"
               value={fmtPct(k.margenPctTotal, 1)}
-              sub={k.margenPctUltimo != null ? `${fmtPct(k.margenPctUltimo, 1)} en ${k.anioActual}, último año cerrado` : 'de cada $100 que entran'}
+              sub={!conPeriodo && k.margenPctUltimo != null ? `${fmtPct(k.margenPctUltimo, 1)} en ${k.anioActual}, último año cerrado` : 'de lo que entra queda como ganancia'}
               onClick={() => setExplain({
                 title: 'Margen bruto', value: fmtPct(k.margenPctTotal, 1), icon: Percent,
-                queEs: 'De cada $100 que entran, cuántos quedan después de pagar recargas y equipos.',
+                queEs: `De cada $100 que entran, cuántos quedan después de pagar ${t.costos} · ${periodo}.`,
                 comoSeCalcula: '**Ganancia ÷ ingresos × 100**.',
-                origen: 'Pagos, Venta Dispositivos y Costo Pantalla.',
-                action: { label: 'Ver Análisis Financiero', onClick: () => navigate('/admin/analisis-financiero') },
+                origen: t.origen, action: irFinanciero,
               })}
             />
           </div>
 
-          {bi.comparativoYTD && (
-            <Card className="border-orange-100">
+          {y && (
+            <Card className={cn('border-orange-100', atenuar)}>
               <CardBody className="flex flex-wrap items-center gap-x-8 gap-y-3">
                 <div>
-                  <p className="text-xs uppercase tracking-wide text-gray-400 font-semibold">Año corrido, meses cerrados</p>
-                  <p className="text-sm text-gray-600">{bi.comparativoYTD.etiqueta} {bi.comparativoYTD.anioActual} vs. {bi.comparativoYTD.anioAnterior}</p>
+                  <p className="text-xs uppercase tracking-wide text-gray-400 font-semibold">{conPeriodo ? 'Contra el año anterior, meses cerrados' : 'Año corrido, meses cerrados'}</p>
+                  <p className="text-sm text-gray-600">{y.etiqueta} {y.anioActual} vs. {y.anioAnterior}</p>
                 </div>
                 <div className="flex items-center gap-2">
                   <DollarSign size={16} className="text-orange-500" />
                   <span className="text-sm text-gray-500">Ingresos:</span>
-                  <span className="font-bold text-brand-accent">{formatCurrency(bi.comparativoYTD.ingresosActual)}</span>
-                  <GrowthBadge pct={bi.comparativoYTD.crecimientoIngresosPct} />
+                  <span className="font-bold text-brand-accent">{formatCurrency(y.ingresosActual)}</span>
+                  <GrowthBadge pct={y.crecimientoIngresosPct} />
                 </div>
                 <div className="flex items-center gap-2">
                   <PiggyBank size={16} className="text-orange-500" />
                   <span className="text-sm text-gray-500">Costos:</span>
-                  <span className="font-bold text-brand-accent">{formatCurrency(bi.comparativoYTD.costosActual)}</span>
-                  <GrowthBadge pct={bi.comparativoYTD.crecimientoCostosPct} invertido />
+                  <span className="font-bold text-brand-accent">{formatCurrency(y.costosActual)}</span>
+                  <GrowthBadge pct={y.crecimientoCostosPct} invertido />
                 </div>
                 <div className="flex items-center gap-2">
                   <TrendingUp size={16} className="text-orange-500" />
                   <span className="text-sm text-gray-500">Ganancia:</span>
-                  <span className="font-bold text-brand-accent">{formatCurrency(bi.comparativoYTD.gananciaActual)}</span>
-                  <GrowthBadge pct={bi.comparativoYTD.crecimientoGananciaPct} />
+                  <span className="font-bold text-brand-accent">{formatCurrency(y.gananciaActual)}</span>
+                  <GrowthBadge pct={y.crecimientoGananciaPct} />
                 </div>
               </CardBody>
             </Card>
           )}
 
+          {!vista.porMes.length && <Panel titulo="Sin movimientos con estos filtros"><p className="py-6 text-center text-sm text-slate-600">No hay ventas ni costos de {t.de} en el período elegido.</p></Panel>}
+
+          {vista.porMes.length > 0 && (<>
           {/* Los mismos gráficos de Análisis Financiero */}
-          <Panel titulo="Año por año" detalle="Ingresos, costos y ganancia de licencias y equipos">
-            <PorAnio anual={bi.porAnio.map(a => ({ ...a, margen: a.margenPct }))} movil={esMovil} />
-            <ChartInsight text={narrarIngresosCostosAnio(bi.porAnio)} />
+          {vista.porAnio.length > 1 && (
+            <Panel titulo="Año por año" detalle={`Ingresos, costos y ganancia de ${t.de} · ${periodo}`} className={atenuar}>
+              <PorAnio anual={vista.porAnio.map(a => ({ ...a, margen: a.margenPct }))} movil={esMovil} />
+              <ChartInsight text={narrarIngresosCostosAnio(vista.porAnio)} />
+            </Panel>
+          )}
+
+          <Panel className={atenuar}
+            titulo={{ ganancia: '¿Cuánto queda cada mes?', ingresos: '¿Cuánto entra cada mes?', costos: '¿Cuánto cuesta cada mes?', mrr: 'Ingreso recurrente (MRR) por mes' }[medida]}
+            detalle={medida === 'mrr' ? `Solo licencias: cada pago dividido por los meses de su plan · ${periodo}` : `Pesos por mes de ${t.de} · ${periodo}`}
+            accion={<SelectorMedida opciones={[['ganancia', 'Ganancia'], ['ingresos', 'Ingresos'], ['costos', 'Costos'], ...(f.linea === 'equipos' ? [] : [['mrr', 'MRR']])]} valor={medida} onChange={setMedidaMes} />}>
+            {medida === 'mrr'
+              ? <LineaMensual datos={vista.porMes.filter(m => !m.parcial)} campo="mrr" formato={fmtPesosCorto} color={COLOR.recargas} desdeCero movil={esMovil} vacio="Se necesitan al menos dos meses cerrados." />
+              : <MesAMes serie={vista.porMes.map(m => ({ ...m, margen: m.margenPct }))} medida={medida} movil={esMovil} />}
+            <ChartInsight text={narrarTendenciaMensual(vista.porMes, medida, conPeriodo)} />
           </Panel>
 
-          <Panel
-            titulo={{ ganancia: '¿Cuánto queda cada mes?', ingresos: '¿Cuánto entra cada mes?', costos: '¿Cuánto cuesta cada mes?', mrr: 'Ingreso recurrente (MRR) por mes' }[medidaMes]}
-            detalle={medidaMes === 'mrr' ? 'Solo licencias: cada pago dividido por los meses de su plan' : 'Licencias y equipos, pesos por mes'}
-            accion={<SelectorMedida opciones={[['ganancia', 'Ganancia'], ['ingresos', 'Ingresos'], ['costos', 'Costos'], ['mrr', 'MRR']]} valor={medidaMes} onChange={setMedidaMes} />}>
-            {medidaMes === 'mrr'
-              ? <LineaMensual datos={bi.porMes.filter(m => !m.parcial)} campo="mrr" formato={fmtPesosCorto} color={COLOR.recargas} desdeCero movil={esMovil} vacio="Se necesitan al menos dos meses cerrados." />
-              : <MesAMes serie={bi.porMes.map(m => ({ ...m, margen: m.margenPct }))} medida={medidaMes} movil={esMovil} />}
-            <ChartInsight text={narrarTendenciaMensual(bi.porMes, medidaMes)} />
-          </Panel>
-
-          {/* ─── Ventas de licencias — mes a mes, filtrable por año ────────── */}
-          <Card className="border-orange-100">
-            <CardHeader className="border-orange-50">
-              <div className="flex items-start justify-between gap-4 flex-wrap">
-                <div>
-                  <CardTitle>Ventas de licencias — mes a mes</CardTitle>
-                  <p className="text-sm text-gray-400 mt-0.5">
-                    {modoVistaVentas === 'mensual'
-                      ? medidaVentas === 'ingresos' ? 'Pesos que entraron por licencias. No incluye equipos.' : 'Número de pagos de licencias, sin cortesías.'
-                      : <>Barras: {anioVentasLicencia}. Línea punteada: {anioVentasLicencia - 1}. No incluye equipos.</>}
-                  </p>
-                </div>
-                {aniosVentasLicencia.length > 0 && (
-                  <div className="flex flex-col items-stretch sm:items-end gap-2 w-full sm:w-auto sm:ml-auto min-w-0">
-                    <div className="dash-filter-row">
-                      <span className="dash-filter-tag"><Filter size={11} /> Año</span>
-                      <div className="dash-chart-controls">
-                        {aniosVentasLicencia.map(a => (
-                          <button key={a} type="button"
-                            className={`dash-chart-btn ${anioVentasLicencia === a ? 'active' : ''}`}
-                            onClick={() => setAnioVentasLicencia(a)}
-                          >{a}</button>
-                        ))}
-                      </div>
-                    </div>
-                    <div className="dash-chart-controls">
-                      <button type="button"
-                        className={`dash-chart-btn ${modoVistaVentas === 'mensual' ? 'active' : ''}`}
-                        onClick={() => setModoVistaVentas('mensual')}
-                      ><BarChart3 size={12} /> Mes a mes</button>
-                      <button type="button"
-                        className={`dash-chart-btn ${modoVistaVentas === 'comparar' ? 'active' : ''}`}
-                        onClick={() => { setModoVistaVentas('comparar'); setMesVentasLicencia(null) }}
-                      ><GitCompareArrows size={12} /> Comparar vs. año anterior</button>
-                      <button type="button"
-                        className={`dash-chart-btn ${mostrarPromedioVentas ? 'active' : ''}`}
-                        onClick={() => setMostrarPromedioVentas(v => !v)}
-                      ><Minus size={12} /> Promedio</button>
-                    </div>
-                    {modoVistaVentas === 'mensual' && (
-                      <div className="dash-chart-controls">
-                        {[['ingresos', 'Ingresos'], ['numVentas', 'N.º de pagos']].map(([m, t]) => (
-                          <button key={m} type="button" aria-pressed={medidaVentas === m}
-                            className={`dash-chart-btn ${medidaVentas === m ? 'active' : ''}`}
-                            onClick={() => setMedidaVentas(m)}
-                          >{t}</button>
-                        ))}
-                      </div>
-                    )}
-                    {modoVistaVentas === 'mensual' && (
-                      <div className="dash-chart-controls">
-                        <button type="button"
-                          className={`dash-chart-btn ${mesVentasLicencia == null ? 'active' : ''}`}
-                          onClick={() => setMesVentasLicencia(null)}
-                        >Todo el año</button>
-                        {MES_LABELS.map((label, i) => (
-                          <button key={i} type="button"
-                            className={`dash-chart-btn ${mesVentasLicencia === i + 1 ? 'active' : ''}`}
-                            onClick={() => setMesVentasLicencia(i + 1)}
-                          >{label}</button>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-            </CardHeader>
-            <CardBody>
-              {resumenVentasLicencia?.totalVentas > 0 ? (
-                <>
-                  {resumenVentasLicencia.mesDetalle ? (() => {
-                    const { mesActual, mesAnteriorAnio, ticketPromedioMes, crecimientoIngresosMesPct, crecimientoVentasMesPct, pctDelAnio } = resumenVentasLicencia.mesDetalle
-                    const nombreMes = MES_LABELS[mesVentasLicencia - 1]
-                    return (
-                      <div className="grid grid-cols-2 xl:grid-cols-4 gap-4 mb-4">
-                        <BiCard
-                          icon={Receipt} variant="solid" label={`Pagos de ${nombreMes} ${anioVentasLicencia}`}
-                          value={mesActual.numVentas}
-                          growth={crecimientoVentasMesPct}
-                          growthLabel={mesActual.parcial ? 'mes en curso, aún no se compara' : crecimientoVentasMesPct != null ? `vs. ${nombreMes} ${anioVentasLicencia - 1}` : `sin ${nombreMes} ${anioVentasLicencia - 1} para comparar`}
-                        />
-                        <BiCard
-                          icon={DollarSign} variant="light" label="Ingresos del mes"
-                          value={formatCurrency(mesActual.ingresos)}
-                          growth={crecimientoIngresosMesPct}
-                          growthLabel={mesActual.parcial ? 'mes en curso, aún no se compara' : crecimientoIngresosMesPct != null ? `vs. ${nombreMes} ${anioVentasLicencia - 1}` : `sin ${nombreMes} ${anioVentasLicencia - 1} para comparar`}
-                        />
-                        <BiCard
-                          icon={Wallet} variant="outline" label="Ticket promedio del mes"
-                          value={formatCurrency(ticketPromedioMes)}
-                          sub={`${pctDelAnio}% del ingreso de ${anioVentasLicencia}`}
-                        />
-                        <BiCard
-                          icon={Calendar} variant="light" label={`${nombreMes} ${anioVentasLicencia - 1}`}
-                          value={mesAnteriorAnio ? formatCurrency(mesAnteriorAnio.ingLicencias) : '—'}
-                          sub={mesAnteriorAnio ? `${mesAnteriorAnio.numVentas} ${mesAnteriorAnio.numVentas === 1 ? 'pago' : 'pagos'}` : `Sin datos de ${anioVentasLicencia - 1}`}
-                        />
-                      </div>
-                    )
-                  })() : (
-                    <div className="grid grid-cols-2 xl:grid-cols-4 gap-4 mb-4">
-                      <BiCard
-                        icon={Receipt} variant="solid" label={`Pagos de licencias ${anioVentasLicencia}`}
-                        value={resumenVentasLicencia.totalVentas}
-                        growth={resumenVentasLicencia.crecimientoVentasPct}
-                        growthLabel={resumenVentasLicencia.crecimientoVentasPct != null ? `${resumenVentasLicencia.periodo}, vs. ${anioVentasLicencia - 1}` : `sin ${anioVentasLicencia - 1} para comparar`}
-                      />
-                      <BiCard
-                        icon={DollarSign} variant="light" label="Ingreso de licencias"
-                        value={formatCurrency(resumenVentasLicencia.totalIngresos)}
-                        growth={resumenVentasLicencia.crecimientoIngresosPct}
-                        growthLabel={resumenVentasLicencia.crecimientoIngresosPct != null ? `${resumenVentasLicencia.periodo}, vs. ${anioVentasLicencia - 1}` : `sin ${anioVentasLicencia - 1} para comparar`}
-                      />
-                      <BiCard
-                        icon={Wallet} variant="outline" label="Ticket promedio"
-                        value={formatCurrency(resumenVentasLicencia.ticketPromedio)}
-                        sub={`al mes: ${formatCurrency(resumenVentasLicencia.promedioMensual)}`}
-                      />
-                      <BiCard
-                        icon={Trophy} variant="light" label="Mejor mes"
-                        value={resumenVentasLicencia.mejorMes?.label || '—'}
-                        sub={resumenVentasLicencia.mejorMes ? `${formatCurrency(resumenVentasLicencia.mejorMes.ingresos)} · ${resumenVentasLicencia.mejorMes.numVentas} pagos` : 'Sin ventas registradas'}
-                      />
-                    </div>
-                  )}
-
-                  <ResponsiveContainer width="100%" height={esMovil ? 250 : 320}>
-                    <ComposedChart
-                      data={modoVistaVentas === 'comparar' ? ventasLicenciaComparativo : ventasLicenciaPorMes}
-                      margin={{ top: 24, right: esMovil ? 0 : 12, left: esMovil ? -14 : 0, bottom: 0 }}
-                    >
-                      <CartesianGrid strokeDasharray="3 3" stroke="#fed7aa" opacity={0.4} />
-                      <XAxis dataKey="label" tick={{ fontSize: esMovil ? 9 : 12, fill: '#78716c' }} interval={0} />
-                      <YAxis
-                        yAxisId="left" domain={[0, (dataMax) => Math.ceil(dataMax * 1.15)]} allowDecimals={false} tick={{ fontSize: 11, fill: '#78716c' }}
-                        tickFormatter={(v) => v >= 1e6 ? `${(v / 1e6).toFixed(1)}M` : v >= 1e3 ? `${Math.round(v / 1e3)}K` : v}
-                      />
-                      <Tooltip
-                        formatter={(value, name, p) => (enPagos
-                          ? [`${value} · ${formatCurrency(p.payload.ingresos)}`, name]
-                          : [`${formatCurrency(value)}${p.dataKey === 'ingresos' ? ` · ${p.payload.numVentas} ${p.payload.numVentas === 1 ? 'pago' : 'pagos'}` : ''}`, name])}
-                        labelFormatter={(label) => `${label} ${anioVentasLicencia}`}
-                      />
-                      {modoVistaVentas === 'comparar' && <Legend wrapperStyle={{ fontSize: 12 }} />}
-                      <Bar
-                        yAxisId="left" dataKey={enPagos ? 'numVentas' : 'ingresos'} isAnimationActive={false}
-                        name={modoVistaVentas === 'comparar' ? `Ingresos ${anioVentasLicencia}` : enPagos ? 'Pagos' : 'Ingresos'}
-                        fill="#f97316" radius={[6, 6, 0, 0]} barSize={26}
-                      >
-                        {(modoVistaVentas === 'comparar' ? ventasLicenciaComparativo : ventasLicenciaPorMes).map((m) => (
-                          <Cell
-                            key={m.mes}
-                            fill={mesVentasLicencia === m.mes ? '#c2410c' : '#f97316'}
-                            fillOpacity={m.parcial ? 0.35 : 1}
-                            stroke={m.parcial ? '#f97316' : 'none'}
-                            strokeDasharray={m.parcial ? '3 2' : undefined}
-                          />
-                        ))}
-                        {!esMovil && <LabelList dataKey={enPagos ? 'numVentas' : 'ingresos'} position="top" formatter={(v) => (enPagos ? v || '' : formatCompactCurrency(v))} style={{ ...LABEL_STYLE, fontSize: 11 }} />}
-                      </Bar>
-                      {modoVistaVentas === 'comparar' && (
-                        <Line
-                          yAxisId="left" type="linear" dataKey="ingresosAnterior" name={`Ingresos ${anioVentasLicencia - 1}`}
-                          stroke="#64748b" strokeWidth={2} strokeDasharray="5 4" dot={{ r: 3, fill: '#64748b' }}
-                          isAnimationActive={false}
-                        />
-                      )}
-                      {mostrarPromedioVentas && !enPagos && resumenVentasLicencia.promedioMensual > 0 && (
-                        <ReferenceLine
-                          yAxisId="left" y={resumenVentasLicencia.promedioMensual} stroke="#059669" strokeDasharray="4 3" strokeWidth={1.5}
-                          label={{ value: `Promedio ${formatCompactCurrency(resumenVentasLicencia.promedioMensual)}`, position: 'insideBottomLeft', fill: '#059669', fontSize: 10, fontWeight: 700 }}
-                        />
-                      )}
-                    </ComposedChart>
-                  </ResponsiveContainer>
-                  <ChartInsight text={modoVistaVentas === 'comparar'
-                    ? narrarVentasLicenciaComparativo(ventasLicenciaComparativo, anioVentasLicencia)
-                    : resumenVentasLicencia.mesDetalle
-                      ? narrarVentasLicenciaMes(resumenVentasLicencia, mesVentasLicencia, anioVentasLicencia)
-                      : narrarVentasLicenciaAnio(resumenVentasLicencia, anioVentasLicencia)} />
-                </>
-              ) : (
-                <div className="py-12 text-center text-sm text-gray-400">
-                  No hay ventas de licencias registradas para <strong className="text-gray-600">{anioVentasLicencia}</strong>. Selecciona otro año en el filtro o verifica los datos importados en el módulo de Ventas.
-                </div>
-              )}
-            </CardBody>
-          </Card>
+          <div className={atenuar}><VentasPorMes historial={vista.historial} filtros={f} movil={esMovil} /></div>
 
           {/* ─── Composición del ingreso + tabla año a año ─────────────────── */}
-          <div className="grid grid-cols-1 lg:grid-cols-5 gap-4">
-            <Panel titulo="¿De dónde viene el ingreso de licencias?" detalle="Por tipo de pago, todo el historial" className="lg:col-span-2">
-              <Torta movil datos={composicion} formato={fmtPesos} centro={{ valor: fmtPesosCorto(k.ingresosLicencias), texto: 'licencias' }} />
-              <ChartInsight text={narrarComposicion(bi.tipoPago)} />
+          <div className={cn('grid grid-cols-1 lg:grid-cols-5 gap-4', atenuar)}>
+            <Panel titulo={{ todas: '¿De dónde viene el ingreso?', licencias: '¿De dónde viene el ingreso de licencias?', equipos: '¿Qué equipos traen el ingreso?' }[f.linea]}
+              detalle={`${{ todas: 'Pagos de licencias por tipo, y equipos', licencias: 'Por tipo de pago', equipos: 'Por tipo de equipo' }[f.linea]} · ${periodo}`} className="lg:col-span-2">
+              <Torta movil datos={partes} formato={fmtPesos} centro={{ valor: fmtPesosCorto(k.ingresosTotales), texto: 'entraron' }} />
+              <ChartInsight text={narrarComposicion(partes)} />
             </Panel>
 
             <Card className="border-orange-100 lg:col-span-3">
               <CardHeader className="border-orange-50">
                 <CardTitle>Comparativo año a año</CardTitle>
-                <p className="text-sm text-gray-400 mt-0.5">Licencias y equipos. El crecimiento solo compara años completos.</p>
+                <p className="text-sm text-gray-400 mt-0.5">{t.de[0].toUpperCase() + t.de.slice(1)} · {periodo}. El crecimiento solo compara {f.meses.length ? 'meses cerrados' : 'años completos'}.</p>
               </CardHeader>
               <CardBody className="p-0 overflow-x-auto">
                 <table className="w-full text-[13px]">
@@ -712,11 +474,11 @@ export default function DashboardHome() {
                     {(() => {
                       // El año en curso (parcial) nunca puede ganar "Mejor año histórico"
                       // — compite en desventaja estructural contra años completos.
-                      const mejorAnio = bi.porAnio
+                      const mejorAnio = vista.porAnio
                         .filter(r => !r.parcial)
                         .reduce((best, r) => (!best || r.ingresos > best.ingresos ? r : best), null)
-                      const anioEnCurso = bi.porAnio.find(r => r.parcial)?.anio
-                      return bi.porAnio.map((r, i) => (
+                      const anioEnCurso = vista.porAnio.find(r => r.parcial)?.anio
+                      return vista.porAnio.map((r, i) => (
                         <tr key={r.anio} className={`border-b border-orange-50 ${i % 2 === 0 ? 'bg-white' : 'bg-orange-50/30'}`}>
                           <td className="px-2 first:pl-4 last:pr-4 py-2.5 whitespace-nowrap font-bold text-orange-700">
                             <span className="inline-flex items-center gap-1.5">
@@ -744,6 +506,7 @@ export default function DashboardHome() {
               </CardBody>
             </Card>
           </div>
+          </>)}
 
           {/* ─── Operaciones · Panel de control ────────────────────────────── */}
           <div>
@@ -753,7 +516,7 @@ export default function DashboardHome() {
               </div>
               <div>
                 <h2 className="text-xl font-bold text-brand-accent">Operaciones · Panel de control</h2>
-                <p className="text-sm text-gray-500">Ocupación de capacidad instalada y clientes que requieren atención inmediata</p>
+                <p className="text-sm text-gray-500">Ocupación de capacidad instalada y clientes que requieren atención inmediata. No cambia con los filtros.</p>
               </div>
             </div>
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -918,12 +681,12 @@ export default function DashboardHome() {
               </div>
               <div>
                 <h2 className="text-xl font-bold text-brand-accent">Análisis económico-financiero</h2>
-                <p className="text-sm text-gray-500">Qué dicen hoy tus cifras de licencias y equipos y qué conviene hacer</p>
+                <p className="text-sm text-gray-500">Qué dicen tus cifras de {t.de} y qué conviene hacer · {periodo}</p>
               </div>
             </div>
             {(verAnalisis ?? !esMovil) ? (
               <>
-                <FinancialAnalysis bi={bi} />
+                <FinancialAnalysis bi={vista} filtros={f} />
                 {esMovil && (
                   <button type="button" onClick={() => setVerAnalisis(false)} className="mt-3 w-full min-h-[44px] rounded-xl border border-orange-200 text-sm font-semibold text-orange-700">
                     Ocultar análisis
