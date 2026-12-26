@@ -3,6 +3,7 @@
 // página quede en la composición y este módulo, en la lógica de las narrativas.
 import { formatCurrency } from '../../../utils/excelUtils'
 import { MES_LABELS } from './biShared'
+import { lecturaFinanciera } from './lecturaFinanciera'
 
 // ─── Narrativas de las gráficas que permanecen en el Dashboard ───────────────
 
@@ -143,84 +144,17 @@ export function narrarComposicion(tipoPago) {
     : 'Conviene vigilar si esta composición se mantiene estable en el tiempo: un peso alto de activaciones nuevas frente a renovaciones puede señalar dependencia de la adquisición constante de clientes, con su correspondiente costo.'}`
 }
 
-// ─── Análisis económico-financiero (narrativa generada desde los datos) ──────
+// ─── Análisis económico-financiero (los textos salen de lecturaFinanciera.js) ──────
 
 export function FinancialAnalysis({ bi }) {
-  if (!bi) return null
-  const { kpis, porAnio, comparativoYTD, tipoPago } = bi
-  const ultimo = porAnio[porAnio.length - 1]
-  const primero = porAnio[0]
-
-  // `aniosCompletos` = años CERRADOS (excluye el año en curso vía el flag real
-  // del backend, no por posición) — `penultimo`, pese al nombre, pasa a ser
-  // "el último año YA CERRADO", que es lo que consumen las narrativas de abajo
-  // ("Crecimiento del último año cerrado", tijera de costos, etc.).
-  const aniosCompletos = porAnio.filter(a => !a.parcial)
-  const penultimo = aniosCompletos[aniosCompletos.length - 1] || null
-  const cagr = aniosCompletos.length > 1
-    ? (Math.pow(aniosCompletos[aniosCompletos.length - 1].ingresos / aniosCompletos[0].ingresos, 1 / (aniosCompletos.length - 1)) - 1) * 100
-    : null
-
-  const activacion = tipoPago.find(t => t.tipo === 'Activacion Pantalla')
-
-  const items = []
-
-  if (cagr != null) {
-    items.push({
-      tone: cagr > 15 ? 'good' : cagr > 0 ? 'neutral' : 'bad',
-      title: 'Crecimiento estructural (CAGR)',
-      text: `Entre ${aniosCompletos[0].anio} y ${aniosCompletos[aniosCompletos.length - 1].anio} los ingresos crecieron a una tasa compuesta anual (CAGR) de ${cagr.toFixed(1)}%, pasando de ${formatCurrency(aniosCompletos[0].ingresos)} a ${formatCurrency(aniosCompletos[aniosCompletos.length - 1].ingresos)}. ${cagr > 30 ? 'Es una expansión muy acelerada, típica de una etapa de captación agresiva de mercado.' : cagr > 10 ? 'Es un ritmo de expansión saludable y sostenido.' : 'El ritmo de expansión se ha moderado frente a etapas anteriores.'}`,
-    })
-  }
-
-  if (penultimo?.crecimientoIngresosPct != null) {
-    const desacelera = aniosCompletos.length >= 3 && aniosCompletos[aniosCompletos.length - 2].crecimientoIngresosPct > penultimo.crecimientoIngresosPct
-    items.push({
-      tone: penultimo.crecimientoIngresosPct > 10 ? 'good' : penultimo.crecimientoIngresosPct > 0 ? 'neutral' : 'bad',
-      title: `Crecimiento del último año cerrado (${penultimo.anio})`,
-      text: `Los ingresos crecieron ${penultimo.crecimientoIngresosPct.toFixed(1)}% frente a ${primero === penultimo ? 'el año base' : porAnio[porAnio.indexOf(penultimo) - 1]?.anio} (${formatCurrency(porAnio[porAnio.indexOf(penultimo) - 1]?.ingresos || 0)} → ${formatCurrency(penultimo.ingresos)}), mientras que los costos lo hicieron en ${penultimo.crecimientoCostosPct?.toFixed(1)}%. ${desacelera ? 'Se observa una **desaceleración** respecto al ciclo de crecimiento anterior — la curva de adopción empieza a madurar y el negocio entra en una fase de consolidación más que de expansión explosiva.' : 'El ritmo se mantiene relativamente estable frente al ciclo anterior.'} ${penultimo.crecimientoIngresosPct > penultimo.crecimientoCostosPct ? 'Lo más relevante: el ingreso creció más rápido que el costo, lo que **amplía el margen operativo** — apalancamiento operativo positivo.' : 'De atención: el costo creció más rápido que el ingreso, lo que **comprime el margen** — la estructura de costos pierde eficiencia relativa frente al crecimiento comercial.'}`,
-    })
-  }
-
-  if (comparativoYTD) {
-    const { etiqueta, anioActual, anioAnterior, ingresosActual, ingresosAnterior, costosActual, costosAnterior, crecimientoIngresosPct, crecimientoCostosPct } = comparativoYTD
-    const tijera = crecimientoIngresosPct - crecimientoCostosPct
-    items.push({
-      tone: crecimientoIngresosPct > 0 ? 'good' : crecimientoIngresosPct > -10 ? 'neutral' : 'bad',
-      title: `Comparativo año corrido — ${etiqueta} ${anioActual} vs. ${anioAnterior}`,
-      text: `En el mismo periodo (${etiqueta}), los ingresos pasaron de ${formatCurrency(ingresosAnterior)} a ${formatCurrency(ingresosActual)} (${crecimientoIngresosPct >= 0 ? '+' : ''}${crecimientoIngresosPct.toFixed(1)}%), mientras que los costos pasaron de ${formatCurrency(costosAnterior)} a ${formatCurrency(costosActual)} (${crecimientoCostosPct >= 0 ? '+' : ''}${crecimientoCostosPct.toFixed(1)}%). ${tijera < 0
-        ? `Se abre una **"tijera" desfavorable de ${Math.abs(tijera).toFixed(1)} puntos**: el costo crece más rápido que el ingreso (o el ingreso cae mientras el costo sube). Si la tendencia continúa el resto del año, el margen bruto del periodo cerraría por debajo del año anterior y debería activarse un plan de contención de costos y/o reactivación comercial (campañas de renovación, recuperación de cartera vencida, nuevas activaciones).`
-        : `Se mantiene una **"tijera" favorable de ${tijera.toFixed(1)} puntos**: el ingreso crece más rápido que el costo, lo que sostiene o mejora el margen bruto del periodo. Es la dinámica que conviene proteger — cualquier inversión adicional en adquisición de clientes tiene, hoy, un retorno marginal positivo sobre el margen.`}`,
-    })
-  }
-
-  items.push({
-    tone: kpis.margenPctTotal > 60 ? 'good' : kpis.margenPctTotal > 40 ? 'neutral' : 'bad',
-    title: 'Estructura de márgenes y unit economics',
-    text: `El margen bruto histórico es de ${kpis.margenPctTotal.toFixed(1)}% (${formatCurrency(kpis.margenTotal)} sobre ${formatCurrency(kpis.ingresosTotales)} de ingresos, frente a ${formatCurrency(kpis.costosTotales)} de costo de pantallas/cuentas). Es un margen ${kpis.margenPctTotal > 60 ? 'alto, propio de un modelo de reventa de licencias digitales con muy bajo costo marginal por usuario adicional' : 'razonable, aunque con espacio para optimizar el costo unitario por pantalla'}. El ticket promedio por transacción es de ${formatCurrency(kpis.ticketPromedio)}, y el ${kpis.tasaRenovacionPct.toFixed(1)}% de las ventas corresponden a **renovaciones** (vs. ${activacion ? activacion.pctTotal.toFixed(1) : '—'}% de activaciones nuevas). ${kpis.tasaRenovacionPct > 70 ? 'Esta proporción confirma que el negocio vive principalmente de su **base instalada** — la prioridad estratégica debería ser la retención (reducir churn) más que la adquisición pura, porque cada punto de churn cuesta proporcionalmente más que un punto de nueva activación.' : 'La proporción de activaciones nuevas es relevante — conviene vigilar el costo de adquisición frente al valor de vida del cliente (LTV) para asegurar que cada activación nueva sea rentable en el mediano plazo.'}`,
-  })
-
-  items.push({
-    tone: kpis.churnPct < 20 ? 'good' : kpis.churnPct < 35 ? 'neutral' : 'bad',
-    title: 'Riesgo de cancelación (churn) y solidez de la base',
-    text: `En lo corrido del año se ha cancelado el ${kpis.churnPct.toFixed(1)}% de las pantallas (canceladas ÷ ocupadas hoy más canceladas), y se registraron ${ultimo.numBajas} bajas en ${ultimo.anio}${ultimo.parcial ? ' (año en curso, cifra parcial)' : ''} (${penultimo ? `frente a ${penultimo.numBajas} en ${penultimo.anio} ya cerrado` : ''}). ${kpis.churnPct > 30
-      ? 'Este nivel de churn es **alto para un negocio de suscripción** — cada cliente que se cancela debe ser reemplazado por uno nuevo solo para mantener el ingreso plano, lo que castiga el crecimiento neto y eleva el costo efectivo de adquisición. Recomendación: instrumentar alertas tempranas de vencimiento (el Planificador ya identifica cuentas próximas a vencer) y campañas de retención proactivas antes del corte del servicio.'
-      : 'Es un nivel de churn manejable, coherente con un negocio de contenidos digitales de bajo costo de cambio (switching cost). Aun así, cada punto de reducción de churn impacta directamente el margen, porque el costo de retener a un cliente existente es estructuralmente menor que el de activar uno nuevo.'}`,
-  })
-
-  const tendenciaGlobal = comparativoYTD?.crecimientoIngresosPct ?? penultimo?.crecimientoIngresosPct
-  items.push({
-    tone: 'reco',
-    title: 'Lectura ejecutiva y recomendaciones',
-    text: `**Diagnóstico**: el negocio consolidó una base rentable (margen ${kpis.margenPctTotal.toFixed(1)}%, markup de ${kpis.markupPct.toFixed(1)}% sobre el costo, CAGR histórico ${cagr != null ? cagr.toFixed(1) + '%' : 'n/d'}), con un punto de equilibrio de apenas ${kpis.puntoEquilibrioVentas.toLocaleString('es-CO')} ventas frente a un volumen muy superior ya alcanzado, pero ${tendenciaGlobal != null && tendenciaGlobal < 0
-      ? `muestra señales de **desaceleración en el periodo más reciente**, con el costo presionando el margen relativo y un momentum de ventas de ${kpis.momentumVentasPct > 0 ? '+' : ''}${kpis.momentumVentasPct.toFixed(1)}% mes a mes`
-      : `mantiene una **dinámica de crecimiento saludable** con el ingreso por delante del costo y un momentum de ventas de ${kpis.momentumVentasPct > 0 ? '+' : ''}${kpis.momentumVentasPct.toFixed(1)}% mes a mes`}. \n\n**Cuatro palancas priorizadas:**\n1. **Retención sobre adquisición** — con ${kpis.tasaRenovacionPct.toFixed(1)}% del ingreso viniendo de renovaciones y un churn de ${kpis.churnPct.toFixed(1)}%, reducir la fuga de clientes existentes tiene mayor ROI marginal que captar clientes nuevos.\n2. **Eficiencia de costo unitario** — el costo de pantallas creció ${penultimo?.crecimientoCostosPct?.toFixed(1) ?? '—'}% el último año cerrado; negociar mejores condiciones de recarga/credenciales (TRM, volumen) protege directamente el margen bruto y el markup de ${kpis.markupPct.toFixed(1)}%.\n3. **Gestión del riesgo de concentración** — el 20% de los clientes aporta ${kpis.concentracionTop20Pct.toFixed(1)}% del ingreso (ARPU de ${formatCurrency(kpis.arpu)}); diversificar la base y fidelizar a los clientes "ancla" con planes anuales reduce la exposición a una caída súbita de ingreso.\n4. **Estacionalidad y caja** — con ${ultimo.numVentas} ventas registradas en lo corrido de ${ultimo.anio} y un momentum reciente de ${kpis.momentumVentasPct > 0 ? '+' : ''}${kpis.momentumVentasPct.toFixed(1)}% mes a mes, conviene proyectar el flujo de caja mensual (ingresos por renovación son recurrentes y predecibles) para anticipar capital de trabajo en los meses de mayor actividad de recargas.`,
-  })
+  const items = lecturaFinanciera(bi)
+  if (!items) return null
 
   const toneStyles = {
     good:    { bar: 'bg-emerald-500', chip: 'bg-emerald-100 text-emerald-700', label: 'Favorable' },
     neutral: { bar: 'bg-amber-400',   chip: 'bg-amber-100 text-amber-700',     label: 'A vigilar' },
     bad:     { bar: 'bg-red-500',     chip: 'bg-red-100 text-red-700',         label: 'Atención' },
+    neutro:  { bar: 'bg-slate-300',   chip: 'bg-slate-100 text-slate-600',     label: 'Dato' },
     reco:    { bar: 'bg-orange-500',  chip: 'bg-orange-100 text-orange-700',   label: 'Recomendación' },
   }
 

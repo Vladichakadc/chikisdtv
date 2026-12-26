@@ -6,6 +6,7 @@ const { calcDias, alertaFromDias, varianteDe } = require('../../utils/planificad
 const { crearExcel, enviarExcel, fechaCorta } = require('../../utils/excelCorporativo');
 const { todayStr, getPeriodoActual, esMesParcial, esAnioParcial } = require('../../utils/dateUtils');
 const { esPago } = require('../../utils/ingresos');
+const { categoriaMotivo } = require('../../utils/motivosBaja');
 const asyncHandler = require('../../middleware/asyncHandler');
 const { enCache } = require('../../utils/cacheDashboard');
 const { indicadoresOperacion } = require('../../services/dashboardOperacion');
@@ -155,7 +156,9 @@ async function calcularDashboardBi() {
   // Atributos combinados: cubre tanto el agregado por año/mes (abajo) como el
   // desglose por tipo de dispositivo más adelante (antes eran dos SELECT separados)
   // customerId/fechaBaja/tipoPlan se usan para reconstruir la vida real del cliente (ver "vida real" más abajo).
-  const bajas  = await Baja.findAll({ attributes: ['anio', 'mes', 'devolucion', 'tipoFire', 'pantallas', 'customerId', 'fechaBaja', 'tipoPlan'], raw: true });
+  const bajas  = await Baja.findAll({ attributes: ['anio', 'mes', 'devolucion', 'tipoFire', 'pantallas', 'customerId', 'fechaBaja', 'tipoPlan', 'motivo'], raw: true });
+  // Un cambio de cuenta o de pantalla no es un cliente perdido (igual que en Análisis de Bajas)
+  const cancelaciones = bajas.filter(b => categoriaMotivo(b.motivo).clave !== 'cambio_cuenta');
 
   // ─── Agregación por año ───────────────────────────────────────────────────
   const anios = [...new Set([
@@ -179,7 +182,7 @@ async function calcularDashboardBi() {
   const ingresosPorAnio = sumBy(ventas, v => v.anio, v => v.precioVenta);
   const ventasCountPorAnio = countBy(ventas, v => v.anio);
   const costosPorAnio = sumBy(costos, c => c.anio, c => Number(c.costoCOP || 0) + Number(c.impuesto4x100COP || 0));
-  const bajasCountPorAnio = countBy(bajas, b => String(b.anio));
+  const bajasCountPorAnio = countBy(cancelaciones, b => String(b.anio));
   // Altas REALES (solo activaciones nuevas) — distinto de numVentas, que mezcla
   // renovaciones (~82% del histórico) con activaciones y no sirve para medir
   // crecimiento neto de clientes (ver "Net Growth" en Análisis de Bajas).
@@ -315,9 +318,12 @@ async function calcularDashboardBi() {
   const totalCostos = Math.round(costos.reduce((s, c) => s + Number(c.costoCOP || 0) + Number(c.impuesto4x100COP || 0), 0));
   const margenTotal = Math.round(totalIngresos) - totalCostos;
   const margenPctTotal = totalIngresos > 0 ? Number(((margenTotal / totalIngresos) * 100).toFixed(1)) : 0;
-  const ticketPromedio = ventas.length > 0 ? Math.round(totalIngresos / ventas.length) : 0;
-  const renovaciones = ventas.filter(v => v.tipoPago === 'Renovacion').length;
-  const tasaRenovacionPct = ventas.length > 0 ? Number(((renovaciones / ventas.length) * 100).toFixed(1)) : 0;
+  // Las cortesías en $0 no son un pago: contarlas baja el ticket (utils/ingresos.js)
+  const numPagos = ventas.filter(esPago).length;
+  const ticketPromedio = numPagos > 0 ? Math.round(totalIngresos / numPagos) : 0;
+  const renovacion = tipoPagoMap.Renovacion || { cantidad: 0, total: 0 };
+  const tasaRenovacionPct = numPagos > 0 ? Number(((renovacion.cantidad / numPagos) * 100).toFixed(1)) : 0; // de cada 100 pagos
+  const ingresoRenovacionPct = totalIngresos > 0 ? Number(((renovacion.total / totalIngresos) * 100).toFixed(1)) : 0; // de cada $100
   // Último año CERRADO (no el año en curso): las tarjetas de cabecera dicen
   // "vs. año anterior (año cerrado)" y deben comparar dos años completos, nunca
   // el año en curso (parcial) contra uno cerrado.
@@ -336,15 +342,18 @@ async function calcularDashboardBi() {
   // ─── Ventas: concentración (Pareto), ARPU y productividad por pantalla ────
   const ventasPorCliente = {};
   for (const v of ventas) {
-    const cid = v.customerId || 'SIN_ID';
+    // Sin cliente registrado no se puede atribuir: juntarlas crearía un cliente falso muy grande
+    const cid = String(v.customerId || '').trim();
+    if (!cid || !(Number(v.precioVenta) > 0)) continue;
     ventasPorCliente[cid] = (ventasPorCliente[cid] || 0) + (Number(v.precioVenta) || 0);
   }
   const ingresosPorClienteOrdenados = Object.values(ventasPorCliente).sort((a, b) => b - a);
   const numClientesCompradores = ingresosPorClienteOrdenados.length;
   const top20Count = Math.max(1, Math.ceil(numClientesCompradores * 0.2));
   const top20Revenue = ingresosPorClienteOrdenados.slice(0, top20Count).reduce((s, v) => s + v, 0);
-  const concentracionTop20Pct = totalIngresos > 0 ? Number(((top20Revenue / totalIngresos) * 100).toFixed(1)) : 0;
-  const arpu = numClientesCompradores > 0 ? Math.round(totalIngresos / numClientesCompradores) : 0;
+  const ingresosConCliente = ingresosPorClienteOrdenados.reduce((s, v) => s + v, 0);
+  const concentracionTop20Pct = ingresosConCliente > 0 ? Number(((top20Revenue / ingresosConCliente) * 100).toFixed(1)) : 0;
+  const arpu = numClientesCompradores > 0 ? Math.round(ingresosConCliente / numClientesCompradores) : 0;
 
   // Curva de concentración (similar a una curva de Lorenz/Pareto): qué % del
   // ingreso acumulan los clientes ordenados de mayor a menor aporte, en
@@ -357,7 +366,7 @@ async function calcularDashboardBi() {
     const acumulado = ingresosPorClienteOrdenados.slice(0, cantidad).reduce((s, v) => s + v, 0);
     paretoIngresos.push({
       pctClientes,
-      pctIngresos: totalIngresos > 0 ? Number(((acumulado / totalIngresos) * 100).toFixed(1)) : 0,
+      pctIngresos: ingresosConCliente > 0 ? Number(((acumulado / ingresosConCliente) * 100).toFixed(1)) : 0,
     });
   }
 
@@ -467,7 +476,7 @@ async function calcularDashboardBi() {
   // muestren siempre el mismo número.
   const anioActualChurn = new Date().getFullYear();
   // Pantallas dadas de baja contra pantallas ocupadas: una baja puede ser de varias
-  const bajasYTDChurn = bajas.filter(b => String(b.anio) === String(anioActualChurn)).reduce((s, b) => s + (Number(b.pantallas) || 1), 0);
+  const bajasYTDChurn = cancelaciones.filter(b => String(b.anio) === String(anioActualChurn)).reduce((s, b) => s + (Number(b.pantallas) || 1), 0);
   const churnPct = (totalOcupadasCP + bajasYTDChurn) > 0
     ? Number(((bajasYTDChurn / (totalOcupadasCP + bajasYTDChurn)) * 100).toFixed(1))
     : 0;
@@ -555,6 +564,7 @@ async function calcularDashboardBi() {
   const cosYTD       = costos.filter(c => Number(c.anio) === anioHoy    && mesNum(c.mes) <= mesesCerrados && mesNum(c.mes) > 0).reduce((s, c) => s + Number(c.costoCOP || 0) + Number(c.impuesto4x100COP || 0), 0);
   const ingYTDAnt    = ventas.filter(v => Number(v.anio) === anioYTDAnt && mesNum(v.mes) <= mesesCerrados && mesNum(v.mes) > 0).reduce((s, v) => s + (Number(v.precioVenta) || 0), 0);
   const cosYTDAnt    = costos.filter(c => Number(c.anio) === anioYTDAnt && mesNum(c.mes) <= mesesCerrados && mesNum(c.mes) > 0).reduce((s, c) => s + Number(c.costoCOP || 0) + Number(c.impuesto4x100COP || 0), 0);
+  const bajasYTD = (anio) => cancelaciones.filter(b => Number(b.anio) === anio && mesNum(b.mes) <= mesesCerrados && mesNum(b.mes) > 0).length;
   const comparativoYTD = mesesCerrados > 0 && (ingYTD > 0 || ingYTDAnt > 0) ? {
     etiqueta:           `Ene–${MES_LABEL[mesesCerrados]}`,
     anioActual:          anioHoy,
@@ -564,6 +574,8 @@ async function calcularDashboardBi() {
     costosActual:        Math.round(cosYTD),
     ingresosAnterior:    Math.round(ingYTDAnt),
     costosAnterior:      Math.round(cosYTDAnt),
+    bajasActual:         bajasYTD(anioHoy),
+    bajasAnterior:       bajasYTD(anioYTDAnt),
     crecimientoIngresosPct: ingYTDAnt > 0 ? Number((((ingYTD - ingYTDAnt) / ingYTDAnt) * 100).toFixed(1)) : null,
     crecimientoCostosPct:   cosYTDAnt > 0 ? Number((((cosYTD - cosYTDAnt) / cosYTDAnt) * 100).toFixed(1)) : null,
   } : null;
@@ -659,8 +671,11 @@ async function calcularDashboardBi() {
       margenTotal,
       margenPctTotal,
       ticketPromedio,
+      numPagos,
       tasaRenovacionPct,
+      ingresoRenovacionPct,
       churnPct,
+      pantallasCanceladas: bajasYTDChurn,
       anioActual: ultimo?.anio || null,
       anioAnterior: penultimo?.anio || null,
       crecimientoIngresosUltimo: ultimo?.crecimientoIngresosPct ?? null,

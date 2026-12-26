@@ -993,7 +993,7 @@ export default function DashboardHome() {
               </div>
               <div>
                 <h2 className="text-xl font-bold text-brand-accent">Análisis económico-financiero</h2>
-                <p className="text-sm text-gray-500">Lectura experta del comportamiento del negocio a partir de los datos actuales</p>
+                <p className="text-sm text-gray-500">Qué dicen hoy tus cifras de licencias y qué conviene hacer</p>
               </div>
             </div>
             {(verAnalisis ?? !esMovil) ? (
