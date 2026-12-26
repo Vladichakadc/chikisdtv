@@ -21,6 +21,8 @@ import { TarjetasPagos } from './pagos/TarjetasPagos'
 import { FiltroMultiple } from './pagos/FiltroMultiple'
 import { RenombrarClienteModal } from './pagos/RenombrarClienteModal'
 import { resumenPagos, mesEnCurso, tipoDe, medioDe, mesBonito, etiquetaTipoPago, TIPOS } from './pagos/resumenPagos'
+import { GuardarFiltros } from '../../components/ui/GuardarFiltros'
+import { filtrosIniciales } from '../../utils/filtrosGuardados'
 
 
 // ─── Icono de orden ───────────────────────────────────────────────────────────
@@ -208,6 +210,9 @@ const EMPTY = {
 
 // ─── Página principal ─────────────────────────────────────────────────────────
 
+// null = sin filtro (los menús de año y mes marcan todos)
+const FILTROS_VACIOS = { anios: null, meses: null, tipo: null, medios: [], planes: [], estados: [], valor: null, desde: '', hasta: '' }
+
 export default function PaymentsPage() {
   const { showToast } = useUi()
   const location = useLocation()
@@ -216,20 +221,21 @@ export default function PaymentsPage() {
   const [loading, setLoading]   = useState(true)
   const [error, setError]       = useState(null)
   const [search, setSearch]     = useState('')
+  const [inicial] = useState(() => filtrosIniciales('pagos', FILTROS_VACIOS))
   // `null` = todos los años (sin filtro). Array = subconjunto explícito seleccionado.
-  const [selectedYears, setSelectedYears] = useState(null)
+  const [selectedYears, setSelectedYears] = useState(inicial.anios)
   const [yearMenuOpen, setYearMenuOpen] = useState(false)
   const yearMenuRef = useRef(null)
   // `null` = todos los meses (sin filtro). Array = subconjunto explícito seleccionado.
-  const [selectedMonths, setSelectedMonths] = useState(null)
+  const [selectedMonths, setSelectedMonths] = useState(inicial.meses)
   // Filtros que también se activan desde las tarjetas
-  const [tipoFiltro, setTipoFiltro] = useState(null) // renovacion | activacion | cortesia | otros
-  const [mediosFiltro, setMediosFiltro] = useState([])
-  const [planesFiltro, setPlanesFiltro] = useState([])
-  const [estadosFiltro, setEstadosFiltro] = useState([])
-  const [valorFiltro, setValorFiltro] = useState(null) // con | cero
-  const [fechaDesde, setFechaDesde] = useState('')
-  const [fechaHasta, setFechaHasta] = useState('')
+  const [tipoFiltro, setTipoFiltro] = useState(inicial.tipo) // renovacion | activacion | cortesia | otros
+  const [mediosFiltro, setMediosFiltro] = useState(inicial.medios)
+  const [planesFiltro, setPlanesFiltro] = useState(inicial.planes)
+  const [estadosFiltro, setEstadosFiltro] = useState(inicial.estados)
+  const [valorFiltro, setValorFiltro] = useState(inicial.valor) // con | cero
+  const [fechaDesde, setFechaDesde] = useState(inicial.desde)
+  const [fechaHasta, setFechaHasta] = useState(inicial.hasta)
   const [masFiltros, setMasFiltros] = useState(false)
   const [monthMenuOpen, setMonthMenuOpen] = useState(false)
   const monthMenuRef = useRef(null)
@@ -815,6 +821,8 @@ export default function PaymentsPage() {
           <SlidersHorizontal size={16} className="text-emerald-500" /> Más filtros{filtrosSecundarios ? ` (${filtrosSecundarios})` : ''}
           <ChevronDown size={14} className={cn('text-gray-400 transition-transform', masFiltros && 'rotate-180')} />
         </button>
+        <GuardarFiltros modulo="pagos" vacios={FILTROS_VACIOS} valores={{ anios: selectedYears, meses: selectedMonths, tipo: tipoFiltro, medios: mediosFiltro,
+          planes: planesFiltro, estados: estadosFiltro, valor: valorFiltro, desde: fechaDesde, hasta: fechaHasta }} />
         {masFiltros && (
           <div className="w-full flex flex-wrap items-end gap-3 rounded-2xl border border-emerald-100 bg-emerald-50/40 p-3">
             <label className="block">

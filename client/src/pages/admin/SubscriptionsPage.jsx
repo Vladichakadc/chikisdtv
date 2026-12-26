@@ -25,6 +25,8 @@ import { formatCurrency } from '../../utils/excelUtils'
 import { KpiCard } from '../../components/ui/KpiCard'
 import { CategoryPanel, screenToVentaPrefill, CATEGORY_CONFIG } from './planificador/CategoryPanel'
 import { calcDias, getRowVariant, getPlanSortVal } from './planificador/rowHelpers'
+import { GuardarFiltros } from '../../components/ui/GuardarFiltros'
+import { filtrosIniciales } from '../../utils/filtrosGuardados'
 
 /* ══════════════════════════════════════════════════════════════
    DESIGN TOKENS
@@ -315,6 +317,8 @@ function SubscriptionDrawer({ editing, form, setForm, clients, plans, onSubmit, 
 /* ══════════════════════════════════════════════════════════════
    MAIN PAGE
 ══════════════════════════════════════════════════════════════ */
+const FILTROS_VACIOS = { estado: 'Todos' }
+
 export default function SubscriptionsPage() {
   const { showToast } = useUi()
   const navigate      = useNavigate()
@@ -336,7 +340,7 @@ export default function SubscriptionsPage() {
   const [form, setForm]                 = useState(EMPTY)
   const [deleteTarget, setDeleteTarget] = useState(null)
   const [search, setSearch]             = useState('')
-  const [filterEstado, setFilterEstado] = useState('Todos')
+  const [filterEstado, setFilterEstado] = useState(() => filtrosIniciales('suscripciones', FILTROS_VACIOS).estado)
   const [sortConfig, setSortConfig]     = useState({ key: 'cuentaId', dir: 'asc' })
   const [pwdVisible, setPwdVisible]     = useState({})
   const { passwords, revelar, olvidar } = useCredenciales()
@@ -604,6 +608,7 @@ export default function SubscriptionsPage() {
                   {key === 'Todos' ? 'Todos' : key.charAt(0).toUpperCase() + key.slice(1)}
                 </button>
               ))}
+              <GuardarFiltros modulo="suscripciones" valores={{ estado: filterEstado }} vacios={FILTROS_VACIOS} />
               {!loadingPlan && planRows.length > 0 && (
                 <span className="text-xs text-slate-400 ml-1">{planRows.length} filas</span>
               )}

@@ -9,6 +9,7 @@ import { ChevronDown, X, SlidersHorizontal, Loader2 } from 'lucide-react'
 import { cn } from '../../../utils/cn'
 import { useEsMovil } from '../../../hooks/useEsMovil'
 import { NOMBRE_TIPO } from './lecturas'
+import { GuardarFiltros } from '../../../components/ui/GuardarFiltros'
 
 export const MESES_LARGOS = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre']
 export const FILTROS_VACIOS = { periodo: '12m', anios: [], meses: [], medios: [], tipos: [], planes: [], clientes: [] }
@@ -137,11 +138,12 @@ export function FiltrosPagos({ filtros, opciones, onCambio, cargando }) {
           <Desplegable etiqueta="Tipo" opciones={opciones.tipos} seleccion={filtros.tipos} onCambio={(v) => set({ tipos: v })} nombre={(t) => NOMBRE_TIPO[t] || t} />
           <Desplegable etiqueta="Plan" opciones={opciones.planes} seleccion={filtros.planes} onCambio={(v) => set({ planes: v })} />
           <Desplegable etiqueta="Cliente" opciones={opciones.clientes} seleccion={filtros.clientes} onCambio={(v) => set({ clientes: v })} />
+          <GuardarFiltros modulo="analisis-pagos" valores={filtros} vacios={FILTROS_VACIOS} className="ml-auto" />
           {movil && (
-            <button type="button" onClick={() => setAbierta(false)} className="ml-auto text-xs font-semibold text-emerald-700 hover:underline">Listo</button>
+            <button type="button" onClick={() => setAbierta(false)} className="text-xs font-semibold text-emerald-700 hover:underline">Listo</button>
           )}
           {filtrosActivos(filtros) && (
-            <button type="button" onClick={() => onCambio(FILTROS_VACIOS)} className="text-xs font-semibold text-rose-600 hover:underline ml-auto">Limpiar filtros</button>
+            <button type="button" onClick={() => onCambio(FILTROS_VACIOS)} className="text-xs font-semibold text-rose-600 hover:underline">Limpiar filtros</button>
           )}
         </div>
 

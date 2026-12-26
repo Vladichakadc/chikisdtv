@@ -34,6 +34,8 @@ import { AvisoCredencialesModal } from './cuentasPadre/AvisoCredencialesModal'
 import { AccesosPanel } from './cuentasPadre/AccesosPanel'
 import { FallasPanel } from './cuentasPadre/FallasPanel'
 import { FallaModal } from './cuentasPadre/FallaModal'
+import { GuardarFiltros } from '../../components/ui/GuardarFiltros'
+import { filtrosIniciales } from '../../utils/filtrosGuardados'
 
 /* ══════════════════════════════════════════════════════════════
    DESIGN TOKENS (Huashu — brand Indigo/Blue para Cuentas)
@@ -440,13 +442,15 @@ function tagOcupacionCP(pct) {
 /* ══════════════════════════════════════════════════════════════
    MAIN PAGE
 ══════════════════════════════════════════════════════════════ */
+const FILTROS_VACIOS = { estado: 'ALL' }
+
 export default function CuentasPadrePage() {
   const { showToast } = useUi()
   const { data: rows, setData: setRows, loading, error, reload: load } = useApiResource('/admin/cuentas-padre')
   const [search, setSearch] = useState('')
   const [sortCol, setSortCol] = useState('cuentaId')
   const [sortDir, setSortDir] = useState('asc')
-  const [filterVariante, setFilterVariante] = useState('ALL')
+  const [filterVariante, setFilterVariante] = useState(() => filtrosIniciales('cuentas-padre', FILTROS_VACIOS).estado)
   // Las claves no llegan con la tabla: se piden al verlas y cada consulta queda registrada
   const { passwords, revelar, olvidar } = useCredenciales(POR_CUENTA)
   const [cargandoClaves, setCargandoClaves] = useState(false)
@@ -683,8 +687,8 @@ export default function CuentasPadrePage() {
 
           {/* Izquierda: Buscador + Tabla */}
           <div className="flex-1 min-w-0 w-full">
-            <div className="flex items-center gap-2 mb-4">
-              <div className="relative flex-1">
+            <div className="flex flex-wrap items-center gap-2 mb-4">
+              <div className="relative flex-1 basis-full sm:basis-52">
                 <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
                 <input type="search" placeholder="Buscar por ID, usuario, estado…" value={search} onChange={e => setSearch(e.target.value)}
                   className="cp-search w-full pl-9 pr-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm text-slate-700 placeholder:text-slate-400 transition-shadow" />
@@ -696,6 +700,7 @@ export default function CuentasPadrePage() {
                 <option value="alerta">En alerta</option>
                 <option value="vencida">Vencidas</option>
               </select>
+              <GuardarFiltros modulo="cuentas-padre" valores={{ estado: filterVariante }} vacios={FILTROS_VACIOS} />
               <button onClick={alternarClaves} disabled={cargandoClaves || !conClave.length}
                 aria-label={todasVisibles ? 'Ocultar claves' : 'Mostrar claves'} title={todasVisibles ? '' : 'Muestra las claves de la lista (queda registrado)'}
                 className="disabled:opacity-50 flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm font-medium text-slate-600 hover:bg-slate-50 transition-colors whitespace-nowrap">

@@ -13,6 +13,8 @@ import { useApiResource } from '../../hooks/useApiResource'
 import { useUi } from '../../context/UiContext'
 import { Card, CardHeader, CardBody, CardTitle } from '../../components/ui/Card'
 import { formatDate, formatCurrency } from '../../utils/excelUtils'
+import { GuardarFiltros } from '../../components/ui/GuardarFiltros'
+import { filtrosIniciales } from '../../utils/filtrosGuardados'
 
 const MES_ORDEN = {
   ENERO: 1, FEBRERO: 2, MARZO: 3, ABRIL: 4, MAYO: 5, JUNIO: 6,
@@ -256,7 +258,7 @@ export default function ProyeccionRecargasPage() {
   const [guardandoSaldo, setGuardandoSaldo] = useState(false)
   // Filtro de año: la proyección es una ventana rodante de 12 meses desde hoy
   // (normalmente cruza dos años calendario) — por defecto se muestra el año actual.
-  const [filtroAnio, setFiltroAnio] = useState(new Date().getFullYear())
+  const [filtroAnio, setFiltroAnio] = useState(() => filtrosIniciales('proyeccion-recargas', { anio: new Date().getFullYear() }).anio)
 
   useEffect(() => {
     api.get('/admin/cuentas-padre')
@@ -499,6 +501,7 @@ export default function ProyeccionRecargasPage() {
                   ))}
                 </div>
               )}
+              {aniosDisponibles.length > 1 && <GuardarFiltros modulo="proyeccion-recargas" valores={{ anio: filtroAnio }} vacios={{ anio: new Date().getFullYear() }} />}
 
               {/* Campo interactivo: saldo actual de créditos — alimenta toda la proyección de abajo */}
               <label className="flex items-center gap-2.5 bg-white border-2 border-indigo-200 rounded-2xl pl-4 pr-2 py-2 shadow-sm">

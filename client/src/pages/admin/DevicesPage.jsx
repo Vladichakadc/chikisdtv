@@ -15,6 +15,8 @@ import { cn } from '../../utils/cn'
 import { todayStr } from '../../utils/dateUtils'
 import { KpiCard } from '../../components/ui/KpiCard'
 import SubirExcelModal from './inventario/SubirExcelModal'
+import { GuardarFiltros } from '../../components/ui/GuardarFiltros'
+import { filtrosIniciales } from '../../utils/filtrosGuardados'
 
 // Paleta fija por referencia: el mismo color identifica a la referencia en las
 // gráficas y en el punto de color de la tabla (mapeo consistente en toda la vista)
@@ -63,6 +65,10 @@ const EMPTY_INV = {
   costoUnitarioUSD: '', envioUSD: '', impuestosUSD: '', transporteCOP: '', trm: '',
 }
 
+// Cada pestaña guarda sus propios filtros
+const VACIOS_INV = { estados: [], referencias: [] }
+const VACIOS_CLIENTE = { tipos: [], activo: 'todos' }
+
 export default function DevicesPage() {
   const { showToast } = useUi()
   const [tab, setTab] = useState('inventario')
@@ -88,10 +94,11 @@ export default function DevicesPage() {
 
   // Arrays vacíos = "todos" (sin filtro). Selección múltiple: se puede filtrar
   // por varios valores a la vez (ej. "En Bodega" + "En Garantía").
-  const [filterTipo, setFilterTipo] = useState([])
-  const [filterActivo, setFilterActivo] = useState('todos')
-  const [filterEstadoInv, setFilterEstadoInv] = useState([])
-  const [filterRefInv, setFilterRefInv] = useState([])
+  const [inicial] = useState(() => ({ ...filtrosIniciales('inventario-equipos', VACIOS_INV), ...filtrosIniciales('equipos-cliente', VACIOS_CLIENTE) }))
+  const [filterTipo, setFilterTipo] = useState(inicial.tipos)
+  const [filterActivo, setFilterActivo] = useState(inicial.activo)
+  const [filterEstadoInv, setFilterEstadoInv] = useState(inicial.estados)
+  const [filterRefInv, setFilterRefInv] = useState(inicial.referencias)
   const [search, setSearch] = useState('')
 
   const estadosInv = useMemo(
@@ -596,6 +603,7 @@ export default function DevicesPage() {
                 onChange={setFilterRefInv}
               />
             </div>
+            <GuardarFiltros key="inv" modulo="inventario-equipos" valores={{ estados: filterEstadoInv, referencias: filterRefInv }} vacios={VACIOS_INV} />
           </>
         ) : (
           <>
@@ -622,6 +630,7 @@ export default function DevicesPage() {
               <option value="true">Activos</option>
               <option value="false">Inactivos</option>
             </select>
+            <GuardarFiltros key="cliente" modulo="equipos-cliente" valores={{ tipos: filterTipo, activo: filterActivo }} vacios={VACIOS_CLIENTE} />
           </>
         )}
       </div>

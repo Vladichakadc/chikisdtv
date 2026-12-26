@@ -15,6 +15,8 @@ import { UnidadesPorMes, IngresosYCosto, IngresosPorAnio } from './dispositivos/
 import {
   prepararVentas, filtrarVentas, opcionesVentas, resumenVentas, porTipo, porMedio, porAnio, porMarca, porGarantia, porMes, SIN_FILTROS,
 } from './dispositivos/analisisDispositivos'
+import { GuardarFiltros } from '../../components/ui/GuardarFiltros'
+import { filtrosIniciales } from '../../utils/filtrosGuardados'
 
 const CSS = `
   @keyframes disp-fade-up { from { opacity:0; transform:translateY(18px) } to { opacity:1; transform:translateY(0) } }
@@ -53,7 +55,7 @@ export default function AnalisisDispositivosPage() {
   const [ventas, setVentas] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
-  const [filtros, setFiltros] = useState(SIN_FILTROS)
+  const [filtros, setFiltros] = useState(() => filtrosIniciales('analisis-dispositivos', SIN_FILTROS))
   const [medida, setMedida] = useState('unidades')
   const [explain, setExplain] = useState(null)
   const movil = useEsMovil()
@@ -129,6 +131,7 @@ export default function AnalisisDispositivosPage() {
               ? <>Analizando <strong>{filas.length}</strong> de <strong>{ventas.length}</strong> ventas. Tarjetas, gráficas y tabla usan este filtro.</>
               : <>Analizando las <strong>{ventas.length}</strong> ventas de equipos.</>}</span>
             {hayFiltros && <button type="button" onClick={() => setFiltros(SIN_FILTROS)} className="inline-flex items-center gap-1 font-semibold text-indigo-600 hover:underline"><X size={14} /> Limpiar filtros</button>}
+            <GuardarFiltros modulo="analisis-dispositivos" valores={filtros} vacios={SIN_FILTROS} className="ml-auto" />
           </p>
         )}
       </section>

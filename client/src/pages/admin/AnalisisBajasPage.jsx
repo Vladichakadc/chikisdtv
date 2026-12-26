@@ -21,6 +21,8 @@ import {
   MotivosRanking, IngresoPorMotivo, BajasPorMes, VidaAntesDeLaBaja, MotivoSegunPlan, RecuperacionPorMotivo,
 } from './bajas/GraficasBajas'
 import { RetencionPanel } from './bajas/RetencionPanel'
+import { GuardarFiltros } from '../../components/ui/GuardarFiltros'
+import { filtrosIniciales } from '../../utils/filtrosGuardados'
 
 // Análisis de Bajas: "¿por qué se van los clientes, cuándo, cuánto nos
 // cuesta y cuántos vuelven?". Datos y reglas: GET /admin/bajas/analisis
@@ -216,6 +218,8 @@ function Metodologia() {
   )
 }
 
+// El período también se guarda
+const GUARDADO_VACIO = { periodo: 'ultimos12', motivos: [], planes: [], tipos: [], anios: [], meses: [], regreso: [] }
 const SIN_FILTROS = { motivos: [], planes: [], tipos: [], anios: [], meses: [], regreso: [] }
 const FILTROS = [
   ['motivos', 'Motivo', 'Todos los motivos'],
@@ -248,8 +252,9 @@ export default function AnalisisBajasPage() {
   const movil = useEsMovil()
   const [data, setData] = useState(null)
   const [error, setError] = useState(null)
-  const [periodo, setPeriodo] = useState('ultimos12')
-  const [filtros, setFiltros] = useState(SIN_FILTROS)
+  const [{ periodo: periodoInicial, ...filtrosDeEntrada }] = useState(() => filtrosIniciales('analisis-bajas', GUARDADO_VACIO))
+  const [periodo, setPeriodo] = useState(periodoInicial)
+  const [filtros, setFiltros] = useState(filtrosDeEntrada)
   const [cargando, setCargando] = useState(true)
   const ultima = useRef(0)
 
@@ -302,7 +307,8 @@ export default function AnalisisBajasPage() {
         </div>
         <p role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-3 text-sm text-slate-600">
           <span>Analizando <strong>{fmtNum(r.bajas)}</strong> de <strong>{fmtNum(data.totalSinFiltro)}</strong> bajas · {etiquetaPeriodo}.{hayFiltros && ' Tarjetas, gráficas y tabla usan este filtro.'}</span>
-          {hayFiltros && <button type="button" onClick={() => setFiltros(SIN_FILTROS)} className="inline-flex items-center gap-1 font-semibold text-rose-700 hover:underline"><X size={14} /> Limpiar filtros</button>}
+          {hayFiltros && <button type="button" onClick={() => { setFiltros(SIN_FILTROS); setPeriodo('ultimos12') }} className="inline-flex items-center gap-1 font-semibold text-rose-700 hover:underline"><X size={14} /> Limpiar filtros</button>}
+          <GuardarFiltros modulo="analisis-bajas" valores={{ periodo, ...filtros }} vacios={GUARDADO_VACIO} className="ml-auto" />
           {cargando && <Loader2 size={14} className="animate-spin text-slate-400" aria-label="Actualizando" />}
         </p>
         {error && <p role="alert" className="mt-2 text-sm text-red-600">{error} Se muestran las cifras anteriores.</p>}

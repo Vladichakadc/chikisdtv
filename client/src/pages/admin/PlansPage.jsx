@@ -31,6 +31,8 @@ import { KpiCard } from '../../components/ui/KpiCard'
 import { formatCurrency } from '../../utils/excelUtils'
 import { GrowthBadge, ChartInsight, ChartTooltip, renderDonutLabel, formatCompactCurrency, LABEL_STYLE } from './dashboard/biShared'
 import { OfertaRapidaModal } from './plans/OfertaRapidaModal'
+import { GuardarFiltros } from '../../components/ui/GuardarFiltros'
+import { filtrosIniciales } from '../../utils/filtrosGuardados'
 
 /* ══════════════════════════════════════════════════════════════
    DESIGN TOKENS (Huashu — brand Cyan/Sky para Planes)
@@ -537,6 +539,8 @@ function PlanDrawer({ editing, form, setForm, onSubmit, onClose }) {
 /* ══════════════════════════════════════════════════════════════
    MAIN PAGE
 ══════════════════════════════════════════════════════════════ */
+const FILTROS_VACIOS = { anio: null, ocultos: [] } // del gráfico de ingresos por plan
+
 export default function PlansPage() {
   const { showToast } = useUi()
   const isMobile = useIsMobile()
@@ -623,8 +627,9 @@ export default function PlansPage() {
   )
 
   /* ── Serie mensual: ventana por año, planes visibles y lupa ── */
-  const [serieAnio, setSerieAnio] = useState(null)          // null = últimos 12 meses
-  const [seriePlanesOcultos, setSeriePlanesOcultos] = useState(() => new Set())
+  const [inicial] = useState(() => filtrosIniciales('catalogo', FILTROS_VACIOS))
+  const [serieAnio, setSerieAnio] = useState(inicial.anio)          // null = últimos 12 meses
+  const [seriePlanesOcultos, setSeriePlanesOcultos] = useState(() => new Set(inicial.ocultos))
   const [chartZoom, setChartZoom] = useState(false)
 
   const aniosSerie = useMemo(
@@ -835,8 +840,9 @@ export default function PlansPage() {
                   <ZoomIn size={17} />
                 </button>
               </div>
-              <div className="mb-3">
+              <div className="mb-3 flex flex-wrap items-center gap-3">
                 <SerieControls anios={aniosSerie} anio={serieAnio} onAnio={setSerieAnio} keys={serieKeys} activos={serieActivos} onToggle={toggleSeriePlan} />
+                <GuardarFiltros modulo="catalogo" valores={{ anio: serieAnio, ocultos: [...seriePlanesOcultos] }} vacios={FILTROS_VACIOS} />
               </div>
               {serieVisible.length > 0
                 ? <SeriePlanChart data={serieVisible} keys={keysVisibles} className="h-60 sm:h-72" compact={isMobile} />

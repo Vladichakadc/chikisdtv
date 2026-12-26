@@ -7,6 +7,8 @@ import { DataTable } from '../../../components/ui/DataTable'
 import { MultiSelect } from '../../../components/ui/MultiSelect'
 import { Panel } from '../../../components/ui/Panel'
 import { fechaHora, filtrarAccesos, nombreMotivo, resumenIds } from './accesos'
+import { GuardarFiltros } from '../../../components/ui/GuardarFiltros'
+import { filtrosIniciales } from '../../../utils/filtrosGuardados'
 
 const LIMITE = 500
 const COLUMNAS = [
@@ -18,11 +20,13 @@ const COLUMNAS = [
   { key: 'ip', label: 'IP', cellClassName: 'whitespace-nowrap text-slate-500', render: (a) => a.ip || '—' },
 ]
 
+const FILTROS_VACIOS = { motivos: [] }
+
 export function AccesosPanel() {
   const [abierto, setAbierto] = useState(false)
   const [accesos, setAccesos] = useState(null)
   const [error, setError] = useState(null)
-  const [motivos, setMotivos] = useState([])
+  const [motivos, setMotivos] = useState(() => filtrosIniciales('accesos-claves', FILTROS_VACIOS).motivos)
   const [texto, setTexto] = useState('')
 
   const cargar = () => {
@@ -46,10 +50,11 @@ export function AccesosPanel() {
         ? <p role="alert" className="text-sm text-red-600">{error}</p>
         : !accesos ? <div className="py-8 flex justify-center text-slate-400"><Loader2 className="animate-spin" /></div>
         : (<>
-          <div className="grid gap-3 sm:grid-cols-2 mb-3 max-w-2xl items-end">
+          <div className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] mb-3 max-w-3xl items-end">
             <input type="search" value={texto} onChange={e => setTexto(e.target.value)} placeholder="Buscar usuario o cuenta" aria-label="Buscar usuario o cuenta"
               className="w-full px-3 py-2 border border-ui-border rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand-light" />
             <MultiSelect options={opciones} selected={motivos} onChange={setMotivos} placeholder="Todas las acciones" />
+            <GuardarFiltros modulo="accesos-claves" valores={{ motivos }} vacios={FILTROS_VACIOS} />
           </div>
           <DataTable columns={COLUMNAS} data={filas} maxHeight="24rem" emptyMessage={accesos.length ? 'Ningún acceso coincide con la búsqueda' : 'Todavía nadie ha visto claves'} />
           {accesos.length >= LIMITE && <p className="mt-2 text-xs text-slate-500">Se muestran los {LIMITE} accesos más recientes.</p>}

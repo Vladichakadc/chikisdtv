@@ -34,6 +34,8 @@ import { narrarIngresosCostosAnio, narrarTendenciaMensual, narrarComposicion, Fi
 import {
   BiCard, GrowthBadge, SmartTag, ChartInsight,
 } from './dashboard/biShared'
+import { GuardarFiltros } from '../../components/ui/GuardarFiltros'
+import { filtrosIniciales } from '../../utils/filtrosGuardados'
 
 const CSS = `
   @keyframes dash-fade-up { from { opacity:0; transform:translateY(18px) } to { opacity:1; transform:translateY(0) } }
@@ -148,7 +150,7 @@ export default function DashboardHome() {
   const [restoringBackup, setRestoringBackup] = useState(false)
   // Filtros de "Resultados del negocio". `resultado` guarda las cifras junto con
   // los filtros que las produjeron: los textos nunca describen otra selección.
-  const [filtros, setFiltros] = useState(SIN_FILTROS)
+  const [filtros, setFiltros] = useState(() => filtrosIniciales('dashboard', SIN_FILTROS))
   const [resultado, setResultado] = useState(null)
   const [errorFiltros, setErrorFiltros] = useState(null)
   const pedido = useRef(0)
@@ -341,7 +343,10 @@ export default function DashboardHome() {
                 {actualizando ? 'Actualizando…' : <>Mostrando <strong>{t.de}</strong> · {periodo}. Cambian las tarjetas, los gráficos y la lectura de abajo.</>}
                 {errorFiltros && <span className="block text-red-600">{errorFiltros}</span>}
               </p>
-              {hayFiltros(filtros) && <button type="button" onClick={() => setFiltros(SIN_FILTROS)} className="font-semibold text-orange-700 hover:underline">Limpiar filtros</button>}
+              <div className="flex flex-wrap items-center gap-3">
+                {hayFiltros(filtros) && <button type="button" onClick={() => setFiltros(SIN_FILTROS)} className="font-semibold text-orange-700 hover:underline">Limpiar filtros</button>}
+                <GuardarFiltros modulo="dashboard" valores={filtros} vacios={SIN_FILTROS} />
+              </div>
             </div>
           </section>
 

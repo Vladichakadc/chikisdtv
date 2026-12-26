@@ -35,6 +35,8 @@ import { useApiResource } from '../../hooks/useApiResource'
 import { useUi } from '../../context/UiContext'
 import { PAISES } from '../../config/paises'
 import { CANALES, SIN_CANAL } from '../../config/canales'
+import { GuardarFiltros } from '../../components/ui/GuardarFiltros'
+import { filtrosIniciales } from '../../utils/filtrosGuardados'
 
 
 /* ══════════════════════════════════════════════════════════════
@@ -379,6 +381,8 @@ function ClientDrawer({ editing, form, f, rows, onSubmit, onClose }) {
 /* ══════════════════════════════════════════════════════════════
    MAIN PAGE
 ══════════════════════════════════════════════════════════════ */
+const VACIOS = { estados: [], tipos: [], paises: [], generos: [], faltan: [], referido: [], canales: [] }
+
 export default function ClientsPage() {
   const { showToast } = useUi()
   const { data: rows, setData: setRows, loading, error, reload: load } = useApiResource('/admin/clients/tabla-clientes')
@@ -402,8 +406,7 @@ export default function ClientsPage() {
   useEffect(() => { cargarServicio() }, [])
 
   // Filtros (también se activan tocando las tarjetas)
-  const VACIOS = { estados: [], tipos: [], paises: [], generos: [], faltan: [], referido: [], canales: [] }
-  const [filtros, setFiltros] = useState(VACIOS)
+  const [filtros, setFiltros] = useState(() => filtrosIniciales('clientes', VACIOS))
   const [masFiltros, setMasFiltros] = useState(false)
   const setF = (k) => (v) => setFiltros(f => ({ ...f, [k]: v }))
   const alternarF = (k) => (v) => setFiltros(f => ({ ...f, [k]: f[k].includes(v) ? f[k].filter(x => x !== v) : [...f[k], v] }))
@@ -683,6 +686,7 @@ export default function ClientsPage() {
               {nMasFiltros > 0 && ` (${nMasFiltros})`}
               <ChevronDown size={14} className={cn('text-gray-400 transition-transform', masFiltros && 'rotate-180')} />
             </button>
+            <GuardarFiltros modulo="clientes" valores={filtros} vacios={VACIOS} />
             {masFiltros && (
               <div className="w-full flex flex-wrap items-center gap-3 rounded-2xl border border-emerald-100 bg-emerald-50/40 p-3">
                 <FiltroMultiple etiqueta="Datos faltantes" icono={ClipboardCheck} opciones={Object.keys(CAMPOS_CLAVE)} seleccion={filtros.faltan}
