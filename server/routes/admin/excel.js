@@ -85,6 +85,14 @@ const MODULOS = {
     col('costoPantallaUSD', 'Por pantalla USD', 18, 'usd'), col('costoPantallaCOP', 'Por pantalla COP', 18, 'cop'), col('medioPago', 'Medio de pago', 17),
   ] }] },
 
+  fallas: { archivo: 'Fallas', titulo: 'Fallas y soporte', hojas: [{ nombre: 'Fallas', columnas: [
+    col('fecha', 'Fecha', 13, 'fecha'), { titulo: 'Cliente', ancho: 28, valor: r => r.cliente || 'Toda la cuenta' },
+    col('cuentaId', 'Cuenta', 12), col('idPantalla', 'Pantalla', 12), col('tipo', 'Qué pasó', 20), col('detalle', 'Detalle', 36),
+    { titulo: 'Estado', ancho: 15, tipo: 'centro', valor: r => (r.solucionada ? 'Arreglada' : 'Sin arreglar'), estado: r => (r.solucionada ? 'bien' : 'mal') },
+    col('solucionada', 'Arreglada el', 15, 'fecha'), col('causa', 'Causa', 26), col('solucion', 'Qué se hizo', 36),
+    col('pantallas', 'Pantallas', 12, 'entero', suma),
+  ] }] },
+
   gastos: { archivo: 'Gastos', hojas: [
     { nombre: 'Gastos', columnas: [
       col('nombre', 'Gasto', 32), col('categoria', 'Categoría', 20), col('monto', 'Valor de cada pago', 20, 'cop'),
