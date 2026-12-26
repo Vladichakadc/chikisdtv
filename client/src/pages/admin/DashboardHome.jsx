@@ -266,9 +266,9 @@ export default function DashboardHome() {
         <IngresoPorClientePanel onClose={() => setShowArpuPanel(false)} />
       )}
 
-      <style>{CSS}</style>
+      <style hidden>{CSS}</style>
 
-      <style>{DASH_TIPOS}</style>
+      <style hidden>{DASH_TIPOS}</style>
 
       <AlAire
         operacion={operacion} stats={stats} valorEnRiesgo={valorEnRiesgo} onAbrir={abrirEnPlanificador}

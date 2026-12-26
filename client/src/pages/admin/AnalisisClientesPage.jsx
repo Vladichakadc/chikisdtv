@@ -122,7 +122,7 @@ export default function AnalisisClientesPage() {
 
   return (
     <div className="space-y-5 pb-12">
-      <style>{CSS}</style>
+      <style hidden>{CSS}</style>
       <KpiExplainModal info={explain} onClose={() => setExplain(null)} />
 
       <div className="cl-a1 relative rounded-3xl overflow-hidden px-6 py-7 sm:px-7 sm:py-8" style={{ background: 'linear-gradient(135deg,#064e3b 0%,#022c22 100%)' }}>
@@ -135,7 +135,7 @@ export default function AnalisisClientesPage() {
       </div>
 
       <section aria-label="Filtros" className="bg-ui-surface rounded-xl shadow-card border border-ui-border p-4">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           {FILTROS.map(([campo, label, placeholder]) => (
             <MultiSelect key={campo} label={label} placeholder={placeholder} options={opciones(campo)}
               selected={filtros[campo]} onChange={(v) => setFiltros(f => ({ ...f, [campo]: v }))} />
@@ -152,7 +152,7 @@ export default function AnalisisClientesPage() {
         )}
       </section>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         {tarjetas.map(({ queEs, comoSeCalcula, completo, ...t }) => (
           <KpiCard key={t.label} {...t} loading={loading}
             onClick={() => setExplain({ title: t.label, value: completo || t.value, icon: t.icon, queEs, comoSeCalcula,

@@ -90,7 +90,7 @@ function rentabilidad({ kpis: k, porAnio }, linea, periodo) {
       tone: m < 0 ? 'bad' : 'neutro',
       title: 'Cuánto queda de cada equipo',
       text: `${cuando} se vendieron ${cuantos(k.unidadesEquipos ?? 0, 'equipo', 'equipos')} por ${pesos(k.ingresosTotales)} y costaron ${pesos(k.costosTotales)}: ${k.gananciaTotal >= 0 ? `de cada $100 quedan **$${num(m, 0)}**` : `**se perdieron ${pesos(-k.gananciaTotal)}**`}.`,
-      accion: m < 0 ? '**Revisar el precio de los equipos**: se venden por menos de lo que cuestan. Revísalos en Venta Dispositivos.' : null,
+      accion: m < 0 ? '**Revisar el precio de los equipos**: se venden por menos de lo que cuestan. Revísalos en Venta de Equipos.' : null,
     }
   }
   const costos = linea === 'licencias' ? 'las recargas' : 'los costos (recargas y equipos)'

@@ -174,7 +174,7 @@ export default function AnalisisPagosPage() {
         {error && <span className="block text-red-600">{error} Se muestran las cifras anteriores.</span>}
       </p>
 
-      <div className={cn('grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-5 transition-opacity', cargando && 'opacity-60')}>
+      <div className={cn('grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-5 transition-opacity', cargando && 'opacity-60')}>
         {cards.map(t => {
           const [icon, tone] = ICONOS[t.clave]
           return (

@@ -498,7 +498,7 @@ export default function DevicesPage() {
           <div>
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/15 border border-indigo-500/25 mb-4">
               <Package size={12} className="text-indigo-300" />
-              <span className="text-indigo-300 text-xs font-semibold tracking-widest uppercase">Stock & Hardware</span>
+              <span className="text-indigo-300 text-xs font-semibold tracking-widest uppercase">Equipos</span>
             </div>
             <h1 className="text-3xl sm:text-4xl font-extrabold text-white leading-tight" style={{ fontFamily: "'Plus Jakarta Sans',sans-serif", letterSpacing: '-0.02em' }}>
               Inventario Equipos
@@ -546,7 +546,7 @@ export default function DevicesPage() {
 
       {tab === 'inventario' ? (
         <>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6">
             <KpiCard icon={Package}    label="Unidades"          value={invStats.unidades}                         loading={loading} tone={DEV_TONE_MAP['violet']   || 'indigo'}  delay={2} sub={`${invStats.referencias} referencia(s)`} />
             <KpiCard icon={CheckCircle} label="En Bodega"        value={invStats.enBodega}                         loading={loading} tone="emerald" delay={3} sub={`${invStats.vendidos} vendidas${invStats.otros > 0 ? ` · ${invStats.otros} en otro estado` : ''}`} />
             <KpiCard icon={Wallet}      label="Inversión Total"   value={formatCurrency(invStats.inversion)}        loading={loading} tone="amber"   delay={4} sub="Costo total COP" />
@@ -554,7 +554,7 @@ export default function DevicesPage() {
           </div>
 
           {/* ── Indicadores económico-financieros: bodega vs realizado ── */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6">
             <KpiCard icon={Banknote}  label="Capital en Bodega"   value={formatCurrency(invStats.capitalBodega)} loading={loading} tone="orange" delay={6}
               sub={invStats.inversion > 0 ? `${((invStats.capitalBodega / invStats.inversion) * 100).toFixed(0)}% de la inversión inmovilizada` : 'Sin inversión registrada'} />
             <KpiCard icon={Tag}       label="Valor Venta Bodega"  value={formatCurrency(invStats.valorVentaBodega)} loading={loading} tone="sky" delay={6}
@@ -566,7 +566,7 @@ export default function DevicesPage() {
           </div>
         </>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6">
           <KpiCard icon={Tv}          label="Total Equipos"     value={stats.total}     loading={loading} tone="indigo"  delay={2} sub="Registrados en sistema" />
           <KpiCard icon={CheckCircle} label="Equipos Activos"   value={stats.activos}   loading={loading} tone="emerald" delay={3} sub="En funcionamiento" />
           <KpiCard icon={XCircle}     label="Equipos Inactivos" value={stats.inactivos} loading={loading} tone="rose"    delay={4} sub="Desactivados / Baja" />
