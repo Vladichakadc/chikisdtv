@@ -13,6 +13,12 @@ import { construirOferta, preciosBase, estrategiaDe, MODALIDADES } from './ofert
 import { COLORES_MOTIVO } from './lecturas'
 
 const pesos = (v) => `$${Math.round(Number(v) || 0).toLocaleString('es-CO')}`
+// La baja no está por recuperar: conviene pensarlo antes de escribirle
+const AVISOS = {
+  volvio: 'Este cliente ya volvió a comprar después de esta baja.',
+  activo: 'Este cliente sigue activo con otra pantalla.',
+  interno: 'Esta baja fue un cambio de cuenta o de pantalla, no una salida.',
+}
 const DESCUENTOS = [0, 10, 15, 20, 25, 30]
 const VIGENCIAS = [2, 3, 7]
 
@@ -110,6 +116,11 @@ export function RetencionModal({ candidato, planes, onClose, onEnviada }) {
         <div className="grid lg:grid-cols-[1.15fr_1fr] gap-5 p-4 sm:p-5">
           {/* Ajustes + tarjeta de la oferta */}
           <div className="space-y-4 min-w-0">
+            {AVISOS[candidato.estado] && (
+              <p role="alert" className="rounded-xl bg-amber-50 ring-1 ring-amber-200 px-3.5 py-2.5 text-sm text-amber-900 flex gap-2">
+                <AlertTriangle size={16} className="shrink-0 mt-0.5 text-amber-600" /> <span><strong>{AVISOS[candidato.estado]}</strong> Confirma que quieres enviarle la oferta.</span>
+              </p>
+            )}
             <div className="rounded-xl bg-emerald-50 ring-1 ring-emerald-100 px-3.5 py-2.5 text-sm text-emerald-900 flex gap-2">
               <Sparkles size={16} className="shrink-0 mt-0.5 text-emerald-600" />
               <p><strong>Estrategia de regreso agresiva:</strong> {est.descuento}% de descuento en el primer pago, plan anual destacado (2 meses de regalo) y solo {est.vigenciaDias} días para decidir. Es la misma para todos los clientes.</p>
