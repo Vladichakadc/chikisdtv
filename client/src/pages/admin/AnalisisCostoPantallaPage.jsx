@@ -105,7 +105,7 @@ export default function AnalisisCostoPantallaPage() {
       </section>
 
       <section aria-label="Filtros" className="bg-white rounded-2xl ring-1 ring-slate-200/80 p-4 mb-4">
-        <div className={cn('grid grid-cols-1 sm:grid-cols-2 gap-3', opciones.acciones.length > 1 ? 'lg:grid-cols-4' : 'lg:grid-cols-3')}>
+        <div className={cn('grid grid-cols-2 gap-3', opciones.acciones.length > 1 ? 'lg:grid-cols-4' : 'lg:grid-cols-3')}>
           <MultiSelect label="Año" selected={filtros.anios} onChange={poner('anios')} options={opciones.anios.map(opcion)} />
           <MultiSelect label="Mes" selected={filtros.meses} onChange={poner('meses')} options={NOMBRES_MES.map((m, i) => ({ value: String(i + 1), label: m }))} />
           <MultiSelect label="Medio de pago" selected={filtros.medios} onChange={poner('medios')} options={opciones.medios.map(opcion)} />
@@ -122,7 +122,7 @@ export default function AnalisisCostoPantallaPage() {
         {!comparaPeriodo ? ' Elige un solo año para ver cuánto cambió cada tarjeta.' : meta ? ` Los cambios comparan ${mesesDeMeta(meta, filtros.meses)} de ${meta.anio} con los mismos meses de ${meta.antes}.` : ' No hay datos del año anterior para comparar.'}
       </p>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-5">
         {cards.map(k => {
           const [icon, tone] = ICONOS[k.clave]
           return (

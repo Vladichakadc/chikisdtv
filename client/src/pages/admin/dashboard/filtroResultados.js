@@ -15,7 +15,7 @@ export const aServidor = ({ linea, anios, meses }) => ({ lineas: NOMBRE_LINEA[li
 export const TEXTOS = {
   todas: {
     de: 'licencias y equipos', titulo: 'Ventas mes a mes', uno: 'venta', varios: 'ventas', contador: 'Ventas', incluye: 'Licencias y equipos.',
-    costos: 'recargas y equipos', origenIngreso: 'Pagos y Venta Dispositivos.', origenCosto: 'Costo Pantalla y Venta Dispositivos.', origen: 'Pagos, Venta Dispositivos y Costo Pantalla.',
+    costos: 'recargas y equipos', origenIngreso: 'Pagos y Venta de Equipos.', origenCosto: 'Costo Pantalla y Venta de Equipos.', origen: 'Pagos, Venta de Equipos y Costo Pantalla.',
   },
   licencias: {
     de: 'licencias', titulo: 'Ventas de licencias mes a mes', uno: 'pago de licencia', varios: 'pagos de licencias', contador: 'Pagos', incluye: 'Solo licencias, sin cortesías.',
@@ -23,7 +23,7 @@ export const TEXTOS = {
   },
   equipos: {
     de: 'equipos', titulo: 'Ventas de equipos mes a mes', uno: 'equipo vendido', varios: 'equipos vendidos', contador: 'Equipos', incluye: 'Solo equipos.',
-    costos: 'equipos vendidos', origenIngreso: 'Venta Dispositivos.', origenCosto: 'Venta Dispositivos.', origen: 'Venta Dispositivos.',
+    costos: 'equipos vendidos', origenIngreso: 'Venta de Equipos.', origenCosto: 'Venta de Equipos.', origen: 'Venta de Equipos.',
   },
 }
 

@@ -51,7 +51,7 @@ export function IndicadoresClave({ bi, stats, operacion, onExplicar, onIr }) {
           onClick={() => onExplicar({
             title: `Ingresos de ${m.mes}`, value: formatCurrency(m.ingresos),
             queEs: 'Lo que ha entrado por licencias y equipos en el mes en curso: la misma cifra de Análisis Financiero y de la meta del mes. El mes todavía no termina, así que se compara con el total del mes anterior como referencia.',
-            comoSeCalcula: 'Se suma lo registrado este mes en **Pagos** y en **Venta Dispositivos**.',
+            comoSeCalcula: 'Se suma lo registrado este mes en **Pagos** y en **Venta de Equipos**.',
             origen: `${m.ventas} pagos de licencias este mes; ${m.mesAnterior} cerró en ${formatCurrency(m.ingresosAnterior)}.`,
             action: { label: 'Ver Análisis Financiero', onClick: () => onIr('/admin/analisis-financiero') },
           })}

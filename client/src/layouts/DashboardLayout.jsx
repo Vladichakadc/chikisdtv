@@ -1,107 +1,11 @@
 import { NavLink, Outlet, useNavigate, useLocation } from 'react-router-dom'
-import {
-  LayoutDashboard, Users, Package, FileText, CreditCard, Tv, LogOut, Menu,
-  CalendarClock, UserX, KeyRound, Monitor, GitMerge, X, Landmark, Boxes,
-  ChevronDown, ChevronsLeft, PieChart, BarChart3, LineChart, TrendingDown, Coins, Target,
-} from 'lucide-react'
+import { Tv, LogOut, Menu, X, ChevronDown, ChevronsLeft } from 'lucide-react'
 import { useState, useEffect, Suspense } from 'react'
 import { cn } from '../utils/cn'
-
-/* ─── Estructura de navegación (fuente única de verdad del menú admin) ───────
-   Secciones con etiqueta → items → subItems (pantallas de análisis).        */
-const navSections = [
-  {
-    label: 'Principal',
-    items: [
-      {
-        to: '/admin',
-        label: 'Dashboard',
-        icon: LayoutDashboard,
-        end: true,
-        subItems: [
-          { to: '/admin/gastos-y-metas', label: 'Gastos y Metas', icon: Target },
-          { to: '/admin/analisis-financiero', label: 'Análisis Financiero', icon: Landmark },
-          { to: '/admin/retencion', label: 'Análisis Retención', icon: GitMerge },
-        ],
-      },
-    ],
-  },
-  {
-    label: 'Operación',
-    items: [
-      { to: '/admin/planificador', label: 'Planificador', icon: CalendarClock },
-      { to: '/admin/cuentas-padre', label: 'Cuentas Padre', icon: KeyRound },
-      {
-        to: '/admin/clients',
-        label: 'Clientes',
-        icon: Users,
-        subItems: [
-          { to: '/admin/analisis-clientes', label: 'Análisis Clientes', icon: PieChart },
-        ],
-      },
-      { to: '/admin/plans', label: 'Planes', icon: Package },
-      { to: '/admin/subscriptions', label: 'Suscripciones', icon: FileText },
-      {
-        to: '/admin/payments',
-        label: 'Pagos',
-        icon: CreditCard,
-        subItems: [
-          { to: '/admin/analisis-pagos', label: 'Análisis de Pagos', icon: BarChart3 },
-        ],
-      },
-      {
-        to: '/admin/bajas',
-        label: 'Bajas',
-        icon: UserX,
-        subItems: [
-          { to: '/admin/analisis-bajas', label: 'Análisis de Bajas', icon: TrendingDown },
-        ],
-      },
-    ],
-  },
-  {
-    label: 'Equipos',
-    items: [
-      {
-        to: '/admin/costo-pantalla',
-        label: 'Costo Pantalla',
-        icon: Monitor,
-        subItems: [
-          { to: '/admin/analisis-costo-pantalla', label: 'Análisis Económico', icon: Coins },
-          { to: '/admin/proyeccion-recargas', label: 'Proyección de Recargas', icon: CalendarClock },
-        ],
-      },
-      {
-        to: '/admin/ventas-dispositivos',
-        label: 'Venta Dispositivos',
-        icon: Tv,
-        subItems: [
-          { to: '/admin/analisis-dispositivos', label: 'Análisis Dispositivos', icon: LineChart },
-        ],
-      },
-      {
-        to: '/admin/devices',
-        label: 'Inventario Equipos',
-        icon: Boxes,
-        subItems: [
-          { to: '/admin/analisis-inventario', label: 'Análisis Inventario', icon: BarChart3 },
-        ],
-      },
-    ],
-  },
-  {
-    label: 'Ajustes',
-    items: [
-      { to: '/admin/change-password', label: 'Seguridad', icon: KeyRound },
-    ],
-  },
-]
-
-// Lista plana para resolver el título de la página actual (header móvil)
-const flatNav = navSections.flatMap(s => s.items.flatMap(i => [i, ...(i.subItems ?? [])]))
+import { grupoDe, navSections, paginaDe } from './navegacion'
 
 /* ─── Estilos propios del shell: scrollbar fino, revelado del drawer,
-       tooltips del rail colapsado. Motion se apaga con reduced-motion. ───── */
+       Motion se apaga con reduced-motion. ───── */
 const SHELL_CSS = `
   .cx-nav::-webkit-scrollbar { width: 5px }
   .cx-nav::-webkit-scrollbar-track { background: transparent }
@@ -126,43 +30,28 @@ const SHELL_CSS = `
   }
 `
 
-/* Tooltip flotante para el rail colapsado (solo desktop) */
-function RailTooltip({ label }) {
-  return (
-    <span
-      className="pointer-events-none absolute left-full top-1/2 z-[60] ml-3 -translate-y-1/2
-                 whitespace-nowrap rounded-lg border border-slate-700/80 bg-slate-900/95 px-2.5 py-1.5
-                 text-xs font-medium text-slate-100 opacity-0 shadow-xl shadow-black/40 backdrop-blur
-                 transition-opacity duration-150 group-hover/rail:opacity-100 hidden md:block"
-      role="tooltip"
-    >
-      {label}
-    </span>
-  )
-}
+// Menú abierto o contraído (solo desktop): se recuerda en este navegador
+const CLAVE_MENU = 'chikisdtv:menu'
 
 export default function DashboardLayout() {
   const navigate = useNavigate()
   const location = useLocation()
-  const [open, setOpen] = useState(true)          // desktop: expandido / rail de iconos
+  const [open, setOpenEstado] = useState(() => localStorage.getItem(CLAVE_MENU) !== 'contraido') // desktop: expandido / rail de iconos
+  const setOpen = (v) => { setOpenEstado(v); localStorage.setItem(CLAVE_MENU, v ? 'abierto' : 'contraido') }
   const [mobileOpen, setMobileOpen] = useState(false)
   const [expanded, setExpanded] = useState({})    // submenús abiertos, por ruta del padre
 
-  // Cierra el drawer móvil al cambiar de ruta
+  const pagina = paginaDe(location.pathname)
+  const nombre = localStorage.getItem('name') || 'Administrador'
+
+  // Al cambiar de página: cierra el drawer móvil, muestra los análisis de su
+  // grupo y pone su nombre en la pestaña del navegador
   useEffect(() => {
     setMobileOpen(false)
-  }, [location.pathname])
-
-  // Autoexpande el grupo cuyo hijo está activo (p. ej. al entrar por URL directa)
-  useEffect(() => {
-    for (const section of navSections) {
-      for (const item of section.items) {
-        if (item.subItems?.some(sub => location.pathname === sub.to)) {
-          setExpanded(prev => (prev[item.to] ? prev : { ...prev, [item.to]: true }))
-        }
-      }
-    }
-  }, [location.pathname])
+    const grupo = grupoDe(location.pathname)
+    if (grupo) setExpanded(prev => ({ ...prev, [grupo.to]: true }))
+    document.title = pagina ? `${pagina.label} · ChikidsTV` : 'ChikidsTV'
+  }, [location.pathname, pagina])
 
   const handleLogout = () => {
     localStorage.removeItem('token')
@@ -171,8 +60,6 @@ export default function DashboardLayout() {
   }
 
   const showLabels = open || mobileOpen
-  const currentPage = flatNav.find(i => location.pathname === i.to)
-    ?? flatNav.find(i => i.to !== '/admin' && location.pathname.startsWith(i.to))
 
   return (
     <div className="h-screen h-dvh bg-ui-background flex overflow-hidden">
@@ -266,11 +153,9 @@ export default function DashboardLayout() {
         {/* ─── Navegación ──────────────────────────────────────────────────── */}
         <nav className={cn('cx-nav flex-1 overflow-y-auto overflow-x-hidden py-3', mobileOpen && 'cx-stagger')}>
           {navSections.map((section, si) => (
-            <div key={section.label} className={cn('px-3', si > 0 && 'mt-4')}>
-              {showLabels ? (
-                <p className="px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-500 select-none">
-                  {section.label}
-                </p>
+            <div key={section.label ?? 'inicio'} className={cn('px-3', si > 0 && 'mt-3.5')}>
+              {showLabels ? section.label && (
+                <p className="px-3 pb-1 text-[11px] font-semibold text-slate-400 select-none">{section.label}</p>
               ) : (
                 si > 0 && <div className="mx-2 mb-3 h-px bg-slate-700/60" />
               )}
@@ -284,12 +169,14 @@ export default function DashboardLayout() {
 
                   return (
                     <div key={item.to}>
-                      <div className="group/rail relative flex items-center">
+                      <div className="relative flex items-center">
                         <NavLink
                           to={item.to}
                           end={item.end}
+                          title={showLabels ? undefined : item.label}
+                          aria-label={showLabels ? undefined : item.label}
                           className={({ isActive }) => cn(
-                            'flex min-h-[42px] flex-1 items-center gap-3 rounded-xl px-3 py-2.5 md:py-2',
+                            'flex min-h-[42px] md:min-h-[38px] flex-1 items-center gap-3 rounded-xl px-3 py-2.5 md:py-2',
                             'text-[13.5px] font-medium transition-all duration-200 touch-manipulation',
                             hasSubs && showLabels && 'pr-9',
                             !showLabels && 'md:justify-center md:px-0',
@@ -297,15 +184,12 @@ export default function DashboardLayout() {
                               ? 'bg-gradient-to-r from-brand-primary to-orange-500 text-white shadow-lg shadow-brand-primary/30'
                               : isSubActive
                                 ? 'bg-white/[.06] text-white'
-                                : 'text-slate-400 hover:bg-white/[.06] hover:text-white active:bg-white/10'
+                                : 'text-slate-300 hover:bg-white/[.06] hover:text-white active:bg-white/10'
                           )}
                         >
                           <Icon size={18} strokeWidth={2} className="flex-shrink-0" />
                           {showLabels && <span className="truncate">{item.label}</span>}
                         </NavLink>
-
-                        {/* Tooltip en rail colapsado */}
-                        {!showLabels && <RailTooltip label={item.label} />}
 
                         {/* Toggle de submenú */}
                         {hasSubs && showLabels && (
@@ -327,6 +211,14 @@ export default function DashboardLayout() {
                         )}
                       </div>
 
+                      {/* Rail contraído: los análisis del grupo actual, como iconos */}
+                      {hasSubs && !showLabels && grupoDe(location.pathname) === item && item.subItems.map(sub => (
+                        <NavLink key={sub.to} to={sub.to} title={sub.label} aria-label={sub.label}
+                          className={({ isActive }) => cn('mx-auto mt-0.5 grid h-8 w-9 place-items-center rounded-lg', isActive ? 'bg-white/10 text-brand-primary' : 'text-slate-400 hover:bg-white/10 hover:text-white')}>
+                          <sub.icon size={15} />
+                        </NavLink>
+                      ))}
+
                       {/* Submenú colapsable (truco grid-rows para animar altura) */}
                       {hasSubs && showLabels && (
                         <div
@@ -335,7 +227,7 @@ export default function DashboardLayout() {
                             isExpanded ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
                           )}
                         >
-                          <div className="min-h-0 overflow-hidden">
+                          <div className={cn('min-h-0 overflow-hidden', !isExpanded && 'invisible')}>
                             <div className="relative ml-[1.35rem] mt-0.5 space-y-0.5 border-l border-slate-700/60 pl-3 pb-1">
                               {item.subItems.map(sub => {
                                 const SubIcon = sub.icon
@@ -348,7 +240,7 @@ export default function DashboardLayout() {
                                       'text-[12.5px] font-medium transition-colors duration-150',
                                       isActive
                                         ? 'bg-white/[.07] text-brand-primary'
-                                        : 'text-slate-500 hover:bg-white/[.05] hover:text-slate-200'
+                                        : 'text-slate-400 hover:bg-white/[.05] hover:text-slate-200'
                                     )}
                                   >
                                     {({ isActive }) => (
@@ -387,15 +279,15 @@ export default function DashboardLayout() {
             <div className="grid h-9 w-9 flex-shrink-0 place-items-center rounded-full
                             bg-gradient-to-br from-slate-600 to-slate-700 text-sm font-bold text-white
                             ring-2 ring-slate-700/80">
-              A
+              {nombre.trim()[0].toUpperCase()}
             </div>
             {showLabels && (
               <div className="min-w-0 flex-1">
-                <p className="truncate text-[13px] font-semibold text-slate-200">Administrador</p>
-                <p className="truncate text-[11px] text-slate-500">admin@chikidstv.com</p>
+                <p className="truncate text-[13px] font-semibold text-slate-200">{nombre}</p>
+                {nombre !== 'Administrador' && <p className="truncate text-[11px] text-slate-400">Administrador</p>}
               </div>
             )}
-            <div className="group/rail relative">
+            <div>
               <button
                 onClick={handleLogout}
                 className="grid h-9 w-9 place-items-center rounded-lg text-slate-400
@@ -405,7 +297,6 @@ export default function DashboardLayout() {
               >
                 <LogOut size={17} />
               </button>
-              {!showLabels && <RailTooltip label="Cerrar sesión" />}
             </div>
           </div>
         </div>
@@ -427,9 +318,9 @@ export default function DashboardLayout() {
           </button>
           <div className="min-w-0 flex-1">
             <p className="truncate text-[15px] font-bold leading-tight">
-              {currentPage?.label ?? <>Chikids<span className="text-brand-primary">TV</span></>}
+              {pagina?.label ?? <>Chikids<span className="text-brand-primary">TV</span></>}
             </p>
-            {currentPage && <p className="text-[10px] font-medium text-slate-500 leading-tight">ChikidsTV · Admin</p>}
+            {pagina && <p className="text-[10px] font-medium text-slate-500 leading-tight">ChikidsTV · Admin</p>}
           </div>
           <div className="grid h-8 w-8 place-items-center rounded-lg bg-gradient-to-br from-brand-primary to-brand-dark">
             <Tv size={16} className="text-white" />

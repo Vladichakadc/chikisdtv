@@ -84,7 +84,7 @@ export default function AnalisisDispositivosPage() {
   const notaTop = d.tipos.length > MAX_TIPOS ? ` Los ${MAX_TIPOS} más vendidos; todos están en la tabla.` : ''
   const conUtilidad = d.tipos.filter(t => t.utilidad != null).sort((a, b) => b.utilidad - a.utilidad).slice(0, MAX_TIPOS)
 
-  const irAVentas = { label: 'Ver Venta Dispositivos', onClick: () => navigate('/admin/ventas-dispositivos') }
+  const irAVentas = { label: 'Ver Venta de Equipos', onClick: () => navigate('/admin/ventas-dispositivos') }
   const tarjetas = [
     { icon: Tv, tone: 'indigo', label: 'Equipos vendidos', value: r.total.toLocaleString('es-CO'), sub: plural(r.activos, 'activo', 'activos'),
       queEs: 'Cuántos equipos se han vendido y cuántos siguen activos con clientes.', comoSeCalcula: 'Cada registro de venta cuenta como un equipo. **Activos** son los que tienen Estado = Activo.' },
@@ -106,7 +106,7 @@ export default function AnalisisDispositivosPage() {
 
   return (
     <div className="space-y-5 pb-12">
-      <style>{CSS}</style>
+      <style hidden>{CSS}</style>
       <KpiExplainModal info={explain} onClose={() => setExplain(null)} />
 
       <div className="disp-a1 relative rounded-3xl overflow-hidden px-6 py-7 sm:px-7 sm:py-8" style={{ background: 'linear-gradient(135deg,#0f172a 0%,#1e1b4b 100%)' }}>
@@ -119,7 +119,7 @@ export default function AnalisisDispositivosPage() {
       </div>
 
       <section aria-label="Filtros" className="bg-ui-surface rounded-xl shadow-card border border-ui-border p-4">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+        <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
           {FILTROS.map(([campo, label, placeholder]) => (
             <MultiSelect key={campo} label={label} placeholder={placeholder} options={opciones(listas[campo])}
               selected={filtros[campo]} onChange={(valor) => setFiltros(f => ({ ...f, [campo]: valor }))} />
@@ -136,16 +136,16 @@ export default function AnalisisDispositivosPage() {
         )}
       </section>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         {tarjetas.map(({ queEs, comoSeCalcula, completo, ...t }) => (
           <KpiCard key={t.label} {...t} loading={loading}
-            onClick={() => setExplain({ title: t.label, value: completo || t.value, icon: t.icon, queEs, comoSeCalcula, origen: `Ventas del módulo **Venta Dispositivos**${hayFiltros ? ', con los filtros actuales' : ''}.`, action: irAVentas })} />
+            onClick={() => setExplain({ title: t.label, value: completo || t.value, icon: t.icon, queEs, comoSeCalcula, origen: `Ventas del módulo **Venta de Equipos**${hayFiltros ? ', con los filtros actuales' : ''}.`, action: irAVentas })} />
         ))}
       </div>
 
       {!loading && filas.length === 0 && (
         <Panel titulo="Sin ventas para analizar">
-          <Vacio>{hayFiltros ? 'Ninguna venta coincide con los filtros. Quita alguno para ver resultados.' : 'Registra ventas en Venta Dispositivos para ver el análisis.'}</Vacio>
+          <Vacio>{hayFiltros ? 'Ninguna venta coincide con los filtros. Quita alguno para ver resultados.' : 'Registra ventas en Venta de Equipos para ver el análisis.'}</Vacio>
         </Panel>
       )}
 

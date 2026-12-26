@@ -656,7 +656,7 @@ export default function CuentasPadrePage() {
             <div>
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/15 border border-indigo-500/25 mb-4">
                 <Server size={12} className="text-indigo-400" />
-                <span className="text-indigo-400 text-xs font-semibold tracking-widest uppercase">Infraestructura</span>
+                <span className="text-indigo-400 text-xs font-semibold tracking-widest uppercase">Proveedor</span>
               </div>
               <h1 className="text-3xl sm:text-4xl font-extrabold text-white leading-tight" style={{ fontFamily: "'Plus Jakarta Sans',sans-serif", letterSpacing: '-0.02em' }}>
                 Cuentas Padre

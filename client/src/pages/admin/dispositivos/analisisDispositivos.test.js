@@ -36,7 +36,7 @@ describe('filtros', () => {
   })
 })
 
-it('resumen: mismas reglas que Venta Dispositivos y aviso de ventas sin costo', () => {
+it('resumen: mismas reglas que Venta de Equipos y aviso de ventas sin costo', () => {
   expect(resumenVentas(ventas)).toMatchObject({ total: 5, activos: 4, ingresos: 1130, costo: 620, utilidad: 510, sinCosto: 1, ticket: 226, enGarantia: 4, conDeuda: 1, porCobrar: 50 })
   expect(resumenVentas([])).toMatchObject({ total: 0, margenPct: null, ticket: 0 })
 })

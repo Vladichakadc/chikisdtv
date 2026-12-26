@@ -108,7 +108,7 @@ export function calcularPulso({ bi, operacion, retencion, stats } = {}, { compar
       explicacion: {
         queEs: 'Lo que se venderá este mes si el ritmo diario de ventas se mantiene hasta el último día.',
         comoSeCalcula: `Ventas del mes en curso ÷ días transcurridos × días del mes. Se compara con ${etiquetaRef}. Es una estimación: las renovaciones no llegan parejas todos los días.`,
-        origen: 'Pagos y Venta Dispositivos.',
+        origen: 'Pagos y Venta de Equipos.',
       },
     },
     {
@@ -162,7 +162,7 @@ export function calcularPulso({ bi, operacion, retencion, stats } = {}, { compar
       explicacion: {
         queEs: 'Qué parte de cada venta queda después de pagar las recargas y los equipos vendidos. Es la misma regla de Análisis Financiero.',
         comoSeCalcula: '(Ingresos − costos) ÷ ingresos, sumando los últimos 12 meses cerrados. La flecha compara con los 12 meses anteriores, en puntos porcentuales.',
-        origen: 'Pagos, Venta Dispositivos y Costo Pantalla.',
+        origen: 'Pagos, Venta de Equipos y Costo Pantalla.',
         action: { label: 'Ver Análisis Financiero', ruta: '/admin/analisis-financiero' },
       },
     },
@@ -188,7 +188,7 @@ export function calcularPulso({ bi, operacion, retencion, stats } = {}, { compar
       explicacion: {
         queEs: 'Una medida de salud de los negocios de suscripción: un negocio sano suma 40 o más entre lo que crece y el margen que deja.',
         comoSeCalcula: 'Crecimiento de ingresos de los últimos 12 meses frente a los 12 anteriores (%) + margen bruto de los últimos 12 meses (%).',
-        origen: 'Pagos, Venta Dispositivos y Costo Pantalla.',
+        origen: 'Pagos, Venta de Equipos y Costo Pantalla.',
       },
     },
     {
