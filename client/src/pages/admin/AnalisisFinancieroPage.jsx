@@ -134,7 +134,7 @@ export default function AnalisisFinancieroPage() {
       <Titular data={data} periodo={periodo} />
 
       <section aria-label="Filtros" className="bg-white rounded-2xl ring-1 ring-slate-200/80 p-4 mb-4">
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
           <MultiSelect label="Línea de negocio" placeholder="Todas" selected={filtros.lineas} onChange={poner('lineas')} options={data.opciones.lineas.map(v => ({ value: v, label: v }))} />
           <MultiSelect label="Año" placeholder="Todos" selected={filtros.anios} onChange={poner('anios')} options={data.opciones.anios.map(v => ({ value: v, label: v }))} />
           <MultiSelect label="Mes" placeholder="Todos" selected={filtros.meses} onChange={poner('meses')} options={NOMBRES_MES.map((m, i) => ({ value: String(i + 1), label: m }))} />
@@ -151,13 +151,13 @@ export default function AnalisisFinancieroPage() {
         {error && <span className="block text-red-600">{error} Se muestran las cifras anteriores.</span>}
       </p>
 
-      <div className={cn('grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-5 transition-opacity', cargando && 'opacity-60')}>
+      <div className={cn('grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-5 transition-opacity', cargando && 'opacity-60')}>
         {cards.map(k => {
           const [icon, tone] = ICONOS[k.clave]
           return (
             <KpiCard key={k.clave} icon={icon} tone={k.clave === 'ganancia' && t.ganancia < 0 ? 'red' : tone} label={k.titulo} value={k.valor} sub={k.nota} trend={k.cambio}
               badge={k.alerta ? { text: k.alerta, ...ALERTA } : undefined}
-              onClick={() => setExplicar({ title: k.titulo, value: k.completo || k.valor, icon, queEs: k.queEs, comoSeCalcula: k.comoSeCalcula, origen: `Pagos, Venta Dispositivos y Costo Pantalla · ${periodo}.` })} />
+              onClick={() => setExplicar({ title: k.titulo, value: k.completo || k.valor, icon, queEs: k.queEs, comoSeCalcula: k.comoSeCalcula, origen: `Pagos, Venta de Equipos y Costo Pantalla · ${periodo}.` })} />
           )
         })}
       </div>

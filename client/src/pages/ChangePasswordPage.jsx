@@ -329,7 +329,7 @@ export default function ChangePasswordPage() {
                     autoComplete="new-password"
                     required
                   />
-                  <button type="button" className="sec-eye" onClick={() => setShowNew(v => !v)} tabIndex={-1}>
+                  <button type="button" className="sec-eye" onClick={() => setShowNew(v => !v)} aria-label={showNew ? 'Ocultar contraseña' : 'Mostrar contraseña'}>
                     {showNew ? <EyeOff size={17} /> : <Eye size={17} />}
                   </button>
                 </div>
@@ -376,7 +376,7 @@ export default function ChangePasswordPage() {
                     autoComplete="new-password"
                     required
                   />
-                  <button type="button" className="sec-eye" onClick={() => setShowConfirm(v => !v)} tabIndex={-1}>
+                  <button type="button" className="sec-eye" onClick={() => setShowConfirm(v => !v)} aria-label={showConfirm ? 'Ocultar contraseña' : 'Mostrar contraseña'}>
                     {showConfirm ? <EyeOff size={17} /> : <Eye size={17} />}
                   </button>
                 </div>

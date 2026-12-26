@@ -32,8 +32,8 @@ import { KpiCard } from '../../components/ui/KpiCard'
 import { formatDate } from '../../utils/excelUtils'
 import { AvisoCredencialesModal } from './cuentasPadre/AvisoCredencialesModal'
 import { AccesosPanel } from './cuentasPadre/AccesosPanel'
-import { FallasPanel } from './cuentasPadre/FallasPanel'
-import { FallaModal } from './cuentasPadre/FallaModal'
+import { AvisoFallas } from './fallas/AvisoFallas'
+import { FallaModal } from './fallas/FallaModal'
 import { GuardarFiltros } from '../../components/ui/GuardarFiltros'
 import { MultiSelect } from '../../components/ui/MultiSelect'
 import { filtrosIniciales } from '../../utils/filtrosGuardados'
@@ -476,7 +476,7 @@ export default function CuentasPadrePage() {
 
   useEffect(() => { api.get('/admin/dashboard-bi').then(r => setOcupacion(r.data.ocupacion)).catch(() => {}) }, [])
 
-  // Fallas: `falla` es null (cerrada), {} (nueva), { cuentaId } o { falla } (editar)
+  // Fallas: `falla` es null (cerrada), {} (nueva) o { cuentaId }
   const [fallas, setFallas] = useState(null)
   const [falla, setFalla] = useState(null)
   const cargarFallas = () => api.get('/admin/fallas-cuenta').then(r => setFallas(r.data)).catch(() => showToast('No se pudo cargar el historial de fallas.', 'error'))
@@ -595,11 +595,11 @@ export default function CuentasPadrePage() {
     finally { setUploading(false) }
   }
   const handleRestoreOriginal = async () => {
-    if (!confirm('¿Restaurar desde Tabla_Cuentaspadre.xlsx?\nSe perderán cambios no guardados en el Excel original.')) return
+    if (!confirm('¿Reemplazar todas las cuentas padre por las del archivo del servidor (Tabla_Cuentaspadre.xlsx)?\nLo que hayas cambiado en la app y no esté en ese archivo se pierde. Podrás deshacerlo mientras el servidor no se reinicie.')) return
     setUploading(true); setUploadResult(null)
     try {
       const { data } = await api.post('/admin/cuentas-padre/import')
-      setRows(data.rows); setCanUndo(false); olvidar(); setUploadResult({ ok: true, message: data.message })
+      setRows(data.rows); setCanUndo(true); olvidar(); setUploadResult({ ok: true, message: data.message })
     } catch (e) { setUploadResult({ ok: false, message: e.response?.data?.error || e.message }) }
     finally { setUploading(false) }
   }
@@ -656,7 +656,7 @@ export default function CuentasPadrePage() {
             <div>
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/15 border border-indigo-500/25 mb-4">
                 <Server size={12} className="text-indigo-400" />
-                <span className="text-indigo-400 text-xs font-semibold tracking-widest uppercase">Infraestructura</span>
+                <span className="text-indigo-400 text-xs font-semibold tracking-widest uppercase">Proveedor</span>
               </div>
               <h1 className="text-3xl sm:text-4xl font-extrabold text-white leading-tight" style={{ fontFamily: "'Plus Jakarta Sans',sans-serif", letterSpacing: '-0.02em' }}>
                 Cuentas Padre
@@ -810,7 +810,7 @@ export default function CuentasPadrePage() {
           </div>
         </div>
 
-        {fallas && <FallasPanel datos={fallas} onRegistrar={() => setFalla({})} onEditar={(f) => setFalla({ falla: f })} onCambio={cargarFallas} />}
+        {fallas && <AvisoFallas datos={fallas} onRegistrar={() => setFalla({})} />}
 
         <AccesosPanel />
 
@@ -836,7 +836,7 @@ export default function CuentasPadrePage() {
       </div>
 
       {avisoCuenta && <AvisoCredencialesModal cuentaId={avisoCuenta} onClose={() => setAvisoCuenta(null)} />}
-      {falla && <FallaModal {...falla} cuentas={fallas.cuentas} tipos={fallas.tipos} onClose={() => setFalla(null)} onGuardado={cargarFallas} />}
+      {falla && <FallaModal {...falla} datos={fallas} onClose={() => setFalla(null)} onGuardado={cargarFallas} />}
       {showForm && <CuentaDrawer editing={editing} form={form} f={f} onVerClave={verClaveEdicion} onSubmit={handleSubmit} onClose={closeForm} />}
       {deleteTarget && <ConfirmDialog id={deleteTarget} onConfirm={confirmDelete} onCancel={() => setDeleteTarget(null)} />}
       {showDiff && diffData.length > 0 && <ImportDiffModal diff={diffData} canUndo={canUndo} onUndo={executeUndo} onClose={() => setShowDiff(false)} undoing={uploading} />}

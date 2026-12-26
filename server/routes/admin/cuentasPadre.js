@@ -36,7 +36,7 @@ function datosCuenta(body = {}) {
   return String(contrasena ?? '').trim() ? { ...resto, contrasena: String(contrasena).trim() } : resto;
 }
 
-// Copia de la tabla antes de la última carga de Excel, para poder deshacerla
+// Copia de la tabla antes de la última carga de Excel o restauración, para poder deshacerla
 // (con las contraseñas cifradas, sin pasar por el navegador). Vive en memoria:
 // si el servidor se reinicia, esa carga ya no se puede deshacer desde la app.
 let copiaAntesDeCargar = null;
@@ -70,8 +70,9 @@ const COLUMNAS_CP = [
 
 // ============ CUENTAS PADRE CRUD ============
 
-async function importCuentasPadre(clearFirst = false) {
-  if (clearFirst) await CuentaPadre.destroy({ where: {} });
+// Con reemplazar, el archivo pasa a ser la tabla completa. Se lee antes de
+// borrar nada: sin archivo, o sin cuentas en él, la tabla queda como estaba.
+async function importCuentasPadre(reemplazar = false) {
   const filePath = path.join(__dirname, '../../../Tablas/Tabla_Cuentaspadre.xlsx');
   const wb = leerExcelOrigen(filePath);
   const ws = wb.Sheets[wb.SheetNames[0]];
@@ -88,11 +89,16 @@ async function importCuentasPadre(clearFirst = false) {
       smartTv:       row[6] ? String(row[6]).trim() : null,
       estado:        row[7] ? String(row[7]).trim() : null,
     }));
-  if (records.length > 0) {
-    await CuentaPadre.bulkCreate(records, {
-      updateOnDuplicate: ['nombreUsuario', 'contrasena', 'credito', 'fechaInicio', 'fechaFin', 'smartTv', 'estado'],
-    });
-  }
+  if (reemplazar && !records.length) throw new Error('El archivo Tabla_Cuentaspadre.xlsx no trae cuentas. No se cambió nada.');
+  await sequelize.transaction(async (transaction) => {
+    if (reemplazar) await CuentaPadre.destroy({ where: {}, transaction });
+    if (records.length > 0) {
+      await CuentaPadre.bulkCreate(records, {
+        updateOnDuplicate: ['nombreUsuario', 'contrasena', 'credito', 'fechaInicio', 'fechaFin', 'smartTv', 'estado'],
+        transaction,
+      });
+    }
+  });
   return records.length;
 }
 
@@ -310,8 +316,9 @@ router.post('/cuentas-padre/restore', asyncHandler(async (_req, res) => {
 }));
 
 router.post('/cuentas-padre/import', asyncHandler(async (_req, res) => {
+  const copia = await CuentaPadre.findAll({ raw: true });
   const count = await importCuentasPadre(true);
-  copiaAntesDeCargar = null;
+  copiaAntesDeCargar = copia;
   const all = await listar();
   await asegurarPantallas();
   res.json({ message: `${count} cuentas restauradas desde Tabla_Cuentaspadre.xlsx`, rows: all });

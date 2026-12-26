@@ -123,7 +123,7 @@ function Indicadores({ data, periodo, hayFiltros }) {
       queEs: 'Cuántos entregaron el equipo al irse.', comoSeCalcula: 'Bajas con **Devolución = SI**.' },
   ]
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
+    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-5">
       <KpiExplainModal info={explain} onClose={() => setExplain(null)} />
       {tarjetas.map(({ queEs, comoSeCalcula, completo, ...t }) => (
         <KpiCard key={t.label} {...t}
@@ -299,7 +299,7 @@ export default function AnalisisBajasPage() {
       <Titular data={data} periodo={periodo} onPeriodo={cambiarPeriodo} motivosElegidos={filtros.motivos.length > 0} />
 
       <section aria-label="Filtros" className="bg-white rounded-2xl ring-1 ring-slate-200/80 p-4 mb-5">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+        <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
           {FILTROS.map(([campo, label, placeholder]) => (
             <MultiSelect key={campo} label={label} placeholder={placeholder} selected={filtros[campo]} onChange={cambiar(campo)}
               options={data.opciones[campo].map(o => (typeof o === 'string' ? { value: o, label: o } : o))} />

@@ -48,7 +48,7 @@ export function tarjetas(d) {
       clave: 'ingresos', titulo: 'Ingresos', valor: fmtPesosCorto(t.ingresos), completo: fmtPesos(t.ingresos), cambio: cambio('ingresos'),
       nota: t.ingLicencias && t.ingEquipos ? `${fmtPct((t.ingEquipos / t.ingresos) * 100)} viene de equipos` : 'entraron en el período',
       queEs: 'Todo lo que entró por licencias y venta de equipos.',
-      comoSeCalcula: `${partes([['Licencias', t.ingLicencias], ['Equipos', t.ingEquipos]])}. Suma todo lo registrado en Pagos y en Venta Dispositivos.${contra('ingresos')}`,
+      comoSeCalcula: `${partes([['Licencias', t.ingLicencias], ['Equipos', t.ingEquipos]])}. Suma todo lo registrado en Pagos y en Venta de Equipos.${contra('ingresos')}`,
     },
     {
       // La flecha verde significa "mejor": aquí se muestra el cambio en la nota
@@ -130,7 +130,7 @@ export function recomendaciones(d) {
   }
   const perdidas = d.serie.filter(m => !m.parcial && m.ganancia < 0)
   if (perdidas.length) out.push({ tono: 'alerta', texto: `Hubo **${perdidas.length} ${perdidas.length === 1 ? 'mes' : 'meses'} con pérdida**; el más fuerte fue ${nombreMes(d.peorMes.mes)} (${fmtPesos(d.peorMes.ganancia)}). Suele pasar cuando se recargan muchos créditos en un solo mes.` })
-  if (e.total && e.sinCosto / e.total >= 0.1) out.push({ tono: 'alerta', texto: `**${e.sinCosto} de ${e.total}** ventas de equipos no tienen costo registrado, así que su ganancia real es menor. Complétalo en Venta Dispositivos.` })
+  if (e.total && e.sinCosto / e.total >= 0.1) out.push({ tono: 'alerta', texto: `**${e.sinCosto} de ${e.total}** ventas de equipos no tienen costo registrado, así que su ganancia real es menor. Complétalo en Venta de Equipos.` })
   const conTrm = d.serie.filter(m => m.trm)
   if (conTrm.length >= 2) {
     const v = variacion(conTrm.at(-1).trm, conTrm[0].trm)

@@ -8,7 +8,7 @@ const XLSX = require('xlsx');
 
 class ArchivoOrigenNoDisponible extends Error {
   constructor(filePath) {
-    super(`El archivo de origen "${path.basename(filePath)}" no está en este servidor (los Excel con datos de clientes ya no se suben al repositorio). Importa desde tu equipo local o edita los datos en la app.`);
+    super(`No se cambió ningún dato: el archivo "${path.basename(filePath)}" no está en este servidor. Edita los datos en la app o, si la página tiene carga de archivo, sube tu Excel.`);
     this.name = 'ArchivoOrigenNoDisponible';
   }
 }

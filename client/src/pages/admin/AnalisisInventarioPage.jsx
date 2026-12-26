@@ -80,7 +80,7 @@ export default function AnalisisInventarioPage() {
 
   return (
     <div className="space-y-5 pb-12">
-      <style>{CSS}</style>
+      <style hidden>{CSS}</style>
 
       <div className="iv-a1 relative rounded-3xl overflow-hidden px-6 py-7 sm:px-7 sm:py-8" style={{ background: 'linear-gradient(135deg,#1e1b4b 0%,#0f172a 100%)' }}>
         <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/15 border border-indigo-500/25 mb-4">
@@ -92,7 +92,7 @@ export default function AnalisisInventarioPage() {
       </div>
 
       <section aria-label="Filtros" className="bg-ui-surface rounded-xl shadow-card border border-ui-border p-4">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           <MultiSelect label="Estado" placeholder="Todos los estados" options={opciones(listas.estados)} selected={filtros.estados} onChange={cambiar('estados')} />
           <MultiSelect label="Referencia" placeholder="Todas las referencias" options={opciones(listas.referencias)} selected={filtros.referencias} onChange={cambiar('referencias')} />
           <MultiSelect label="Proveedor" placeholder="Todos los proveedores" options={opciones(listas.proveedores)} selected={filtros.proveedores} onChange={cambiar('proveedores')} />
@@ -109,7 +109,7 @@ export default function AnalisisInventarioPage() {
         )}
       </section>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <KpiCard icon={Package} label="Unidades" value={r.unidades} loading={loading} tone="indigo" sub={plural(r.referencias, 'referencia', 'referencias')} />
         <KpiCard icon={CheckCircle} label="En bodega" value={r.enBodega} loading={loading} tone="emerald" sub={`${r.vendidos} vendidas${r.otros > 0 ? ` · ${r.otros} en otro estado` : ''}`} />
         <KpiCard icon={Wallet} label="Inversión total" value={formatCurrency(r.inversion)} loading={loading} tone="amber" sub="Costo total COP" />

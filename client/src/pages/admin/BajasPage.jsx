@@ -332,7 +332,7 @@ export default function BajasPage() {
           <div>
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-rose-500/15 border border-rose-500/25 mb-4">
               <UserX size={12} className="text-rose-300" />
-              <span className="text-rose-300 text-xs font-semibold tracking-widest uppercase">Operación Core</span>
+              <span className="text-rose-300 text-xs font-semibold tracking-widest uppercase">Clientes</span>
             </div>
             <h1 className="text-3xl sm:text-4xl font-extrabold text-white leading-tight" style={{ fontFamily: "'Plus Jakarta Sans',sans-serif", letterSpacing: '-0.02em' }}>
               Bajas
@@ -353,7 +353,7 @@ export default function BajasPage() {
       <KpiExplainModal info={explain} onClose={() => setExplain(null)} />
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4 mb-6">
+      <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3 sm:gap-4 mb-6">
         <BajaCard icon={UserX} label="Total Bajas" value={stats.total} variant="solid" sub="Histórico completo"
           onClick={() => setExplain({
             title: 'Total Bajas', value: stats.total, icon: UserX,

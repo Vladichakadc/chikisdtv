@@ -1,5 +1,5 @@
 // Cálculos del Análisis de Dispositivos (ventas de equipos). Reciben las ventas
-// ya filtradas. Una venta = un equipo, igual que en Venta Dispositivos.
+// ya filtradas. Una venta = un equipo, igual que en Venta de Equipos.
 import { medioDe } from '../pagos/resumenPagos'
 
 const num = (v) => Number(v) || 0

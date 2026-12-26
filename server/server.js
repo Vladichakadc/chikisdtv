@@ -7,7 +7,7 @@ const helmet = require('helmet');
 const bcrypt = require('bcryptjs');
 const path = require('path');
 const sequelize = require('./config/database');
-const { Client, Plan, CostoPantalla, Planificador, Recordatorio, TablaCliente } = require('./models');
+const { Client, Plan, CostoPantalla, Planificador, Recordatorio, FallaCuenta, TablaCliente } = require('./models');
 const { withRLS } = require('./middleware/rlsContext');
 
 const authRoutes = require('./routes/auth');
@@ -193,6 +193,8 @@ async function seedDevicesFromVentas() {
     }
     // recordatorios ganó `etapa` (secuencia de cobro antes / día / +3 días)
     await ensureModelColumns(Recordatorio);
+    // fallas_cuenta ganó cliente, causa y solución (página Fallas y Soporte)
+    await ensureModelColumns(FallaCuenta);
     // ventas_equipos también ganó columnas tarde (costo, serial, garantia):
     // ALTER dirigido e idempotente — debe correr ANTES de seedDevicesFromVentas,
     // que hace el primer SELECT del modelo y falla si falta alguna columna.

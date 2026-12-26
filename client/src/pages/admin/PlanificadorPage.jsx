@@ -321,7 +321,7 @@ export default function PlanificadorPage() {
           <div>
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-fuchsia-500/15 border border-fuchsia-500/25 mb-4">
               <Tv size={12} className="text-fuchsia-300" />
-              <span className="text-fuchsia-300 text-xs font-semibold tracking-widest uppercase">Operación Core</span>
+              <span className="text-fuchsia-300 text-xs font-semibold tracking-widest uppercase">Operación</span>
             </div>
             <h1 className="text-3xl sm:text-4xl font-extrabold text-white leading-tight" style={{ fontFamily: "'Plus Jakarta Sans',sans-serif", letterSpacing: '-0.02em' }}>
               Planificador

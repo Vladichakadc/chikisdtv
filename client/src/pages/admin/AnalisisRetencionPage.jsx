@@ -349,8 +349,8 @@ export default function AnalisisRetencionPage() {
   const recos = useMemo(() => recomendaciones(data), [data])
 
   return (
-    <div className="p-4 sm:p-6 space-y-5">
-      <style>{DASH_TIPOS}</style>
+    <div className="space-y-5">
+      <style hidden>{DASH_TIPOS}</style>
       {error && <div className="dash-txt bg-red-50 ring-1 ring-red-200 rounded-2xl p-4 text-red-700 text-sm">{error}</div>}
       {!data && !error && (
         <div className="space-y-4" aria-busy="true">
@@ -383,7 +383,7 @@ export default function AnalisisRetencionPage() {
 
       {data && data.totalClientes > 0 && (
         <div className={cn('space-y-5 transition-opacity', cargando && 'opacity-60')}>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
             {cards.map(t => {
               const [icon, tone] = ICONOS[t.clave]
               return (

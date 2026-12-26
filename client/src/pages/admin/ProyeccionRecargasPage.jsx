@@ -73,14 +73,14 @@ function BiCardCP({ icon: Icon, label, value, sub, variant = 'light', tag }) {
   const iconBg  = { solid: 'bg-white/20', light: 'bg-sky-100', outline: 'bg-sky-200/60' }
   return (
     <div className={`${styles[variant]} rounded-xl p-5 shadow-md hover:shadow-lg transition-all hover:-translate-y-0.5`}>
-      <div className="flex items-center justify-between gap-3">
-        <div className="min-w-0 flex-1">
+      <div>
+        <div>
+          <div className={`${iconBg[variant]} float-right ml-2 rounded-lg p-2`}><Icon size={18} /></div>
           <p className={`text-sm font-medium ${variant === 'solid' ? 'opacity-90' : ''}`}>{label}</p>
           <Valor className="text-2xl font-bold mt-1">{value}</Valor>
           {tag && <div className="mt-1.5"><SmartTagCP tone={tag.tone}>{tag.text}</SmartTagCP></div>}
           {sub && <p className={`text-xs mt-1 ${variant === 'solid' ? 'opacity-75' : 'text-gray-400'}`}>{sub}</p>}
         </div>
-        <div className={`${iconBg[variant]} rounded-lg p-3`}><Icon size={22} /></div>
       </div>
     </div>
   )
