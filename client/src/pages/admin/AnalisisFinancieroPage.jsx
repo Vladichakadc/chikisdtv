@@ -17,6 +17,7 @@ import { COLOR, NOMBRES_MES, porPlan, recomendaciones, repartoDelIngreso, tarjet
 import { Concentracion, LineaMensual, MesAMes, PorAnio } from './financiero/GraficasFinanciero'
 import { RepartoMensual } from './financiero/RepartoMensual'
 import { ValorClientes } from './financiero/ValorClientes'
+import { PanelPestana, Pestanas, usePestana } from '../../components/ui/Pestanas'
 import { GuardarFiltros } from '../../components/ui/GuardarFiltros'
 import { filtrosIniciales } from '../../utils/filtrosGuardados'
 
@@ -83,7 +84,16 @@ function Metodologia() {
   )
 }
 
+const PESTANAS = [
+  { clave: 'resumen', texto: 'Resumen', icon: PiggyBank },
+  { clave: 'ingresos', texto: 'Ingresos', icon: DollarSign },
+  { clave: 'costos', texto: 'Costos y margen', icon: Wallet },
+  { clave: 'clientes', texto: 'Clientes', icon: Users },
+  { clave: 'detalle', texto: 'Detalle por mes', icon: CalendarDays },
+]
+
 export default function AnalisisFinancieroPage() {
+  const [pestana, abrirPestana] = usePestana(PESTANAS)
   const movil = useEsMovil()
   const { state } = useLocation() // el Dashboard abre esta página con sus mismos filtros
   const [filtros, setFiltros] = useState(() => (state?.filtros ? { ...VACIOS, ...state.filtros } : filtrosIniciales('analisis-financiero', VACIOS)))
@@ -126,6 +136,12 @@ export default function AnalisisFinancieroPage() {
   const top20 = data.concentracion.curva.find(p => p.pctClientes === 20)
   const soloEquipos = filtros.lineas.length === 1 && filtros.lineas[0] === 'Equipos'
 
+  const sinDatos = !data.serie.length && (
+    <Panel titulo="Sin movimientos para analizar">
+      <p className="py-8 text-center text-sm text-slate-600">No hay ventas ni costos con estos filtros.</p>
+    </Panel>
+  )
+
   return (
     <div className="dash-txt max-w-7xl mx-auto">
       <style>{DASH_TIPOS}</style>
@@ -151,6 +167,9 @@ export default function AnalisisFinancieroPage() {
         {error && <span className="block text-red-600">{error} Se muestran las cifras anteriores.</span>}
       </p>
 
+      <div className="mb-5"><Pestanas etiqueta="Secciones del análisis financiero" opciones={PESTANAS} activa={pestana} onChange={abrirPestana} /></div>
+
+      <PanelPestana clave="resumen" activa={pestana}>
       <div className={cn('grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-5 transition-opacity', cargando && 'opacity-60')}>
         {cards.map(k => {
           const [icon, tone] = ICONOS[k.clave]
@@ -176,42 +195,30 @@ export default function AnalisisFinancieroPage() {
         </section>
       )}
 
-      {!data.serie.length ? (
-        <Panel titulo="Sin movimientos para analizar">
-          <p className="py-8 text-center text-sm text-slate-600">No hay ventas ni costos con estos filtros.</p>
-        </Panel>
-      ) : (
-        <div className={cn('grid grid-flow-row-dense gap-5 lg:grid-cols-2 transition-opacity', cargando && 'opacity-60')}>
+        {sinDatos || (
+        <div className={cn('grid gap-5 lg:grid-cols-2 transition-opacity', cargando && 'opacity-60')}>
           <Panel titulo={{ ganancia: '¿Cuánto queda cada mes?', ingresos: '¿Cuánto entra cada mes?', costos: '¿Cuánto cuesta cada mes?' }[medida]} detalle={`Pesos por mes · ${periodo}`} className="lg:col-span-2"
             accion={<SelectorMedida opciones={[['ganancia', 'Ganancia'], ['ingresos', 'Ingresos'], ['costos', 'Costos']]} valor={medida} onChange={setMedida} />}>
             <MesAMes serie={data.serie} medida={medida} movil={movil} />
           </Panel>
-          {!soloEquipos && <RepartoMensual datos={data.distribuido} filtros={filtros} movil={movil} />}
-          <Panel titulo="¿A dónde se va cada peso?" detalle={`Reparto de lo que entró · ${periodo}`}>
-            {reparto.length ? <Torta movil={movil} datos={reparto} formato={fmtPesos} centro={{ valor: fmtPesosCorto(t.ingresos), texto: 'entraron' }} />
-              : <p className="py-16 text-center text-sm text-slate-600">En este período los costos superaron los ingresos: no hay ganancia para repartir.</p>}
-          </Panel>
-          {lineas.length > 1 ? (
-            <Panel titulo="¿Licencias o equipos?" detalle={`Ingresos por línea de negocio · ${periodo}`}>
-              <Torta movil={movil} datos={lineas} formato={fmtPesos} centro={{ valor: fmtPct((t.ingLicencias / t.ingresos) * 100), texto: 'licencias' }} />
-            </Panel>
-          ) : null}
           {data.anual.length > 1 && (
             <Panel titulo="Año por año" detalle="Ingresos, costos y ganancia del período elegido" className="lg:col-span-2">
               <PorAnio anual={data.anual} movil={movil} />
             </Panel>
           )}
-          <Panel titulo="¿El margen mejora?" detalle="Porcentaje de cada venta que queda como ganancia, por mes">
-            <LineaMensual datos={data.serie.filter(m => !m.parcial)} campo="margen" formato={(v) => fmtPct(v)} color={COLOR.ganancia} desdeCero movil={movil} vacio="Se necesitan al menos dos meses cerrados con ingresos." />
-          </Panel>
-          <Panel titulo="Ganancia acumulada" detalle="Suma de la ganancia desde el primer mes del período">
-            <LineaMensual datos={data.serie} campo="acumulado" formato={fmtPesosCorto} color={COLOR.ganancia} area desdeCero movil={movil} vacio="Se necesitan al menos dos meses." />
-          </Panel>
-          {!soloEquipos && (
-            <Panel titulo="¿A cuánto pagamos el dólar?" detalle="TRM promedio de las recargas de cada mes. El eje no arranca en cero para que se vea el cambio.">
-              <LineaMensual datos={data.serie} campo="trm" formato={fmtPesos} color={COLOR.equipos} movil={movil} vacio="Se necesitan recargas con TRM en al menos dos meses." />
+        </div>
+        )}
+      </PanelPestana>
+
+      <PanelPestana clave="ingresos" activa={pestana}>
+        {sinDatos || (
+        <div className={cn('grid gap-5 lg:grid-cols-2 lg:[&>:last-child:nth-child(even)]:col-span-2 lg:[&>:only-child]:col-span-2 transition-opacity', cargando && 'opacity-60')}>
+          {!soloEquipos && <RepartoMensual datos={data.distribuido} filtros={filtros} movil={movil} />}
+          {lineas.length > 1 ? (
+            <Panel titulo="¿Licencias o equipos?" detalle={`Ingresos por línea de negocio · ${periodo}`}>
+              <Torta movil={movil} datos={lineas} formato={fmtPesos} centro={{ valor: fmtPct((t.ingLicencias / t.ingresos) * 100), texto: 'licencias' }} />
             </Panel>
-          )}
+          ) : null}
           {data.planes.length > 0 && (
             <Panel titulo="¿Qué planes traen el ingreso?" detalle={`Ingresos de licencias por plan · ${periodo}`}>
               <Torta movil={movil} datos={porPlan(data.planes, 'ingresos')} formato={fmtPesos} centro={{ valor: fmtPesosCorto(t.ingLicencias), texto: 'licencias' }} />
@@ -223,17 +230,55 @@ export default function AnalisisFinancieroPage() {
                 detalle={(e) => [`Ingresos: ${fmtPesos(e.ingresos)}`, `Costo: ${fmtPesos(e.costo)}`, `Ganancia: ${fmtPesos(e.ganancia)} (${pct1(e.margen)})`, `${e.unidades} unidades`, ...(e.sinCosto ? [`${e.sinCosto} ventas sin costo registrado`] : [])]} />
             </Panel>
           )}
+        </div>
+        )}
+      </PanelPestana>
+
+      <PanelPestana clave="costos" activa={pestana}>
+        {sinDatos || (
+        <div className={cn('grid gap-5 lg:grid-cols-2 transition-opacity', cargando && 'opacity-60')}>
+          <Panel titulo="¿A dónde se va cada peso?" detalle={`Reparto de lo que entró · ${periodo}`}>
+            {reparto.length ? <Torta movil={movil} datos={reparto} formato={fmtPesos} centro={{ valor: fmtPesosCorto(t.ingresos), texto: 'entraron' }} />
+              : <p className="py-16 text-center text-sm text-slate-600">En este período los costos superaron los ingresos: no hay ganancia para repartir.</p>}
+          </Panel>
+          <Panel titulo="¿El margen mejora?" detalle="Porcentaje de cada venta que queda como ganancia, por mes">
+            <LineaMensual datos={data.serie.filter(m => !m.parcial)} campo="margen" formato={(v) => fmtPct(v)} color={COLOR.ganancia} desdeCero movil={movil} vacio="Se necesitan al menos dos meses cerrados con ingresos." />
+          </Panel>
+          <Panel titulo="Ganancia acumulada" detalle="Suma de la ganancia desde el primer mes del período" className={soloEquipos ? 'lg:col-span-2' : undefined}>
+            <LineaMensual datos={data.serie} campo="acumulado" formato={fmtPesosCorto} color={COLOR.ganancia} area desdeCero movil={movil} vacio="Se necesitan al menos dos meses." />
+          </Panel>
+          {!soloEquipos && (
+            <Panel titulo="¿A cuánto pagamos el dólar?" detalle="TRM promedio de las recargas de cada mes. El eje no arranca en cero para que se vea el cambio.">
+              <LineaMensual datos={data.serie} campo="trm" formato={fmtPesos} color={COLOR.equipos} movil={movil} vacio="Se necesitan recargas con TRM en al menos dos meses." />
+            </Panel>
+          )}
+        </div>
+        )}
+      </PanelPestana>
+
+      <PanelPestana clave="clientes" activa={pestana}>
+        {sinDatos || (
+        <div className={cn('grid gap-5 lg:grid-cols-2 transition-opacity', cargando && 'opacity-60')}>
           <Panel titulo="¿De cuántos clientes depende?" detalle={top20 ? `El 20% de los clientes (${top20.clientes} de ${data.concentracion.clientes}) aporta el ${fmtPct(top20.pctIngresos)} del ingreso · ${fmtPesos(data.concentracion.porCliente)} por cliente en promedio` : periodo}
+            className="lg:col-span-2"
             accion={<button type="button" onClick={() => setPorCliente(true)} className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 hover:underline"><Users size={14} /> Ver por cliente (licencias, todo el historial)</button>}>
             <Concentracion curva={data.concentracion.curva} />
           </Panel>
+        </div>
+        )}
+        {!soloEquipos && (bi ? <ValorClientes bi={bi} movil={movil} /> : errorBi && <p className="mt-6 text-sm text-red-600">No se pudo cargar el ingreso recurrente ni el valor de los clientes. Recarga la página para intentarlo de nuevo.</p>)}
+      </PanelPestana>
+
+      <PanelPestana clave="detalle" activa={pestana}>
+        {sinDatos || (
+        <div className={cn('grid gap-5 lg:grid-cols-2 transition-opacity', cargando && 'opacity-60')}>
           <Panel titulo="Detalle por mes" detalle={`Toca un encabezado para ordenar${data.serie.some(m => m.parcial) ? '. * Mes en curso, incompleto' : ''}`} className="lg:col-span-2">
             <DataTable columns={COLUMNAS} data={data.serie.map(m => ({ ...m, id: m.mes }))} defaultSortKey="mes" defaultSortDir="desc" />
           </Panel>
         </div>
-      )}
+        )}
+      </PanelPestana>
 
-      {!soloEquipos && (bi ? <ValorClientes bi={bi} movil={movil} /> : errorBi && <p className="mt-6 text-sm text-red-600">No se pudo cargar el ingreso recurrente ni el valor de los clientes. Recarga la página para intentarlo de nuevo.</p>)}
       <Metodologia />
     </div>
   )

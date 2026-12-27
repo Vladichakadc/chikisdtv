@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import {
   DollarSign, AlertCircle, Clock, TrendingUp,
   Wallet, PiggyBank, Percent, BarChart3, Lightbulb, Activity,
-  Trophy, Hourglass, RefreshCw, Upload, ShieldAlert,
+  Trophy, Hourglass, RefreshCw, Upload, ShieldAlert, Gauge, ListChecks,
 } from 'lucide-react'
 import api from '../../config/api'
 import { useUi } from '../../context/UiContext'
@@ -34,6 +34,7 @@ import { narrarIngresosCostosAnio, narrarTendenciaMensual, narrarComposicion, Fi
 import {
   BiCard, GrowthBadge, SmartTag, ChartInsight,
 } from './dashboard/biShared'
+import { PanelPestana, Pestanas, usePestana } from '../../components/ui/Pestanas'
 import { GuardarFiltros } from '../../components/ui/GuardarFiltros'
 import { filtrosIniciales } from '../../utils/filtrosGuardados'
 
@@ -121,7 +122,15 @@ function Crece({ c, campo, invertido }) {
   )
 }
 
+const PESTANAS = [
+  { clave: 'hoy', texto: 'Hoy', icon: ListChecks },
+  { clave: 'indicadores', texto: 'Indicadores', icon: Gauge },
+  { clave: 'resultados', texto: 'Resultados', icon: BarChart3 },
+  { clave: 'analisis', texto: 'Análisis', icon: Lightbulb },
+]
+
 export default function DashboardHome() {
+  const [pestana, abrirPestana] = usePestana(PESTANAS)
   const navigate = useNavigate()
   const { showToast } = useUi()
   const [stats, setStats] = useState(null)
@@ -131,9 +140,8 @@ export default function DashboardHome() {
   const [operacion, setOperacion] = useState(null)
   // Movimiento de clientes para el Pulso del negocio (crecimiento neto, abandono)
   const [retencion, setRetencion] = useState(null)
-  // Celular: gráficos más bajos, sin etiquetas que se montan y análisis plegado
+  // Celular: gráficos más bajos, sin etiquetas que se montan
   const esMovil = useEsMovil()
-  const [verAnalisis, setVerAnalisis] = useState(null) // null = según pantalla
   const [tareas, setTareas] = useState(null)
   const [plan, setPlan] = useState(null) // meta del mes y gastos
   const [loading, setLoading] = useState(true)
@@ -270,6 +278,9 @@ export default function DashboardHome() {
 
       <style hidden>{DASH_TIPOS}</style>
 
+      <Pestanas etiqueta="Secciones del Dashboard" opciones={PESTANAS} activa={pestana} onChange={abrirPestana} />
+
+      <PanelPestana clave="hoy" activa={pestana} className="space-y-8">
       <AlAire
         operacion={operacion} stats={stats} valorEnRiesgo={valorEnRiesgo} onAbrir={abrirEnPlanificador}
         acciones={<>
@@ -293,16 +304,188 @@ export default function DashboardHome() {
 
       <GuiaRenovaciones guia={operacion?.guia} onCliente={verClienteEnPlanificador} />
 
+          {/* ─── Operaciones · Panel de control ────────────────────────────── */}
+          {bi && <div>
+            <div className="flex items-center gap-3 mb-4">
+              <div className="bg-gradient-to-br from-slate-700 to-slate-800 rounded-xl p-2.5 shadow-md">
+                <Activity size={22} className="text-white" />
+              </div>
+              <div>
+                <h2 className="text-xl font-bold text-brand-accent">Operaciones · Panel de control</h2>
+                <p className="text-sm text-gray-500">Ocupación de capacidad instalada y clientes que requieren atención inmediata.</p>
+              </div>
+            </div>
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+
+              {/* Ocupación de Cuentas Padre */}
+              {bi.ocupacion && (
+                <Card className="border-slate-200">
+                  <CardHeader className="border-slate-100">
+                    <div className="flex items-center justify-between">
+                      <CardTitle>Ocupación de Cuentas Padre</CardTitle>
+                      <span className={cn(
+                        'text-2xl font-bold tabular-nums',
+                        bi.ocupacion.pctOcupacionGlobal >= 90 ? 'text-red-600' :
+                        bi.ocupacion.pctOcupacionGlobal >= 75 ? 'text-amber-600' : 'text-green-600'
+                      )}>{bi.ocupacion.pctOcupacionGlobal}%</span>
+                    </div>
+                    <div className="w-full h-2 bg-gray-100 rounded-full mt-2 overflow-hidden">
+                      <div
+                        className={cn(
+                          'h-full rounded-full transition-all',
+                          bi.ocupacion.pctOcupacionGlobal >= 90 ? 'bg-red-500' :
+                          bi.ocupacion.pctOcupacionGlobal >= 75 ? 'bg-amber-400' : 'bg-green-500'
+                        )}
+                        style={{ width: `${bi.ocupacion.pctOcupacionGlobal}%` }}
+                      />
+                    </div>
+                    <div className="flex gap-4 mt-2 text-xs text-gray-500">
+                      <span><span className="font-semibold text-brand-accent">{bi.ocupacion.totalOcupadas}</span> ocupadas</span>
+                      <span><span className="font-semibold text-green-600">{bi.ocupacion.totalLibres}</span> libres</span>
+                      <span><span className="font-semibold text-gray-400">{bi.ocupacion.totalCapacidad}</span> capacidad total</span>
+                    </div>
+                  </CardHeader>
+                  <CardBody className="p-0">
+                    <div className="overflow-auto max-h-64">
+                      <table className="w-full text-xs">
+                        <thead>
+                          <tr className="sticky top-0 bg-slate-50 text-gray-500">
+                            <th className="px-4 py-2 text-left font-semibold">Cuenta</th>
+                            <th className="px-4 py-2 text-center font-semibold">Cap.</th>
+                            <th className="px-4 py-2 text-center font-semibold">Ocup.</th>
+                            <th className="px-4 py-2 text-left font-semibold w-28">Uso</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {bi.ocupacion.detalle.map((c, i) => (
+                            <tr key={c.cuentaId} className={cn('border-t border-gray-50', i % 2 === 1 && 'bg-gray-50/50')}>
+                              <td className="px-4 py-2 font-mono text-brand-accent font-medium">{c.cuentaId}</td>
+                              <td className="px-4 py-2 text-center text-gray-500">{c.capacidad}</td>
+                              <td className="px-4 py-2 text-center font-semibold text-brand-accent">{c.ocupadas}</td>
+                              <td className="px-4 py-2">
+                                <div className="flex items-center gap-1.5">
+                                  <div className="flex-1 h-1.5 bg-gray-100 rounded-full overflow-hidden">
+                                    <div
+                                      className={cn('h-full rounded-full',
+                                        c.pctOcupacion >= 100 ? 'bg-red-500' :
+                                        c.pctOcupacion >= 80  ? 'bg-amber-400' : 'bg-brand-primary'
+                                      )}
+                                      style={{ width: `${Math.min(c.pctOcupacion, 100)}%` }}
+                                    />
+                                  </div>
+                                  <span className={cn('text-xs tabular-nums',
+                                    c.pctOcupacion >= 100 ? 'text-red-600' :
+                                    c.pctOcupacion >= 80  ? 'text-amber-600' : 'text-gray-500'
+                                  )}>{c.pctOcupacion}%</span>
+                                </div>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                    {bi.ocupacion.totalLibres > 0 && (
+                      <div className="px-4 py-2.5 border-t border-gray-100 bg-green-50 text-xs text-green-700 font-medium flex items-center gap-1.5">
+                        <TrendingUp size={12} />
+                        {bi.ocupacion.totalLibres} pantalla{bi.ocupacion.totalLibres !== 1 ? 's' : ''} disponible{bi.ocupacion.totalLibres !== 1 ? 's' : ''} para vender sin costo adicional
+                      </div>
+                    )}
+                  </CardBody>
+                </Card>
+              )}
+
+              {/* Clientes en riesgo de churn */}
+              {bi.clientesEnRiesgo?.length > 0 && (
+                <Card className="border-red-100">
+                  <CardHeader className="border-red-50">
+                    <div className="flex items-center justify-between">
+                      <CardTitle>Clientes que podrían irse</CardTitle>
+                      <div className="flex gap-1.5">
+                        {(bi.clientesEnRiesgoResumen?.vencidos ?? 0) > 0 && (
+                          <span className="px-2 py-0.5 rounded-full bg-red-100 text-red-700 text-xs font-semibold">
+                            {bi.clientesEnRiesgoResumen.vencidos} vencidos
+                          </span>
+                        )}
+                        {(bi.clientesEnRiesgoResumen?.porVencer ?? 0) > 0 && (
+                          <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 text-xs font-semibold">
+                            {bi.clientesEnRiesgoResumen.porVencer} por vencer
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    <p className="text-xs text-gray-400 mt-0.5">
+                      Clientes con pantallas vencidas o a ≤ {diasAlerta} días de vencer
+                      {bi.clientesEnRiesgoResumen?.total > bi.clientesEnRiesgo.length ? ` — se muestran los ${bi.clientesEnRiesgo.length} que más han pagado` : ' — ordenados por lo que han pagado'}
+                    </p>
+                  </CardHeader>
+                  <CardBody className="p-0">
+                    <div className="overflow-auto max-h-72">
+                      <table className="w-full text-xs">
+                        <thead>
+                          <tr className="sticky top-0 bg-red-50 text-gray-500">
+                            <th className="px-4 py-2 text-left font-semibold">Cliente</th>
+                            <th className="px-4 py-2 text-left font-semibold">Nickname</th>
+                            <th className="px-4 py-2 text-right font-semibold">Ha pagado</th>
+                            <th className="px-4 py-2 text-center font-semibold">Vence</th>
+                            <th className="px-4 py-2 text-center font-semibold">Estado</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {bi.clientesEnRiesgo.map((c, i) => (
+                            <tr key={c.customerId || i} className={cn('border-t border-gray-50', i % 2 === 1 && 'bg-gray-50/50')}>
+                              <td className="px-4 py-2 font-medium text-brand-accent">{c.nombre}</td>
+                              <td className="px-4 py-2 font-mono text-gray-500">{c.nickname || '—'}</td>
+                              <td className="px-4 py-2 text-right font-semibold text-brand-accent tabular-nums">
+                                {c.ltvHistorico > 0 ? formatCurrency(c.ltvHistorico) : <span className="text-gray-300">—</span>}
+                              </td>
+                              <td className="px-4 py-2 text-center whitespace-nowrap tabular-nums">
+                                {c.venceEl ? (
+                                  <>
+                                    <span className="text-gray-600">{c.venceEl}</span>
+                                    <span className={cn('block text-[10px] font-semibold', c.diasRestantes <= 0 ? 'text-red-600' : 'text-amber-600')}>
+                                      {diasLabel(c.diasRestantes)}
+                                    </span>
+                                  </>
+                                ) : <span className="text-gray-300">—</span>}
+                              </td>
+                              <td className="px-4 py-2 text-center">
+                                {c.alerta === 'VENCIDO'
+                                  ? <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-red-100 text-red-700 font-semibold whitespace-nowrap"><AlertCircle size={9} /> Vencido</span>
+                                  : <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 font-semibold whitespace-nowrap"><Clock size={9} /> Por vencer</span>
+                                }
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                    <div className="px-4 py-2.5 border-t border-gray-100 bg-red-50/50 text-xs text-red-600 font-medium flex items-center gap-1.5">
+                      <ShieldAlert size={12} />
+                      Valor total en riesgo: <span className="font-bold ml-1">{formatCurrency(bi.ltv?.valorEnRiesgo || 0)}</span>
+                    </div>
+                  </CardBody>
+                </Card>
+              )}
+            </div>
+          </div>}
+
+      </PanelPestana>
+
+      <PanelPestana clave="indicadores" activa={pestana} className="space-y-8">
+      <h1 className="sr-only">Indicadores del negocio</h1>
       <IndicadoresClave bi={bi} stats={stats} operacion={operacion} onExplicar={setExplain} onIr={navigate} />
 
       <ResumenMeta plan={plan} />
 
       {bi && <PulsoNegocio bi={bi} operacion={operacion} retencion={retencion} stats={stats} onExplicar={setExplain} onIr={navigate} />}
 
-      {bi && (
+      </PanelPestana>
+
+      {/* Resultados y Análisis comparten los filtros */}
+      {['resultados', 'analisis'].includes(pestana) && (bi ? (
         <>
           {/* ─── Resultados del negocio, con filtros ───────────────────────── */}
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+          {pestana === 'resultados' && <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
             <div className="flex items-center gap-3 min-w-0">
               <div className="bg-gradient-to-br from-orange-500 to-orange-600 rounded-xl p-2.5 shadow-md">
                 <BarChart3 size={22} className="text-white" />
@@ -313,7 +496,7 @@ export default function DashboardHome() {
               </div>
             </div>
             <Button variant="secondary" onClick={verFinanciero}>Ver Análisis Financiero</Button>
-          </div>
+          </div>}
 
           <section aria-label="Filtros de resultados" className="rounded-xl border border-orange-100 bg-white p-4 shadow-sm">
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -325,7 +508,7 @@ export default function DashboardHome() {
             </div>
             <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm">
               <p role="status" className="text-slate-600">
-                {actualizando ? 'Actualizando…' : <>Mostrando <strong>{t.de}</strong> · {periodo}. Cambian las tarjetas, los gráficos y la lectura de abajo.</>}
+                {actualizando ? 'Actualizando…' : <>Mostrando <strong>{t.de}</strong> · {periodo}. Cambian Resultados y Análisis.</>}
                 {errorFiltros && <span className="block text-red-600">{errorFiltros}</span>}
               </p>
               <div className="flex flex-wrap items-center gap-3">
@@ -335,8 +518,14 @@ export default function DashboardHome() {
             </div>
           </section>
 
+        </>
+      ) : <p role="alert" className="text-sm text-red-600">No se pudieron cargar los resultados. Recarga la página para intentarlo de nuevo.</p>)}
+
+      <PanelPestana clave="resultados" activa={pestana} className="space-y-8">
+      {bi && (
+        <>
           {/* ─── Tarjetas ──────────────────────────────────────────────────── */}
-          <div className={cn('grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mt-6 dash-a3', atenuar)}>
+          <div className={cn('grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 dash-a3', atenuar)}>
             <BiCard
               icon={Wallet} variant="solid" label={nombreKpi('Ingresos')}
               value={formatCurrency(k.ingresosTotales)}
@@ -494,171 +683,13 @@ export default function DashboardHome() {
           </div>
           </>)}
 
-          {/* ─── Operaciones · Panel de control ────────────────────────────── */}
-          <div>
-            <div className="flex items-center gap-3 mb-4">
-              <div className="bg-gradient-to-br from-slate-700 to-slate-800 rounded-xl p-2.5 shadow-md">
-                <Activity size={22} className="text-white" />
-              </div>
-              <div>
-                <h2 className="text-xl font-bold text-brand-accent">Operaciones · Panel de control</h2>
-                <p className="text-sm text-gray-500">Ocupación de capacidad instalada y clientes que requieren atención inmediata. No cambia con los filtros.</p>
-              </div>
-            </div>
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        </>
+      )}
+      </PanelPestana>
 
-              {/* Ocupación de Cuentas Padre */}
-              {bi.ocupacion && (
-                <Card className="border-slate-200">
-                  <CardHeader className="border-slate-100">
-                    <div className="flex items-center justify-between">
-                      <CardTitle>Ocupación de Cuentas Padre</CardTitle>
-                      <span className={cn(
-                        'text-2xl font-bold tabular-nums',
-                        bi.ocupacion.pctOcupacionGlobal >= 90 ? 'text-red-600' :
-                        bi.ocupacion.pctOcupacionGlobal >= 75 ? 'text-amber-600' : 'text-green-600'
-                      )}>{bi.ocupacion.pctOcupacionGlobal}%</span>
-                    </div>
-                    <div className="w-full h-2 bg-gray-100 rounded-full mt-2 overflow-hidden">
-                      <div
-                        className={cn(
-                          'h-full rounded-full transition-all',
-                          bi.ocupacion.pctOcupacionGlobal >= 90 ? 'bg-red-500' :
-                          bi.ocupacion.pctOcupacionGlobal >= 75 ? 'bg-amber-400' : 'bg-green-500'
-                        )}
-                        style={{ width: `${bi.ocupacion.pctOcupacionGlobal}%` }}
-                      />
-                    </div>
-                    <div className="flex gap-4 mt-2 text-xs text-gray-500">
-                      <span><span className="font-semibold text-brand-accent">{bi.ocupacion.totalOcupadas}</span> ocupadas</span>
-                      <span><span className="font-semibold text-green-600">{bi.ocupacion.totalLibres}</span> libres</span>
-                      <span><span className="font-semibold text-gray-400">{bi.ocupacion.totalCapacidad}</span> capacidad total</span>
-                    </div>
-                  </CardHeader>
-                  <CardBody className="p-0">
-                    <div className="overflow-auto max-h-64">
-                      <table className="w-full text-xs">
-                        <thead>
-                          <tr className="sticky top-0 bg-slate-50 text-gray-500">
-                            <th className="px-4 py-2 text-left font-semibold">Cuenta</th>
-                            <th className="px-4 py-2 text-center font-semibold">Cap.</th>
-                            <th className="px-4 py-2 text-center font-semibold">Ocup.</th>
-                            <th className="px-4 py-2 text-left font-semibold w-28">Uso</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {bi.ocupacion.detalle.map((c, i) => (
-                            <tr key={c.cuentaId} className={cn('border-t border-gray-50', i % 2 === 1 && 'bg-gray-50/50')}>
-                              <td className="px-4 py-2 font-mono text-brand-accent font-medium">{c.cuentaId}</td>
-                              <td className="px-4 py-2 text-center text-gray-500">{c.capacidad}</td>
-                              <td className="px-4 py-2 text-center font-semibold text-brand-accent">{c.ocupadas}</td>
-                              <td className="px-4 py-2">
-                                <div className="flex items-center gap-1.5">
-                                  <div className="flex-1 h-1.5 bg-gray-100 rounded-full overflow-hidden">
-                                    <div
-                                      className={cn('h-full rounded-full',
-                                        c.pctOcupacion >= 100 ? 'bg-red-500' :
-                                        c.pctOcupacion >= 80  ? 'bg-amber-400' : 'bg-brand-primary'
-                                      )}
-                                      style={{ width: `${Math.min(c.pctOcupacion, 100)}%` }}
-                                    />
-                                  </div>
-                                  <span className={cn('text-xs tabular-nums',
-                                    c.pctOcupacion >= 100 ? 'text-red-600' :
-                                    c.pctOcupacion >= 80  ? 'text-amber-600' : 'text-gray-500'
-                                  )}>{c.pctOcupacion}%</span>
-                                </div>
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                    {bi.ocupacion.totalLibres > 0 && (
-                      <div className="px-4 py-2.5 border-t border-gray-100 bg-green-50 text-xs text-green-700 font-medium flex items-center gap-1.5">
-                        <TrendingUp size={12} />
-                        {bi.ocupacion.totalLibres} pantalla{bi.ocupacion.totalLibres !== 1 ? 's' : ''} disponible{bi.ocupacion.totalLibres !== 1 ? 's' : ''} para vender sin costo adicional
-                      </div>
-                    )}
-                  </CardBody>
-                </Card>
-              )}
-
-              {/* Clientes en riesgo de churn */}
-              {bi.clientesEnRiesgo?.length > 0 && (
-                <Card className="border-red-100">
-                  <CardHeader className="border-red-50">
-                    <div className="flex items-center justify-between">
-                      <CardTitle>Clientes que podrían irse</CardTitle>
-                      <div className="flex gap-1.5">
-                        {(bi.clientesEnRiesgoResumen?.vencidos ?? 0) > 0 && (
-                          <span className="px-2 py-0.5 rounded-full bg-red-100 text-red-700 text-xs font-semibold">
-                            {bi.clientesEnRiesgoResumen.vencidos} vencidos
-                          </span>
-                        )}
-                        {(bi.clientesEnRiesgoResumen?.porVencer ?? 0) > 0 && (
-                          <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 text-xs font-semibold">
-                            {bi.clientesEnRiesgoResumen.porVencer} por vencer
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                    <p className="text-xs text-gray-400 mt-0.5">
-                      Clientes con pantallas vencidas o a ≤ {diasAlerta} días de vencer
-                      {bi.clientesEnRiesgoResumen?.total > bi.clientesEnRiesgo.length ? ` — se muestran los ${bi.clientesEnRiesgo.length} que más han pagado` : ' — ordenados por lo que han pagado'}
-                    </p>
-                  </CardHeader>
-                  <CardBody className="p-0">
-                    <div className="overflow-auto max-h-72">
-                      <table className="w-full text-xs">
-                        <thead>
-                          <tr className="sticky top-0 bg-red-50 text-gray-500">
-                            <th className="px-4 py-2 text-left font-semibold">Cliente</th>
-                            <th className="px-4 py-2 text-left font-semibold">Nickname</th>
-                            <th className="px-4 py-2 text-right font-semibold">Ha pagado</th>
-                            <th className="px-4 py-2 text-center font-semibold">Vence</th>
-                            <th className="px-4 py-2 text-center font-semibold">Estado</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {bi.clientesEnRiesgo.map((c, i) => (
-                            <tr key={c.customerId || i} className={cn('border-t border-gray-50', i % 2 === 1 && 'bg-gray-50/50')}>
-                              <td className="px-4 py-2 font-medium text-brand-accent">{c.nombre}</td>
-                              <td className="px-4 py-2 font-mono text-gray-500">{c.nickname || '—'}</td>
-                              <td className="px-4 py-2 text-right font-semibold text-brand-accent tabular-nums">
-                                {c.ltvHistorico > 0 ? formatCurrency(c.ltvHistorico) : <span className="text-gray-300">—</span>}
-                              </td>
-                              <td className="px-4 py-2 text-center whitespace-nowrap tabular-nums">
-                                {c.venceEl ? (
-                                  <>
-                                    <span className="text-gray-600">{c.venceEl}</span>
-                                    <span className={cn('block text-[10px] font-semibold', c.diasRestantes <= 0 ? 'text-red-600' : 'text-amber-600')}>
-                                      {diasLabel(c.diasRestantes)}
-                                    </span>
-                                  </>
-                                ) : <span className="text-gray-300">—</span>}
-                              </td>
-                              <td className="px-4 py-2 text-center">
-                                {c.alerta === 'VENCIDO'
-                                  ? <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-red-100 text-red-700 font-semibold whitespace-nowrap"><AlertCircle size={9} /> Vencido</span>
-                                  : <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 font-semibold whitespace-nowrap"><Clock size={9} /> Por vencer</span>
-                                }
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                    <div className="px-4 py-2.5 border-t border-gray-100 bg-red-50/50 text-xs text-red-600 font-medium flex items-center gap-1.5">
-                      <ShieldAlert size={12} />
-                      Valor total en riesgo: <span className="font-bold ml-1">{formatCurrency(bi.ltv?.valorEnRiesgo || 0)}</span>
-                    </div>
-                  </CardBody>
-                </Card>
-              )}
-            </div>
-          </div>
-
+      <PanelPestana clave="analisis" activa={pestana}>
+      {bi && (
+        <>
           {/* ─── Análisis económico-financiero ─────────────────────────────── */}
           <div>
             <div className="flex items-center gap-3 mb-4">
@@ -670,24 +701,11 @@ export default function DashboardHome() {
                 <p className="text-sm text-gray-500">Qué dicen tus cifras de {t.de} y qué conviene hacer · {periodo}</p>
               </div>
             </div>
-            {(verAnalisis ?? !esMovil) ? (
-              <>
-                <FinancialAnalysis bi={vista} filtros={f} />
-                {esMovil && (
-                  <button type="button" onClick={() => setVerAnalisis(false)} className="mt-3 w-full min-h-[44px] rounded-xl border border-orange-200 text-sm font-semibold text-orange-700">
-                    Ocultar análisis
-                  </button>
-                )}
-              </>
-            ) : (
-              <button type="button" onClick={() => setVerAnalisis(true)}
-                className="w-full min-h-[48px] rounded-xl bg-orange-50 border border-orange-200 text-sm font-semibold text-orange-700 flex items-center justify-center gap-2">
-                <Lightbulb size={16} /> Ver el análisis completo del negocio
-              </button>
-            )}
+            <FinancialAnalysis bi={vista} filtros={f} />
           </div>
         </>
       )}
+      </PanelPestana>
     </div>
   )
 }
