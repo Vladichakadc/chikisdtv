@@ -15,10 +15,11 @@ const { fechaValida, errorEdicionPlanificador } = require('../../utils/validacio
 const { importFromExcel, autoFixCuentaIdMismatches } = require('../../services/planificadorImportService');
 const { autoImportarSiDisponible } = require('../../utils/excelOrigen');
 const { sincronizarCuentasPadre, syncPendiente } = require('../../services/sincronizarCuentasPadre');
+const { sinPassword, enrichPantalla } = require('../../utils/pantallaVista');
 const { prepararBaja, registrarBaja, ErrorBaja } = require('../../services/bajaPlanificador');
 // Reglas únicas de estado (ver utils/planificadorAlerta.js): la alerta se
 // recalcula según la fecha vigente y la cortesía es la columna `cortesia`.
-const { DIAS_ALERTA, calcDias: calcDiasDB, alertaFromDias, estadoFromDias, varianteDe, esCortesia } = require('../../utils/planificadorAlerta');
+const { DIAS_ALERTA, calcDias: calcDiasDB, estadoFromDias, varianteDe, esCortesia } = require('../../utils/planificadorAlerta');
 
 const DIAS_ALERTA_CP = 30;
 
@@ -43,30 +44,6 @@ function findCuentaIdMismatches(pantallas) {
       cuentaId: p.cuentaId,
       cuentaIdEsperado: p.idPantalla.split('-')[0],
     }));
-}
-
-// Las contraseñas de cuentas padre NO viajan en las cargas del Planificador:
-// el navegador las pide solo cuando el admin decide verlas
-// (POST /planificador/credenciales), y cada acceso queda en la bitácora.
-function sinPassword(p) {
-  if (!p) return p;
-  const { password, ...resto } = p;
-  return { ...resto, tienePassword: !!password };
-}
-
-function enrichPantalla(raw) {
-  const diasVencimiento     = calcDiasDB(raw.finalizacion);
-  const diasVencimientoReal = calcDiasDB(raw.duracionReal);
-  return {
-    ...raw,
-    diasVencimiento,
-    diasVencimientoReal,
-    estado:     estadoFromDias(diasVencimiento),
-    estadoReal: estadoFromDias(diasVencimientoReal),
-    alerta:     '',
-    cortesia:   esCortesia(raw.cortesia),
-    alertaReal: alertaFromDias(diasVencimientoReal, raw.cortesia),
-  };
 }
 
 // Misma regla que la UI (utils/planificadorAlerta.varianteDe)

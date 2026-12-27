@@ -13,5 +13,7 @@ describe('menú lateral', () => {
     expect(grupoDe('/admin/retencion').label).toBe('Clientes')
     expect(grupoDe('/admin/bajas').label).toBe('Bajas')
     expect(grupoDe('/admin/plans')).toBeUndefined()
+    expect(paginaDe('/admin/clients/12').label).toBe('Ficha del cliente')
+    expect(paginaDe('/admin/otra')).toBeUndefined()
   })
 })

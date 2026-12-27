@@ -10,6 +10,7 @@ const ChangePasswordPage = lazy(() => import('./pages/ChangePasswordPage'))
 const PublicChangePasswordPage = lazy(() => import('./pages/PublicChangePasswordPage'))
 const DashboardHome = lazy(() => import('./pages/admin/DashboardHome'))
 const ClientsPage = lazy(() => import('./pages/admin/ClientsPage'))
+const FichaClientePage = lazy(() => import('./pages/admin/FichaClientePage'))
 const FallasPage = lazy(() => import('./pages/admin/FallasPage'))
 const PlansPage = lazy(() => import('./pages/admin/PlansPage'))
 const SubscriptionsPage = lazy(() => import('./pages/admin/SubscriptionsPage'))
@@ -59,6 +60,7 @@ export default function App() {
         <Route path="/admin" element={<RequireAuth><DashboardLayout /></RequireAuth>}>
           <Route index element={<DashboardHome />} />
           <Route path="clients" element={<ClientsPage />} />
+          <Route path="clients/:customerId" element={<FichaClientePage />} />
           <Route path="fallas" element={<FallasPage />} />
           <Route path="plans" element={<PlansPage />} />
           <Route path="subscriptions" element={<SubscriptionsPage />} />

@@ -1,4 +1,5 @@
 import { X, Receipt, Clock, XCircle, Monitor, Wallet, Gift, DollarSign, MonitorCheck, Package, Pencil, MessageCircle, ListChecks, RefreshCcw, UserMinus } from 'lucide-react'
+import { EnlaceCliente } from '../../../components/ui/EnlaceCliente'
 import { formatCurrency, formatDate } from '../../../utils/excelUtils'
 import { Badge } from '../../../components/ui/Badge'
 import { STAT_TONES } from './StatCard'
@@ -112,7 +113,7 @@ export function CategoryPanel({ catKey, screens, onClose, onGenerate, onEdit, on
     const cliente = nombreCliente(p)
     return (
       <>
-    <p className="font-medium text-gray-800">{cliente}</p>
+    <p className="font-medium text-gray-800"><EnlaceCliente id={p.customerId}>{cliente}</EnlaceCliente></p>
     {p.nickname && p.nickname !== cliente && <p className="text-xs text-gray-400">{p.nickname}</p>}
     {conRecordatorio && p.nickname && (() => {
       const pend = pendienteDe(p)

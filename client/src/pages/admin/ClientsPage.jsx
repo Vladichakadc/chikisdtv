@@ -14,6 +14,7 @@
  */
 
 import { useState, useMemo, useEffect } from 'react'
+import { useLocation } from 'react-router-dom'
 import {
   Search, Users, Globe, Repeat,
   ChevronUp, ChevronDown, ChevronsUpDown,
@@ -21,6 +22,7 @@ import {
   Activity, SlidersHorizontal, ClipboardCheck, UserPlus, MessageCircle, Megaphone
 } from 'lucide-react'
 
+import { EnlaceCliente } from '../../components/ui/EnlaceCliente'
 import { KpiExplainModal } from '../../components/ui/KpiExplainModal'
 import { cn } from '../../utils/cn'
 import { formatDate } from '../../utils/excelUtils'
@@ -494,6 +496,15 @@ export default function ClientsPage() {
   }
   const openEdit = (r) => { setEditing(r); setForm({ ...r, canal: r.canalLlegada === SIN_CANAL ? '' : r.canalLlegada }); setShowForm(true) }
 
+  // "Editar datos" desde la ficha del cliente
+  const { state } = useLocation()
+  useEffect(() => {
+    const r = state?.editar && !loading && datos.find(x => String(x.customerId).trim() === state.editar)
+    if (!r) return
+    openEdit(r)
+    window.history.replaceState({ ...window.history.state, usr: null }, '') // al recargar no se reabre
+  }, [state, loading]) // eslint-disable-line react-hooks/exhaustive-deps
+
   const f = (field) => (e) => {
     const val = e?.target ? e.target.value : e
     setForm(prev => {
@@ -557,7 +568,7 @@ export default function ClientsPage() {
         return <span className="font-mono text-xs font-bold text-teal-700">{v}</span>
       case 'nombre':
       case 'apellido':
-        return <span className="font-medium text-slate-700">{v || '—'}</span>
+        return <span className="font-medium text-slate-700"><EnlaceCliente id={row.customerId}>{v}</EnlaceCliente></span>
       case 'genero':
         return v ? (
           <span className={`inline-flex px-2 py-0.5 rounded-full text-[11px] font-semibold

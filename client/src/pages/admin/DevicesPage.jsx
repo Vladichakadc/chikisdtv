@@ -1,5 +1,6 @@
 import { useEffect, useState, useMemo } from 'react'
 import { Plus, Pencil, Trash2, X, Search, Tv, CheckCircle, XCircle, Package, Upload, Wallet, TrendingUp, ChevronDown, Banknote, PiggyBank, Tag, Percent } from 'lucide-react'
+import { EnlaceCliente } from '../../components/ui/EnlaceCliente'
 import { BotonExcel } from '../../components/ui/BotonExcel'
 import api from '../../config/api'
 import { useUi } from '../../context/UiContext'
@@ -397,7 +398,7 @@ export default function DevicesPage() {
   const clientSubs = subs.filter((s) => s.clientId === Number(form.clientId))
 
   const columns = [
-    { key: 'client', label: 'Cliente', render: (r) => r.client?.name || `#${r.clientId}` },
+    { key: 'client', label: 'Cliente', render: (r) => <EnlaceCliente id={r.client?.customerId}>{r.client?.name || `#${r.clientId}`}</EnlaceCliente> },
     { key: 'nombre', label: 'Dispositivo' },
     { key: 'tipo', label: 'Tipo', render: (r) => <Badge variant="info">{r.tipo}</Badge> },
     { key: 'mac', label: 'MAC' },
@@ -468,7 +469,7 @@ export default function DevicesPage() {
       key: 'venta', label: 'Venta asociada', render: (r) => r.venta
         ? (
           <div className="text-xs whitespace-nowrap">
-            <p className="font-medium text-brand-accent">{[r.venta.nombre, r.venta.apellido].filter(Boolean).join(' ') || r.venta.nickname || r.venta.idVM}</p>
+            <p className="font-medium text-brand-accent"><EnlaceCliente id={r.venta.customerId}>{[r.venta.nombre, r.venta.apellido].filter(Boolean).join(' ') || r.venta.nickname || r.venta.idVM}</EnlaceCliente></p>
             <p className="text-gray-400">{fmtFecha(r.venta.fecha)} · {formatCurrency(r.venta.precioVenta || 0)}</p>
           </div>
         )

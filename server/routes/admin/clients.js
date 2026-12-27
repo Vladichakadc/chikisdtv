@@ -1,5 +1,6 @@
 const express = require('express');
 const { servicioClientes } = require('../../services/servicioClientes');
+const { fichaCliente } = require('../../services/fichaCliente');
 const { enCache } = require('../../utils/cacheDashboard');
 const router = express.Router();
 const bcrypt = require('bcryptjs');
@@ -53,6 +54,13 @@ router.get('/clients/tabla-clientes', asyncHandler(async (_req, res) => {
 // Estado del servicio de cada cliente (pantallas, vencimiento, pagos y bajas)
 router.get('/clients/tabla-clientes/servicio', asyncHandler(async (_req, res) => {
   res.json(await enCache('clientes-servicio', () => servicioClientes()));
+}));
+
+// Ficha única: todo lo de un cliente, leído de cada módulo
+router.get('/clients/ficha/:customerId', asyncHandler(async (req, res) => {
+  const ficha = await fichaCliente(req.params.customerId);
+  if (!ficha) return res.status(404).json({ error: 'No hay ningún cliente con ese ID.' });
+  res.json(ficha);
 }));
 
 router.get('/clients/tabla-clientes/next-id', asyncHandler(async (_req, res) => {
