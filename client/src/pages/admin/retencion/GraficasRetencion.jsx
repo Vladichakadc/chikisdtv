@@ -21,10 +21,10 @@ const ejeIzq = (esMovil) => ({ tick: { fontSize: 11, fill: '#64748b' }, width: e
 
 function Tarjeta({ titulo, bajada, acciones, children, className }) {
   return (
-    <section className={cn('rounded-[24px] bg-white ring-1 ring-slate-200/80 p-4 sm:p-6 min-w-0', className)}>
+    <section className={cn('rounded-xl border border-ui-border bg-ui-surface shadow-card p-4 sm:p-5 min-w-0', className)}>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <h2 className="dash-num text-[22px] sm:text-[24px] font-bold text-slate-900 leading-tight">{titulo}</h2>
+          <h2 className="text-lg font-semibold text-brand-accent leading-tight">{titulo}</h2>
           {bajada && <p className="dash-txt text-sm text-slate-500 mt-1 max-w-3xl leading-relaxed">{bajada}</p>}
         </div>
         {acciones}

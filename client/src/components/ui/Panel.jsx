@@ -16,9 +16,9 @@ export function Panel({ titulo, detalle, accion, className, children }) {
   )
 }
 
-export function SelectorMedida({ opciones, valor, onChange }) {
+export function SelectorMedida({ opciones, valor, onChange, etiqueta = 'Medida' }) {
   return (
-    <div role="group" aria-label="Medida" className="flex rounded-lg bg-slate-100 p-1 text-xs font-semibold">
+    <div role="group" aria-label={etiqueta} className="flex rounded-lg bg-slate-100 p-1 text-xs font-semibold">
       {opciones.map(([k, t]) => (
         <button key={k} type="button" aria-pressed={valor === k} onClick={() => onChange(k)}
           className={cn('px-3 py-1.5 rounded-md', valor === k ? 'bg-white text-brand-accent shadow-sm' : 'text-slate-500 hover:text-slate-700')}>{t}</button>

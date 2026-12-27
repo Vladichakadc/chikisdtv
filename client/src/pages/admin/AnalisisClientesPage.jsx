@@ -1,10 +1,15 @@
 import { useState, useMemo, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Users, UserCheck, CalendarClock, Tv, DollarSign, TrendingUp, Crown, ClipboardCheck, Activity, X } from 'lucide-react'
+import { Users, UserCheck, CalendarClock, Tv, DollarSign, TrendingUp, Crown, ClipboardCheck, MapPin } from 'lucide-react'
 import api from '../../config/api'
 import { formatCurrency } from '../../utils/excelUtils'
 import { useEsMovil } from '../../hooks/useEsMovil'
-import { KpiCard } from '../../components/ui/KpiCard'
+import { EncabezadoPagina } from '../../components/ui/EncabezadoPagina'
+import { FiltrosPagina } from '../../components/ui/FiltrosPagina'
+import { PanelPestana, Pestanas, usePestana } from '../../components/ui/Pestanas'
+import { Lectura } from '../../components/ui/LecturaAnalisis'
+import { TarjetaIndicador } from '../../components/ui/TarjetaIndicador'
+import { DASH_TIPOS } from './dashboard/AlAire'
 import { KpiExplainModal } from '../../components/ui/KpiExplainModal'
 import { MultiSelect } from '../../components/ui/MultiSelect'
 import { DataTable } from '../../components/ui/DataTable'
@@ -13,17 +18,8 @@ import { fmtPesosCorto, fmtPct } from './pagos/lecturas'
 import { Torta, Ranking, Apiladas, Vacio } from './inventario/GraficasInventario'
 import { GraficaUltimoPago } from './clientes/GraficaUltimoPago'
 import { unirConServicio, resumenClientes, ESTADOS, CAMPOS_CLAVE } from './clientes/resumenClientes'
-import {
-  prepararClientes, filtrarClientes, opcionesClientes, agrupar, porEstado, porTipo, porUltimoPago, mejoresClientes, quienRefiere, porCanal, SIN_FILTROS, SIN_CIUDAD,
-} from './clientes/analisisClientes'
-import { GuardarFiltros } from '../../components/ui/GuardarFiltros'
+import { prepararClientes, filtrarClientes, opcionesClientes, agrupar, porEstado, porTipo, porUltimoPago, mejoresClientes, quienRefiere, porCanal, SIN_FILTROS, SIN_CIUDAD } from './clientes/analisisClientes'
 import { filtrosIniciales } from '../../utils/filtrosGuardados'
-
-const CSS = `
-  @keyframes cl-fade-up { from { opacity:0; transform:translateY(18px) } to { opacity:1; transform:translateY(0) } }
-  .cl-a1 { animation: cl-fade-up .45s cubic-bezier(.22,1,.36,1) both }
-  @media (prefers-reduced-motion: reduce) { .cl-a1 { animation: none } }
-`
 
 const TOP = 10
 // Ámbar con texto oscuro: el blanco no se lee sobre ese color
@@ -37,13 +33,13 @@ const pct = (n, total) => (total ? fmtPct((n / total) * 100) : '—')
 const pesosTarjeta = (v) => (Math.abs(v) >= 1e7 ? fmtPesosCorto(v) : formatCurrency(v))
 
 const FILTROS = [
-  ['estados', 'Estado del servicio', 'Todos los estados'],
-  ['tipos', 'Tipo de cliente', 'Todos los tipos'],
-  ['paises', 'País', 'Todos los países'],
-  ['ciudades', 'Ciudad', 'Todas las ciudades'],
-  ['generos', 'Género', 'Todos los géneros'],
-  ['referidos', 'Referido', 'Con y sin referido'],
-  ['canales', 'Cómo llegó', 'Todos los medios'],
+  ['estados', 'Estado del servicio', 'Todos'],
+  ['tipos', 'Tipo de cliente', 'Todos'],
+  ['paises', 'País', 'Todos'],
+  ['ciudades', 'Ciudad', 'Todas'],
+  ['generos', 'Género', 'Todos'],
+  ['referidos', 'Referido', 'Todos'],
+  ['canales', 'Cómo llegó', 'Todos'],
 ]
 
 const COLUMNAS = [
@@ -62,7 +58,14 @@ const MEDIDAS_CANAL = {
   porCliente: ['Pagan', fmtPesosCorto, 'Recaudo promedio por cliente en los últimos 12 meses.'],
 }
 
+const PESTANAS = [
+  { clave: 'resumen', texto: 'Resumen', icon: Users },
+  { clave: 'pagos', texto: 'Pagos y referidos', icon: Crown },
+  { clave: 'ubicacion', texto: 'Ubicación', icon: MapPin },
+]
+
 export default function AnalisisClientesPage() {
+  const [pestana, abrirPestana] = usePestana(PESTANAS)
   const [datos, setDatos] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
@@ -100,75 +103,64 @@ export default function AnalisisClientesPage() {
   const nota = (lista) => (lista.length > TOP ? ` Los ${TOP} primeros de ${num(lista.length)}.` : '')
 
   const tarjetas = [
-    { icon: Users, tone: 'teal', label: 'Clientes', value: num(r.total), sub: `${plural(d.paises.filter(p => p.nombre !== 'Sin país').length, 'país', 'países')} · ${plural(d.ciudades.length, 'ciudad', 'ciudades')}`,
+    { icon: Users, label: 'Clientes', value: num(r.total), sub: `${plural(d.paises.filter(p => p.nombre !== 'Sin país').length, 'país', 'países')} · ${plural(d.ciudades.length, 'ciudad', 'ciudades')}`,
       queEs: 'Cuántas personas hay en la tabla de clientes, tengan o no servicio hoy.', comoSeCalcula: 'Conteo de registros de la tabla. Las formas distintas de escribir una ciudad ("Bogota" y "Bogotá") cuentan como una.' },
-    { icon: UserCheck, tone: 'emerald', label: 'Con servicio', value: num(r.conServicio), sub: `${pct(r.conServicio, r.total)} de los clientes`,
+    { icon: UserCheck, label: 'Con servicio', value: num(r.conServicio), sub: `${pct(r.conServicio, r.total)} de los clientes`,
       queEs: 'Clientes con al menos una pantalla asignada.', comoSeCalcula: 'Clientes con pantallas en el Planificador, incluidas las **vencidas** que aún no se dan de baja.' },
-    { icon: CalendarClock, tone: 'red', label: 'Por renovar', value: num(porRenovar), sub: `${num(r.porEstado.vencido)} vencidos · ${num(r.porEstado.por_vencer)} vencen en 7 días`,
+    { icon: CalendarClock, tono: porRenovar > 0 ? 'atencion' : undefined, label: 'Por renovar', value: num(porRenovar), sub: `${num(r.porEstado.vencido)} vencidos · ${num(r.porEstado.por_vencer)} vencen en 7 días`,
       queEs: 'Clientes a los que conviene escribirles ya.', comoSeCalcula: 'Clientes con alguna pantalla **vencida** o que vence en los próximos **7 días**.' },
-    { icon: Tv, tone: 'indigo', label: 'Pantallas', value: num(r.pantallas), sub: r.conServicio ? `${num(r.pantallasPorCliente)} por cliente con servicio` : 'Sin servicio activo',
+    { icon: Tv, label: 'Pantallas', value: num(r.pantallas), sub: r.conServicio ? `${num(r.pantallasPorCliente)} por cliente con servicio` : 'Sin servicio activo',
       queEs: 'Cuántas pantallas usan estos clientes.', comoSeCalcula: 'Suma de las pantallas asignadas en el Planificador. No incluye las libres.' },
-    { icon: DollarSign, tone: 'amber', label: 'Recaudo 12 meses', value: pesosTarjeta(r.recaudo12m), completo: formatCurrency(r.recaudo12m), sub: `${clientes(r.pagaron12m)} con pagos`,
+    { icon: DollarSign, label: 'Recaudo 12 meses', value: pesosTarjeta(r.recaudo12m), completo: formatCurrency(r.recaudo12m), sub: `${clientes(r.pagaron12m)} con pagos`,
       queEs: 'Lo que pagaron estos clientes en el último año.', comoSeCalcula: 'Suma de todos los pagos de licencias de los últimos 12 meses. No incluye la venta de equipos.' },
-    { icon: TrendingUp, tone: 'purple', label: 'Valor por cliente', value: formatCurrency(r.ltv), sub: 'Promedio pagado en toda la historia',
+    { icon: TrendingUp, label: 'Valor por cliente', value: formatCurrency(r.ltv), sub: 'Promedio pagado en toda la historia',
       queEs: 'Cuánto deja en promedio un cliente desde que empezó.', comoSeCalcula: 'Total pagado ÷ clientes que han pagado al menos una vez. No incluye equipos.' },
-    { icon: Crown, tone: 'orange', label: `Peso de los ${TOP} mejores`, value: fmtPct(d.mejores.pct), sub: d.mejores.top[0] ? `El primero es ${d.mejores.top[0].nombre}` : 'Sin pagos en 12 meses',
+    { icon: Crown, label: `Peso de los ${TOP} mejores`, value: fmtPct(d.mejores.pct), sub: d.mejores.top[0] ? `El primero es ${d.mejores.top[0].nombre}` : 'Sin pagos en 12 meses',
       queEs: 'Qué tanto depende el negocio de pocos clientes. Entre más alto, más duele perder a uno.', comoSeCalcula: `Recaudo de 12 meses de los ${TOP} clientes que más pagan ÷ recaudo total.` },
-    { icon: ClipboardCheck, tone: 'sky', label: 'Datos completos', value: r.total ? fmtPct(r.pctCompletos) : '—', sub: `${num(r.total - r.completos)} con algún dato pendiente`,
+    { icon: ClipboardCheck, label: 'Datos completos', value: r.total ? fmtPct(r.pctCompletos) : '—', sub: `${num(r.total - r.completos)} con algún dato pendiente`,
       queEs: 'Clientes con móvil, país, ciudad, apellido y género registrados.', comoSeCalcula: faltan ? `Falta por completar — ${faltan}.` : 'Todos los clientes tienen los cinco datos.' },
   ]
 
   const opciones = (campo) => listas[campo].map(v => ({ value: v, label: v }))
 
+  const sinDatos = !loading && filas.length === 0 && (
+    <Panel titulo="Sin clientes para analizar">
+      <Vacio>{hayFiltros ? 'Ningún cliente coincide con los filtros. Quita alguno para ver resultados.' : 'Agrega clientes en el módulo Clientes para ver el análisis.'}</Vacio>
+    </Panel>
+  )
+  const listo = !loading && filas.length > 0
+
   return (
-    <div className="space-y-5 pb-12">
-      <style hidden>{CSS}</style>
+    <div className="dash-txt max-w-7xl mx-auto pb-12">
+      <style hidden>{DASH_TIPOS}</style>
       <KpiExplainModal info={explain} onClose={() => setExplain(null)} />
-
-      <div className="cl-a1 relative rounded-3xl overflow-hidden px-6 py-7 sm:px-7 sm:py-8" style={{ background: 'linear-gradient(135deg,#064e3b 0%,#022c22 100%)' }}>
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-teal-500/15 border border-teal-500/25 mb-4">
-          <Activity size={12} className="text-teal-400" />
-          <span className="text-teal-400 text-xs font-semibold tracking-widest uppercase">Análisis</span>
-        </div>
-        <h1 className="text-3xl sm:text-4xl font-extrabold text-white leading-tight" style={{ fontFamily: "'Plus Jakarta Sans',sans-serif", letterSpacing: '-0.02em' }}>Análisis de Clientes</h1>
-        <p className="text-teal-100/70 text-sm mt-2">Quiénes son, cuánto pagan, a quién hay que renovar y quién trae clientes nuevos</p>
-      </div>
-
-      <section aria-label="Filtros" className="bg-ui-surface rounded-xl shadow-card border border-ui-border p-4">
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <EncabezadoPagina titulo="Análisis de Clientes"
+        pestanas={<Pestanas etiqueta="Secciones del análisis" opciones={PESTANAS} activa={pestana} onChange={abrirPestana} />}>
+        <FiltrosPagina modulo="analisis-clientes" valores={filtros} vacios={SIN_FILTROS} onLimpiar={() => setFiltros(SIN_FILTROS)} columnas={7}
+          estado={loading ? 'Cargando…' : hayFiltros ? <>Analizando <strong>{num(filas.length)}</strong> de <strong>{num(datos.length)}</strong> clientes. Tarjetas, gráficas y tabla usan este filtro.</> : <>Analizando los <strong>{num(datos.length)}</strong> clientes.</>}>
           {FILTROS.map(([campo, label, placeholder]) => (
             <MultiSelect key={campo} label={label} placeholder={placeholder} options={opciones(campo)}
               selected={filtros[campo]} onChange={(v) => setFiltros(f => ({ ...f, [campo]: v }))} />
           ))}
-        </div>
-        {!loading && (
-          <p role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-3 text-sm text-slate-600">
-            <span>{hayFiltros
-              ? <>Analizando <strong>{num(filas.length)}</strong> de <strong>{num(datos.length)}</strong> clientes. Tarjetas, gráficas y tabla usan este filtro.</>
-              : <>Analizando los <strong>{num(datos.length)}</strong> clientes.</>}</span>
-            {hayFiltros && <button type="button" onClick={() => setFiltros(SIN_FILTROS)} className="inline-flex items-center gap-1 font-semibold text-indigo-600 hover:underline"><X size={14} /> Limpiar filtros</button>}
-            <GuardarFiltros modulo="analisis-clientes" valores={filtros} vacios={SIN_FILTROS} className="ml-auto" />
-          </p>
+        </FiltrosPagina>
+      </EncabezadoPagina>
+
+      <PanelPestana clave="resumen" activa={pestana}>
+        {listo && (
+          <Lectura titulo={r.conServicio ? `${num(r.conServicio)} de ${clientes(r.total)} ${r.conServicio === 1 ? 'tiene' : 'tienen'} servicio hoy` : 'Ninguno de estos clientes tiene servicio hoy'}
+            detalle={porRenovar > 0 ? `Hay ${num(porRenovar)} por renovar: ${num(r.porEstado.vencido)} con servicio vencido y ${num(r.porEstado.por_vencer)} que vencen en los próximos 7 días.` : 'Nadie tiene el servicio vencido ni por vencer en los próximos 7 días.'}
+            partes={d.estados.filter(e => e.clientes > 0).map(e => ({ nombre: e.nombre, color: e.color, valor: e.clientes, texto: num(e.clientes) }))} etiqueta="Clientes según su servicio" />
         )}
-      </section>
-
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        {tarjetas.map(({ queEs, comoSeCalcula, completo, ...t }) => (
-          <KpiCard key={t.label} {...t} loading={loading}
-            onClick={() => setExplain({ title: t.label, value: completo || t.value, icon: t.icon, queEs, comoSeCalcula,
-              origen: `Tabla de **Clientes**, unida con Planificador y Pagos${hayFiltros ? ', con los filtros actuales' : ''}.`, action: { label: 'Ver Clientes', onClick: () => navigate('/admin/clients') } })} />
-        ))}
-      </div>
-
-      {!loading && filas.length === 0 && (
-        <Panel titulo="Sin clientes para analizar">
-          <Vacio>{hayFiltros ? 'Ningún cliente coincide con los filtros. Quita alguno para ver resultados.' : 'Agrega clientes en el módulo Clientes para ver el análisis.'}</Vacio>
-        </Panel>
-      )}
-
-      {!loading && filas.length > 0 && (
-        <>
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-5">
+          {tarjetas.map(({ queEs, comoSeCalcula, completo, ...t }) => (
+            <TarjetaIndicador key={t.label} titulo={t.label} valor={loading ? '…' : t.value} detalle={t.sub} tono={loading ? undefined : t.tono}
+              onClick={() => setExplain({ title: t.label, value: completo || t.value, icon: t.icon, queEs, comoSeCalcula,
+                origen: `Tabla de **Clientes**, unida con Planificador y Pagos${hayFiltros ? ', con los filtros actuales' : ''}.`, action: { label: 'Ver Clientes', onClick: () => navigate('/admin/clients') } })} />
+          ))}
+        </div>
+        {sinDatos}
+        {listo && (
+          <div className="grid gap-5 lg:grid-cols-2">
             <Panel titulo="¿Cómo está su servicio?" detalle="Según la pantalla que vence primero"
               accion={<SelectorMedida opciones={[['clientes', 'Clientes'], ['pantallas', 'Pantallas']]} valor={medidaEstado} onChange={setMedidaEstado} />}>
               <Torta movil={movil} datos={d.estados.map(e => ({ ...e, valor: e[medidaEstado] })).filter(e => e.valor > 0)} formato={medidaEstado === 'clientes' ? clientes : pantallas}
@@ -185,6 +177,14 @@ export default function AnalisisClientesPage() {
             <Panel titulo="¿Hace cuánto pagaron?" detalle="Clientes según los días desde su último pago de licencia">
               <GraficaUltimoPago datos={d.pagos} />
             </Panel>
+          </div>
+        )}
+      </PanelPestana>
+
+      <PanelPestana clave="pagos" activa={pestana}>
+        {sinDatos}
+        {listo && (
+          <div className="grid gap-5 lg:grid-cols-2">
             <Panel titulo="Clientes que más pagan" detalle={`Los ${TOP} primeros, en pesos de los últimos 12 meses`}>
               <Ranking datos={d.mejores.top} campo="nombre" valor="recaudo" formato={fmtPesosCorto} color="#16a34a" movil={movil}
                 detalle={(c) => [formatCurrency(c.recaudo), `${fmtPct(c.pct, 1)} del recaudo`, pantallas(c.pantallas)]} vacio="Sin pagos en los últimos 12 meses." />
@@ -193,12 +193,20 @@ export default function AnalisisClientesPage() {
               <Ranking datos={d.refieren.slice(0, TOP)} campo="nombre" valor="clientes" formato={num} color="#7c4ddb" movil={movil}
                 detalle={(x) => [`Refirió ${clientes(x.clientes)}`, `${num(x.conServicio)} con servicio`, `${formatCurrency(x.recaudo)} en 12 meses`]} vacio="Ningún cliente filtrado tiene referido." />
             </Panel>
-            <Panel titulo="¿De dónde llegan tus clientes?"
+            <Panel className="lg:col-span-2" titulo="¿De dónde llegan tus clientes?"
               detalle={`${MEDIDAS_CANAL[medidaCanal][2]}${sinCanal > 0 && d.canales.length ? ` ${plural(sinCanal, 'cliente no tiene', 'clientes no tienen')} este dato y no se cuentan.` : ''}`}
               accion={<SelectorMedida opciones={Object.entries(MEDIDAS_CANAL).map(([k, [t]]) => [k, t])} valor={medidaCanal} onChange={setMedidaCanal} />}>
               <Ranking datos={[...d.canales].sort((a, b) => b[medidaCanal] - a[medidaCanal])} campo="nombre" valor={medidaCanal} formato={MEDIDAS_CANAL[medidaCanal][1]} color="#0e7490" movil={movil}
                 detalle={(c) => [clientes(c.clientes), `${num(c.conServicio)} con servicio (${fmtPct(c.pctServicio)})`, `${formatCurrency(c.recaudo)} en 12 meses`]} vacio="Aún no has anotado cómo llegaron estos clientes. Hazlo al crear o editar un cliente." />
             </Panel>
+          </div>
+        )}
+      </PanelPestana>
+
+      <PanelPestana clave="ubicacion" activa={pestana}>
+        {sinDatos}
+        {listo && (
+          <div className="grid gap-5 lg:grid-cols-2">
             <Panel titulo="Clientes por país" detalle={`Cantidad de clientes.${nota(d.paises)}`}>
               <Ranking datos={d.paises.slice(0, TOP)} campo="nombre" valor="clientes" formato={num} color="#2a6fd6" movil={movil}
                 detalle={(p) => [`${clientes(p.clientes)} (${pct(p.clientes, r.total)})`, `${num(p.conServicio)} con servicio`]} vacio="Sin países." />
@@ -207,13 +215,12 @@ export default function AnalisisClientesPage() {
               <Ranking datos={d.ciudades.slice(0, TOP)} campo="nombre" valor="clientes" formato={num} color="#c2500a" movil={movil}
                 detalle={(c) => [clientes(c.clientes), `${num(c.conServicio)} con servicio`]} vacio="Ningún cliente filtrado tiene ciudad registrada." />
             </Panel>
+            <Panel className="lg:col-span-2" titulo="Detalle por país" detalle="Todos los países del filtro. Toca un encabezado para ordenar.">
+              <DataTable columns={COLUMNAS} data={d.paises.map(p => ({ ...p, id: p.nombre }))} defaultSortKey="clientes" defaultSortDir="desc" />
+            </Panel>
           </div>
-
-          <Panel titulo="Detalle por país" detalle="Todos los países del filtro. Toca un encabezado para ordenar.">
-            <DataTable columns={COLUMNAS} data={d.paises.map(p => ({ ...p, id: p.nombre }))} defaultSortKey="clientes" defaultSortDir="desc" />
-          </Panel>
-        </>
-      )}
+        )}
+      </PanelPestana>
     </div>
   )
 }
