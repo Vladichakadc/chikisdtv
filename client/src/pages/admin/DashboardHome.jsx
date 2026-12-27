@@ -302,7 +302,7 @@ export default function DashboardHome() {
       />
 
       <PanelPestana clave="resumen" activa={pestana}>
-        <ResumenGerencial bi={bi} operacion={operacion} stats={stats} plan={plan} movil={esMovil}
+        <ResumenGerencial bi={bi} operacion={operacion} retencion={retencion} stats={stats} plan={plan} movil={esMovil}
           pulso={calcularPulso({ bi, operacion, retencion, stats })}
           onExplicar={setExplain} onVista={(v) => { abrirPestana(v); subir() }} onIr={(ruta) => { navigate(ruta); subir() }}
           onCategoria={(c) => { navigate('/admin/planificador', { state: { abrirCategoria: c } }); subir() }} />

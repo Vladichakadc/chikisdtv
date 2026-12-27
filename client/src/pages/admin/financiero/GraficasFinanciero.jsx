@@ -120,7 +120,7 @@ export function LineaMensual({ datos, campo, formato, color, area, desdeCero, mo
       <Grafica data={filas} margin={{ top: 24, right: 14, left: 0, bottom: 0 }}>
         {cuadricula({ vertical: false })}
         <XAxis dataKey="mes" tick={EJE} axisLine={{ stroke: '#cbd5e1' }} tickLine={false} tickFormatter={tickMes} minTickGap={14} />
-        <YAxis tick={EJE} tickFormatter={formato} axisLine={false} tickLine={false} width={66} domain={dominio} />
+        <YAxis tick={EJE} tickFormatter={formato} axisLine={false} tickLine={false} width={76} domain={dominio} />
         <Tooltip content={<Caja render={(d) => <><p className="font-bold text-slate-900">{nombreMes(d.mes)}{d.parcial ? ' · en curso' : ''}</p><p>{formato(d[campo])}</p></>} />} />
         {desdeCero && <ReferenceLine y={0} stroke="#94a3b8" />}
         {area ? <Area {...comun} fill={color} fillOpacity={0.12} /> : <Line {...comun} />}

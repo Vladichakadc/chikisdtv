@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
-import { Loader2, Info, DollarSign, Wallet, PiggyBank, Percent, CalendarDays, Trophy, TrendingUp, Banknote, Users } from 'lucide-react'
+import { Loader2, Info, DollarSign, Wallet, PiggyBank, Percent, CalendarDays, Trophy, TrendingUp, Banknote, Users, Briefcase } from 'lucide-react'
 import api from '../../config/api'
 import { cn } from '../../utils/cn'
 import { useEsMovil } from '../../hooks/useEsMovil'
@@ -21,6 +21,9 @@ import { COLOR, NOMBRES_MES, porPlan, recomendaciones, repartoDelIngreso, tarjet
 import { Concentracion, LineaMensual, MesAMes, PorAnio } from './financiero/GraficasFinanciero'
 import { RepartoMensual } from './financiero/RepartoMensual'
 import { ValorClientes } from './financiero/ValorClientes'
+import { Inversionistas } from './financiero/Inversionistas'
+import { PorPantalla } from './financiero/GraficasEjecutivas'
+import { calcularPulso } from './dashboard/pulso'
 import { PanelPestana, Pestanas, usePestana } from '../../components/ui/Pestanas'
 import { filtrosIniciales } from '../../utils/filtrosGuardados'
 
@@ -64,6 +67,7 @@ const METODOLOGIA = (
 
 const PESTANAS = [
   { clave: 'resumen', texto: 'Resumen', icon: PiggyBank },
+  { clave: 'inversionistas', texto: 'Inversionistas', icon: Briefcase },
   { clave: 'ingresos', texto: 'Ingresos', icon: DollarSign },
   { clave: 'costos', texto: 'Costos y margen', icon: Wallet },
   { clave: 'clientes', texto: 'Clientes', icon: Users },
@@ -80,6 +84,9 @@ export default function AnalisisFinancieroPage() {
   const [filtros, setFiltros] = useState(() => (state?.filtros ? { ...VACIOS, ...state.filtros } : filtrosIniciales('analisis-financiero', VACIOS)))
   const [data, setData] = useState(null)
   const [bi, setBi] = useState(null)
+  const [retencion, setRetencion] = useState(null)
+  const [operacion, setOperacion] = useState(null)
+  const [todo, setTodo] = useState(null) // sin filtros: para la vista de inversionistas
   const [error, setError] = useState(null)
   const [errorBi, setErrorBi] = useState(false)
   const [cargando, setCargando] = useState(false)
@@ -99,9 +106,15 @@ export default function AnalisisFinancieroPage() {
     }, 150)
     return () => clearTimeout(t)
   }, [filtros])
-  useEffect(() => { api.get('/admin/dashboard-bi').then(r => setBi(r.data)).catch(() => setErrorBi(true)) }, [])
+  useEffect(() => {
+    api.get('/admin/dashboard-bi').then(r => setBi(r.data)).catch(() => setErrorBi(true))
+    api.get('/admin/dashboard-bi/retencion').then(r => setRetencion(r.data)).catch(() => {})
+    api.get('/admin/dashboard/operacion').then(r => setOperacion(r.data)).catch(() => {})
+    api.get('/admin/dashboard-bi/finanzas').then(r => setTodo(r.data)).catch(() => {})
+  }, [])
 
   const cards = useMemo(() => (data ? tarjetas(data) : []), [data])
+  const economia = useMemo(() => calcularPulso({ bi, retencion, operacion })?.economia, [bi, retencion, operacion])
   const recos = useMemo(() => (data ? recomendaciones(data) : []), [data])
 
   if (error && !data) return <div className="p-6 text-sm text-red-600">{error}</div>
@@ -121,6 +134,15 @@ export default function AnalisisFinancieroPage() {
       <p className="py-8 text-center text-sm text-slate-600">No hay ventas ni costos con estos filtros.</p>
     </Panel>
   )
+
+  // Van en el Resumen y en la pestaña de su tema
+  const margen = (
+      <Panel titulo="¿El margen mejora?" detalle="Porcentaje de cada venta que queda como ganancia, por mes">
+        <LineaMensual datos={data.serie.filter(m => !m.parcial)} campo="margen" formato={(v) => fmtPct(v)} color={COLOR.ganancia} desdeCero movil={movil} vacio="Se necesitan al menos dos meses cerrados con ingresos." />
+      </Panel>
+  )
+  const acumulada = <LineaMensual datos={data.serie} campo="acumulado" formato={fmtPesosCorto} color={COLOR.ganancia} area desdeCero movil={movil} vacio="Se necesitan al menos dos meses." />
+  const tortaPlanes = <Torta movil={movil} datos={porPlan(data.planes, 'ingresos')} formato={fmtPesos} centro={{ valor: fmtPesosCorto(t.ingLicencias), texto: 'licencias' }} />
 
   return (
     <div className="dash-txt max-w-7xl mx-auto">
@@ -168,8 +190,20 @@ export default function AnalisisFinancieroPage() {
               <PorAnio anual={data.anual} movil={movil} />
             </Panel>
           )}
+          {margen}
+          <Panel titulo="Ganancia acumulada" detalle="Suma de la ganancia desde el primer mes del período">{acumulada}</Panel>
+          {data.planes.length > 0 && <Panel titulo="¿Qué planes traen el ingreso?" detalle={`Ingresos de licencias por plan · ${periodo}`}>{tortaPlanes}</Panel>}
+          <Panel titulo="¿De cuántos clientes depende?" detalle={top20 ? `El 20% de los clientes aporta el ${fmtPct(top20.pctIngresos)} del ingreso` : periodo} className={data.planes.length ? undefined : 'lg:col-span-2'}>
+            <Concentracion curva={data.concentracion.curva} />
+          </Panel>
         </div>
         )}
+      </PanelPestana>
+
+      <PanelPestana clave="inversionistas" activa={pestana}>
+        {bi ? <Inversionistas bi={bi} retencion={retencion} operacion={operacion} concentracion={todo?.concentracion} movil={movil} />
+          : errorBi ? <p className="text-sm text-red-600">No se pudo cargar esta vista. Recarga la página para intentarlo de nuevo.</p>
+            : <div className="flex justify-center p-16 text-slate-400"><Loader2 className="animate-spin" /></div>}
       </PanelPestana>
 
       <PanelPestana clave="ingresos" activa={pestana}>
@@ -183,7 +217,7 @@ export default function AnalisisFinancieroPage() {
           ) : null}
           {data.planes.length > 0 && (
             <Panel titulo="¿Qué planes traen el ingreso?" detalle={`Ingresos de licencias por plan · ${periodo}`}>
-              <Torta movil={movil} datos={porPlan(data.planes, 'ingresos')} formato={fmtPesos} centro={{ valor: fmtPesosCorto(t.ingLicencias), texto: 'licencias' }} />
+              {tortaPlanes}
             </Panel>
           )}
           {data.tiposEquipo.length > 0 && (
@@ -203,15 +237,27 @@ export default function AnalisisFinancieroPage() {
             {reparto.length ? <Torta movil={movil} datos={reparto} formato={fmtPesos} centro={{ valor: fmtPesosCorto(t.ingresos), texto: 'entraron' }} />
               : <p className="py-16 text-center text-sm text-slate-600">En este período los costos superaron los ingresos: no hay ganancia para repartir.</p>}
           </Panel>
-          <Panel titulo="¿El margen mejora?" detalle="Porcentaje de cada venta que queda como ganancia, por mes">
-            <LineaMensual datos={data.serie.filter(m => !m.parcial)} campo="margen" formato={(v) => fmtPct(v)} color={COLOR.ganancia} desdeCero movil={movil} vacio="Se necesitan al menos dos meses cerrados con ingresos." />
-          </Panel>
+          {margen}
           <Panel titulo="Ganancia acumulada" detalle="Suma de la ganancia desde el primer mes del período" className={soloEquipos ? 'lg:col-span-2' : undefined}>
-            <LineaMensual datos={data.serie} campo="acumulado" formato={fmtPesosCorto} color={COLOR.ganancia} area desdeCero movil={movil} vacio="Se necesitan al menos dos meses." />
+            {acumulada}
           </Panel>
           {!soloEquipos && (
-            <Panel titulo="¿A cuánto pagamos el dólar?" detalle="TRM promedio de las recargas de cada mes. El eje no arranca en cero para que se vea el cambio.">
-              <LineaMensual datos={data.serie} campo="trm" formato={fmtPesos} color={COLOR.equipos} movil={movil} vacio="Se necesitan recargas con TRM en al menos dos meses." />
+            <Panel titulo="¿Cuánto deja cada pantalla al mes?" detalle="Licencias, promedio de los últimos 12 meses. No cambia con los filtros">
+              <PorPantalla economia={economia} />
+            </Panel>
+          )}
+          {!soloEquipos && (
+            <Panel titulo="¿El dólar encarece las recargas?" detalle="Las recargas se pagan en dólares. Compara las dos líneas mes a mes" className="lg:col-span-2">
+              <div className="grid gap-5 lg:grid-cols-2">
+                <div>
+                  <h3 className="text-sm font-semibold text-slate-700">Costo de las recargas</h3>
+                  <LineaMensual datos={data.serie.filter(m => !m.parcial)} campo="recargas" formato={fmtPesosCorto} color={COLOR.recargas} area desdeCero movil={movil} vacio="Se necesitan recargas en al menos dos meses." />
+                </div>
+                <div>
+                  <h3 className="text-sm font-semibold text-slate-700">Dólar pagado (TRM). El eje no arranca en cero</h3>
+                  <LineaMensual datos={data.serie.filter(m => !m.parcial)} campo="trm" formato={fmtPesos} color={COLOR.equipos} movil={movil} vacio="Se necesitan recargas con TRM en al menos dos meses." />
+                </div>
+              </div>
             </Panel>
           )}
         </div>

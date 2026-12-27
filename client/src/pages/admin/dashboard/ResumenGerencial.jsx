@@ -1,3 +1,4 @@
+import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowRight, CheckCircle2 } from 'lucide-react'
 import { Bar, Cell, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
@@ -6,8 +7,12 @@ import { Panel } from '../../../components/ui/Panel'
 import { TarjetaIndicador } from '../../../components/ui/TarjetaIndicador'
 import { Caja, EJE, Leyenda, cuadricula } from '../inventario/GraficasInventario'
 import { fmtPesos, fmtPesosCorto, fmtPct, nombreMes } from '../pagos/lecturas'
-import { COLOR } from '../financiero/lecturas'
-import { tickMes } from '../financiero/GraficasFinanciero'
+import { COLOR, repartoDelIngreso } from '../financiero/lecturas'
+import { LineaMensual, PorAnio, tickMes } from '../financiero/GraficasFinanciero'
+import { LleganYSeVan, PorPantalla } from '../financiero/GraficasEjecutivas'
+import { clientes, doceMeses } from '../financiero/ejecutivo'
+import { Torta } from '../inventario/GraficasInventario'
+import { composicionIngreso } from './filtroResultados'
 import { lecturaMeta } from '../gastos/lecturas'
 import { formatear as compacto } from './PulsoNegocio'
 import { atencion, ritmoMeta } from './resumen'
@@ -124,8 +129,45 @@ function Capacidad({ operacion }) {
   )
 }
 
+// Crecimiento, clientes y rentabilidad para directivos, sin salir del Resumen
+function Direccion({ bi, retencion, economia, movil, onIr }) {
+  const d = useMemo(() => doceMeses(bi.porMes), [bi])
+  const c = useMemo(() => clientes(retencion?.movimientos), [retencion])
+  const fuentes = composicionIngreso(bi, 'todas')
+  const reparto = repartoDelIngreso(d.actual)
+  return (
+    <section aria-labelledby="direccion" className="space-y-4 pt-2">
+      <header className="flex flex-wrap items-end justify-between gap-2">
+        <h2 id="direccion" className="dash-num text-2xl font-bold text-brand-accent">Crecimiento y rentabilidad</h2>
+        <button type="button" onClick={() => onIr('/admin/analisis-financiero?vista=inversionistas')} className="inline-flex min-h-[40px] items-center gap-1 text-[13px] font-semibold text-brand-dark hover:underline">Ver la vista para inversionistas <ArrowRight size={14} /></button>
+      </header>
+      <div className="grid gap-5 lg:grid-cols-2">
+        <Panel titulo="Ingreso recurrente mensual" detalle="MRR de los últimos 12 meses cerrados">
+          <LineaMensual datos={d.mrr} campo="mrr" formato={fmtPesosCorto} color={COLOR.licencias} area desdeCero movil={movil} vacio="Se necesitan al menos dos meses." />
+        </Panel>
+        <Panel titulo="Clientes que llegan y que se van" detalle={c ? `En 12 meses llegaron ${c.llegan} y se fueron ${c.seVan}` : undefined}>
+          <LleganYSeVan c={c} movil={movil} />
+        </Panel>
+        <Panel titulo="Año por año" detalle="Ingresos, costos y ganancia">
+          <PorAnio anual={bi.porAnio.slice(-3).map(a => ({ ...a, margen: a.margenPct }))} movil={movil} />
+        </Panel>
+        <Panel titulo="¿Cuánto deja cada pantalla al mes?" detalle="Licencias, promedio de los últimos 12 meses">
+          <PorPantalla economia={economia} />
+        </Panel>
+        <Panel titulo="¿De dónde viene el ingreso?" detalle="Todo el historial">
+          <Torta movil datos={fuentes} formato={fmtPesos} centro={{ valor: fmtPesosCorto(fuentes.reduce((s, p) => s + p.valor, 0)), texto: 'entraron' }} />
+        </Panel>
+        <Panel titulo="¿A dónde se va cada peso?" detalle={`Últimos 12 meses cerrados${d.texto && `: ${d.texto}`}`}>
+          {reparto.length ? <Torta movil datos={reparto} formato={fmtPesos} centro={{ valor: fmtPesosCorto(d.actual.ingresos), texto: 'entraron' }} />
+            : <p className="py-16 text-center text-sm text-slate-600">En estos meses los costos superaron los ingresos: no hay ganancia para repartir.</p>}
+        </Panel>
+      </div>
+    </section>
+  )
+}
+
 // Vista gerencial: cómo va el negocio, qué exige atención y qué viene.
-export function ResumenGerencial({ bi, operacion, stats, plan, pulso, movil, onExplicar, onVista, onCategoria, onIr }) {
+export function ResumenGerencial({ bi, operacion, retencion, stats, plan, pulso, movil, onExplicar, onVista, onCategoria, onIr }) {
   const tarjetas = PRINCIPALES.map(id => pulso?.tarjetas.find(t => t.id === id)).filter(Boolean)
   const lista = atencion({ operacion, stats, plan, pulso })
   const abrir = (a) => (a.vista ? onVista(a.vista) : a.categoria ? onCategoria(a.categoria) : onIr(a.ruta))
@@ -154,6 +196,7 @@ export function ResumenGerencial({ bi, operacion, stats, plan, pulso, movil, onE
         <Renovaciones guia={operacion?.guia} onVer={() => onVista('operacion')} />
         <Capacidad operacion={operacion} />
       </div>
+      {bi && <Direccion bi={bi} retencion={retencion} economia={pulso?.economia} movil={movil} onIr={onIr} />}
     </div>
   )
 }
