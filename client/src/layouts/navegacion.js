@@ -1,5 +1,5 @@
 import {
-  LayoutDashboard, Users, Package, FileText, CreditCard, Tv, CalendarClock, UserX, KeyRound, Monitor, GitMerge,
+  LayoutDashboard, Users, Package, CreditCard, Tv, CalendarClock, UserX, KeyRound, Monitor, GitMerge,
   Landmark, Boxes, PieChart, BarChart3, LineChart, TrendingDown, TrendingUp, Coins, Target, ShieldCheck, LifeBuoy,
 } from 'lucide-react'
 
@@ -20,7 +20,6 @@ export const navSections = [
         ],
       },
       { to: '/admin/fallas', label: 'Fallas y Soporte', icon: LifeBuoy },
-      { to: '/admin/subscriptions', label: 'Suscripciones', icon: FileText },
       { to: '/admin/bajas', label: 'Bajas', icon: UserX, subItems: [{ to: '/admin/analisis-bajas', label: 'Análisis de Bajas', icon: TrendingDown }] },
     ],
   },

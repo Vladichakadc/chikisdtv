@@ -1,9 +1,5 @@
 /**
- * PlanificadorTable — Shared component
- *
- * La tabla exacta del Planificador extraída como componente reutilizable.
- * Tanto PlanificadorPage como SubscriptionsPage la usan; cualquier cambio
- * aquí se refleja automáticamente en ambas páginas.
+ * PlanificadorTable — tabla del Planificador.
  *
  * Props:
  *  rows        — array de filas ya filtradas/ordenadas listo para renderizar
@@ -16,7 +12,7 @@
  *  onEdit      — (row) => void
  *  onDelete    — (row) => void
  *  onBaja      — (row) => void — dar de baja (solo pantallas con cliente)
- *  readOnly    — si true, oculta columna de acciones (default false)
+ *  sinCuenta   — vista corta: solo cliente y plan, sin las columnas de la cuenta
  */
 
 import { Eye, EyeOff, Pencil, Trash2, UserMinus } from 'lucide-react'
@@ -39,7 +35,7 @@ export function PlanificadorTable({
   onEdit,
   onDelete,
   onBaja,
-  readOnly = false,
+  sinCuenta = false,
 }) {
   const diasAlerta = stats.diasAlerta ?? DIAS_ALERTA_DEFAULT
 
@@ -53,7 +49,7 @@ export function PlanificadorTable({
         {/* ── Column group headers (CUENTA / CLIENTE / PLAN) ── */}
         <thead className="sticky top-0 z-20 shadow-[0_2px_4px_-2px_rgba(0,0,0,0.2)]">
           <tr className="text-center text-white text-xs font-bold">
-            {!readOnly && (
+            {!sinCuenta && (
               <th colSpan={9} className="py-1.5 bg-blue-700 border-r-2 border-blue-500 tracking-wider">
                 CUENTA
               </th>
@@ -64,12 +60,10 @@ export function PlanificadorTable({
             <th colSpan={8} className="py-1.5 bg-purple-700 tracking-wider">
               PLAN
             </th>
-            {!readOnly && (
-              <th rowSpan={2} className="px-2 py-2 bg-gray-700 w-20 sticky right-0 z-10" />
-            )}
+            <th rowSpan={2} className="px-2 py-2 bg-gray-700 w-20 sticky right-0 z-10" />
           </tr>
           <tr className="bg-gray-100 text-gray-600 text-left border-b-2 border-gray-300">
-            {!readOnly && (
+            {!sinCuenta && (
               <>
                 <SortTh colKey="cuentaId"    label="ID"         sortConfig={sortConfig} onSort={onSort} />
                 <SortTh colKey="cuenta"      label="Cuenta"     sortConfig={sortConfig} onSort={onSort} />
@@ -123,7 +117,7 @@ export function PlanificadorTable({
                 className={`${rowBg} ${borderTop} transition-colors`}
               >
                 {/* CUENTA */}
-                {!readOnly && (
+                {!sinCuenta && (
                   <>
                     <td className="px-2 py-1.5 font-bold text-brand-accent whitespace-nowrap">{row.cuentaId}</td>
                     <td className="px-2 py-1.5 font-mono text-gray-900 whitespace-nowrap">{row.cuenta}</td>
@@ -210,43 +204,41 @@ export function PlanificadorTable({
                 </td>
 
                 {/* ACCIONES */}
-                {!readOnly && (
-                  <td className="px-2 py-1.5 text-center sticky right-0 bg-white z-10 shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.1)]">
-                    <div className="flex items-center justify-center gap-1">
-                      {onEdit && (
-                        <button
-                          onClick={() => onEdit(row)}
-                          className="p-1.5 rounded text-brand-primary hover:bg-brand-primary hover:text-white transition-colors"
-                          title="Editar"
-                          data-testid={`plan-edit-${row.idPantalla}`}
-                        >
-                          <Pencil size={18} />
-                        </button>
-                      )}
-                      {onBaja && rv !== 'libre' && (
-                        <button
-                          onClick={() => onBaja(row)}
-                          className="p-1.5 rounded text-rose-500 hover:bg-rose-600 hover:text-white transition-colors"
-                          title="Dar de baja — registra la baja y deja la pantalla Libre"
-                          aria-label={`Dar de baja ${row.nickname || row.idPantalla}`}
-                          data-testid={`plan-baja-${row.idPantalla}`}
-                        >
-                          <UserMinus size={18} />
-                        </button>
-                      )}
-                      {onDelete && (
-                        <button
-                          onClick={() => onDelete(row)}
-                          className="p-1.5 rounded text-red-400 hover:bg-red-500 hover:text-white transition-colors"
-                          title="Eliminar"
-                          data-testid={`plan-delete-${row.idPantalla}`}
-                        >
-                          <Trash2 size={18} />
-                        </button>
-                      )}
-                    </div>
-                  </td>
-                )}
+                <td className="px-2 py-1.5 text-center sticky right-0 bg-white z-10 shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.1)]">
+                  <div className="flex items-center justify-center gap-1">
+                    {onEdit && (
+                      <button
+                        onClick={() => onEdit(row)}
+                        className="p-1.5 rounded text-brand-primary hover:bg-brand-primary hover:text-white transition-colors"
+                        title="Editar"
+                        data-testid={`plan-edit-${row.idPantalla}`}
+                      >
+                        <Pencil size={18} />
+                      </button>
+                    )}
+                    {onBaja && rv !== 'libre' && (
+                      <button
+                        onClick={() => onBaja(row)}
+                        className="p-1.5 rounded text-rose-500 hover:bg-rose-600 hover:text-white transition-colors"
+                        title="Dar de baja — registra la baja y deja la pantalla Libre"
+                        aria-label={`Dar de baja ${row.nickname || row.idPantalla}`}
+                        data-testid={`plan-baja-${row.idPantalla}`}
+                      >
+                        <UserMinus size={18} />
+                      </button>
+                    )}
+                    {onDelete && (
+                      <button
+                        onClick={() => onDelete(row)}
+                        className="p-1.5 rounded text-red-400 hover:bg-red-500 hover:text-white transition-colors"
+                        title="Eliminar"
+                        data-testid={`plan-delete-${row.idPantalla}`}
+                      >
+                        <Trash2 size={18} />
+                      </button>
+                    )}
+                  </div>
+                </td>
               </tr>
             )
           })}
@@ -254,7 +246,7 @@ export function PlanificadorTable({
           {rows.length === 0 && (
             <tr>
               <td
-                colSpan={readOnly ? 22 : 23}
+                colSpan={sinCuenta ? 14 : 23}
                 className="px-4 py-12 text-center text-gray-400"
               >
                 <div className="flex flex-col items-center gap-2">

@@ -2,7 +2,7 @@
  * VentaDispositivosPage — Inventario Equipos
  * Skills applied: ui-ux-pro-max · huashu-design · taste-skill
  *
- * Misma interfaz profesional de SubscriptionsPage:
+ * Interfaz de la página:
  *  – Hero header oscuro con orbs de luz ambiental
  *  – KPI cards con gradientes y animaciones de entrada
  *  – Drawer lateral en lugar de modal centrado

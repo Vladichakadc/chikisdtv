@@ -13,7 +13,6 @@ const ClientsPage = lazy(() => import('./pages/admin/ClientsPage'))
 const FichaClientePage = lazy(() => import('./pages/admin/FichaClientePage'))
 const FallasPage = lazy(() => import('./pages/admin/FallasPage'))
 const PlansPage = lazy(() => import('./pages/admin/PlansPage'))
-const SubscriptionsPage = lazy(() => import('./pages/admin/SubscriptionsPage'))
 const PaymentsPage = lazy(() => import('./pages/admin/PaymentsPage'))
 const DevicesPage = lazy(() => import('./pages/admin/DevicesPage'))
 const PlanificadorPage = lazy(() => import('./pages/admin/PlanificadorPage'))
@@ -63,7 +62,7 @@ export default function App() {
           <Route path="clients/:customerId" element={<FichaClientePage />} />
           <Route path="fallas" element={<FallasPage />} />
           <Route path="plans" element={<PlansPage />} />
-          <Route path="subscriptions" element={<SubscriptionsPage />} />
+          <Route path="subscriptions" element={<Navigate to="/admin/planificador" replace state={{ vista: 'cliente' }} />} />
           <Route path="payments" element={<PaymentsPage />} />
           <Route path="ventas-dispositivos" element={<VentaDispositivosPage />} />
           <Route path="devices" element={<DevicesPage />} />

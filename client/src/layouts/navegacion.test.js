@@ -5,7 +5,7 @@ import { grupoDe, paginaDe, paginas } from './navegacion'
 describe('menú lateral', () => {
   it('tiene cada página del panel una sola vez, y ninguna que no exista', () => {
     const app = readFileSync('src/App.jsx', 'utf8').split('path="/admin"')[1]
-    const rutas = [...app.matchAll(/<Route path="([a-z-]+)"/g)].map(m => `/admin/${m[1]}`)
+    const rutas = [...app.matchAll(/<Route path="([a-z-]+)" element=\{<(?!Navigate)/g)].map(m => `/admin/${m[1]}`)
     expect(paginas.map(p => p.to).sort()).toEqual(['/admin', ...rutas].sort())
   })
   it('ubica la página y su grupo, también con barra final', () => {

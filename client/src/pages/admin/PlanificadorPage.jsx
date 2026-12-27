@@ -36,7 +36,8 @@ const DIAS_ALERTA_CP = 30
 
 // ─── Página principal ────────────────────────────────────────────────────────
 
-const FILTROS_VACIOS = { estado: [] }
+// `vista`: 'todo' o 'cliente' (la vista corta que antes era Suscripciones)
+const FILTROS_VACIOS = { estado: [], vista: 'todo' }
 
 export default function PlanificadorPage() {
   const navigate = useNavigate()
@@ -48,6 +49,7 @@ export default function PlanificadorPage() {
   const [error, setError]                 = useState(null)
   const [search, setSearch]               = useState('')
   const [filterStatus, setFilterStatus]   = useState(() => filtrosIniciales('planificador', FILTROS_VACIOS).estado)
+  const [vista, setVista]                 = useState(() => location.state?.vista || filtrosIniciales('planificador', FILTROS_VACIOS).vista)
   const [pwdVisible, setPwdVisible]       = useState({})
   const { passwords, revelar, olvidar }   = useCredenciales()
   const [editRow, setEditRow]             = useState(null)
@@ -532,8 +534,8 @@ export default function PlanificadorPage() {
 
       {/* Filters */}
       <div className="pl-glass pl-a3 p-4 mb-4">
-        <div className="flex flex-col sm:flex-row gap-3 items-center">
-          <div className="flex-1 relative">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap gap-3 items-center">
+          <div className="w-full sm:w-auto sm:flex-1 sm:min-w-[18rem] relative">
             <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-purple-400" />
             <input
               value={search}
@@ -551,7 +553,13 @@ export default function PlanificadorPage() {
               { value: 'libre', label: 'Libre' },
             ]} />
           </div>
-          <GuardarFiltros modulo="planificador" valores={{ estado: filterStatus }} vacios={FILTROS_VACIOS} />
+          <div role="group" aria-label="Columnas de la tabla" className="flex w-full sm:w-auto rounded-xl bg-slate-100 p-1">
+            {[['todo', 'Todo'], ['cliente', 'Cliente y plan']].map(([k, t]) => (
+              <button key={k} type="button" aria-pressed={vista === k} onClick={() => setVista(k)}
+                className={cn('flex-1 min-h-[36px] sm:min-h-[32px] px-3 rounded-lg text-sm font-semibold whitespace-nowrap', vista === k ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900')}>{t}</button>
+            ))}
+          </div>
+          <GuardarFiltros modulo="planificador" valores={{ estado: filterStatus, vista }} vacios={FILTROS_VACIOS} />
           <span className="text-sm text-purple-400 whitespace-nowrap font-semibold">{rows.length} filas</span>
           <button
             onClick={() => (showEstatusPanel ? setShowEstatusPanel(false) : abrirEstatus())}
@@ -631,8 +639,6 @@ export default function PlanificadorPage() {
         />
       )}
 
-      {/* ── Tabla compartida — cualquier cambio en PlanificadorTable.jsx
-              se refleja aquí y en SubscriptionsPage automáticamente ── */}
       <Card className="overflow-hidden">
         <PlanificadorTable
           rows={rows}
@@ -645,6 +651,7 @@ export default function PlanificadorPage() {
           onEdit={(row) => { setEditRow(row) }}
           onDelete={handleDelete}
           onBaja={(row) => setBajaRow(row)}
+          sinCuenta={vista === 'cliente'}
         />
       </Card>
     </div>
