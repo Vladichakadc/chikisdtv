@@ -6,7 +6,8 @@ import { cn } from '../../utils/cn'
 import { useEsMovil } from '../../hooks/useEsMovil'
 import { DASH_TIPOS } from './dashboard/AlAire'
 import { IngresoPorClientePanel } from './dashboard/IngresoPorClientePanel'
-import { KpiCard } from '../../components/ui/KpiCard'
+import { TarjetaIndicador } from '../../components/ui/TarjetaIndicador'
+import { EncabezadoPagina } from '../../components/ui/EncabezadoPagina'
 import { KpiExplainModal } from '../../components/ui/KpiExplainModal'
 import { MultiSelect } from '../../components/ui/MultiSelect'
 import { Panel, SelectorMedida } from '../../components/ui/Panel'
@@ -29,7 +30,6 @@ const ICONOS = {
   ingresos: [DollarSign, 'orange'], costos: [Wallet, 'purple'], ganancia: [PiggyBank, 'emerald'], margen: [Percent, 'teal'],
   promedio: [CalendarDays, 'indigo'], mejorMes: [Trophy, 'amber'], retorno: [TrendingUp, 'pink'], dolar: [Banknote, 'sky'],
 }
-const ALERTA = { color: '#fbbf24', bg: 'rgba(251,191,36,.12)' }
 const pct1 = (v) => fmtPct(v, 1)
 
 const COLUMNAS = [
@@ -40,24 +40,24 @@ const COLUMNAS = [
   { key: 'acumulado', label: 'Acumulado' },
 ].map((c, i) => (i === 0 ? c : { render: (r) => fmtPesos(r[c.key]), ...c, className: 'text-right', cellClassName: 'text-right tabular-nums whitespace-nowrap' }))
 
-function Titular({ data, periodo }) {
+// La respuesta en una frase y el reparto de cada peso
+function Titular({ data }) {
   const t = titular(data)
   const partes = repartoDelIngreso(data.totales)
+  const color = (nombre) => (nombre === 'Ganancia' ? COLOR.ganancia : nombre === 'Recargas' ? COLOR.recargas : COLOR.equipos)
+  const pct = (p, d) => fmtPct((p.valor / data.totales.ingresos) * 100, d)
   return (
-    <section className="rounded-[28px] overflow-hidden text-white mb-5 px-5 sm:px-8 pt-6 sm:pt-8 pb-6"
-      style={{ background: 'radial-gradient(120% 150% at 0% 0%, #065f46 0%, #053d31 50%, #032620 100%)' }}>
-      <p className="dash-txt text-sm text-emerald-100/80">Análisis financiero · {periodo}</p>
-      <h1 className="dash-num text-[30px] sm:text-[46px] font-bold leading-[1.05] mt-1 max-w-4xl">{t.titulo}</h1>
-      {t.detalle && <p className="dash-txt text-[15px] mt-3 max-w-3xl leading-relaxed text-emerald-100/85">{t.detalle}</p>}
-      {partes.length > 0 && (
-        <div className="flex h-4 mt-6 rounded-full overflow-hidden ring-1 ring-white/20" role="img"
-          aria-label={partes.map(p => `${p.nombre}: ${fmtPct((p.valor / data.totales.ingresos) * 100)}`).join(', ')}>
-          {partes.map(p => <span key={p.nombre} title={`${p.nombre}: ${fmtPesos(p.valor)}`} style={{ width: `${(p.valor / data.totales.ingresos) * 100}%`, background: p.nombre === 'Ganancia' ? '#34d399' : p.nombre === 'Recargas' ? '#a78bfa' : p.color }} />)}
+    <section className="mb-5 rounded-xl border border-ui-border bg-ui-surface p-4 shadow-card sm:p-5">
+      <h2 className="dash-num text-[26px] font-bold leading-tight text-brand-accent sm:text-[32px]">{t.titulo}</h2>
+      {t.detalle && <p className="mt-1 max-w-3xl text-[15px] text-slate-600">{t.detalle}</p>}
+      {partes.length > 0 && (<>
+        <div className="mt-4 flex h-3 gap-0.5 overflow-hidden rounded-full" role="img" aria-label={partes.map(p => `${p.nombre}: ${pct(p)}`).join(', ')}>
+          {partes.map(p => <span key={p.nombre} title={`${p.nombre}: ${fmtPesos(p.valor)}`} style={{ width: `${(p.valor / data.totales.ingresos) * 100}%`, background: color(p.nombre) }} />)}
         </div>
-      )}
-      {partes.length > 0 && (
-        <p className="dash-txt mt-2 text-xs text-emerald-100/80">{partes.map(p => `${p.nombre} ${fmtPct((p.valor / data.totales.ingresos) * 100, 1)}`).join(' · ')}</p>
-      )}
+        <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-slate-600">
+          {partes.map(p => <li key={p.nombre} className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: color(p.nombre) }} />{p.nombre} <strong className="text-brand-accent">{pct(p, 1)}</strong></li>)}
+        </ul>
+      </>)}
     </section>
   )
 }
@@ -91,6 +91,9 @@ const PESTANAS = [
   { clave: 'clientes', texto: 'Clientes', icon: Users },
   { clave: 'detalle', texto: 'Detalle por mes', icon: CalendarDays },
 ]
+
+// Tendencia de los últimos 12 meses cerrados del período en cada tarjeta
+const SERIE = { ingresos: 'ingresos', costos: 'costos', ganancia: 'ganancia', margen: 'margen', dolar: 'trm' }
 
 export default function AnalisisFinancieroPage() {
   const [pestana, abrirPestana] = usePestana(PESTANAS)
@@ -147,52 +150,50 @@ export default function AnalisisFinancieroPage() {
       <style>{DASH_TIPOS}</style>
       <KpiExplainModal info={explicar} onClose={() => setExplicar(null)} />
       {porCliente && <IngresoPorClientePanel onClose={() => setPorCliente(false)} />}
-      <Titular data={data} periodo={periodo} />
-
-      <section aria-label="Filtros" className="bg-white rounded-2xl ring-1 ring-slate-200/80 p-4 mb-4">
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+      <EncabezadoPagina titulo="Análisis Financiero"
+        pestanas={<Pestanas etiqueta="Secciones del análisis financiero" opciones={PESTANAS} activa={pestana} onChange={abrirPestana} />}>
+        <div role="group" aria-label="Filtros" className="grid grid-cols-2 gap-3 md:grid-cols-[1fr_1fr_1fr_auto] md:items-end">
           <MultiSelect label="Línea de negocio" placeholder="Todas" selected={filtros.lineas} onChange={poner('lineas')} options={data.opciones.lineas.map(v => ({ value: v, label: v }))} />
           <MultiSelect label="Año" placeholder="Todos" selected={filtros.anios} onChange={poner('anios')} options={data.opciones.anios.map(v => ({ value: v, label: v }))} />
           <MultiSelect label="Mes" placeholder="Todos" selected={filtros.meses} onChange={poner('meses')} options={NOMBRES_MES.map((m, i) => ({ value: String(i + 1), label: m }))} />
+          <div className="flex flex-wrap items-center gap-3">
+            <GuardarFiltros modulo="analisis-financiero" valores={filtros} vacios={VACIOS} />
+            {activos && <button type="button" onClick={() => setFiltros(VACIOS)} className="text-sm font-semibold text-brand-dark hover:underline">Limpiar filtros</button>}
+          </div>
         </div>
-        <div className="mt-3 flex flex-wrap items-center gap-3">
-          <GuardarFiltros modulo="analisis-financiero" valores={filtros} vacios={VACIOS} />
-          {activos && <button type="button" onClick={() => setFiltros(VACIOS)} className="text-sm font-semibold text-emerald-700 hover:underline">Limpiar filtros</button>}
-        </div>
-      </section>
-
-      <p role="status" className="mb-4 text-sm text-slate-600">
-        Analizando <strong>{data.serie.length} {data.serie.length === 1 ? 'mes' : 'meses'}</strong> · {periodo}{filtros.lineas.length === 1 ? ` · solo ${filtros.lineas[0]}` : ''}.
-        {c ? ` Los cambios comparan ${c.meses} ${c.meses === 1 ? 'mes cerrado' : 'meses cerrados'} con los mismos de ${c.anio}.` : filtros.anios.length !== 1 ? ' Elige un solo año para compararlo con el anterior.' : ' No hay datos del año anterior para comparar.'}
-        {error && <span className="block text-red-600">{error} Se muestran las cifras anteriores.</span>}
-      </p>
-
-      <div className="mb-5"><Pestanas etiqueta="Secciones del análisis financiero" opciones={PESTANAS} activa={pestana} onChange={abrirPestana} /></div>
+        <p role="status" className="mt-2 text-[13px] text-slate-600">
+          Analizando <strong>{data.serie.length} {data.serie.length === 1 ? 'mes' : 'meses'}</strong> · {periodo}{filtros.lineas.length === 1 ? ` · solo ${filtros.lineas[0]}` : ''}.
+          {c ? ` Los cambios comparan ${c.meses} ${c.meses === 1 ? 'mes cerrado' : 'meses cerrados'} con los mismos de ${c.anio}.` : filtros.anios.length !== 1 ? ' Elige un solo año para compararlo con el anterior.' : ' No hay datos del año anterior para comparar.'}
+          {error && <span className="block text-red-600">{error} Se muestran las cifras anteriores.</span>}
+        </p>
+      </EncabezadoPagina>
 
       <PanelPestana clave="resumen" activa={pestana}>
+      <Titular data={data} />
       <div className={cn('grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-5 transition-opacity', cargando && 'opacity-60')}>
         {cards.map(k => {
-          const [icon, tone] = ICONOS[k.clave]
+          const [icon] = ICONOS[k.clave]
           return (
-            <KpiCard key={k.clave} icon={icon} tone={k.clave === 'ganancia' && t.ganancia < 0 ? 'red' : tone} label={k.titulo} value={k.valor} sub={k.nota} trend={k.cambio}
-              badge={k.alerta ? { text: k.alerta, ...ALERTA } : undefined}
+            <TarjetaIndicador key={k.clave} titulo={k.titulo} valor={k.valor} detalle={k.alerta ? `${k.nota ? `${k.nota} · ` : ''}${k.alerta}` : k.nota}
+              tono={k.alerta || (k.clave === 'ganancia' && t.ganancia < 0) ? 'alerta' : undefined}
+              cambio={{ valor: k.cambio, invertido: k.clave === 'costos', texto: c ? `vs ${c.anio}` : '' }}
+              serie={SERIE[k.clave] && data.serie.filter(m => !m.parcial && m[SERIE[k.clave]] != null).slice(-12).map(m => m[SERIE[k.clave]])}
               onClick={() => setExplicar({ title: k.titulo, value: k.completo || k.valor, icon, queEs: k.queEs, comoSeCalcula: k.comoSeCalcula, origen: `Pagos, Venta de Equipos y Costo Pantalla · ${periodo}.` })} />
           )
         })}
       </div>
 
       {recos.length > 0 && (
-        <section className="mb-5 rounded-2xl bg-slate-900 text-white p-4 sm:p-5">
-          <h2 className="dash-num text-lg font-bold flex items-center gap-2"><Lightbulb size={18} className="text-amber-300" /> Qué hacer con estas cifras</h2>
-          <ul className="mt-2 grid gap-2 md:grid-cols-2">
+        <Panel titulo="Qué hacer con estas cifras" className="mb-5">
+          <ul className={cn('grid gap-x-8 divide-y divide-slate-100', recos.length > 1 && 'md:grid-cols-2 md:divide-y-0 md:gap-y-3')}>
             {recos.map((r, i) => (
-              <li key={i} className={cn('rounded-xl bg-white/5 ring-1 p-3 text-sm text-slate-200 leading-snug',
-                r.tono === 'mal' ? 'ring-rose-400/40' : r.tono === 'bien' ? 'ring-emerald-400/40' : r.tono === 'alerta' ? 'ring-amber-400/40' : 'ring-white/10')}>
-                {r.texto.split('**').map((x, j) => (j % 2 ? <strong key={j} className="text-white">{x}</strong> : x))}
+              <li key={i} className="flex gap-2.5 py-1.5 text-sm leading-relaxed text-slate-700">
+                <span aria-hidden className={cn('mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full', { mal: 'bg-red-500', bien: 'bg-emerald-500', alerta: 'bg-amber-500' }[r.tono] || 'bg-slate-300')} />
+                <span>{r.texto.split('**').map((x, j) => (j % 2 ? <strong key={j} className="text-brand-accent">{x}</strong> : x))}</span>
               </li>
             ))}
           </ul>
-        </section>
+        </Panel>
       )}
 
         {sinDatos || (

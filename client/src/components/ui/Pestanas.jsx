@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import { useLocation, useSearchParams } from 'react-router-dom'
 import { cn } from '../../utils/cn'
 
@@ -16,9 +16,14 @@ export function usePestana(opciones) {
   return [activa, abrir]
 }
 
-// opciones: [{ clave, texto, icon }]. Flechas, Inicio y Fin mueven entre pestañas.
+// opciones: [{ clave, texto, icon, cuenta }]. Flechas, Inicio y Fin mueven entre pestañas.
 export function Pestanas({ etiqueta, opciones, activa, onChange }) {
   const botones = useRef({})
+  // En celular la pestaña abierta puede quedar fuera de la vista: se corre solo la barra
+  useEffect(() => {
+    const b = botones.current[activa]
+    b?.parentElement.scrollTo({ left: b.offsetLeft - b.parentElement.offsetLeft - 48 })
+  }, [activa])
   const mover = (e) => {
     const i = opciones.findIndex(o => o.clave === activa)
     const n = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: opciones.length - 1 }[e.key]
@@ -30,16 +35,17 @@ export function Pestanas({ etiqueta, opciones, activa, onChange }) {
   }
   return (
     <div role="tablist" aria-label={etiqueta} onKeyDown={mover}
-      className="flex gap-1 overflow-x-auto rounded-xl border border-ui-border bg-ui-surface p-1 shadow-card">
-      {opciones.map(({ clave, texto, icon: Icon }) => {
+      className="flex overflow-x-auto">
+      {opciones.map(({ clave, texto, icon: Icon, cuenta }) => {
         const abierta = clave === activa
         return (
           <button key={clave} type="button" role="tab" id={`tab-${clave}`} aria-controls={`panel-${clave}`} aria-selected={abierta} tabIndex={abierta ? 0 : -1}
             ref={el => { botones.current[clave] = el }}
-            onClick={e => { onChange(clave); e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' }) }}
-            className={cn('flex flex-1 items-center justify-center gap-2 min-h-[44px] px-3 sm:px-4 rounded-lg text-sm font-semibold whitespace-nowrap transition-colors',
-              abierta ? 'bg-brand-accent text-white' : 'text-slate-600 hover:bg-slate-100 hover:text-brand-accent')}>
+            onClick={() => onChange(clave)}
+            className={cn('flex items-center gap-2 min-h-[46px] px-3 sm:px-4 border-b-[3px] text-sm font-semibold whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:bg-slate-100',
+              abierta ? 'border-brand-primary text-brand-accent' : 'border-transparent text-slate-500 hover:text-brand-accent')}>
             {Icon && <Icon size={16} aria-hidden className="hidden sm:block" />}{texto}
+            {cuenta > 0 && <span className="rounded-full bg-orange-100 px-2 py-0.5 text-[11.5px] font-bold tabular-nums text-brand-dark">{cuenta}</span>}
           </button>
         )
       })}

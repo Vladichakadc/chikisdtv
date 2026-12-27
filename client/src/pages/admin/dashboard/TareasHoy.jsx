@@ -102,7 +102,7 @@ export function TareasHoy({ tareas, onCambio, onCliente }) {
   const desmarcar = (t) => guardar(t.clave, () => t.motivos.filter(m => m.contactoId).map(m => api.delete(`/admin/planificador/recordatorios/${m.contactoId}`)), `Tarea de ${t.nombre} pendiente de nuevo.`)
 
   return (
-    <section aria-labelledby="tareas-titulo" className="dash-txt rounded-[28px] bg-white ring-1 ring-slate-200 mb-6 p-4 sm:p-6">
+    <section aria-labelledby="tareas-titulo" className="dash-txt rounded-xl border border-ui-border bg-ui-surface shadow-card p-4 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h2 id="tareas-titulo" className="dash-num text-[24px] sm:text-[26px] font-bold text-slate-900 leading-none flex items-center gap-2">

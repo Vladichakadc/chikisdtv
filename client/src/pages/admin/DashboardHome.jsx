@@ -1,9 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
-  DollarSign, AlertCircle, Clock, TrendingUp,
-  Wallet, PiggyBank, Percent, BarChart3, Lightbulb, Activity,
-  Trophy, Hourglass, RefreshCw, Upload, ShieldAlert, Gauge, ListChecks,
+  DollarSign, AlertCircle, Clock, TrendingUp, Wallet, PiggyBank, Percent, BarChart3, Lightbulb, Trophy, Hourglass, RefreshCw, Upload, ShieldAlert, Gauge, ListChecks, LayoutDashboard,
 } from 'lucide-react'
 import api from '../../config/api'
 import { useUi } from '../../context/UiContext'
@@ -20,10 +18,12 @@ import { COLOR, NOMBRES_MES, textoPeriodo } from './financiero/lecturas'
 import { fmtPct, fmtPesos, fmtPesosCorto } from './pagos/lecturas'
 import { cn } from '../../utils/cn'
 import { diasLabel } from './planificador/rowHelpers'
-import { AlAire, BotonAire, DASH_TIPOS } from './dashboard/AlAire'
+import { AlAire, DASH_TIPOS } from './dashboard/AlAire'
 import { Respaldos } from './dashboard/Respaldos'
 import { TareasHoy } from './dashboard/TareasHoy'
-import { ResumenMeta } from './dashboard/ResumenMeta'
+import { ResumenGerencial } from './dashboard/ResumenGerencial'
+import { calcularPulso } from './dashboard/pulso'
+import { EncabezadoPagina } from '../../components/ui/EncabezadoPagina'
 import { GuiaRenovaciones } from './dashboard/GuiaRenovaciones'
 import { IndicadoresClave } from './dashboard/IndicadoresClave'
 import { PulsoNegocio } from './dashboard/PulsoNegocio'
@@ -37,6 +37,9 @@ import {
 import { PanelPestana, Pestanas, usePestana } from '../../components/ui/Pestanas'
 import { GuardarFiltros } from '../../components/ui/GuardarFiltros'
 import { filtrosIniciales } from '../../utils/filtrosGuardados'
+
+// Al saltar desde el Resumen, lo que se abre empieza desde arriba
+const subir = () => document.querySelector('main')?.scrollTo(0, 0)
 
 const CSS = `
   @keyframes dash-fade-up { from { opacity:0; transform:translateY(18px) } to { opacity:1; transform:translateY(0) } }
@@ -123,7 +126,8 @@ function Crece({ c, campo, invertido }) {
 }
 
 const PESTANAS = [
-  { clave: 'hoy', texto: 'Hoy', icon: ListChecks },
+  { clave: 'resumen', texto: 'Resumen', icon: LayoutDashboard },
+  { clave: 'operacion', texto: 'Operación de hoy', icon: ListChecks },
   { clave: 'indicadores', texto: 'Indicadores', icon: Gauge },
   { clave: 'resultados', texto: 'Resultados', icon: BarChart3 },
   { clave: 'analisis', texto: 'Análisis', icon: Lightbulb },
@@ -144,6 +148,7 @@ export default function DashboardHome() {
   const esMovil = useEsMovil()
   const [tareas, setTareas] = useState(null)
   const [plan, setPlan] = useState(null) // meta del mes y gastos
+  const [actualizado, setActualizado] = useState(null) // hora de las cifras en pantalla
   const [loading, setLoading] = useState(true)
   const [syncing, setSyncing] = useState(false)
   const [restoringBackup, setRestoringBackup] = useState(false)
@@ -170,7 +175,7 @@ export default function DashboardHome() {
     cargarTareas({ silent }),
     api.get('/admin/plan-financiero', { silent }).then((r) => setPlan(r.data)).catch(() => {}),
     api.get('/admin/dashboard-bi/retencion', { silent }).then((r) => setRetencion(r.data)).catch(() => {}),
-  ])
+  ]).then(() => setActualizado(new Date()))
 
   useEffect(() => {
     load().catch(() => {}).finally(() => setLoading(false))
@@ -267,7 +272,7 @@ export default function DashboardHome() {
   const poner = (clave) => (v) => setFiltros(x => ({ ...x, [clave]: v }))
 
   return (
-    <div className="space-y-8">
+    <div className="dash-txt space-y-5">
       <KpiExplainModal info={explain} onClose={() => setExplain(null)} />
 
       {showArpuPanel && (
@@ -278,26 +283,33 @@ export default function DashboardHome() {
 
       <style hidden>{DASH_TIPOS}</style>
 
-      <Pestanas etiqueta="Secciones del Dashboard" opciones={PESTANAS} activa={pestana} onChange={abrirPestana} />
-
-      <PanelPestana clave="hoy" activa={pestana} className="space-y-8">
-      <AlAire
-        operacion={operacion} stats={stats} valorEnRiesgo={valorEnRiesgo} onAbrir={abrirEnPlanificador}
+      <EncabezadoPagina titulo="Dashboard"
+        detalle={<><span className="inline-block first-letter:uppercase">{new Date().toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'long' })}</span>{actualizado && ` · Cifras de las ${actualizado.toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit' })}`}</>}
         acciones={<>
           {import.meta.env.DEV && (
             <>
               <input type="file" accept=".sqlite" id="restore-db-input" className="hidden" onChange={handleRestoreLocalBackup} />
-              <BotonAire icon={Upload} onClick={() => document.getElementById('restore-db-input').click()} disabled={restoringBackup}>
-                {restoringBackup ? 'Cargando…' : 'BD Local'}
-              </BotonAire>
+              <Button variant="secondary" onClick={() => document.getElementById('restore-db-input').click()} disabled={restoringBackup}>
+                <Upload size={15} /> {restoringBackup ? 'Cargando…' : 'BD Local'}
+              </Button>
             </>
           )}
           <Respaldos />
-          <BotonAire icon={RefreshCw} primario onClick={handleSync} disabled={syncing} className={syncing ? '[&>svg]:animate-spin' : ''}>
-            {syncing ? 'Sincronizando…' : 'Sincronizar'}
-          </BotonAire>
+          <Button onClick={handleSync} disabled={syncing}><RefreshCw size={15} className={cn(syncing && 'animate-spin')} /> {syncing ? 'Sincronizando…' : 'Sincronizar'}</Button>
         </>}
+        pestanas={<Pestanas etiqueta="Secciones del Dashboard" activa={pestana} onChange={abrirPestana}
+          opciones={PESTANAS.map(o => (o.clave === 'operacion' ? { ...o, cuenta: tareas?.pendientes.length } : o))} />}
       />
+
+      <PanelPestana clave="resumen" activa={pestana}>
+        <ResumenGerencial bi={bi} operacion={operacion} stats={stats} plan={plan} movil={esMovil}
+          pulso={calcularPulso({ bi, operacion, retencion, stats })}
+          onExplicar={setExplain} onVista={(v) => { abrirPestana(v); subir() }} onIr={(ruta) => { navigate(ruta); subir() }}
+          onCategoria={(c) => { navigate('/admin/planificador', { state: { abrirCategoria: c } }); subir() }} />
+      </PanelPestana>
+
+      <PanelPestana clave="operacion" activa={pestana} className="space-y-6">
+      <AlAire operacion={operacion} stats={stats} valorEnRiesgo={valorEnRiesgo} onAbrir={abrirEnPlanificador} />
 
       <TareasHoy tareas={tareas} onCambio={cargarTareas}
         onCliente={(t) => verClienteEnPlanificador({ nombre: t.nombre, nicknames: t.motivos.map(m => m.nickname).filter(Boolean) })} />
@@ -306,10 +318,7 @@ export default function DashboardHome() {
 
           {/* ─── Operaciones · Panel de control ────────────────────────────── */}
           {bi && <div>
-            <div className="flex items-center gap-3 mb-4">
-              <div className="bg-gradient-to-br from-slate-700 to-slate-800 rounded-xl p-2.5 shadow-md">
-                <Activity size={22} className="text-white" />
-              </div>
+            <div className="mb-4">
               <div>
                 <h2 className="text-xl font-bold text-brand-accent">Operaciones · Panel de control</h2>
                 <p className="text-sm text-gray-500">Ocupación de capacidad instalada y clientes que requieren atención inmediata.</p>
@@ -471,11 +480,8 @@ export default function DashboardHome() {
 
       </PanelPestana>
 
-      <PanelPestana clave="indicadores" activa={pestana} className="space-y-8">
-      <h1 className="sr-only">Indicadores del negocio</h1>
+      <PanelPestana clave="indicadores" activa={pestana} className="space-y-6">
       <IndicadoresClave bi={bi} stats={stats} operacion={operacion} onExplicar={setExplain} onIr={navigate} />
-
-      <ResumenMeta plan={plan} />
 
       {bi && <PulsoNegocio bi={bi} operacion={operacion} retencion={retencion} stats={stats} onExplicar={setExplain} onIr={navigate} />}
 
@@ -485,20 +491,7 @@ export default function DashboardHome() {
       {['resultados', 'analisis'].includes(pestana) && (bi ? (
         <>
           {/* ─── Resultados del negocio, con filtros ───────────────────────── */}
-          {pestana === 'resultados' && <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="bg-gradient-to-br from-orange-500 to-orange-600 rounded-xl p-2.5 shadow-md">
-                <BarChart3 size={22} className="text-white" />
-              </div>
-              <div className="min-w-0">
-                <h2 className="text-xl font-bold text-brand-accent">Resultados del negocio</h2>
-                <p className="text-sm text-gray-500">Las mismas cifras de Análisis Financiero.</p>
-              </div>
-            </div>
-            <Button variant="secondary" onClick={verFinanciero}>Ver Análisis Financiero</Button>
-          </div>}
-
-          <section aria-label="Filtros de resultados" className="rounded-xl border border-orange-100 bg-white p-4 shadow-sm">
+          <section aria-label="Filtros de resultados" className="rounded-xl border border-ui-border bg-ui-surface px-4 py-3 shadow-card">
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
               {/* Con las dos líneas marcadas se ve el total, igual que sin marcar ninguna */}
               <MultiSelect label="Línea de negocio" placeholder="Licencias y equipos" selected={filtros.linea === 'todas' ? [] : [filtros.linea]}
@@ -513,6 +506,7 @@ export default function DashboardHome() {
               </p>
               <div className="flex flex-wrap items-center gap-3">
                 {hayFiltros(filtros) && <button type="button" onClick={() => setFiltros(SIN_FILTROS)} className="font-semibold text-orange-700 hover:underline">Limpiar filtros</button>}
+                <button type="button" onClick={verFinanciero} className="font-semibold text-brand-dark hover:underline">Ver Análisis Financiero</button>
                 <GuardarFiltros modulo="dashboard" valores={filtros} vacios={SIN_FILTROS} />
               </div>
             </div>
@@ -521,13 +515,13 @@ export default function DashboardHome() {
         </>
       ) : <p role="alert" className="text-sm text-red-600">No se pudieron cargar los resultados. Recarga la página para intentarlo de nuevo.</p>)}
 
-      <PanelPestana clave="resultados" activa={pestana} className="space-y-8">
+      <PanelPestana clave="resultados" activa={pestana} className="space-y-6">
       {bi && (
         <>
           {/* ─── Tarjetas ──────────────────────────────────────────────────── */}
           <div className={cn('grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 dash-a3', atenuar)}>
             <BiCard
-              icon={Wallet} variant="solid" label={nombreKpi('Ingresos')}
+              label={nombreKpi('Ingresos')}
               value={formatCurrency(k.ingresosTotales)}
               growth={cambios.ingresos} growthLabel={contra('ingresos')}
               onClick={() => setExplain({
@@ -538,7 +532,7 @@ export default function DashboardHome() {
               })}
             />
             <BiCard
-              icon={PiggyBank} variant="light" label={nombreKpi('Costos')}
+              label={nombreKpi('Costos')}
               value={formatCurrency(k.costosTotales)}
               growth={cambios.costos} growthInvertido growthLabel={contra('costos')}
               onClick={() => setExplain({
@@ -549,7 +543,7 @@ export default function DashboardHome() {
               })}
             />
             <BiCard
-              icon={TrendingUp} variant="solid" label={nombreKpi('Ganancia')}
+              label={nombreKpi('Ganancia')}
               value={formatCurrency(k.gananciaTotal)}
               growth={cambios.ganancia} growthLabel={contra('ganancia')}
               onClick={() => setExplain({
@@ -560,7 +554,7 @@ export default function DashboardHome() {
               })}
             />
             <BiCard
-              icon={Percent} variant="outline" label="Margen bruto"
+              label="Margen bruto"
               value={fmtPct(k.margenPctTotal, 1)}
               sub={!conPeriodo && k.margenPctUltimo != null ? `${fmtPct(k.margenPctUltimo, 1)} en ${k.anioActual}, último año cerrado` : 'de lo que entra queda como ganancia'}
               onClick={() => setExplain({
@@ -573,7 +567,7 @@ export default function DashboardHome() {
           </div>
 
           {y && (
-            <Card className={cn('border-orange-100', atenuar)}>
+            <Card className={cn('border-ui-border', atenuar)}>
               <CardBody className="flex flex-wrap items-center gap-x-8 gap-y-3">
                 <div>
                   <p className="text-xs uppercase tracking-wide text-gray-400 font-semibold">{conPeriodo ? 'Contra el año anterior, meses cerrados' : 'Año corrido, meses cerrados'}</p>
@@ -632,15 +626,15 @@ export default function DashboardHome() {
               <ChartInsight text={narrarComposicion(partes)} />
             </Panel>
 
-            <Card className="border-orange-100 lg:col-span-3">
-              <CardHeader className="border-orange-50">
+            <Card className="border-ui-border lg:col-span-3">
+              <CardHeader className="border-slate-100">
                 <CardTitle>Comparativo año a año</CardTitle>
                 <p className="text-sm text-gray-400 mt-0.5">{t.de[0].toUpperCase() + t.de.slice(1)} · {periodo}. Bajo cada cifra, cuánto creció frente a los mismos meses del año anterior, ya cerrados. En costos, verde es que bajaron.</p>
               </CardHeader>
               <CardBody className="p-0 overflow-x-auto">
                 <table className="w-full text-[13px]">
                   <thead>
-                    <tr className="bg-gradient-to-r from-orange-500 to-orange-600 text-white text-left">
+                    <tr className="border-b border-ui-border bg-slate-50 text-left text-slate-600">
                       <th className="px-2 first:pl-4 last:pr-4 py-2.5 whitespace-nowrap font-semibold">Año</th>
                       <th className="px-2 first:pl-4 last:pr-4 py-2.5 whitespace-nowrap font-semibold text-right">Ingresos</th>
                       <th className="px-2 first:pl-4 last:pr-4 py-2.5 whitespace-nowrap font-semibold text-right">Costos</th>
@@ -657,8 +651,8 @@ export default function DashboardHome() {
                         .reduce((best, r) => (!best || r.ingresos > best.ingresos ? r : best), null)
                       const anioEnCurso = vista.porAnio.find(r => r.parcial)?.anio
                       return vista.porAnio.map((r, i) => (
-                        <tr key={r.anio} className={`border-b border-orange-50 ${i % 2 === 0 ? 'bg-white' : 'bg-orange-50/30'}`}>
-                          <td className="px-2 first:pl-4 last:pr-4 py-2.5 whitespace-nowrap align-top font-bold text-orange-700">
+                        <tr key={r.anio} className={`border-b border-slate-100 ${'bg-white'}`}>
+                          <td className="px-2 first:pl-4 last:pr-4 py-2.5 whitespace-nowrap align-top font-bold text-brand-accent">
                             <span className="flex flex-col items-start gap-1">
                               {r.anio}
                               {mejorAnio && r.anio === mejorAnio.anio && (
@@ -692,10 +686,7 @@ export default function DashboardHome() {
         <>
           {/* ─── Análisis económico-financiero ─────────────────────────────── */}
           <div>
-            <div className="flex items-center gap-3 mb-4">
-              <div className="bg-gradient-to-br from-orange-500 to-orange-600 rounded-xl p-2.5 shadow-md">
-                <Lightbulb size={22} className="text-white" />
-              </div>
+            <div className="mb-4">
               <div>
                 <h2 className="text-xl font-bold text-brand-accent">Análisis económico-financiero</h2>
                 <p className="text-sm text-gray-500">Qué dicen tus cifras de {t.de} y qué conviene hacer · {periodo}</p>

@@ -1,7 +1,6 @@
-import { Valor } from '../../../components/ui/Valor'
+import { TarjetaIndicador } from '../../../components/ui/TarjetaIndicador'
 import { useMemo, useState } from 'react'
 import { ResponsiveContainer, AreaChart, Area, BarChart, Bar, Cell, Tooltip, YAxis } from 'recharts'
-import { ArrowDownRight, ArrowUpRight, Minus, ChevronRight } from 'lucide-react'
 import { formatCurrency } from '../../../utils/excelUtils'
 import { cn } from '../../../utils/cn'
 import { useEsMovil } from '../../../hooks/useEsMovil'
@@ -11,12 +10,7 @@ import { calcularPulso, GRUPOS } from './pulso'
 // Cada tarjeta trae su cifra, la variación, un semáforo, la tendencia de 12
 // meses y, al tocarla, la explicación de cómo se calcula.
 
-const TONOS = {
-  bueno: { punto: 'bg-emerald-500', texto: 'text-emerald-700', anillo: 'hover:ring-emerald-300', linea: '#059669', etiqueta: 'Bien' },
-  atencion: { punto: 'bg-amber-400', texto: 'text-amber-700', anillo: 'hover:ring-amber-300', linea: '#d97706', etiqueta: 'Atención' },
-  alerta: { punto: 'bg-red-500', texto: 'text-red-700', anillo: 'hover:ring-red-300', linea: '#dc2626', etiqueta: 'Alerta' },
-  neutro: { punto: 'bg-slate-300', texto: 'text-slate-500', anillo: 'hover:ring-slate-300', linea: '#475569', etiqueta: '' },
-}
+const LINEA = { bueno: '#059669', atencion: '#d97706', alerta: '#dc2626' }
 
 const fmtCompacto = (v) => {
   const a = Math.abs(v || 0)
@@ -33,24 +27,9 @@ export function formatear(valor, formato, signo) {
   return signo && valor > 0 ? `+${n}` : n
 }
 
-function Delta({ t }) {
-  if (t.delta == null) return null
-  const sube = t.delta > 0, igual = t.delta === 0
-  const bueno = t.invertido ? !sube : sube
-  const Icon = igual ? Minus : sube ? ArrowUpRight : ArrowDownRight
-  return (
-    <span className="flex flex-wrap items-center gap-x-1.5 text-[12.5px] tabular-nums">
-      <span className={cn('inline-flex items-center gap-0.5 font-semibold', igual ? 'text-slate-500' : bueno ? 'text-emerald-700' : 'text-red-600')}>
-        <Icon size={14} />{sube ? '+' : ''}{t.delta.toLocaleString('es-CO', { maximumFractionDigits: 1 })}{t.deltaPuntos ? ' pts' : '%'}
-      </span>
-      <span className="text-slate-400">{t.deltaTexto.replace(/^pts /, '')}</span>
-    </span>
-  )
-}
-
 function Tendencia({ t }) {
   if (!t.serie?.length) return null
-  const color = TONOS[t.tono]?.linea || '#475569'
+  const color = LINEA[t.tono] || '#475569'
   const fmt = (v) => formatear(v, t.serieFormato)
   const tip = (
     <Tooltip cursor={false} wrapperStyle={{ zIndex: 20 }}
@@ -59,7 +38,7 @@ function Tendencia({ t }) {
         : null)} />
   )
   return (
-    <div className="h-11 -mx-1 mt-2" aria-hidden="true">
+    <div className="h-11 -mx-1 mt-auto pt-2" aria-hidden="true">
       <ResponsiveContainer width="100%" height="100%">
         {t.serieTipo === 'barras' ? (
           <BarChart data={t.serie} margin={{ top: 2, right: 2, left: 2, bottom: 0 }}>
@@ -99,27 +78,12 @@ function BarraParte({ b }) {
 }
 
 function Tarjeta({ t, onAbrir }) {
-  const tn = TONOS[t.tono] || TONOS.neutro
   return (
-    <button type="button" onClick={() => onAbrir(t)}
-      className={cn('group text-left rounded-[20px] bg-white ring-1 ring-slate-200/80 p-4 flex flex-col min-w-0 transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary', tn.anillo)}>
-      <span className="flex items-start justify-between gap-2">
-        <span className="dash-txt text-[13.5px] font-semibold text-slate-700 leading-snug">{t.titulo}</span>
-        {tn.etiqueta && (
-          <span className={cn('dash-txt inline-flex items-center gap-1 text-[11px] font-semibold flex-shrink-0', tn.texto)}>
-            <span className={cn('w-2 h-2 rounded-full', tn.punto)} /> {tn.etiqueta}
-          </span>
-        )}
-      </span>
-      <Valor condensada className="dash-num text-[32px] font-bold leading-tight text-slate-900 mt-1 tabular-nums">{formatear(t.valor, t.formato, t.signo)}</Valor>
-      <Delta t={t} />
-      <span className="dash-txt text-[12.5px] text-slate-500 leading-snug mt-1">{t.detalle}</span>
+    <TarjetaIndicador titulo={t.titulo} valor={formatear(t.valor, t.formato, t.signo)} tono={t.tono} detalle={t.detalle} onClick={() => onAbrir(t)}
+      cambio={{ valor: t.delta, puntos: t.deltaPuntos, invertido: t.invertido, texto: t.deltaTexto.replace(/^pts /, '') }}>
       {t.barra && <BarraParte b={t.barra} />}
       <Tendencia t={t} />
-      <span className="dash-txt mt-auto pt-2 text-[12px] font-semibold text-brand-primary inline-flex items-center gap-0.5 opacity-80 group-hover:opacity-100">
-        Cómo se calcula <ChevronRight size={13} />
-      </span>
-    </button>
+    </TarjetaIndicador>
   )
 }
 
@@ -172,7 +136,7 @@ export function PulsoNegocio({ bi, operacion, retencion, stats, onExplicar, onIr
             opciones={[{ valor: 'mes', etiqueta: 'vs mes anterior' }, { valor: 'anio', etiqueta: 'vs año anterior' }]} />
         </div>
       </div>
-      <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+      <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 xl:grid-cols-5">
         {visibles.map(t => <Tarjeta key={t.id} t={t} onAbrir={abrir} />)}
       </div>
     </section>
