@@ -27,7 +27,7 @@ function CopiarBtn({ valor, etiqueta }) {
 }
 
 // Texto con el formato de WhatsApp renderizado (sin HTML crudo)
-function TextoWhatsApp({ texto }) {
+export function TextoWhatsApp({ texto }) {
   return texto.split('\n').map((linea, i) => (
     <Fragment key={i}>
       {i > 0 && <br />}

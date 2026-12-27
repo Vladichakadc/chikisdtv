@@ -12,7 +12,7 @@ process.env.DATABASE_PATH = path.join(dir, 'test.sqlite');
 
 const express = require('express');
 const sequelize = require('../config/database');
-const { Baja, Venta, CuentaPadre, Planificador } = require('../models');
+const { Baja, Venta, CuentaPadre, Planificador, AvisoFalla } = require('../models');
 const { unirOfertas, resumenOfertas } = require('../services/ofertasRegreso');
 const { errorTablaCliente } = require('../utils/validaciones');
 const { ensureModelColumns } = require('../utils/ensureModelColumns');
@@ -117,6 +117,39 @@ describe('rutas', () => {
     assert.equal((await api('PUT', `/fallas-cuenta/${m1.id}`, { solucionada: daysFromNow(-5) })).status, 400);
     assert.equal((await api('PUT', `/fallas-cuenta/${m1.id}`, { solucionada: todayStr() })).body.solucionada, todayStr());
     assert.equal((await api('DELETE', `/fallas-cuenta/${m1.id}`)).status, 200);
+  });
+  test('avisos: un mensaje por cliente, sin repetir, y al arreglarse sigue quien cambió de cuenta', async () => {
+    await CuentaPadre.bulkCreate([{ cuentaId: 'A1', contrasena: 'secreta-a1' }, { cuentaId: 'A2' }]);
+    await Planificador.bulkCreate([
+      { idPantalla: 'A1-1', cuentaId: 'A1', nickname: 'rosa1', nombre: 'Rosa', customerId: '90' },
+      { idPantalla: 'A2-1', cuentaId: 'A2', nickname: 'rosa2', nombre: 'Rosa', customerId: '90' },
+      { idPantalla: 'A1-2', cuentaId: 'A1', nickname: 'leo', nombre: 'Leo', customerId: '91' },
+      { idPantalla: 'A1-3', cuentaId: 'A1', nickname: 'suelto' }]);
+    await TablaCliente.create({ customerId: '90', movil: '3001112233', pais: 'Colombia' });
+    const { ids } = (await api('POST', '/fallas-cuenta', { cuentas: ['A1', 'A2'], fecha: todayStr(), tipo: 'Sin señal' })).body;
+    const leer = async () => (await api('GET', `/fallas-cuenta/avisos?ids=${ids}`)).body;
+    let r = await leer();
+    assert.deepEqual(r.clientes.map(c => [c.clave, c.nicknames, c.fallas.length, c.telefono]),
+      [['c:91', ['leo'], 1, null], ['c:90', ['rosa1', 'rosa2'], 2, '3001112233'], ['p:A1-3', ['suelto'], 1, null]]);
+    assert.doesNotMatch(JSON.stringify(r), /secreta/);
+    const rosa = { ids: r.clientes[1].fallas, clave: 'c:90', etapa: 'aviso', canal: 'whatsapp' };
+    for (let i = 0; i < 2; i++) assert.equal((await api('POST', '/fallas-cuenta/avisos', rosa)).status, 201);
+    assert.equal((await api('POST', '/fallas-cuenta/avisos', { ...rosa, etapa: 'x' })).status, 400);
+    assert.equal((await api('POST', '/fallas-cuenta/avisos', { ...rosa, ids: [99999] })).status, 404);
+    // Rosa pasa a otra cuenta y entra alguien nuevo
+    await Planificador.update({ cuentaId: 'M1' }, { where: { customerId: '90' } });
+    await Planificador.create({ idPantalla: 'A1-4', cuentaId: 'A1', nickname: 'nuevo', nombre: 'Nuevo', customerId: '95' });
+    for (const id of ids) await api('PUT', `/fallas-cuenta/${id}`, { solucionada: todayStr() });
+    r = await leer();
+    assert.equal(r.etapa, 'arreglada');
+    assert.deepEqual(r.clientes.map(c => [c.clave, c.nicknames, c.avisado]), [['c:91', ['leo'], false], ['c:90', [], true], ['p:A1-3', ['suelto'], false]]);
+    const lista = async () => (await api('GET', '/fallas-cuenta')).body.fallas.find(f => f.id === ids[0]);
+    assert.deepEqual([(await lista()).avisados, (await lista()).porContar], [1, 1]);
+    await api('POST', '/fallas-cuenta/avisos', { ...rosa, etapa: 'arreglada' });
+    assert.equal((await lista()).porContar, 0);
+    await Planificador.destroy({ where: { customerId: ['90', '91', '95'] } });
+    for (const id of ids) await api('DELETE', `/fallas-cuenta/${id}`);
+    assert.equal(await AvisoFalla.count(), 0);
   });
   test('falla de un cliente: guarda cuenta y afectados, y al arreglarla la causa', async () => {
     await Planificador.create({ idPantalla: 'M1-2', cuentaId: 'M1', nickname: 'luz1', nombre: 'Luz', apellido: 'Paz', customerId: '77', pantallas: 1 });

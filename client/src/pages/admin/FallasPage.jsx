@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { AlertTriangle, Check, Clock, LifeBuoy, MessageSquareWarning, Pencil, Plus, Search, Trash2, UserX, X } from 'lucide-react'
+import { AlertTriangle, Check, Clock, LifeBuoy, MessageCircle, MessageSquareWarning, Pencil, Plus, Search, Trash2, UserX, X } from 'lucide-react'
 import api from '../../config/api'
 import { useUi } from '../../context/UiContext'
 import { useApiResource } from '../../hooks/useApiResource'
@@ -15,6 +15,7 @@ import { KpiExplainModal } from '../../components/ui/KpiExplainModal'
 import { MultiSelect } from '../../components/ui/MultiSelect'
 import { Panel, SelectorMedida } from '../../components/ui/Panel'
 import { Ranking, Vacio } from './inventario/GraficasInventario'
+import { AvisoFallaModal } from './fallas/AvisoFallaModal'
 import { FallaModal } from './fallas/FallaModal'
 import { DIAS_BAJA, MUCHAS, SIN_CAUSA, VENTANA, bajasTrasFalla, contar, diasEnResolver, estadoDe, filtrarFallas, pantallasAfectadas, porCliente, porCuenta } from './fallas/resumen'
 
@@ -25,6 +26,10 @@ const plural = (n, uno, varios) => `${n.toLocaleString('es-CO')} ${n === 1 ? uno
 const opciones = (l) => l.map(v => ({ value: v, label: v }))
 const decimal = (n) => (n == null ? '—' : String(n).replace('.', ','))
 const derecha = { className: 'text-right', cellClassName: 'text-right tabular-nums whitespace-nowrap' }
+// Al arreglarse solo importa si falta contarle a alguien que ya sabía
+const textoAvisos = (x) => (x.solucionada
+  ? x.porContar > 0 && `Falta contarle a ${plural(x.porContar, 'cliente', 'clientes')} que ya quedó`
+  : x.avisados > 0 ? plural(x.avisados, 'cliente avisado', 'clientes avisados') : 'Sin avisar a los clientes')
 const fecha = (key, label) => ({ key, label, cellClassName: 'whitespace-nowrap', render: (r) => formatDate(r[key]) })
 
 const POR_CUENTA = [
@@ -61,6 +66,7 @@ export default function FallasPage() {
   const [f, setF] = useState(() => filtrosIniciales('fallas', VACIOS))
   const [vista, setVista] = useState('historial')
   const [modal, setModal] = useState(null)   // {} nueva · { falla } editar · { falla, arreglar }
+  const [avisar, setAvisar] = useState(null)   // id de la falla
   const [explicar, setExplicar] = useState(null)
   const poner = (k) => (v) => setF(x => ({ ...x, [k]: v }))
   const hayFiltros = JSON.stringify(f) !== JSON.stringify(VACIOS)
@@ -92,12 +98,14 @@ export default function FallasPage() {
     { key: 'solucionada', label: 'Estado y causa', sortValue: (x) => x.solucionada || '', render: (x) => {
       const nota = [x.causa, x.solucion].filter(Boolean).join(' · ')
       return <>{x.solucionada ? <span className="text-emerald-800 whitespace-nowrap">Arreglada el {formatDate(x.solucionada)}</span> : <span className="font-semibold text-red-700 whitespace-nowrap">Sin arreglar</span>}
-        {nota && <span className="block text-xs text-slate-500 min-w-[10rem]">{nota}</span>}</>
+        {nota && <span className="block text-xs text-slate-500 min-w-[10rem]">{nota}</span>}
+        {textoAvisos(x) && <span className="block text-xs text-slate-600">{textoAvisos(x)}</span>}</>
     } },
     { key: 'actions', label: 'Acciones', render: (x) => {
       const quien = x.cliente || x.cuentaId
       return (
-        <div className="flex gap-0.5">
+        <div className="grid grid-cols-2 w-max sm:flex gap-0.5">
+          <button type="button" onClick={() => setAvisar(x.id)} title={x.solucionada ? 'Contarles que ya quedó' : 'Avisar por WhatsApp'} aria-label={`Escribir por WhatsApp por la falla de ${quien}`} className="p-2 rounded-lg text-emerald-700 hover:bg-emerald-50"><MessageCircle size={15} /></button>
           {!x.solucionada && <button type="button" onClick={() => setModal({ falla: x, arreglar: true })} title="Ya se arregló" aria-label={`Marcar como arreglada la falla de ${quien}`} className="p-2 rounded-lg text-emerald-700 hover:bg-emerald-50"><Check size={15} /></button>}
           <button type="button" onClick={() => setModal({ falla: x })} title="Editar" aria-label={`Editar la falla de ${quien}`} className="p-2 rounded-lg text-indigo-600 hover:bg-indigo-50"><Pencil size={15} /></button>
           <button type="button" onClick={() => borrar(x)} title="Borrar" aria-label={`Borrar la falla de ${quien}`} className="p-2 rounded-lg text-red-500 hover:bg-red-50"><Trash2 size={15} /></button>
@@ -123,6 +131,7 @@ export default function FallasPage() {
     <div className="space-y-5 pb-12">
       <KpiExplainModal info={explicar} onClose={() => setExplicar(null)} />
       {modal && <FallaModal {...modal} datos={data} onClose={() => setModal(null)} onGuardado={reload} />}
+      {avisar && <AvisoFallaModal ids={[avisar]} onClose={() => setAvisar(null)} onCambio={reload} />}
 
       <div className="relative rounded-3xl overflow-hidden px-6 py-7 sm:px-7 sm:py-8 flex flex-wrap items-end justify-between gap-4" style={{ background: 'linear-gradient(135deg,#7f1d1d 0%,#1c0a0a 100%)' }}>
         <div>
