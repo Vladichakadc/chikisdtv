@@ -2,7 +2,7 @@
 // datos para saber qué cuentas dan problemas y qué bajas vinieron después.
 // Los resúmenes se arman en la página (client: pages/admin/fallas/resumen.js),
 // porque cambian con los filtros.
-const { FallaCuenta, CuentaPadre, Planificador, Baja } = require('../models');
+const { FallaCuenta, AvisoFalla, CuentaPadre, Planificador, Baja } = require('../models');
 const { todayStr } = require('../utils/dateUtils');
 const { categoriaMotivo } = require('../utils/motivosBaja');
 
@@ -21,15 +21,20 @@ async function pantallasEnUso(where = {}) {
 }
 
 async function fallasCuenta() {
-  const [fallas, cuentas, pantallas, bajas] = await Promise.all([
+  const [fallas, cuentas, pantallas, bajas, avisos] = await Promise.all([
     FallaCuenta.findAll({ order: [['fecha', 'DESC'], ['id', 'DESC']], raw: true }),
     CuentaPadre.findAll({ attributes: ['cuentaId'], raw: true }),
     pantallasEnUso(),
     Baja.findAll({ attributes: ['idBaja', 'customerId', 'nombre', 'apellido', 'nickname', 'fechaBaja', 'motivo'], raw: true }),
+    AvisoFalla.findAll({ attributes: ['fallaId', 'clave', 'etapa'], raw: true }),
   ]);
+  const claves = (id, etapa) => avisos.filter(a => a.fallaId === id && a.etapa === etapa).map(a => a.clave);
   return {
     hoy: todayStr(), tipos: TIPOS_FALLA, causas: CAUSAS_FALLA,
-    fallas: fallas.map(f => ({ ...f, clientes: f.clientes ? JSON.parse(f.clientes) : [] })),
+    fallas: fallas.map((f) => {
+      const avisados = claves(f.id, 'aviso'), contados = claves(f.id, 'arreglada');
+      return { ...f, clientes: f.clientes ? JSON.parse(f.clientes) : [], avisados: avisados.length, porContar: avisados.filter(c => !contados.includes(c)).length };
+    }),
     cuentas: cuentas.map(c => c.cuentaId).sort(porId),
     pantallas: pantallas.map(p => ({ idPantalla: p.idPantalla, cuentaId: p.cuentaId, customerId: p.customerId, nickname: p.nickname, pantallas: Number(p.pantallas) || 1, cliente: nombreCompleto(p) }))
       .sort((a, b) => a.cliente.localeCompare(b.cliente, 'es') || porId(a.idPantalla, b.idPantalla)),

@@ -8,6 +8,7 @@ import { Input, Select } from '../../../components/ui/Input'
 import { MultiSelect } from '../../../components/ui/MultiSelect'
 import { SelectorMedida } from '../../../components/ui/Panel'
 import { Ventana } from '../gastos/GastoModal'
+import { AvisoFallaModal } from './AvisoFallaModal'
 import { contiene } from './resumen'
 
 const MAX_RESULTADOS = 6
@@ -61,6 +62,7 @@ export function FallaModal({ falla, arreglar, cuentaId, datos, onClose, onGuarda
   }))
   const [error, setError] = useState(null)
   const [guardando, setGuardando] = useState(false)
+  const [avisar, setAvisar] = useState(null)   // fallas recién guardadas cuyos clientes conviene avisar
   const poner = (k) => (e) => { const { value } = e.target; setF(x => ({ ...x, [k]: value })) }
 
   const guardar = async (e) => {
@@ -69,15 +71,22 @@ export function FallaModal({ falla, arreglar, cuentaId, datos, onClose, onGuarda
     if (!falla && alcance === 'cuentas' && !ids.length) { setError('Elige al menos una cuenta padre.'); return }
     setGuardando(true); setError(null)
     try {
-      await (falla ? api.put(`/admin/fallas-cuenta/${falla.id}`, f)
+      const { data } = await (falla ? api.put(`/admin/fallas-cuenta/${falla.id}`, f)
         : api.post('/admin/fallas-cuenta', { ...f, ...(alcance === 'cliente' ? { idPantalla: pantalla.idPantalla } : { cuentas: ids }) }))
       showToast(arreglar ? 'Falla arreglada.' : falla ? 'Falla actualizada.' : 'Falla registrada.', 'success')
-      onGuardado(); onClose()
+      onGuardado()
+      // Al caerse una cuenta hay que avisar; al arreglarse, contarle a quien ya sabía
+      const conAviso = falla ? arreglar && (falla.idPantalla || falla.avisados > 0)
+        : alcance === 'cuentas' && datos.pantallas.some(p => ids.includes(p.cuentaId))
+      if (conAviso) setAvisar(falla ? [falla.id] : data.ids)
+      else onClose()
     } catch (err) {
       setError(err.response?.data?.error || 'No se pudo guardar la falla.')
       setGuardando(false)
     }
   }
+
+  if (avisar) return <AvisoFallaModal ids={avisar} onClose={onClose} onCambio={onGuardado} />
 
   const quien = falla && (falla.cliente || `Cuenta ${falla.cuentaId}`)
   return (

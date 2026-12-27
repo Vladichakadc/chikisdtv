@@ -13,6 +13,17 @@ const esLibre = (f) => {
 };
 const unicos = (lista) => [...new Set(lista.filter(Boolean))];
 
+// customerId → { telefono, pais }
+async function contactosDe(ids) {
+  const [clientes, fichas] = await Promise.all([
+    Client.findAll({ where: { customerId: ids }, attributes: ['customerId', 'phone'], raw: true }),
+    TablaCliente.findAll({ where: { customerId: ids }, attributes: ['customerId', 'movil', 'pais'], raw: true }),
+  ]);
+  const tel = new Map(clientes.map(c => [String(c.customerId), (c.phone || '').trim()]));
+  const ficha = new Map(fichas.map(f => [String(f.customerId), f]));
+  return new Map(ids.map(id => [id, { telefono: tel.get(id) || (ficha.get(id)?.movil || '').trim() || null, pais: (ficha.get(id)?.pais || '').trim() || null }]));
+}
+
 async function datosAvisoCredenciales(cuentaId) {
   const cp = await CuentaPadre.findByPk(cuentaId);
   if (!cp) return null;
@@ -22,13 +33,10 @@ async function datosAvisoCredenciales(cuentaId) {
     .filter(f => !esLibre(f));
 
   const ids = unicos(filas.map(f => String(f.customerId || '').trim()));
-  const [clientes, fichas, otras] = ids.length ? await Promise.all([
-    Client.findAll({ where: { customerId: ids }, attributes: ['customerId', 'phone'], raw: true }),
-    TablaCliente.findAll({ where: { customerId: ids }, attributes: ['customerId', 'movil', 'pais'], raw: true }),
+  const [contactos, otras] = await Promise.all([
+    contactosDe(ids),
     Planificador.findAll({ where: { customerId: ids, cuentaId: { [Op.ne]: cp.cuentaId } }, attributes: ATR, order: [['idPantalla', 'ASC']], raw: true }),
-  ]) : [[], [], []];
-  const tel = new Map(clientes.map(c => [String(c.customerId), (c.phone || '').trim()]));
-  const ficha = new Map(fichas.map(f => [String(f.customerId), f]));
+  ]);
 
   // Un grupo por cliente; sin customerId, cada pantalla va sola
   const grupos = new Map();
@@ -36,13 +44,11 @@ async function datosAvisoCredenciales(cuentaId) {
     const id = String(f.customerId || '').trim();
     const clave = id ? `c:${id}` : `p:${f.idPantalla}`;
     if (!grupos.has(clave)) {
-      const fi = ficha.get(id);
       grupos.set(clave, {
         clave,
         customerId: id || null,
         nombre: [f.nombre, f.apellido].filter(Boolean).join(' ').trim() || null,
-        telefono: (id && tel.get(id)) || (fi?.movil || '').trim() || null,
-        pais: (fi?.pais || '').trim() || null,
+        ...(contactos.get(id) || { telefono: null, pais: null }),
         pantallas: [],
         otrasCuentas: id ? unicos(otras.filter(o => String(o.customerId).trim() === id && !esLibre(o)).map(o => o.nickname || o.idPantalla)) : [],
       });
@@ -61,4 +67,4 @@ async function datosAvisoCredenciales(cuentaId) {
   };
 }
 
-module.exports = { datosAvisoCredenciales };
+module.exports = { contactosDe, datosAvisoCredenciales };
