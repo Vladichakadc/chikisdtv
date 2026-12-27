@@ -1,6 +1,7 @@
 // Piezas compartidas de las vistas BI (DashboardHome, AnalisisFinancieroPage,
 // BajasPage, ClientsPage): tarjetas KPI, tooltips, etiquetas de valor, tags
 // inteligentes y narrativas generadas desde los datos.
+import { TarjetaIndicador } from '../../../components/ui/TarjetaIndicador'
 import { Valor } from '../../../components/ui/Valor'
 import { useState } from 'react'
 import { TrendingUp, TrendingDown, Minus, Sparkles, Lightbulb } from 'lucide-react'
@@ -76,47 +77,10 @@ export function SmartTag({ tone = 'info', icon: Icon = Sparkles, children }) {
 
 // Tarjeta KPI estilo BI. `onClick` la vuelve interactiva (abre el modal
 // explicativo del cálculo, o el panel de detalle que decida el padre).
-export function BiCard({ icon: Icon, label, value, growth, growthInvertido, growthLabel, sub, variant = 'light', tag, onClick, clickHint = '¿Cómo se calcula?' }) {
-  const styles = {
-    solid:   'bg-gradient-to-br from-orange-500 to-orange-600 text-white',
-    light:   'bg-white border-2 border-orange-200 text-orange-700',
-    outline: 'bg-orange-50 border border-orange-300 text-orange-800',
-  }
-  const iconBg = { solid: 'bg-white/20', light: 'bg-orange-100', outline: 'bg-orange-200/60' }
-  const interactive = typeof onClick === 'function'
+export function BiCard({ label, value, growth, growthInvertido, growthLabel, sub, onClick }) {
   return (
-    <div
-      className={cn(
-        styles[variant], 'rounded-xl p-3.5 sm:p-5 shadow-md hover:shadow-lg transition-all hover:-translate-y-0.5 min-w-0',
-        interactive && 'cursor-pointer'
-      )}
-      {...(interactive ? {
-        role: 'button',
-        tabIndex: 0,
-        onClick,
-        onKeyDown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick() } },
-      } : {})}
-    >
-      <div className="flex items-start justify-between gap-2">
-        <p className={`min-w-0 text-[13px] sm:text-sm font-medium leading-snug ${variant === 'solid' ? 'opacity-90' : ''}`}>{label}</p>
-        <div className={`${iconBg[variant]} rounded-lg p-2 hidden sm:block flex-shrink-0`}>
-          <Icon size={18} />
-        </div>
-      </div>
-      <Valor className="text-xl sm:text-[26px] font-bold mt-1 leading-tight tabular-nums">{value}</Valor>
-          {tag && <div className="mt-1.5"><SmartTag tone={tag.tone}>{tag.text}</SmartTag></div>}
-          <div className="flex items-center gap-2 mt-1.5 flex-wrap">
-            {growth != null && <GrowthBadge pct={growth} invertido={growthInvertido} />}
-            {(growthLabel || sub) && (
-              <span className={`text-xs ${variant === 'solid' ? 'opacity-75' : 'text-gray-400'}`}>{growthLabel || sub}</span>
-            )}
-          </div>
-          {interactive && (
-            <p className={`hidden sm:block text-xs font-semibold mt-2 ${variant === 'solid' ? 'text-white/90' : 'text-brand-primary'}`}>
-              {clickHint}
-            </p>
-          )}
-    </div>
+    <TarjetaIndicador titulo={label} valor={value} onClick={onClick} detalle={growth == null ? growthLabel || sub : undefined}
+      cambio={{ valor: growth, invertido: growthInvertido, texto: growthLabel || sub }} />
   )
 }
 

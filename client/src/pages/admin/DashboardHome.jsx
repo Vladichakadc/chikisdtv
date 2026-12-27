@@ -1,9 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
-  DollarSign, AlertCircle, Clock, TrendingUp,
-  Wallet, PiggyBank, Percent, BarChart3, Lightbulb, Activity,
-  Trophy, Hourglass, RefreshCw, Upload, ShieldAlert,
+  DollarSign, AlertCircle, Clock, TrendingUp, Wallet, PiggyBank, Percent, BarChart3, Lightbulb, Trophy, Hourglass, RefreshCw, Upload, ShieldAlert, Gauge, ListChecks, LayoutDashboard,
 } from 'lucide-react'
 import api from '../../config/api'
 import { useUi } from '../../context/UiContext'
@@ -20,10 +18,12 @@ import { COLOR, NOMBRES_MES, textoPeriodo } from './financiero/lecturas'
 import { fmtPct, fmtPesos, fmtPesosCorto } from './pagos/lecturas'
 import { cn } from '../../utils/cn'
 import { diasLabel } from './planificador/rowHelpers'
-import { AlAire, BotonAire, DASH_TIPOS } from './dashboard/AlAire'
+import { AlAire, DASH_TIPOS } from './dashboard/AlAire'
 import { Respaldos } from './dashboard/Respaldos'
 import { TareasHoy } from './dashboard/TareasHoy'
-import { ResumenMeta } from './dashboard/ResumenMeta'
+import { ResumenGerencial } from './dashboard/ResumenGerencial'
+import { calcularPulso } from './dashboard/pulso'
+import { EncabezadoPagina } from '../../components/ui/EncabezadoPagina'
 import { GuiaRenovaciones } from './dashboard/GuiaRenovaciones'
 import { IndicadoresClave } from './dashboard/IndicadoresClave'
 import { PulsoNegocio } from './dashboard/PulsoNegocio'
@@ -34,8 +34,12 @@ import { narrarIngresosCostosAnio, narrarTendenciaMensual, narrarComposicion, Fi
 import {
   BiCard, GrowthBadge, SmartTag, ChartInsight,
 } from './dashboard/biShared'
+import { PanelPestana, Pestanas, usePestana } from '../../components/ui/Pestanas'
 import { GuardarFiltros } from '../../components/ui/GuardarFiltros'
 import { filtrosIniciales } from '../../utils/filtrosGuardados'
+
+// Al saltar desde el Resumen, lo que se abre empieza desde arriba
+const subir = () => document.querySelector('main')?.scrollTo(0, 0)
 
 const CSS = `
   @keyframes dash-fade-up { from { opacity:0; transform:translateY(18px) } to { opacity:1; transform:translateY(0) } }
@@ -121,7 +125,16 @@ function Crece({ c, campo, invertido }) {
   )
 }
 
+const PESTANAS = [
+  { clave: 'resumen', texto: 'Resumen', icon: LayoutDashboard },
+  { clave: 'operacion', texto: 'Operación de hoy', icon: ListChecks },
+  { clave: 'indicadores', texto: 'Indicadores', icon: Gauge },
+  { clave: 'resultados', texto: 'Resultados', icon: BarChart3 },
+  { clave: 'analisis', texto: 'Análisis', icon: Lightbulb },
+]
+
 export default function DashboardHome() {
+  const [pestana, abrirPestana] = usePestana(PESTANAS)
   const navigate = useNavigate()
   const { showToast } = useUi()
   const [stats, setStats] = useState(null)
@@ -131,11 +144,11 @@ export default function DashboardHome() {
   const [operacion, setOperacion] = useState(null)
   // Movimiento de clientes para el Pulso del negocio (crecimiento neto, abandono)
   const [retencion, setRetencion] = useState(null)
-  // Celular: gráficos más bajos, sin etiquetas que se montan y análisis plegado
+  // Celular: gráficos más bajos, sin etiquetas que se montan
   const esMovil = useEsMovil()
-  const [verAnalisis, setVerAnalisis] = useState(null) // null = según pantalla
   const [tareas, setTareas] = useState(null)
   const [plan, setPlan] = useState(null) // meta del mes y gastos
+  const [actualizado, setActualizado] = useState(null) // hora de las cifras en pantalla
   const [loading, setLoading] = useState(true)
   const [syncing, setSyncing] = useState(false)
   const [restoringBackup, setRestoringBackup] = useState(false)
@@ -162,7 +175,7 @@ export default function DashboardHome() {
     cargarTareas({ silent }),
     api.get('/admin/plan-financiero', { silent }).then((r) => setPlan(r.data)).catch(() => {}),
     api.get('/admin/dashboard-bi/retencion', { silent }).then((r) => setRetencion(r.data)).catch(() => {}),
-  ])
+  ]).then(() => setActualizado(new Date()))
 
   useEffect(() => {
     load().catch(() => {}).finally(() => setLoading(false))
@@ -259,7 +272,7 @@ export default function DashboardHome() {
   const poner = (clave) => (v) => setFiltros(x => ({ ...x, [clave]: v }))
 
   return (
-    <div className="space-y-8">
+    <div className="dash-txt space-y-5">
       <KpiExplainModal info={explain} onClose={() => setExplain(null)} />
 
       {showArpuPanel && (
@@ -270,239 +283,45 @@ export default function DashboardHome() {
 
       <style hidden>{DASH_TIPOS}</style>
 
-      <AlAire
-        operacion={operacion} stats={stats} valorEnRiesgo={valorEnRiesgo} onAbrir={abrirEnPlanificador}
+      <EncabezadoPagina titulo="Dashboard"
+        detalle={<><span className="inline-block first-letter:uppercase">{new Date().toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'long' })}</span>{actualizado && ` · Cifras de las ${actualizado.toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit' })}`}</>}
         acciones={<>
           {import.meta.env.DEV && (
             <>
               <input type="file" accept=".sqlite" id="restore-db-input" className="hidden" onChange={handleRestoreLocalBackup} />
-              <BotonAire icon={Upload} onClick={() => document.getElementById('restore-db-input').click()} disabled={restoringBackup}>
-                {restoringBackup ? 'Cargando…' : 'BD Local'}
-              </BotonAire>
+              <Button variant="secondary" onClick={() => document.getElementById('restore-db-input').click()} disabled={restoringBackup}>
+                <Upload size={15} /> {restoringBackup ? 'Cargando…' : 'BD Local'}
+              </Button>
             </>
           )}
           <Respaldos />
-          <BotonAire icon={RefreshCw} primario onClick={handleSync} disabled={syncing} className={syncing ? '[&>svg]:animate-spin' : ''}>
-            {syncing ? 'Sincronizando…' : 'Sincronizar'}
-          </BotonAire>
+          <Button onClick={handleSync} disabled={syncing}><RefreshCw size={15} className={cn(syncing && 'animate-spin')} /> {syncing ? 'Sincronizando…' : 'Sincronizar'}</Button>
         </>}
+        pestanas={<Pestanas etiqueta="Secciones del Dashboard" activa={pestana} onChange={abrirPestana}
+          opciones={PESTANAS.map(o => (o.clave === 'operacion' ? { ...o, cuenta: tareas?.pendientes.length } : o))} />}
       />
+
+      <PanelPestana clave="resumen" activa={pestana}>
+        <ResumenGerencial bi={bi} operacion={operacion} stats={stats} plan={plan} movil={esMovil}
+          pulso={calcularPulso({ bi, operacion, retencion, stats })}
+          onExplicar={setExplain} onVista={(v) => { abrirPestana(v); subir() }} onIr={(ruta) => { navigate(ruta); subir() }}
+          onCategoria={(c) => { navigate('/admin/planificador', { state: { abrirCategoria: c } }); subir() }} />
+      </PanelPestana>
+
+      <PanelPestana clave="operacion" activa={pestana} className="space-y-6">
+      <AlAire operacion={operacion} stats={stats} valorEnRiesgo={valorEnRiesgo} onAbrir={abrirEnPlanificador} />
 
       <TareasHoy tareas={tareas} onCambio={cargarTareas}
         onCliente={(t) => verClienteEnPlanificador({ nombre: t.nombre, nicknames: t.motivos.map(m => m.nickname).filter(Boolean) })} />
 
       <GuiaRenovaciones guia={operacion?.guia} onCliente={verClienteEnPlanificador} />
 
-      <IndicadoresClave bi={bi} stats={stats} operacion={operacion} onExplicar={setExplain} onIr={navigate} />
-
-      <ResumenMeta plan={plan} />
-
-      {bi && <PulsoNegocio bi={bi} operacion={operacion} retencion={retencion} stats={stats} onExplicar={setExplain} onIr={navigate} />}
-
-      {bi && (
-        <>
-          {/* ─── Resultados del negocio, con filtros ───────────────────────── */}
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="bg-gradient-to-br from-orange-500 to-orange-600 rounded-xl p-2.5 shadow-md">
-                <BarChart3 size={22} className="text-white" />
-              </div>
-              <div className="min-w-0">
-                <h2 className="text-xl font-bold text-brand-accent">Resultados del negocio</h2>
-                <p className="text-sm text-gray-500">Las mismas cifras de Análisis Financiero.</p>
-              </div>
-            </div>
-            <Button variant="secondary" onClick={verFinanciero}>Ver Análisis Financiero</Button>
-          </div>
-
-          <section aria-label="Filtros de resultados" className="rounded-xl border border-orange-100 bg-white p-4 shadow-sm">
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-              {/* Con las dos líneas marcadas se ve el total, igual que sin marcar ninguna */}
-              <MultiSelect label="Línea de negocio" placeholder="Licencias y equipos" selected={filtros.linea === 'todas' ? [] : [filtros.linea]}
-                onChange={v => poner('linea')(v.length === 1 ? v[0] : 'todas')} options={LINEAS.filter(([c]) => c !== 'todas').map(([value, label]) => ({ value, label }))} />
-              <MultiSelect label="Año" placeholder="Todos" selected={filtros.anios} onChange={poner('anios')} options={(bi.opciones?.anios || []).map(v => ({ value: v, label: v }))} />
-              <MultiSelect label="Mes" placeholder="Todos" selected={filtros.meses} onChange={poner('meses')} options={NOMBRES_MES.map((m, i) => ({ value: String(i + 1), label: m }))} />
-            </div>
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm">
-              <p role="status" className="text-slate-600">
-                {actualizando ? 'Actualizando…' : <>Mostrando <strong>{t.de}</strong> · {periodo}. Cambian las tarjetas, los gráficos y la lectura de abajo.</>}
-                {errorFiltros && <span className="block text-red-600">{errorFiltros}</span>}
-              </p>
-              <div className="flex flex-wrap items-center gap-3">
-                {hayFiltros(filtros) && <button type="button" onClick={() => setFiltros(SIN_FILTROS)} className="font-semibold text-orange-700 hover:underline">Limpiar filtros</button>}
-                <GuardarFiltros modulo="dashboard" valores={filtros} vacios={SIN_FILTROS} />
-              </div>
-            </div>
-          </section>
-
-          {/* ─── Tarjetas ──────────────────────────────────────────────────── */}
-          <div className={cn('grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mt-6 dash-a3', atenuar)}>
-            <BiCard
-              icon={Wallet} variant="solid" label={nombreKpi('Ingresos')}
-              value={formatCurrency(k.ingresosTotales)}
-              growth={cambios.ingresos} growthLabel={contra('ingresos')}
-              onClick={() => setExplain({
-                title: nombreKpi('Ingresos'), value: formatCurrency(k.ingresosTotales), icon: Wallet,
-                queEs: `Todo lo que ha entrado por ${t.de} · ${periodo}.`,
-                comoSeCalcula: `${f.linea === 'todas' ? `Licencias **${formatCurrency(k.ingresosLicencias)}** + equipos **${formatCurrency(k.ingresosEquipos)}**.` : f.linea === 'licencias' ? `Suma de **${k.numPagos}** pagos de licencias.` : `Suma de **${k.unidadesEquipos}** equipos vendidos.`} ${conPeriodo ? 'El porcentaje compara los mismos meses, ya cerrados, del año anterior.' : 'El porcentaje compara los dos últimos años completos.'}`,
-                origen: t.origenIngreso, action: irFinanciero,
-              })}
-            />
-            <BiCard
-              icon={PiggyBank} variant="light" label={nombreKpi('Costos')}
-              value={formatCurrency(k.costosTotales)}
-              growth={cambios.costos} growthInvertido growthLabel={contra('costos')}
-              onClick={() => setExplain({
-                title: nombreKpi('Costos'), value: formatCurrency(k.costosTotales), icon: PiggyBank,
-                queEs: `Lo que han costado: ${t.costos} · ${periodo}.`,
-                comoSeCalcula: `${[f.linea !== 'equipos' && `Recargas con su 4x1000 **${formatCurrency(k.costosLicencias)}**`, f.linea !== 'licencias' && `Equipos vendidos **${formatCurrency(k.costosEquipos)}**`].filter(Boolean).join(' + ')}. No incluye gastos fijos como internet o publicidad: esos están en Gastos y metas.`,
-                origen: t.origenCosto, action: irFinanciero,
-              })}
-            />
-            <BiCard
-              icon={TrendingUp} variant="solid" label={nombreKpi('Ganancia')}
-              value={formatCurrency(k.gananciaTotal)}
-              growth={cambios.ganancia} growthLabel={contra('ganancia')}
-              onClick={() => setExplain({
-                title: nombreKpi('Ganancia'), value: formatCurrency(k.gananciaTotal), icon: TrendingUp,
-                queEs: `Lo que queda después de pagar ${t.costos}, antes de los gastos fijos · ${periodo}.`,
-                comoSeCalcula: `**${formatCurrency(k.ingresosTotales)}** de ingresos − **${formatCurrency(k.costosTotales)}** de costos.`,
-                origen: t.origen, action: irFinanciero,
-              })}
-            />
-            <BiCard
-              icon={Percent} variant="outline" label="Margen bruto"
-              value={fmtPct(k.margenPctTotal, 1)}
-              sub={!conPeriodo && k.margenPctUltimo != null ? `${fmtPct(k.margenPctUltimo, 1)} en ${k.anioActual}, último año cerrado` : 'de lo que entra queda como ganancia'}
-              onClick={() => setExplain({
-                title: 'Margen bruto', value: fmtPct(k.margenPctTotal, 1), icon: Percent,
-                queEs: `De cada $100 que entran, cuántos quedan después de pagar ${t.costos} · ${periodo}.`,
-                comoSeCalcula: '**Ganancia ÷ ingresos × 100**.',
-                origen: t.origen, action: irFinanciero,
-              })}
-            />
-          </div>
-
-          {y && (
-            <Card className={cn('border-orange-100', atenuar)}>
-              <CardBody className="flex flex-wrap items-center gap-x-8 gap-y-3">
-                <div>
-                  <p className="text-xs uppercase tracking-wide text-gray-400 font-semibold">{conPeriodo ? 'Contra el año anterior, meses cerrados' : 'Año corrido, meses cerrados'}</p>
-                  <p className="text-sm text-gray-600">{y.etiqueta} {y.anioActual} vs. {y.anioAnterior}</p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <DollarSign size={16} className="text-orange-500" />
-                  <span className="text-sm text-gray-500">Ingresos:</span>
-                  <span className="font-bold text-brand-accent">{formatCurrency(y.ingresosActual)}</span>
-                  <GrowthBadge pct={y.crecimientoIngresosPct} />
-                </div>
-                <div className="flex items-center gap-2">
-                  <PiggyBank size={16} className="text-orange-500" />
-                  <span className="text-sm text-gray-500">Costos:</span>
-                  <span className="font-bold text-brand-accent">{formatCurrency(y.costosActual)}</span>
-                  <GrowthBadge pct={y.crecimientoCostosPct} invertido />
-                </div>
-                <div className="flex items-center gap-2">
-                  <TrendingUp size={16} className="text-orange-500" />
-                  <span className="text-sm text-gray-500">Ganancia:</span>
-                  <span className="font-bold text-brand-accent">{formatCurrency(y.gananciaActual)}</span>
-                  <GrowthBadge pct={y.crecimientoGananciaPct} />
-                </div>
-              </CardBody>
-            </Card>
-          )}
-
-          {!vista.porMes.length && <Panel titulo="Sin movimientos con estos filtros"><p className="py-6 text-center text-sm text-slate-600">No hay ventas ni costos de {t.de} en el período elegido.</p></Panel>}
-
-          {vista.porMes.length > 0 && (<>
-          {/* Los mismos gráficos de Análisis Financiero */}
-          {vista.porAnio.length > 1 && (
-            <Panel titulo="Año por año" detalle={`Ingresos, costos y ganancia de ${t.de} · ${periodo}`} className={atenuar}>
-              <PorAnio anual={vista.porAnio.map(a => ({ ...a, margen: a.margenPct }))} movil={esMovil} />
-              <ChartInsight text={narrarIngresosCostosAnio(vista.porAnio)} />
-            </Panel>
-          )}
-
-          <Panel className={atenuar}
-            titulo={{ ganancia: '¿Cuánto queda cada mes?', ingresos: '¿Cuánto entra cada mes?', costos: '¿Cuánto cuesta cada mes?', mrr: 'Ingreso recurrente (MRR) por mes' }[medida]}
-            detalle={medida === 'mrr' ? `Solo licencias: cada pago dividido por los meses de su plan · ${periodo}` : `Pesos por mes de ${t.de} · ${periodo}`}
-            accion={<SelectorMedida opciones={[['ganancia', 'Ganancia'], ['ingresos', 'Ingresos'], ['costos', 'Costos'], ...(f.linea === 'equipos' ? [] : [['mrr', 'MRR']])]} valor={medida} onChange={setMedidaMes} />}>
-            {medida === 'mrr'
-              ? <LineaMensual datos={vista.porMes.filter(m => !m.parcial)} campo="mrr" formato={fmtPesosCorto} color={COLOR.recargas} desdeCero movil={esMovil} vacio="Se necesitan al menos dos meses cerrados." />
-              : <MesAMes serie={vista.porMes.map(m => ({ ...m, margen: m.margenPct }))} medida={medida} movil={esMovil} />}
-            <ChartInsight text={narrarTendenciaMensual(vista.porMes, medida, conPeriodo)} />
-          </Panel>
-
-          <div className={atenuar}><VentasPorMes historial={vista.historial} filtros={f} movil={esMovil} /></div>
-
-          {/* ─── Composición del ingreso + tabla año a año ─────────────────── */}
-          <div className={cn('grid grid-cols-1 lg:grid-cols-5 gap-4', atenuar)}>
-            <Panel titulo={{ todas: '¿De dónde viene el ingreso?', licencias: '¿De dónde viene el ingreso de licencias?', equipos: '¿Qué equipos traen el ingreso?' }[f.linea]}
-              detalle={`${{ todas: 'Pagos de licencias por tipo, y equipos', licencias: 'Por tipo de pago', equipos: 'Por tipo de equipo' }[f.linea]} · ${periodo}`} className="lg:col-span-2">
-              <Torta movil datos={partes} formato={fmtPesos} centro={{ valor: fmtPesosCorto(k.ingresosTotales), texto: 'entraron' }} />
-              <ChartInsight text={narrarComposicion(partes)} />
-            </Panel>
-
-            <Card className="border-orange-100 lg:col-span-3">
-              <CardHeader className="border-orange-50">
-                <CardTitle>Comparativo año a año</CardTitle>
-                <p className="text-sm text-gray-400 mt-0.5">{t.de[0].toUpperCase() + t.de.slice(1)} · {periodo}. Bajo cada cifra, cuánto creció frente a los mismos meses del año anterior, ya cerrados. En costos, verde es que bajaron.</p>
-              </CardHeader>
-              <CardBody className="p-0 overflow-x-auto">
-                <table className="w-full text-[13px]">
-                  <thead>
-                    <tr className="bg-gradient-to-r from-orange-500 to-orange-600 text-white text-left">
-                      <th className="px-2 first:pl-4 last:pr-4 py-2.5 whitespace-nowrap font-semibold">Año</th>
-                      <th className="px-2 first:pl-4 last:pr-4 py-2.5 whitespace-nowrap font-semibold text-right">Ingresos</th>
-                      <th className="px-2 first:pl-4 last:pr-4 py-2.5 whitespace-nowrap font-semibold text-right">Costos</th>
-                      <th className="px-2 first:pl-4 last:pr-4 py-2.5 whitespace-nowrap font-semibold text-right">Ganancia</th>
-                      <th className="px-2 first:pl-4 last:pr-4 py-2.5 whitespace-nowrap font-semibold text-right">Margen</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {(() => {
-                      // El año en curso (parcial) nunca puede ganar "Mejor año histórico"
-                      // — compite en desventaja estructural contra años completos.
-                      const mejorAnio = vista.porAnio
-                        .filter(r => !r.parcial)
-                        .reduce((best, r) => (!best || r.ingresos > best.ingresos ? r : best), null)
-                      const anioEnCurso = vista.porAnio.find(r => r.parcial)?.anio
-                      return vista.porAnio.map((r, i) => (
-                        <tr key={r.anio} className={`border-b border-orange-50 ${i % 2 === 0 ? 'bg-white' : 'bg-orange-50/30'}`}>
-                          <td className="px-2 first:pl-4 last:pr-4 py-2.5 whitespace-nowrap align-top font-bold text-orange-700">
-                            <span className="flex flex-col items-start gap-1">
-                              {r.anio}
-                              {mejorAnio && r.anio === mejorAnio.anio && (
-                                <SmartTag tone="good" icon={Trophy}>Mejor año</SmartTag>
-                              )}
-                              {anioEnCurso && Number(r.anio) === Number(anioEnCurso) && (
-                                <SmartTag tone="info" icon={Hourglass}>En curso</SmartTag>
-                              )}
-                            </span>
-                          </td>
-                        <td className="px-2 first:pl-4 last:pr-4 py-2.5 whitespace-nowrap align-top text-right">{formatCurrency(r.ingresos)}<Crece c={r.comparacion} campo="crecimientoIngresosPct" /></td>
-                        <td className="px-2 first:pl-4 last:pr-4 py-2.5 whitespace-nowrap align-top text-right text-gray-500">{formatCurrency(r.costos)}<Crece c={r.comparacion} campo="crecimientoCostosPct" invertido /></td>
-                        <td className={cn('px-2 first:pl-4 last:pr-4 py-2.5 whitespace-nowrap align-top text-right font-semibold', r.ganancia < 0 && 'text-red-700')}>{formatCurrency(r.ganancia)}<Crece c={r.comparacion} campo="crecimientoGananciaPct" /></td>
-                        <td className="px-2 first:pl-4 last:pr-4 py-2.5 whitespace-nowrap align-top text-right font-semibold text-emerald-700">{fmtPct(r.margenPct, 1)}</td>
-                        </tr>
-                      ))
-                    })()}
-                  </tbody>
-                </table>
-              </CardBody>
-            </Card>
-          </div>
-          </>)}
-
           {/* ─── Operaciones · Panel de control ────────────────────────────── */}
-          <div>
-            <div className="flex items-center gap-3 mb-4">
-              <div className="bg-gradient-to-br from-slate-700 to-slate-800 rounded-xl p-2.5 shadow-md">
-                <Activity size={22} className="text-white" />
-              </div>
+          {bi && <div>
+            <div className="mb-4">
               <div>
                 <h2 className="text-xl font-bold text-brand-accent">Operaciones · Panel de control</h2>
-                <p className="text-sm text-gray-500">Ocupación de capacidad instalada y clientes que requieren atención inmediata. No cambia con los filtros.</p>
+                <p className="text-sm text-gray-500">Ocupación de capacidad instalada y clientes que requieren atención inmediata.</p>
               </div>
             </div>
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -657,37 +476,227 @@ export default function DashboardHome() {
                 </Card>
               )}
             </div>
+          </div>}
+
+      </PanelPestana>
+
+      <PanelPestana clave="indicadores" activa={pestana} className="space-y-6">
+      <IndicadoresClave bi={bi} stats={stats} operacion={operacion} onExplicar={setExplain} onIr={navigate} />
+
+      {bi && <PulsoNegocio bi={bi} operacion={operacion} retencion={retencion} stats={stats} onExplicar={setExplain} onIr={navigate} />}
+
+      </PanelPestana>
+
+      {/* Resultados y Análisis comparten los filtros */}
+      {['resultados', 'analisis'].includes(pestana) && (bi ? (
+        <>
+          {/* ─── Resultados del negocio, con filtros ───────────────────────── */}
+          <section aria-label="Filtros de resultados" className="rounded-xl border border-ui-border bg-ui-surface px-4 py-3 shadow-card">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {/* Con las dos líneas marcadas se ve el total, igual que sin marcar ninguna */}
+              <MultiSelect label="Línea de negocio" placeholder="Licencias y equipos" selected={filtros.linea === 'todas' ? [] : [filtros.linea]}
+                onChange={v => poner('linea')(v.length === 1 ? v[0] : 'todas')} options={LINEAS.filter(([c]) => c !== 'todas').map(([value, label]) => ({ value, label }))} />
+              <MultiSelect label="Año" placeholder="Todos" selected={filtros.anios} onChange={poner('anios')} options={(bi.opciones?.anios || []).map(v => ({ value: v, label: v }))} />
+              <MultiSelect label="Mes" placeholder="Todos" selected={filtros.meses} onChange={poner('meses')} options={NOMBRES_MES.map((m, i) => ({ value: String(i + 1), label: m }))} />
+            </div>
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm">
+              <p role="status" className="text-slate-600">
+                {actualizando ? 'Actualizando…' : <>Mostrando <strong>{t.de}</strong> · {periodo}. Cambian Resultados y Análisis.</>}
+                {errorFiltros && <span className="block text-red-600">{errorFiltros}</span>}
+              </p>
+              <div className="flex flex-wrap items-center gap-3">
+                {hayFiltros(filtros) && <button type="button" onClick={() => setFiltros(SIN_FILTROS)} className="font-semibold text-orange-700 hover:underline">Limpiar filtros</button>}
+                <button type="button" onClick={verFinanciero} className="font-semibold text-brand-dark hover:underline">Ver Análisis Financiero</button>
+                <GuardarFiltros modulo="dashboard" valores={filtros} vacios={SIN_FILTROS} />
+              </div>
+            </div>
+          </section>
+
+        </>
+      ) : <p role="alert" className="text-sm text-red-600">No se pudieron cargar los resultados. Recarga la página para intentarlo de nuevo.</p>)}
+
+      <PanelPestana clave="resultados" activa={pestana} className="space-y-6">
+      {bi && (
+        <>
+          {/* ─── Tarjetas ──────────────────────────────────────────────────── */}
+          <div className={cn('grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 dash-a3', atenuar)}>
+            <BiCard
+              label={nombreKpi('Ingresos')}
+              value={formatCurrency(k.ingresosTotales)}
+              growth={cambios.ingresos} growthLabel={contra('ingresos')}
+              onClick={() => setExplain({
+                title: nombreKpi('Ingresos'), value: formatCurrency(k.ingresosTotales), icon: Wallet,
+                queEs: `Todo lo que ha entrado por ${t.de} · ${periodo}.`,
+                comoSeCalcula: `${f.linea === 'todas' ? `Licencias **${formatCurrency(k.ingresosLicencias)}** + equipos **${formatCurrency(k.ingresosEquipos)}**.` : f.linea === 'licencias' ? `Suma de **${k.numPagos}** pagos de licencias.` : `Suma de **${k.unidadesEquipos}** equipos vendidos.`} ${conPeriodo ? 'El porcentaje compara los mismos meses, ya cerrados, del año anterior.' : 'El porcentaje compara los dos últimos años completos.'}`,
+                origen: t.origenIngreso, action: irFinanciero,
+              })}
+            />
+            <BiCard
+              label={nombreKpi('Costos')}
+              value={formatCurrency(k.costosTotales)}
+              growth={cambios.costos} growthInvertido growthLabel={contra('costos')}
+              onClick={() => setExplain({
+                title: nombreKpi('Costos'), value: formatCurrency(k.costosTotales), icon: PiggyBank,
+                queEs: `Lo que han costado: ${t.costos} · ${periodo}.`,
+                comoSeCalcula: `${[f.linea !== 'equipos' && `Recargas con su 4x1000 **${formatCurrency(k.costosLicencias)}**`, f.linea !== 'licencias' && `Equipos vendidos **${formatCurrency(k.costosEquipos)}**`].filter(Boolean).join(' + ')}. No incluye gastos fijos como internet o publicidad: esos están en Gastos y metas.`,
+                origen: t.origenCosto, action: irFinanciero,
+              })}
+            />
+            <BiCard
+              label={nombreKpi('Ganancia')}
+              value={formatCurrency(k.gananciaTotal)}
+              growth={cambios.ganancia} growthLabel={contra('ganancia')}
+              onClick={() => setExplain({
+                title: nombreKpi('Ganancia'), value: formatCurrency(k.gananciaTotal), icon: TrendingUp,
+                queEs: `Lo que queda después de pagar ${t.costos}, antes de los gastos fijos · ${periodo}.`,
+                comoSeCalcula: `**${formatCurrency(k.ingresosTotales)}** de ingresos − **${formatCurrency(k.costosTotales)}** de costos.`,
+                origen: t.origen, action: irFinanciero,
+              })}
+            />
+            <BiCard
+              label="Margen bruto"
+              value={fmtPct(k.margenPctTotal, 1)}
+              sub={!conPeriodo && k.margenPctUltimo != null ? `${fmtPct(k.margenPctUltimo, 1)} en ${k.anioActual}, último año cerrado` : 'de lo que entra queda como ganancia'}
+              onClick={() => setExplain({
+                title: 'Margen bruto', value: fmtPct(k.margenPctTotal, 1), icon: Percent,
+                queEs: `De cada $100 que entran, cuántos quedan después de pagar ${t.costos} · ${periodo}.`,
+                comoSeCalcula: '**Ganancia ÷ ingresos × 100**.',
+                origen: t.origen, action: irFinanciero,
+              })}
+            />
           </div>
 
+          {y && (
+            <Card className={cn('border-ui-border', atenuar)}>
+              <CardBody className="flex flex-wrap items-center gap-x-8 gap-y-3">
+                <div>
+                  <p className="text-xs uppercase tracking-wide text-gray-400 font-semibold">{conPeriodo ? 'Contra el año anterior, meses cerrados' : 'Año corrido, meses cerrados'}</p>
+                  <p className="text-sm text-gray-600">{y.etiqueta} {y.anioActual} vs. {y.anioAnterior}</p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <DollarSign size={16} className="text-orange-500" />
+                  <span className="text-sm text-gray-500">Ingresos:</span>
+                  <span className="font-bold text-brand-accent">{formatCurrency(y.ingresosActual)}</span>
+                  <GrowthBadge pct={y.crecimientoIngresosPct} />
+                </div>
+                <div className="flex items-center gap-2">
+                  <PiggyBank size={16} className="text-orange-500" />
+                  <span className="text-sm text-gray-500">Costos:</span>
+                  <span className="font-bold text-brand-accent">{formatCurrency(y.costosActual)}</span>
+                  <GrowthBadge pct={y.crecimientoCostosPct} invertido />
+                </div>
+                <div className="flex items-center gap-2">
+                  <TrendingUp size={16} className="text-orange-500" />
+                  <span className="text-sm text-gray-500">Ganancia:</span>
+                  <span className="font-bold text-brand-accent">{formatCurrency(y.gananciaActual)}</span>
+                  <GrowthBadge pct={y.crecimientoGananciaPct} />
+                </div>
+              </CardBody>
+            </Card>
+          )}
+
+          {!vista.porMes.length && <Panel titulo="Sin movimientos con estos filtros"><p className="py-6 text-center text-sm text-slate-600">No hay ventas ni costos de {t.de} en el período elegido.</p></Panel>}
+
+          {vista.porMes.length > 0 && (<>
+          {/* Los mismos gráficos de Análisis Financiero */}
+          {vista.porAnio.length > 1 && (
+            <Panel titulo="Año por año" detalle={`Ingresos, costos y ganancia de ${t.de} · ${periodo}`} className={atenuar}>
+              <PorAnio anual={vista.porAnio.map(a => ({ ...a, margen: a.margenPct }))} movil={esMovil} />
+              <ChartInsight text={narrarIngresosCostosAnio(vista.porAnio)} />
+            </Panel>
+          )}
+
+          <Panel className={atenuar}
+            titulo={{ ganancia: '¿Cuánto queda cada mes?', ingresos: '¿Cuánto entra cada mes?', costos: '¿Cuánto cuesta cada mes?', mrr: 'Ingreso recurrente (MRR) por mes' }[medida]}
+            detalle={medida === 'mrr' ? `Solo licencias: cada pago dividido por los meses de su plan · ${periodo}` : `Pesos por mes de ${t.de} · ${periodo}`}
+            accion={<SelectorMedida opciones={[['ganancia', 'Ganancia'], ['ingresos', 'Ingresos'], ['costos', 'Costos'], ...(f.linea === 'equipos' ? [] : [['mrr', 'MRR']])]} valor={medida} onChange={setMedidaMes} />}>
+            {medida === 'mrr'
+              ? <LineaMensual datos={vista.porMes.filter(m => !m.parcial)} campo="mrr" formato={fmtPesosCorto} color={COLOR.recargas} desdeCero movil={esMovil} vacio="Se necesitan al menos dos meses cerrados." />
+              : <MesAMes serie={vista.porMes.map(m => ({ ...m, margen: m.margenPct }))} medida={medida} movil={esMovil} />}
+            <ChartInsight text={narrarTendenciaMensual(vista.porMes, medida, conPeriodo)} />
+          </Panel>
+
+          <div className={atenuar}><VentasPorMes historial={vista.historial} filtros={f} movil={esMovil} /></div>
+
+          {/* ─── Composición del ingreso + tabla año a año ─────────────────── */}
+          <div className={cn('grid grid-cols-1 lg:grid-cols-5 gap-4', atenuar)}>
+            <Panel titulo={{ todas: '¿De dónde viene el ingreso?', licencias: '¿De dónde viene el ingreso de licencias?', equipos: '¿Qué equipos traen el ingreso?' }[f.linea]}
+              detalle={`${{ todas: 'Pagos de licencias por tipo, y equipos', licencias: 'Por tipo de pago', equipos: 'Por tipo de equipo' }[f.linea]} · ${periodo}`} className="lg:col-span-2">
+              <Torta movil datos={partes} formato={fmtPesos} centro={{ valor: fmtPesosCorto(k.ingresosTotales), texto: 'entraron' }} />
+              <ChartInsight text={narrarComposicion(partes)} />
+            </Panel>
+
+            <Card className="border-ui-border lg:col-span-3">
+              <CardHeader className="border-slate-100">
+                <CardTitle>Comparativo año a año</CardTitle>
+                <p className="text-sm text-gray-400 mt-0.5">{t.de[0].toUpperCase() + t.de.slice(1)} · {periodo}. Bajo cada cifra, cuánto creció frente a los mismos meses del año anterior, ya cerrados. En costos, verde es que bajaron.</p>
+              </CardHeader>
+              <CardBody className="p-0 overflow-x-auto">
+                <table className="w-full text-[13px]">
+                  <thead>
+                    <tr className="border-b border-ui-border bg-slate-50 text-left text-slate-600">
+                      <th className="px-2 first:pl-4 last:pr-4 py-2.5 whitespace-nowrap font-semibold">Año</th>
+                      <th className="px-2 first:pl-4 last:pr-4 py-2.5 whitespace-nowrap font-semibold text-right">Ingresos</th>
+                      <th className="px-2 first:pl-4 last:pr-4 py-2.5 whitespace-nowrap font-semibold text-right">Costos</th>
+                      <th className="px-2 first:pl-4 last:pr-4 py-2.5 whitespace-nowrap font-semibold text-right">Ganancia</th>
+                      <th className="px-2 first:pl-4 last:pr-4 py-2.5 whitespace-nowrap font-semibold text-right">Margen</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(() => {
+                      // El año en curso (parcial) nunca puede ganar "Mejor año histórico"
+                      // — compite en desventaja estructural contra años completos.
+                      const mejorAnio = vista.porAnio
+                        .filter(r => !r.parcial)
+                        .reduce((best, r) => (!best || r.ingresos > best.ingresos ? r : best), null)
+                      const anioEnCurso = vista.porAnio.find(r => r.parcial)?.anio
+                      return vista.porAnio.map((r, i) => (
+                        <tr key={r.anio} className={`border-b border-slate-100 ${'bg-white'}`}>
+                          <td className="px-2 first:pl-4 last:pr-4 py-2.5 whitespace-nowrap align-top font-bold text-brand-accent">
+                            <span className="flex flex-col items-start gap-1">
+                              {r.anio}
+                              {mejorAnio && r.anio === mejorAnio.anio && (
+                                <SmartTag tone="good" icon={Trophy}>Mejor año</SmartTag>
+                              )}
+                              {anioEnCurso && Number(r.anio) === Number(anioEnCurso) && (
+                                <SmartTag tone="info" icon={Hourglass}>En curso</SmartTag>
+                              )}
+                            </span>
+                          </td>
+                        <td className="px-2 first:pl-4 last:pr-4 py-2.5 whitespace-nowrap align-top text-right">{formatCurrency(r.ingresos)}<Crece c={r.comparacion} campo="crecimientoIngresosPct" /></td>
+                        <td className="px-2 first:pl-4 last:pr-4 py-2.5 whitespace-nowrap align-top text-right text-gray-500">{formatCurrency(r.costos)}<Crece c={r.comparacion} campo="crecimientoCostosPct" invertido /></td>
+                        <td className={cn('px-2 first:pl-4 last:pr-4 py-2.5 whitespace-nowrap align-top text-right font-semibold', r.ganancia < 0 && 'text-red-700')}>{formatCurrency(r.ganancia)}<Crece c={r.comparacion} campo="crecimientoGananciaPct" /></td>
+                        <td className="px-2 first:pl-4 last:pr-4 py-2.5 whitespace-nowrap align-top text-right font-semibold text-emerald-700">{fmtPct(r.margenPct, 1)}</td>
+                        </tr>
+                      ))
+                    })()}
+                  </tbody>
+                </table>
+              </CardBody>
+            </Card>
+          </div>
+          </>)}
+
+        </>
+      )}
+      </PanelPestana>
+
+      <PanelPestana clave="analisis" activa={pestana}>
+      {bi && (
+        <>
           {/* ─── Análisis económico-financiero ─────────────────────────────── */}
           <div>
-            <div className="flex items-center gap-3 mb-4">
-              <div className="bg-gradient-to-br from-orange-500 to-orange-600 rounded-xl p-2.5 shadow-md">
-                <Lightbulb size={22} className="text-white" />
-              </div>
+            <div className="mb-4">
               <div>
                 <h2 className="text-xl font-bold text-brand-accent">Análisis económico-financiero</h2>
                 <p className="text-sm text-gray-500">Qué dicen tus cifras de {t.de} y qué conviene hacer · {periodo}</p>
               </div>
             </div>
-            {(verAnalisis ?? !esMovil) ? (
-              <>
-                <FinancialAnalysis bi={vista} filtros={f} />
-                {esMovil && (
-                  <button type="button" onClick={() => setVerAnalisis(false)} className="mt-3 w-full min-h-[44px] rounded-xl border border-orange-200 text-sm font-semibold text-orange-700">
-                    Ocultar análisis
-                  </button>
-                )}
-              </>
-            ) : (
-              <button type="button" onClick={() => setVerAnalisis(true)}
-                className="w-full min-h-[48px] rounded-xl bg-orange-50 border border-orange-200 text-sm font-semibold text-orange-700 flex items-center justify-center gap-2">
-                <Lightbulb size={16} /> Ver el análisis completo del negocio
-              </button>
-            )}
+            <FinancialAnalysis bi={vista} filtros={f} />
           </div>
         </>
       )}
+      </PanelPestana>
     </div>
   )
 }

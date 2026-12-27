@@ -50,11 +50,11 @@ function BuscarCliente({ pantallas, elegida, onElegir }) {
 }
 
 // `falla` para editar (`arreglar`: propone hoy como fecha de solución);
-// `cuentaId` para registrar la falla de una cuenta completa
-export function FallaModal({ falla, arreglar, cuentaId, datos, onClose, onGuardado }) {
+// `pantallaInicial` para la de un cliente ya elegido; `cuentaId` para registrar la falla de una cuenta completa
+export function FallaModal({ falla, arreglar, cuentaId, pantallaInicial = null, datos, onClose, onGuardado }) {
   const { showToast } = useUi()
   const [alcance, setAlcance] = useState(cuentaId ? 'cuentas' : 'cliente')
-  const [pantalla, setPantalla] = useState(null)
+  const [pantalla, setPantalla] = useState(pantallaInicial)
   const [ids, setIds] = useState(cuentaId ? [cuentaId] : [])
   const [f, setF] = useState(() => ({
     fecha: falla?.fecha || todayStr(), tipo: falla?.tipo || '', detalle: falla?.detalle || '',
