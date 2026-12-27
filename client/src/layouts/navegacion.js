@@ -53,6 +53,8 @@ export const navSections = [
 
 export const paginas = navSections.flatMap(s => s.items.flatMap(i => [i, ...(i.subItems ?? [])]))
 const sinBarra = (ruta) => ruta.replace(/\/+$/, '')
-export const paginaDe = (ruta) => paginas.find(p => p.to === sinBarra(ruta))
+// La ficha de un cliente no está en el menú: se abre desde su nombre
+const FICHA = { label: 'Ficha del cliente' }
+export const paginaDe = (ruta) => paginas.find(p => p.to === sinBarra(ruta)) || (/^\/admin\/clients\/[^/]+$/.test(sinBarra(ruta)) ? FICHA : undefined)
 // La página (no el análisis) cuyo grupo se abre en esta ruta
 export const grupoDe = (ruta) => navSections.flatMap(s => s.items).find(i => i.subItems && [i, ...i.subItems].some(p => p.to === sinBarra(ruta)))

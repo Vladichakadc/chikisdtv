@@ -2,6 +2,7 @@ import { useState, useMemo, useEffect } from 'react'
 import { MOTIVOS_BAJA, nombresMotivos } from '../../config/motivosBaja'
 import { useUi } from '../../context/UiContext'
 import { Plus, Gift, Pencil, Trash2, X, Search, UserX, Tv, ArrowDownCircle, BarChart3, Calendar, ChevronUp, ChevronDown, ChevronsUpDown } from 'lucide-react'
+import { EnlaceCliente } from '../../components/ui/EnlaceCliente'
 
 import { KpiExplainModal } from '../../components/ui/KpiExplainModal'
 import { KpiCard } from '../../components/ui/KpiCard'
@@ -284,7 +285,7 @@ export default function BajasPage() {
   const renderCell = (b, col) => {
     switch (col.key) {
       case 'idBaja': return <span className="font-mono text-xs font-bold text-orange-700">{b.idBaja}</span>
-      case 'nombre': return <span className="font-medium">{b.nombre}</span>
+      case 'nombre': return <span className="font-medium"><EnlaceCliente id={b.customerId}>{b.nombre}</EnlaceCliente></span>
       case 'sku': return <span className="font-mono text-xs">{b.sku}</span>
       case 'devolucion': return (
         <span className={`inline-block px-2 py-0.5 rounded-full text-xs font-semibold ${b.devolucion === 'SI' ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500'}`}>

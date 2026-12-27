@@ -11,6 +11,7 @@ import {
   Users, X, Copy, Check, Loader2, KeyRound, Eye, EyeOff, Maximize2, Minimize2, Receipt,
   Search, RefreshCcw, Pencil, ChevronUp, ChevronDown, ChevronsUpDown, Wallet, ArrowDownUp,
 } from 'lucide-react'
+import { EnlaceCliente } from '../../../components/ui/EnlaceCliente'
 import * as htmlToImage from 'html-to-image'
 import { cn } from '../../../utils/cn'
 import { useUi } from '../../../context/UiContext'
@@ -479,7 +480,7 @@ export function EstatusClientePanel({
                     </td>
                   </>)}
                   <td className="px-3 py-2.5 border-b border-slate-100 min-w-[180px]">
-                    <div className="font-semibold text-slate-800">{nombreCompleto(p) || <span className="text-gray-400 italic font-normal">Sin titular</span>}</div>
+                    <div className="font-semibold text-slate-800">{nombreCompleto(p) ? <EnlaceCliente id={p.customerId}>{nombreCompleto(p)}</EnlaceCliente> : <span className="text-gray-400 italic font-normal">Sin titular</span>}</div>
                     <div className="text-[11px] text-slate-500">
                       {[p.nickname, p.customerId && `ID ${p.customerId}`].filter(Boolean).join(', ') || '—'}
                     </div>
@@ -529,7 +530,7 @@ export function EstatusClientePanel({
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <div className="font-semibold text-[15px] leading-snug text-slate-800 truncate">
-                        {nombre || p.nickname || <span className="text-gray-400 italic font-normal">Sin titular</span>}
+                        {nombre ? <EnlaceCliente id={p.customerId}>{nombre}</EnlaceCliente> : p.nickname || <span className="text-gray-400 italic font-normal">Sin titular</span>}
                       </div>
                       <div className="mt-0.5 text-xs text-slate-500 truncate">
                         <span className="font-mono font-bold text-purple-700">{p.idPantalla}</span>

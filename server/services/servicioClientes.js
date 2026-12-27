@@ -77,4 +77,4 @@ async function servicioClientes() {
   return { hoy, clientes: calcularServicioClientes({ pantallas, ventas, bajas }, { hoy }) };
 }
 
-module.exports = { servicioClientes, calcularServicioClientes };
+module.exports = { servicioClientes, calcularServicioClientes, esLibre };

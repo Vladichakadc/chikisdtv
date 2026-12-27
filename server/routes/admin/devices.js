@@ -7,7 +7,7 @@ const asyncHandler = require('../../middleware/asyncHandler');
 router.get('/devices', asyncHandler(async (_req, res) => {
   const devices = await Device.findAll({
     include: [
-      { model: Client, as: 'client', attributes: ['id', 'name', 'email'] },
+      { model: Client, as: 'client', attributes: ['id', 'customerId', 'name', 'email'] },
       { model: Subscription, as: 'subscription', include: [{ model: Plan, as: 'plan' }] }
     ],
     order: [['createdAt', 'DESC']]

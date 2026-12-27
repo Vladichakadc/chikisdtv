@@ -23,6 +23,7 @@ import {
   Shield, ShieldOff, CheckCircle2, XCircle,
   Wallet, PiggyBank, Receipt,
 } from 'lucide-react'
+import { EnlaceCliente } from '../../components/ui/EnlaceCliente'
 import { BotonExcel } from '../../components/ui/BotonExcel'
 import api from '../../config/api'
 import { useUi } from '../../context/UiContext'
@@ -849,6 +850,7 @@ export default function VentaDispositivosPage() {
       case 'fecha':
         return <span className="text-xs text-slate-500 whitespace-nowrap">{v ? formatDate(v) : '—'}</span>
       case 'nombre':
+        return <span className="font-medium text-slate-700"><EnlaceCliente id={row.customerId}>{v}</EnlaceCliente></span>
       case 'apellido':
       case 'tipoFire':
         return <span className="font-medium text-slate-700">{v || '—'}</span>

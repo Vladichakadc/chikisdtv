@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { AlertTriangle, Check, Clock, LifeBuoy, MessageCircle, MessageSquareWarning, Pencil, Plus, Search, Trash2, UserX, X } from 'lucide-react'
+import { EnlaceCliente } from '../../components/ui/EnlaceCliente'
 import api from '../../config/api'
 import { useUi } from '../../context/UiContext'
 import { useApiResource } from '../../hooks/useApiResource'
@@ -43,7 +44,7 @@ const POR_CUENTA = [
   fecha('ultima', 'Última falla'),
 ]
 const POR_CLIENTE = [
-  { key: 'cliente', label: 'Cliente', cellClassName: 'font-semibold whitespace-nowrap' },
+  { key: 'cliente', label: 'Cliente', cellClassName: 'font-semibold whitespace-nowrap', render: (r) => <EnlaceCliente id={r.customerId}>{r.cliente}</EnlaceCliente> },
   { key: 'reportes', label: 'Reportes', ...derecha },
   { key: 'abiertas', label: 'Sin arreglar', ...derecha },
   { key: 'tipoFrecuente', label: 'Lo más común', cellClassName: 'whitespace-nowrap' },
@@ -51,7 +52,7 @@ const POR_CLIENTE = [
   fecha('ultima', 'Último reporte'),
 ]
 const BAJAS = [
-  { key: 'cliente', label: 'Cliente', cellClassName: 'font-semibold whitespace-nowrap' },
+  { key: 'cliente', label: 'Cliente', cellClassName: 'font-semibold whitespace-nowrap', render: (r) => <EnlaceCliente id={r.customerId}>{r.cliente}</EnlaceCliente> },
   fecha('fechaBaja', 'Se fue'),
   { key: 'dias', label: 'Días tras la falla', ...derecha },
   { key: 'tipo', label: 'Qué falló', render: (b) => <span className="whitespace-nowrap">{b.tipo} <span className="text-slate-500">· {b.cuentaId}</span></span> },
@@ -93,7 +94,7 @@ export default function FallasPage() {
 
   const HISTORIAL = [
     fecha('fecha', 'Fecha'),
-    { key: 'cliente', label: 'A quién', sortValue: (x) => x.cliente || '', render: (x) => <span className="whitespace-nowrap"><strong>{x.cliente || 'Toda la cuenta'}</strong><span className="block text-xs text-slate-500">{x.idPantalla ? `Pantalla ${x.idPantalla}` : `Cuenta ${x.cuentaId} · ${plural(x.pantallas, 'pantalla', 'pantallas')}`}</span></span> },
+    { key: 'cliente', label: 'A quién', sortValue: (x) => x.cliente || '', render: (x) => <span className="whitespace-nowrap"><strong><EnlaceCliente id={x.customerId}>{x.cliente || 'Toda la cuenta'}</EnlaceCliente></strong><span className="block text-xs text-slate-500">{x.idPantalla ? `Pantalla ${x.idPantalla}` : `Cuenta ${x.cuentaId} · ${plural(x.pantallas, 'pantalla', 'pantallas')}`}</span></span> },
     { key: 'tipo', label: 'Qué pasó', render: (x) => <><span className="whitespace-nowrap">{x.tipo}</span>{x.detalle && <span className="block text-xs text-slate-500 min-w-[10rem]">{x.detalle}</span>}</> },
     { key: 'solucionada', label: 'Estado y causa', sortValue: (x) => x.solucionada || '', render: (x) => {
       const nota = [x.causa, x.solucion].filter(Boolean).join(' · ')

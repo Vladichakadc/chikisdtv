@@ -7,6 +7,7 @@ import {
   ChevronUp, ChevronDown, ChevronsUpDown, Sparkles, Calendar,
   Wallet, Tag, Layers, SlidersHorizontal, CircleDot, BadgeDollarSign
 } from 'lucide-react'
+import { EnlaceCliente } from '../../components/ui/EnlaceCliente'
 import { BotonExcel } from '../../components/ui/BotonExcel'
 import api from '../../config/api'
 import { SKU_TIPO_FIRE, MESES } from '../../config/equipos'
@@ -134,7 +135,7 @@ function renderCell(row, key, onEdit, onDelete, onRenombrar) {
     case 'customerId':
       return <span className="font-mono text-xs text-slate-700">{v || '—'}</span>
     case 'nombre':
-      return <span className="font-medium">{v || '—'}</span>
+      return <span className="font-medium"><EnlaceCliente id={row.customerId}>{v}</EnlaceCliente></span>
     case 'nickname':
       return <span className="font-semibold text-slate-800">{v || '—'}</span>
     case 'mes':

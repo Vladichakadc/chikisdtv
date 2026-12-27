@@ -20,6 +20,7 @@
  */
 
 import { Eye, EyeOff, Pencil, Trash2, UserMinus } from 'lucide-react'
+import { EnlaceCliente } from './EnlaceCliente'
 import { Badge } from './Badge'
 import { SortTh, DaysChip, MonthsChip } from '../../pages/admin/planificador/TableBits'
 import {
@@ -165,7 +166,7 @@ export function PlanificadorTable({
                 )}
 
                 {/* CLIENTE */}
-                <td className="px-2 py-1.5 text-gray-900 whitespace-nowrap">{row.nombre || <span className="text-gray-400 italic">—</span>}</td>
+                <td className="px-2 py-1.5 text-gray-900 whitespace-nowrap">{row.nombre ? <EnlaceCliente id={row.customerId}>{row.nombre}</EnlaceCliente> : <span className="text-gray-400 italic">—</span>}</td>
                 <td className="px-2 py-1.5 text-gray-900 whitespace-nowrap">{row.apellido || <span className="text-gray-400 italic">—</span>}</td>
                 <td className="px-2 py-1.5 font-mono font-bold text-brand-accent whitespace-nowrap">{row.idPantalla}</td>
                 <td className="px-2 py-1.5 text-gray-900 whitespace-nowrap">{row.customerId || '—'}</td>
