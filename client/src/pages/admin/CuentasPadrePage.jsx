@@ -30,6 +30,7 @@ import { useUi } from '../../context/UiContext'
 import { KpiExplainModal } from '../../components/ui/KpiExplainModal'
 import { KpiCard } from '../../components/ui/KpiCard'
 import { formatDate } from '../../utils/excelUtils'
+import { ConfirmarUsuariosModal } from './cuentasPadre/ConfirmarUsuariosModal'
 import { AvisoCredencialesModal } from './cuentasPadre/AvisoCredencialesModal'
 import { AccesosPanel } from './cuentasPadre/AccesosPanel'
 import { AvisoFallas } from './fallas/AvisoFallas'
@@ -467,6 +468,7 @@ export default function CuentasPadrePage() {
   const [uploadFile, setUploadFile] = useState(null)
   const [uploading, setUploading] = useState(false)
   const [uploadResult, setUploadResult] = useState(null)
+  const [porConfirmar, setPorConfirmar] = useState(null) // usuarios distintos a los guardados
   const [showDiff, setShowDiff] = useState(false)
   const [diffData, setDiffData] = useState([])
   const [dragOver, setDragOver] = useState(false)
@@ -573,16 +575,17 @@ export default function CuentasPadrePage() {
 
   /* ── Upload Handlers ── */
   const handleDrop = (e) => { e.preventDefault(); setDragOver(false); const f = e.dataTransfer.files[0]; if (f && /\.(xlsx|xls)$/i.test(f.name)) { setUploadFile(f); setUploadResult(null) } }
-  const handleUpload = async () => {
+  const handleUpload = async (decisiones) => {
     if (!uploadFile) return
     setUploading(true); setUploadResult(null); setCanUndo(false)
     try {
       const fd = new FormData(); fd.append('file', uploadFile)
+      if (decisiones) fd.append('decisiones', JSON.stringify(decisiones))
       const { data } = await api.post('/admin/cuentas-padre/upload', fd, { headers: { 'Content-Type': 'multipart/form-data' } })
       olvidar(); setRows(data.rows); setUploadResult({ ok: true, message: data.message })
-      setUploadFile(null); setCanUndo(true)
+      setUploadFile(null); setCanUndo(true); setPorConfirmar(null)
       if (data.diff?.length > 0) { setDiffData(data.diff); setShowDiff(true) }
-    } catch (e) { setUploadResult({ ok: false, message: e.response?.data?.error || e.message }) }
+    } catch (e) { setPorConfirmar(e.response?.data?.porConfirmar || null); if (!e.response?.data?.porConfirmar) setUploadResult({ ok: false, message: e.response?.data?.error || e.message }) }
     finally { setUploading(false) }
   }
   const executeUndo = async () => {
@@ -782,7 +785,7 @@ export default function CuentasPadrePage() {
               </label>
 
               {uploadFile && (
-                <button onClick={handleUpload} disabled={uploading} className="cp-cta w-full py-2.5 rounded-xl text-white text-xs font-bold flex items-center justify-center gap-2 disabled:opacity-60">
+                <button onClick={() => handleUpload()} disabled={uploading} className="cp-cta w-full py-2.5 rounded-xl text-white text-xs font-bold flex items-center justify-center gap-2 disabled:opacity-60">
                   {uploading ? <><RefreshCw size={14} className="animate-spin" /> Procesando…</> : 'Procesar archivo'}
                 </button>
               )}
@@ -839,6 +842,7 @@ export default function CuentasPadrePage() {
       {falla && <FallaModal {...falla} datos={fallas} onClose={() => setFalla(null)} onGuardado={cargarFallas} />}
       {showForm && <CuentaDrawer editing={editing} form={form} f={f} onVerClave={verClaveEdicion} onSubmit={handleSubmit} onClose={closeForm} />}
       {deleteTarget && <ConfirmDialog id={deleteTarget} onConfirm={confirmDelete} onCancel={() => setDeleteTarget(null)} />}
+      {porConfirmar && <ConfirmarUsuariosModal cuentas={porConfirmar} guardando={uploading} onConfirmar={handleUpload} onClose={() => setPorConfirmar(null)} />}
       {showDiff && diffData.length > 0 && <ImportDiffModal diff={diffData} canUndo={canUndo} onUndo={executeUndo} onClose={() => setShowDiff(false)} undoing={uploading} />}
     </>
   )

@@ -13,6 +13,7 @@ const { leerExcelOrigen, autoImportarSiDisponible } = require('../../utils/excel
 const { crearExcel, enviarExcel, fechaISO, fechaCorta } = require('../../utils/excelCorporativo');
 const { calcDias } = require('../../utils/planificadorAlerta');
 const { todayStr } = require('../../utils/dateUtils');
+const { pantallasEnUso } = require('../../services/fallasCuenta');
 const { ensurePantallasCuentasPadre } = require('../../services/planificadorImportService');
 
 // Toda cuenta padre nueva debe tener sus pantallas libres en el Planificador.
@@ -166,6 +167,7 @@ router.post('/cuentas-padre/upload', upload.single('file'), asyncHandler(async (
   const header = raw[headerIdx].map(h => String(h || '').toLowerCase().trim());
   const colIdx = (regex) => header.findIndex(h => regex.test(h));
   const idx = {
+    cuentaId:      colIdx(/^id\b/),
     nombreUsuario: colIdx(/usuario/),
     contrasena:    colIdx(/contrase/),
     credito:       colIdx(/cr[eé]dito/),
@@ -198,19 +200,49 @@ router.post('/cuentas-padre/upload', upload.single('file'), asyncHandler(async (
     .map(id => parseInt(id.slice(1), 10));
   let nextNum = mNums.length > 0 ? Math.max(...mNums) + 1 : 100;
 
+  // Un ID que ya existe pero con un usuario desconocido puede ser un cambio de
+  // usuario o una cuenta nueva: no se adivina, se pregunta antes de guardar.
+  // Si el usuario anterior también viene en el archivo, esa cuenta sigue igual.
+  let decisiones;
+  try { decisiones = new Map(Object.entries(JSON.parse(req.body?.decisiones || '{}'))); } catch { return res.status(400).json({ error: 'La confirmación de la carga no es válida.' }); }
+  const filas = raw.slice(headerIdx + 1);
+  const clave = (v) => String(v ?? '').trim().toLowerCase();
+  const enArchivo = new Set(filas.map(r => clave(val(r, 'nombreUsuario'))));
+  const porId = new Map(existing.map(r => [clave(r.cuentaId), r]));
+  const dudas = new Map();
+  for (const row of filas) {
+    const usuario = clave(val(row, 'nombreUsuario'));
+    const actual = porId.get(clave(val(row, 'cuentaId')));
+    if (!usuario || byUsername[usuario] || dudas.has(usuario) || !actual || enArchivo.has(clave(actual.nombreUsuario))) continue;
+    dudas.set(usuario, { clave: usuario, cuentaId: actual.cuentaId, usuarioActual: actual.nombreUsuario, usuarioNuevo: String(val(row, 'nombreUsuario')).trim() });
+  }
+  const sinResponder = [...dudas.values()].filter(d => !['cambio', 'nueva'].includes(decisiones.get(d.clave)));
+  if (sinResponder.length) {
+    const enUso = await pantallasEnUso({ cuentaId: sinResponder.map(d => d.cuentaId) });
+    const pantallas = (id) => enUso.filter(p => p.cuentaId === id).reduce((s, p) => s + (Number(p.pantallas) || 1), 0);
+    return res.status(409).json({
+      error: 'Hay cuentas con un usuario distinto al guardado. No se guardó nada.',
+      porConfirmar: sinResponder.map(d => ({ ...d, pantallas: pantallas(d.cuentaId) })),
+    });
+  }
+  const renombradas = [...dudas.values()].filter(d => decisiones.get(d.clave) === 'cambio');
+  if (new Set(renombradas.map(d => d.cuentaId)).size < renombradas.length) {
+    return res.status(400).json({ error: 'Una misma cuenta no puede cambiar a dos usuarios distintos. No se guardó nada.' });
+  }
+  for (const d of renombradas) byUsername[d.clave] = d.cuentaId;
+
   // cuentaId → datos escritos en el archivo (sin las celdas vacías)
   const delArchivo = new Map();
   let newCount = 0;
   let matchedCount = 0;
 
-  for (const row of raw.slice(headerIdx + 1)) {
-    // nombreUsuario es la clave de validación — el ID del archivo (si existe) se ignora siempre
+  for (const row of filas) {
     const nombreUsuarioRaw = val(row, 'nombreUsuario');
     if (!nombreUsuarioRaw) continue;
 
     const nombreUsuario = String(nombreUsuarioRaw).trim();
 
-    // Resolver cuentaId SIEMPRE por nombreUsuario, nunca por el campo del archivo
+    // La cuenta se reconoce por su usuario (o por el cambio que se confirmó)
     const found = byUsername[nombreUsuario.toLowerCase()];
     let cuentaId;
     if (found) {
