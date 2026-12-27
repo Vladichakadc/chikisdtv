@@ -6,7 +6,6 @@ import api from '../../../config/api'
 import { useUi } from '../../../context/UiContext'
 import { Button } from '../../../components/ui/Button'
 import { nombreDia, tamano, estadoRespaldo } from './estadoRespaldo'
-import { BotonAire } from './AlAire'
 
 export function Respaldos() {
   const { showToast } = useUi()
@@ -47,9 +46,10 @@ export function Respaldos() {
   const Icono = e?.bien ? ShieldCheck : AlertTriangle
   return (
     <>
-      <BotonAire icon={e && !e.bien ? AlertTriangle : Download} onClick={() => { setAbierto(true); cargar() }}>
+      <Button variant="secondary" onClick={() => { setAbierto(true); cargar() }}>
+        {e && !e.bien ? <AlertTriangle size={15} className="text-amber-600" /> : <Download size={15} />}
         {e && !e.bien ? 'Revisar respaldo' : 'Respaldo'}
-      </BotonAire>
+      </Button>
       {abierto && (
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm sm:p-4" onClick={() => setAbierto(false)}>
           <div role="dialog" aria-modal="true" aria-labelledby="titulo-respaldos" onClick={(ev) => ev.stopPropagation()}

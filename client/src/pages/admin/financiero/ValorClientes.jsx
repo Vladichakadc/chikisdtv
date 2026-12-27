@@ -4,7 +4,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Repeat, PiggyBank, TrendingUp, Gem, Wallet, Clock, AlertCircle, Tv } from 'lucide-react'
-import { KpiCard } from '../../../components/ui/KpiCard'
+import { TarjetaIndicador } from '../../../components/ui/TarjetaIndicador'
 import { KpiExplainModal } from '../../../components/ui/KpiExplainModal'
 import { Panel } from '../../../components/ui/Panel'
 import { ChartInsight, narrarLtv, narrarMrr } from '../dashboard/biShared'
@@ -23,21 +23,21 @@ export function ValorClientes({ bi: datos, movil }) {
   const [explicar, setExplicar] = useState(null)
   const { kpis: k, ltv } = bi
   const cards = [
-    { icon: Repeat, tone: 'violet', titulo: 'Ingreso recurrente (MRR)', valor: fmtPesosCorto(k.mrrActual), completo: fmtPesos(k.mrrActual), nota: k.mrrMesLabel ? `de ${k.mrrMesLabel}, por mes` : 'sin meses cerrados', trend: k.crecimientoMrrMomPct,
+    { icon: Repeat, titulo: 'Ingreso recurrente (MRR)', valor: fmtPesosCorto(k.mrrActual), completo: fmtPesos(k.mrrActual), nota: k.mrrMesLabel ? `de ${k.mrrMesLabel}, por mes` : 'sin meses cerrados', trend: k.crecimientoMrrMomPct,
       queEs: 'Cuánto entra de verdad cada mes si se reparte cada plan en su duración.', como: 'Cada venta se **divide por los meses de su plan**: un anual de $190.000 aporta $15.833 al mes.' },
-    { icon: PiggyBank, tone: 'sky', titulo: 'Proyección a un año (ARR)', valor: fmtPesosCorto(k.arrActual), completo: fmtPesos(k.arrActual), nota: 'si se mantiene el ritmo',
+    { icon: PiggyBank, titulo: 'Proyección a un año (ARR)', valor: fmtPesosCorto(k.arrActual), completo: fmtPesos(k.arrActual), nota: 'si se mantiene el ritmo',
       queEs: 'Cuánto entraría en 12 meses con el ingreso recurrente actual.', como: '**MRR del último mes cerrado × 12**.' },
     { icon: TrendingUp, tone: k.momentumMrrPct == null ? 'indigo' : k.momentumMrrPct >= 0 ? 'emerald' : 'red', titulo: 'Ritmo del recurrente', valor: signo(k.momentumMrrPct), nota: k.momentumMrrPct == null ? 'faltan meses para comparar' : 'últimos 3 meses contra los 3 anteriores',
       queEs: 'Si el ingreso recurrente viene creciendo o cayendo.', como: 'Suma del MRR de los **últimos 3 meses cerrados** frente a la de los 3 anteriores.' },
-    { icon: Tv, tone: 'orange', titulo: 'Ingreso por pantalla', valor: fmtPesosCorto(k.ingresoPorPantalla), completo: fmtPesos(k.ingresoPorPantalla), nota: `costo ${fmtPesosCorto(k.costoPorPantalla)} · ${k.totalPantallas} pantallas`,
+    { icon: Tv, titulo: 'Ingreso por pantalla', valor: fmtPesosCorto(k.ingresoPorPantalla), completo: fmtPesos(k.ingresoPorPantalla), nota: `costo ${fmtPesosCorto(k.costoPorPantalla)} · ${k.totalPantallas} pantallas`,
       queEs: 'Cuánto ha producido en promedio cada pantalla del Planificador.', como: `Ingresos de todo el historial ÷ **${k.totalPantallas}** pantallas. El costo por pantalla es **${fmtPesos(k.costoPorPantalla)}**.` },
-    { icon: Gem, tone: 'teal', titulo: 'Valor de un cliente (LTV)', valor: fmtPesosCorto(ltv.ltvPromedio), completo: fmtPesos(ltv.ltvPromedio), nota: `promedio de ${ltv.numClientes} clientes`,
+    { icon: Gem, titulo: 'Valor de un cliente (LTV)', valor: fmtPesosCorto(ltv.ltvPromedio), completo: fmtPesos(ltv.ltvPromedio), nota: `promedio de ${ltv.numClientes} clientes`,
       queEs: 'Cuánto deja un cliente durante toda su relación con el negocio.', como: 'Suma de los pagos de cada cliente, promediada.' },
-    { icon: Wallet, tone: 'indigo', titulo: 'Pago mensual por cliente', valor: fmtPesos(ltv.arpuMensualLtv), nota: 'por mes activo',
+    { icon: Wallet, titulo: 'Pago mensual por cliente', valor: fmtPesos(ltv.arpuMensualLtv), nota: 'por mes activo',
       queEs: 'Cuánto paga en promedio un cliente por cada mes que permanece.', como: 'Lo que pagó cada cliente ÷ sus meses de vida, promediado.' },
-    { icon: Clock, tone: 'amber', titulo: 'Meses que dura un cliente', valor: ltv.vidaPromedioMeses.toLocaleString('es-CO'), nota: 'promedio, del primer al último pago',
+    { icon: Clock, titulo: 'Meses que dura un cliente', valor: ltv.vidaPromedioMeses.toLocaleString('es-CO'), nota: 'promedio, del primer al último pago',
       queEs: 'Cuánto dura un cliente con nosotros.', como: 'Meses entre la primera activación y el último pago, promediados.' },
-    { icon: AlertCircle, tone: 'red', titulo: 'Valor en riesgo', valor: fmtPesosCorto(ltv.valorEnRiesgo), completo: fmtPesos(ltv.valorEnRiesgo), nota: `${ltv.clientesEnRiesgoCount} clientes vencidos o por vencer`,
+    { icon: AlertCircle, titulo: 'Valor en riesgo', valor: fmtPesosCorto(ltv.valorEnRiesgo), completo: fmtPesos(ltv.valorEnRiesgo), nota: `${ltv.clientesEnRiesgoCount} clientes vencidos o por vencer`,
       queEs: 'Lo que han pagado en su historia los clientes que hoy podrían irse.', como: 'Suma del LTV de quienes tienen pantallas **vencidas o próximas a vencer**.', action: { label: 'Ver Planificador', onClick: () => navigate('/admin/planificador') } },
   ]
   const planes = porPlan(bi.mrrPorTipoPlan.map(p => ({ nombre: p.plan.replace(/^Plan\s+/i, ''), mrr: p.mrr })), 'mrr')
@@ -48,9 +48,9 @@ export function ValorClientes({ bi: datos, movil }) {
     <section className="mt-8" aria-labelledby="valor-clientes">
       <h2 id="valor-clientes" className="dash-num text-2xl font-bold text-slate-900">Ingreso recurrente y valor de los clientes</h2>
       <p className="text-sm text-slate-600 mt-1 mb-4">Solo licencias y con todo el historial: esta parte <strong>no cambia con los filtros de arriba</strong>, porque mide la vida completa de cada cliente.</p>
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
         {cards.map(c => (
-          <KpiCard key={c.titulo} icon={c.icon} tone={c.tone} label={c.titulo} value={c.valor} sub={c.nota} trend={c.trend ?? undefined}
+          <TarjetaIndicador key={c.titulo} titulo={c.titulo} valor={c.valor} detalle={c.nota} cambio={{ valor: c.trend }}
             onClick={() => setExplicar({ title: c.titulo, value: c.completo || c.valor, icon: c.icon, queEs: c.queEs, comoSeCalcula: c.como, origen: 'Pagos y Planificador · todo el historial.', action: c.action })} />
         ))}
       </div>

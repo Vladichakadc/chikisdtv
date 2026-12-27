@@ -44,7 +44,7 @@ Stack: Express + Sequelize (SQLite) backend, React + Vite + Tailwind frontend.
 - `src/config/api.js` — shared Axios instance; injects the JWT bearer token from `localStorage` on every request and force-redirects to `/login` on 401.
 - `src/context/UiContext.jsx` — global UI state (sidebar open/closed, toast notifications) via React Context; consumed with `useUi()`.
 - `src/layouts/DashboardLayout.jsx` — the admin shell (sidebar nav + header); the nav structure lives in `src/layouts/navegacion.js` (`navSections`, single source of truth) — add new admin pages both there and in `App.jsx` (`navegacion.test.js` fails if they don't match).
-- `src/components/ui/` — shared primitives (`Button`, `Card`, `Input`, `Badge`, `DataTable`, `CurrencyInput`); prefer reusing/extending these over building new ad-hoc UI.
+- `src/components/ui/` — shared primitives (`Button`, `Card`, `Input`, `Badge`, `DataTable`, `CurrencyInput`, `EncabezadoPagina` — page header, `TarjetaIndicador` — KPI card, `Pestanas` — tabs stored in `?vista=`, used by the Dashboard and Análisis Financiero); prefer reusing/extending these over building new ad-hoc UI.
 - `src/utils/cn.js` — `clsx` + `tailwind-merge` className helper used throughout.
 - `src/utils/excelUtils.js` — client-side Excel export/import helpers used by admin pages that interact with `Tablas/*.xlsx`.
 - Charts use `recharts` (e.g. `DashboardHome.jsx`'s business-intelligence sections: `ComposedChart`/`Bar`/`Cell`, `PieChart`, `ResponsiveContainer`, narrative `narrarX()` helpers that turn aggregated `/dashboard-bi` data into Spanish-language insight paragraphs rendered through `ChartInsight`).

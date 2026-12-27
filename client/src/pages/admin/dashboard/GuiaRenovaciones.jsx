@@ -71,7 +71,7 @@ export function GuiaRenovaciones({ guia = [], onCliente }) {
   const hoy = guia[0]?.clientes.length || 0
   const semanas = [guia.slice(0, 7), guia.slice(7, 14)]
   return (
-    <section aria-labelledby="guia-titulo" className={cn('rounded-[28px] bg-slate-50 ring-1 ring-slate-200/70 mb-6', abierta ? 'p-4 sm:p-6' : 'px-4 sm:px-6 py-3')}>
+    <section aria-labelledby="guia-titulo" className={cn('rounded-xl border border-ui-border bg-ui-surface shadow-card', abierta ? 'p-4 sm:p-6' : 'px-4 sm:px-6 py-3')}>
       <button type="button" onClick={alternar} aria-expanded={abierta} aria-controls="guia-contenido"
         className={cn('w-full min-h-[48px] flex items-center justify-between gap-3 text-left', abierta && 'mb-3')}>
         <span className="min-w-0">

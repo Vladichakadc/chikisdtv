@@ -41,13 +41,12 @@ export function IndicadoresClave({ bi, stats, operacion, onExplicar, onIr }) {
   const bajas = stats?.bajasEsteAnio ?? 0
 
   return (
-    <section aria-label="Indicadores clave" className="mb-8">
-      <div className="rounded-[24px] bg-white ring-1 ring-slate-200/80 grid grid-cols-2 lg:grid-cols-4 divide-x divide-y lg:divide-y-0 divide-slate-100 overflow-hidden [&>*:nth-child(2)]:border-t-0 lg:[&>*]:border-t-0">
+    <section aria-label="Indicadores clave" className="mb-2">
+      <div className="rounded-xl border border-ui-border bg-ui-surface shadow-card grid grid-cols-2 lg:grid-cols-4 divide-x divide-y lg:divide-y-0 divide-slate-100 overflow-hidden [&>*:nth-child(2)]:border-t-0 lg:[&>*]:border-t-0">
         <Cifra
           etiqueta={`Ingresos de ${m.mes} (en curso)`}
           valor={formatCurrency(m.ingresos)}
           detalle={`${m.ventas} ${m.ventas === 1 ? 'pago' : 'pagos'} de licencias · ${m.mesAnterior}: ${formatCurrency(m.ingresosAnterior)}`}
-          tono="text-brand-primary"
           onClick={() => onExplicar({
             title: `Ingresos de ${m.mes}`, value: formatCurrency(m.ingresos),
             queEs: 'Lo que ha entrado por licencias y equipos en el mes en curso: la misma cifra de Análisis Financiero y de la meta del mes. El mes todavía no termina, así que se compara con el total del mes anterior como referencia.',
