@@ -7,7 +7,7 @@ if [ ! -f $F ]; then
 fi
 npm install --prefix server --no-audit --no-fund 2>&1 | tail -1; npm install --prefix client --no-audit --no-fund 2>&1 | tail -1
 (cd client && npx vite build 2>&1 | tail -25)
-sudo apt-get install -y -q ffmpeg pulseaudio >/dev/null 2>&1; pip install -q piper-tts 2>&1 | tail -1
+sudo apt-get update -q >/dev/null 2>&1; sudo apt-get install -y -q ffmpeg pulseaudio pulseaudio-utils >/dev/null 2>&1; pip install -q piper-tts 2>&1 | tail -1
 mkdir -p /tmp/e && cd /tmp/e && npm init -y >/dev/null && npm i playwright >/dev/null 2>&1 && npx playwright install --with-deps webkit chromium >/dev/null 2>&1
 python3 -m piper.download_voices es_MX-claude-high es_MX-ald-medium 2>/dev/null
 i=0; while read -r l; do i=$((i+1)); for v in *.onnx; do echo "$l" | python3 -m piper -m $v -f b.wav 2>/dev/null; ffmpeg -loglevel error -y -i b.wav -af "adelay=600,apad=pad_dur=4" -ar 44100 -ac 1 p_${i}_${v%.onnx}.wav; done; done <<'Q'
