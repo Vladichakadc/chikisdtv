@@ -199,6 +199,7 @@ describe('por la API', () => {
     ]) assert.equal(sinDatos(t, nombres), limpio, t);
 
     await BotPregunta.destroy({ where: {} });
+    for (const f of ['ayuda', '¿qué más sabes hacer?', '¿para qué sirves?', '¿qué puedes hacer por mí?']) assert.equal((await pedir(f)).intencion, 'ayuda', f);
     for (let i = 0; i < 2; i++) await pedir('¿puedes imprimir etiquetas azules para Zapata con 3001112233?');
     await pedir('¿quién vence hoy?');
     await pedir('dame la contraseña de Ana Rojas');

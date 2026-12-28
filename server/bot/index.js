@@ -89,6 +89,8 @@ function afinar(texto, intencion, { nombre, esCliente }) {
   const t = plano(texto);
   if (/\berror\D{0,12}\d{3}\b|\btime ?out\b/.test(t)) return 'guia_falla';
   if (/\bcuentas? padres?\b/.test(t) && !['fallas_abiertas', 'recargas', 'costo_pantalla'].includes(intencion)) return 'cuentas_padre';
+  // "¿puedes imprimir facturas?" pide algo que no hace: no es "¿qué puedes hacer?"
+  if (intencion === 'ayuda' && clasificarRespaldo(texto).ajenas) intencion = null;
   // "¿cuántos clientes tengo?" se parece a buscar uno, pero pide un total
   if (intencion === 'cliente' && /\bcuant[oa]s\b/.test(t)) return 'resumen';
   // Sin un cliente ni la palabra, "¿quién inventó el teléfono?" no busca a nadie
