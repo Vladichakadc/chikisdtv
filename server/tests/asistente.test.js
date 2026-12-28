@@ -19,6 +19,7 @@ const { corregir } = require('../bot/lenguaje');
 const { diasDe, mesDe, mesesDe, periodoDe, tipoFallaDe, nombreDe } = require('../bot/entidades');
 const { bloqueo, POR_MINUTO } = require('../bot/limites');
 const { cual, propuestas } = require('../bot/acciones');
+const { enPalabras } = require('../bot/vocabulario');
 const { invalidarCache } = require('../utils/cacheDashboard');
 const { daysFromNow, todayStr } = require('../utils/dateUtils');
 
@@ -257,6 +258,19 @@ describe('por la API', () => {
     assert.match(await t(`compara ${nombre(pasado)} con ${nombre(antes)}`), /subió 100%/);
     assert.match(await t('compara este mes con el mes pasado'), /subió .*aún no cierra/);
     assert.match(await t('¿por qué bajaron las ventas?'), /entraron \$\d.*no el motivo de cada cliente/);
+  });
+
+  test('micrófono local: frases con tildes, nombres y códigos hablados, sin datos de acceso', async () => {
+    const r = await fetch(`${base}/asistente/vocabulario`, { headers: { 'x-usuario': '700' } });
+    const { frases } = await r.json();
+    assert.ok(frases.includes('luis gómez') && frases.some(f => f.includes('vendí')) && frases.includes('cuenta eme uno'));
+    assert.ok(frases.every(f => /^[a-záéíóúüñ ]+$/.test(f)), 'solo letras: un número en cifras no se oye');
+    assert.doesNotMatch(JSON.stringify(frases), /secret|clave-vieja/);
+    assert.deepEqual([enPalabras(31), enPalabras(100), enPalabras(508)], ['treinta y uno', 'cien', 'quinientos ocho']);
+  });
+  test('un código dictado sin ceros encuentra la cuenta', async () => {
+    await CuentaPadre.create({ cuentaId: 'M009' });
+    assert.match((await pedir('registra falla sin señal en M9')).accion.detalle, /Cuenta M009/);
   });
 
   test('pide lo que falta y valida la entrada', async () => {

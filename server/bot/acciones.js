@@ -48,11 +48,19 @@ function proponer(usuarioId, herramienta, datos, { titulo, detalle, hecho }) {
 
 const elegir = (l, frase) => ({ texto: `Hay ${l.length} clientes que coinciden. ¿Cuál es?`, sugerencias: l.slice(0, 5).map(c => frase(c)) });
 
+// "M1-3" es "M001-3": nadie dicta los ceros. Si alguno es idéntico, manda ese.
+const sinCeros = (id) => plano(id).replace(/([a-z])0+(?=\d)/g, '$1');
+function porCodigo(ws, lista, idDe) {
+  const exactos = lista.filter(x => ws.includes(plano(idDe(x))));
+  const cortos = new Set(ws.map(sinCeros));
+  return exactos.length ? exactos : lista.filter(x => cortos.has(sinCeros(idDe(x))));
+}
+
 async function prepararFalla(texto, usuarioId) {
   const ws = palabras(texto);
-  const cuentas = (await CuentaPadre.findAll({ attributes: ['cuentaId'], raw: true })).map(c => c.cuentaId).filter(id => ws.includes(plano(id)));
+  const cuentas = porCodigo(ws, (await CuentaPadre.findAll({ attributes: ['cuentaId'], raw: true })).map(c => c.cuentaId), id => id);
   const enUso = await pantallasEnUso();
-  let pantalla = enUso.find(p => ws.includes(plano(p.idPantalla)));
+  let [pantalla] = porCodigo(ws, enUso, p => p.idPantalla);
   if (!cuentas.length && !pantalla) {
     const tokens = nombreDe(texto);
     const l = tokens.length ? await buscarClientes(tokens) : [];

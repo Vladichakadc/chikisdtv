@@ -1,0 +1,18 @@
+name: tmp voz
+on:
+  push:
+    branches: ["feat/microfono-chrome"]
+permissions:
+  contents: write
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }
+      - run: bash .github/tmp/e2e.sh
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: capturas, path: /tmp/e/*.png, if-no-files-found: ignore }
