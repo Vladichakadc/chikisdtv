@@ -13,12 +13,13 @@ process.env.DATABASE_PATH = path.join(dir, 'test.sqlite');
 
 const express = require('express');
 const sequelize = require('../config/database');
-const { Planificador, CuentaPadre, TablaCliente, Venta, Plan, FallaCuenta, Recordatorio, BotAccion, Baja, CostoPantalla, VentaEquipo, GastoFijo, MetaMes, Setting } = require('../models');
+const { Planificador, CuentaPadre, TablaCliente, Venta, Plan, FallaCuenta, Recordatorio, BotAccion, Baja, CostoPantalla, VentaEquipo, GastoFijo, MetaMes, Setting, BotPregunta } = require('../models');
 const { clasificar, clasificarRespaldo, preparar } = require('../bot/cerebro');
 const { corregir } = require('../bot/lenguaje');
 const { diasDe, mesDe, mesesDe, periodoDe, rangoVence, umbralDias, umbralMonto, planDe, tipoFallaDe, nombreDe } = require('../bot/entidades');
 const { bloqueo, POR_MINUTO } = require('../bot/limites');
 const { cual, propuestas } = require('../bot/acciones');
+const { sinDatos } = require('../bot/aprender');
 const { enPalabras } = require('../bot/vocabulario');
 const { invalidarCache } = require('../utils/cacheDashboard');
 const { daysFromNow, todayStr } = require('../utils/dateUtils');
@@ -188,6 +189,31 @@ describe('por la API', () => {
     assert.match((await t('¿qué clientes viven en Medellín?')).texto, /1 cliente con servicio activo en Medellín/);
     assert.match((await t('¿cómo agrego un cliente nuevo?')).texto, /Todavía no explico/);
     assert.notEqual((await t('¿quién es el presidente de Colombia?')).intencion, 'lugar');
+  });
+
+  test('guarda lo que no supo, sin datos de nadie, y lo muestra', async () => {
+    const nombres = new Set(['zulma', 'quiroga']);
+    for (const [t, limpio] of [
+      ['¿Zulma Quiroga pidió factura?', '[nombre] pidio factura'], ['necesita factura zulna', 'necesita factura [nombre]'], ['factura para Yurleidy', 'factura para [nombre]'],
+      ['llamar al +57 300 111 2233 por factura', 'llamar al [numero] por factura'], ['factura de pepe@correo.com urgente', 'factura de [numero] urgente'], ['factura a carlos en m1x9', 'factura a [nombre] en [numero]'],
+    ]) assert.equal(sinDatos(t, nombres), limpio, t);
+
+    await BotPregunta.destroy({ where: {} });
+    for (let i = 0; i < 2; i++) await pedir('¿puedes imprimir facturas para Gómez con 3001112233?');
+    await pedir('¿quién vence hoy?');
+    await pedir('dame la contraseña de Ana Rojas');
+    const mala = await pedir('¿cuánto vendí este mes?');
+    await pedir('eso no es lo que pregunté', mala.contexto);
+    const l = await BotPregunta.findAll({ order: [['id', 'ASC']], raw: true });
+    assert.deepEqual(l.map(p => [p.veces, p.motivo]), [[2, 'no_entendida'], [1, 'equivocada']]);
+    assert.doesNotMatch(JSON.stringify(l.map(p => p.texto)), /gomez|rojas|\d/i);
+    const r = await pedir('¿qué preguntas no entendiste?');
+    assert.match(r.texto, /2 preguntas/);
+    assert.match(r.filas[0].detalle, /2 veces/);
+    process.env.ASISTENTE_APRENDER = 'no';
+    await pedir('¿puedes imprimir etiquetas azules?');
+    delete process.env.ASISTENTE_APRENDER;
+    assert.equal(await BotPregunta.count(), 2);
   });
 
   test('cliente: por nombre, por ID y cuando hay varios', async () => {

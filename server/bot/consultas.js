@@ -37,7 +37,7 @@ const consultas = {
     texto: 'Te digo cómo va el negocio y qué atender primero. Consulto tareas, vencimientos, deudas, pantallas libres, cuentas padre, clientes, planes, equipos y soporte. '
       + 'También ventas, qué cambió de un mes a otro, mejores clientes, medios de pago, bajas y sus motivos, costos, recargas, metas y caja. '
       + 'Registro fallas y marco clientes contactados, siempre con tu confirmación.',
-    sugerencias: [...EJEMPLOS, '¿Qué hago con el error 508?'],
+    sugerencias: [...EJEMPLOS, '¿Qué hago con el error 508?', '¿Qué preguntas no entendiste?'],
   }),
 
   async tareas() {

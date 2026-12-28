@@ -1,5 +1,5 @@
 // Bitácora del asistente: qué guardó (o se canceló), quién lo confirmó y cuándo.
-// Las preguntas no se guardan.
+// Las preguntas no se guardan aquí (ver BotPregunta).
 const { DataTypes } = require('sequelize');
 const sequelize = require('../config/database');
 

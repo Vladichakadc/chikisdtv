@@ -1,6 +1,6 @@
 // Consultas de detalle: quién está en una cuenta, quién pagó, cuántos por plan,
 // de dónde son, qué falla más. Solo leen, y nunca piden usuario ni contraseña.
-const { Planificador, CuentaPadre, TablaCliente, Client, Venta, VentaEquipo, FallaCuenta } = require('../models');
+const { Planificador, CuentaPadre, TablaCliente, Client, Venta, VentaEquipo, FallaCuenta, BotPregunta } = require('../models');
 const { familiaPlan, medioNormal } = require('../services/analisisPagos');
 const { analisisFinanciero } = require('../services/finanzas');
 const { nombreCompleto } = require('../services/fallasCuenta');
@@ -19,6 +19,7 @@ const fila = (titulo, detalle, a) => ({ titulo, detalle, a });
 const enlace = (texto, a) => [{ texto, a }];
 const mayus = (t) => t[0].toUpperCase() + t.slice(1);
 const cuandoEs = (p) => (p.tipo === 'dias' ? p.nombre : `en ${p.nombre}`);
+const MOTIVO = { no_entendida: 'no la entendí', sin_respuesta: 'aún no lo sé hacer', equivocada: 'dijiste que respondí mal' };
 const planif = enlace('Abrir Planificador', '/admin/planificador');
 const CAMPOS = ['idPantalla', 'cuentaId', 'customerId', 'nombre', 'apellido', 'nickname', 'pantallas', 'duracionReal', 'finalizacion', 'cortesia', 'alertaReal', 'tipoPlan'];
 
@@ -151,6 +152,15 @@ const consultasDetalle = {
     const fin = (v) => { const [a, m, d] = txt(v.fecha).slice(0, 10).split('-'); return `${Number(a) + 1}-${m}-${d}`; };
     const g = l.map(v => ({ v, d: calcDias(fin(v)) })).filter(x => x.d != null && x.d >= 0).sort((a, b) => a.d - b.d), pronto = g.filter(x => x.d <= 30).length;
     return { texto: g.length ? `${n(g.length, 'equipo sigue', 'equipos siguen')} en garantía y ${pronto ? n(pronto, 'se vence', 'se vencen') : 'ninguna se vence'} en los próximos 30 días.` : 'No hay equipos en garantía.', ...recortar(g.map(({ v, d }) => fila(quien(v), `${que(v)} · garantía ${vence(d)}`, ruta(v.customerId)))), enlaces };
+  },
+
+  async no_entendidas() {
+    const l = await BotPregunta.findAll({ order: [['veces', 'DESC'], ['ultima', 'DESC'], ['id', 'DESC']], raw: true });
+    if (!l.length) return { texto: 'No hay preguntas sin responder guardadas.' };
+    return {
+      texto: `Guardé ${n(l.length, 'pregunta que no supe', 'preguntas que no supe')} responder bien, sin nombres ni números. Con ellas se decide qué enseñarme.`,
+      ...recortar(l.map(p => fila(p.texto, `${n(p.veces, 'vez', 'veces')} · ${MOTIVO[p.motivo] || 'no la entendí'} · ${p.ultima}`))),
+    };
   },
 
   fecha: async () => ({ texto: `Hoy es ${new Date().toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}, son las ${new Date().toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit' })} en Colombia.` }),

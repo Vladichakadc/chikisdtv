@@ -14,6 +14,7 @@ const { tipoFallaDe, nombreDe, mesesDe, aniosDe } = require('./entidades');
 const { buscarClientes } = require('./clientes');
 const { corregir } = require('./lenguaje');
 const { regla, avisos } = require('./reglas');
+const { apuntar } = require('./aprender');
 const { aspectoDe, leerContexto, seguir } = require('./contexto');
 const { MAX_FILAS, plano, palabras } = require('./texto');
 
@@ -36,8 +37,14 @@ async function responder(original, usuario, contextoRecibido) {
 
   const dos = await dosPreguntas(texto);
   if (dos) return { partes: [await contestar(dos[0], previo, original), await contestar(dos[1], {}, original)] };
-  return contestar(texto, previo, original);
+  const r = await contestar(texto, previo, original);
+  // Lo que no supo se guarda sin datos de nadie, para enseñárselo después
+  if (!r.intencion) await apuntar(original, 'no_entendida');
+  else if (SIN_RESPUESTA.has(r.intencion)) await apuntar(original, 'sin_respuesta');
+  else if (r.intencion === 'correccion' && previo.texto) await apuntar(previo.texto, 'equivocada');
+  return r;
 }
+const SIN_RESPUESTA = new Set(['pronostico', 'ganancia_cuenta', 'como_se_hace']);
 
 // "¿quién vence hoy y quién me debe?": solo si cada mitad se entiende por su lado
 async function dosPreguntas(texto) {

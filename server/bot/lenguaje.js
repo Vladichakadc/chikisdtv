@@ -38,4 +38,4 @@ function corregir(texto, nombres = new Set()) {
   });
 }
 
-module.exports = { corregir, parecida, sonido };
+module.exports = { VOCABULARIO, corregir, parecida, sonido };
