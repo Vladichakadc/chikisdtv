@@ -2,8 +2,9 @@
 // por WhatsApp en texto y en imágenes. Lo lee alguien con poca práctica: un
 // gesto por paso, el nombre exacto de lo que ve y nada que le borre algo. Por
 // eso no se incluye restablecer de fábrica ni combinaciones de botones (en el
-// Fire TV, Derecha + Atrás lo borra todo). La guía para quien atiende está en
-// server/utils/catalogoFallas.js (GUIA_FALLA).
+// Fire TV, Derecha + Atrás lo borra todo). Los nombres de los menús del Fire TV
+// salen de la ayuda de Amazon en español (es-US). La guía para quien atiende está
+// en server/utils/catalogoFallas.js (GUIA_FALLA).
 //
 // Cada paso es [texto, escena, datos]; la escena se dibuja en DibujosGuia.jsx.
 export const EQUIPOS = [['fire', 'Fire TV'], ['box', 'TV Box'], ['otro', 'Celular u otro']]
@@ -21,28 +22,31 @@ const CERRAR = ['Cierra la aplicación por completo, que no quede abierta atrás
 const APP = 'Aplicación de TV'
 
 // ── Menús del Fire TV y de los equipos Android, pantalla por pantalla ──
-const fireAjustes = (opcion) => [
-  ['Oprime la casita 🏠 del control. Con las flechas ve hacia la derecha, hasta el último ícono: la tuerca ⚙️ de *Configuración*. Oprime el botón del centro.', 'fireInicio', { donde: 'tuerca' }],
-  [`Se abre una pantalla con cuadros. Busca *${opcion}* y oprime el botón del centro.`, 'fireCuadros', { opcion }],
+// El Fire TV tiene dos pantallas de inicio: en la de 2026 ya no está la tuerca y
+// Configuración se abre con el botón de las tres rayitas.
+const fireAjustes = (opcion, tambien) => [
+  ['Oprime la casita 🏠 del control. ¿Ves una tuerca ⚙️ al final de la fila de íconos? Entra ahí. ¿No la ves? Oprime el botón de las tres rayitas ☰, baja hasta *Configuración* y oprime el botón del centro.', 'fireEntrada'],
+  [`Se abre una pantalla con cuadros. Busca *${opcion}*${tambien ? ` (en algunos equipos dice *${tambien}*)` : ''} y oprime el botón del centro.`, 'fireCuadros', { opcion }],
 ]
 const fireLista = (texto, titulo, opciones, marcas) => [texto, 'fireLista', { titulo, opciones, marcas }]
 const boxAjustes = (opcion) => [
-  ['En la pantalla de inicio busca la tuerca ⚙️ de *Ajustes*. Casi siempre está arriba a la derecha. Oprime *OK*.', 'boxInicio', {}],
-  [`En la lista que sale busca *${opcion}* y oprime *OK*.`, 'boxLista', { titulo: 'Ajustes', opciones: ['Red e Internet', 'Cuentas', 'Aplicaciones', 'Preferencias del dispositivo', 'Mandos y accesorios'], marcas: { [opcion]: 'si' } }],
+  ['En la pantalla de inicio busca la tuerca ⚙️ de *Ajustes* o *Configuración*. Casi siempre está arriba a la derecha. Oprime *OK*. Si sale *Todos los ajustes*, entra ahí.', 'boxInicio'],
+  [`En la lista que sale busca *${opcion}*${opcion === 'Preferencias del dispositivo' ? ' (en otros equipos dice *Sistema*)' : ''} y oprime *OK*.`, 'boxLista', { titulo: 'Ajustes', opciones: ['Red e Internet', 'Cuentas', 'Aplicaciones', 'Preferencias del dispositivo', 'Mandos y accesorios'], marcas: { [opcion]: 'si' } }],
 ]
 const boxLista = (texto, titulo, opciones, marcas) => [texto, 'boxLista', { titulo, opciones, marcas }]
 const otroLista = (texto, titulo, opciones, marcas) => [texto, 'celular', { titulo, opciones, marcas }]
 
+const ADMINISTRAR = 'Administrar las apps instaladas'
 const fireAplicaciones = [
-  ...fireAjustes('Aplicaciones'),
-  fireLista('Baja hasta *Administrar aplicaciones instaladas* y oprime el botón del centro. En algunos equipos dice *Gestionar las apps instaladas*.', 'Aplicaciones', ['Quitar automáticamente', 'Administrar aplicaciones instaladas'], { 'Administrar aplicaciones instaladas': 'si' }),
+  ...fireAjustes('Apps', 'Aplicaciones'),
+  fireLista(`Baja hasta *${ADMINISTRAR}* y oprime el botón del centro.`, 'Apps', ['Appstore', ADMINISTRAR], { [ADMINISTRAR]: 'si' }),
 ]
-const BORRAR = 'Oprime primero *Forzar detención* y después *Borrar caché*. No oprimas *Borrar datos*, porque te sacaría de tu cuenta.'
+const BORRAR = 'Oprime primero *Forzar detención* y después *Borrar caché*. Así no pierdes nada. No oprimas *Borrar datos*, porque te sacaría de tu cuenta.'
 const marcasBorrar = { 'Forzar detención': '1', 'Borrar caché': '2', 'Borrar datos': 'no' }
 const limpiar = (e) => ({
   fire: [
     ...fireAplicaciones,
-    fireLista('Sale la lista de tus aplicaciones. Baja hasta la aplicación de TV y oprime el botón del centro.', 'Aplicaciones instaladas', ['Archivos', APP, 'YouTube', 'Otra aplicación'], { [APP]: 'si' }),
+    fireLista('Sale la lista de tus aplicaciones. Baja hasta la aplicación de TV y oprime el botón del centro.', 'Apps instaladas', ['Borrar todas las memorias caché…', APP, 'YouTube', 'Otra aplicación'], { [APP]: 'si' }),
     fireLista(BORRAR, APP, ['Abrir', 'Forzar detención', 'Desinstalar', 'Borrar datos', 'Borrar caché'], marcasBorrar),
   ],
   box: [
@@ -86,7 +90,7 @@ const volverAEntrar = (e) => [CERRAR, reiniciar(e), ROUTER, PROBAR]
 const imagen = (e) => [YOUTUBE, ROUTER, reiniciar(e), PROBAR]
 const aplicacion = (e) => [...limpiar(e), reiniciar(e), PROBAR]
 
-const PILAS = ['Cámbiale las pilas al control por unas nuevas. Fíjate que el + y el – queden como muestra el dibujo de adentro.', 'pilas']
+const PILAS = ['Cámbiale las pilas al control por unas nuevas, ojalá alcalinas. Fíjate que el + y el – queden como muestra el dibujo de adentro.', 'pilas']
 const CARGADOR = ['Conecta el cable a un enchufe de la pared, con su propio cargador. No uses la entrada USB del televisor, porque no le da suficiente energía.', 'pared']
 const FUENTE = ['Con el control del televisor oprime el botón *Source*, *Input* o *Entrada*. Elige el HDMI donde quedó conectado.', 'fuente']
 const sinUsarla = (accion) => `${accion} una aplicación que ya no uses y oprime *Desinstalar*. Repítelo con las que no uses, pero no borres la aplicación de TV.`
@@ -120,7 +124,7 @@ const PASOS = {
     ['Sube el volumen con el control del televisor y revisa que no esté en silencio 🔇.', 'volumen'],
     ['Prueba otro canal y luego un video de YouTube. Así sabemos si es un solo canal o es todo.', 'video'],
     ...(e === 'fire' ? [
-      ...fireAjustes('Pantalla y sonidos'),
+      ...fireAjustes('Pantalla y sonido'),
       fireLista('Entra a *Audio*. Si ves *Dolby Digital Plus*, desactívalo. Si no lo ves, sigue con el otro paso.', 'Audio', ['Sonidos de navegación', 'Dolby Digital Plus: desactivado'], { 'Dolby Digital Plus: desactivado': 'si' }),
     ] : []),
     reiniciar(e), PROBAR,
@@ -162,8 +166,8 @@ const PASOS = {
   'La aplicación ya no aparece': (e) => [
     ...({
       fire: [
-        ['Oprime la casita 🏠 del control. Con las flechas ve a la derecha, hasta el ícono de los cuadritos: son todas tus aplicaciones. Oprime el botón del centro.', 'fireInicio', { donde: 'cuadros' }],
-        ['Baja hasta el final de la lista y busca la aplicación de TV.', 'apps'],
+        ['Oprime la casita 🏠 del control. Busca la fila donde están tus aplicaciones (YouTube, Netflix) y con la flecha ve hacia la derecha hasta el final. Fíjate si está la aplicación de TV.', 'fireFila'],
+        ['Si al final de la fila hay un ícono de cuadritos, entra con el botón del centro: ahí salen todas. Si no lo hay, sigue con el otro paso.', 'apps'],
       ],
       box: [['En la pantalla de inicio busca *Aplicaciones* o *Mis aplicaciones*. Revisa toda la lista hasta el final.', 'apps']],
       otro: [['Busca la aplicación por su nombre en la lista de todas las aplicaciones.', 'apps']],
@@ -186,14 +190,21 @@ const PASOS = {
   'FlujoTV: error 513': () => ENTRAR,
   'FlujoTV: Time Out': (e) => [YOUTUBE, ROUTER, reiniciar(e), PROBAR],
 
-  'Fire TV: bloquea la aplicación': (e) => [FOTO, ['No borres la aplicación: volver a instalarla es más demorado.', 'noBorrar'], reiniciar(e), PROBAR],
-  'Fire TV: no deja instalar aplicaciones': (e) => [FOTO, ...espacio(e), reiniciar(e), ['Intenta instalar otra vez y cuéntanos qué sale.', 'chat', { texto: 'Ahora me sale…' }]],
+  // Amazon desactiva aplicaciones a distancia y dice que no hace excepciones:
+  // reiniciar o reinstalar no lo arregla, así que no se le pide al cliente.
+  'Fire TV: bloquea la aplicación': () => [
+    FOTO,
+    ['Lee el aviso. Si dice que la aplicación fue *desactivada* o *deshabilitada*, no es culpa tuya ni de tu internet: es una decisión de Amazon.', 'aviso', { texto: 'Aplicación desactivada', nota: 'No es culpa tuya' }],
+    ['No sigas videos ni descargues programas que prometen desbloquearla: pueden dañar el equipo o robar tus datos.', 'noBorrar', { boton: 'Desbloquear gratis' }],
+    ['Espera nuestra respuesta. Con tu foto te decimos qué opciones tienes para seguir viendo tu servicio.', 'chat', { texto: 'Te envío la foto del aviso' }],
+  ],
+  'Fire TV: no deja instalar aplicaciones': (e) => [FOTO, ...espacio(e), reiniciar(e), ['Intenta instalar otra vez y cuéntanos qué sale. No descargues programas de otras páginas.', 'chat', { texto: 'Ahora me sale…' }]],
   'Fire TV: pide cuenta de Amazon': () => [
     ['Mira el televisor: debe salir un código de letras y números. Déjalo ahí.', 'codigo'],
     ['En tu celular, conectado a internet, abre la página *amazon.com/code*', 'celular', { titulo: 'amazon.com/code', opciones: ['Escribe el código:', 'A B C 1 2 3'], marcas: {} }],
     ['Entra con tu cuenta de Amazon, la misma que usaste al instalar el Fire TV. Si no la recuerdas, avísanos.', 'celular', { titulo: 'Iniciar sesión', opciones: ['Tu correo de Amazon', 'Tu contraseña', 'Continuar'], marcas: { Continuar: 'si' } }],
     ['Escribe el código que sale en el televisor y oprime *Registrar dispositivo*.', 'celular', { titulo: 'amazon.com/code', opciones: ['A B C 1 2 3', 'Registrar dispositivo'], marcas: { 'Registrar dispositivo': 'si' } }],
-    ['Espera 1 minuto. El Fire TV pasa solo a la pantalla de inicio. Por seguridad, no nos envíes tu contraseña de Amazon ni cierres esa cuenta en el Fire TV.', 'fireInicio', {}],
+    ['Espera 1 minuto. El Fire TV pasa solo a la pantalla de inicio. Por seguridad, no nos envíes tu contraseña de Amazon ni cierres esa cuenta en el Fire TV.', 'fireListo'],
   ],
   'Fire TV: no enciende o se queda en el logo': () => [
     ['Desconecta el Fire TV de la corriente y también del televisor. Espera 5 minutos.', 'desenchufar', { equipo: 'fire', tiempo: '5 minutos', sigue: true }],
@@ -209,12 +220,13 @@ const PASOS = {
     PROBAR_RATO,
   ],
   'Fire TV: lento o sin espacio': () => [
-    reiniciar('fire'), ...espacio('fire'),
-    fireLista(LIMPIA_TV, APP, OPCIONES_APP, soloCache), PROBAR,
+    reiniciar('fire'), ...fireAplicaciones,
+    fireLista('Oprime *Borrar todas las memorias caché de las apps* y luego *Confirmar*. Así no pierdes tus cuentas ni tus datos. Si no te sale esa opción, sigue con el otro paso.', 'Apps instaladas', ['Borrar todas las memorias caché…', APP, 'YouTube', 'Otra aplicación'], { 'Borrar todas las memorias caché…': 'si' }),
+    fireLista(sinUsarla('En esa misma lista entra a'), 'Aplicación que no usas', OPCIONES_APP, { Desinstalar: 'si' }), PROBAR,
   ],
   'Fire TV: el control no responde': () => [
     PILAS,
-    ['Párate cerca del televisor y deja oprimida la casita 🏠 durante 10 segundos, sin soltarla. Mira si ya responde.', 'control', { tipo: 'fire', boton: 'casa', nota: '10 segundos sin soltar' }],
+    ['Párate a menos de 3 metros del televisor y deja oprimida la casita 🏠 durante 10 segundos, sin soltarla. Mira si ya responde.', 'control', { tipo: 'fire', boton: 'casa', nota: '10 segundos sin soltar' }],
     ['Si no responde, sácale las pilas al control y desconecta el Fire TV de la corriente. Espera 1 minuto.', 'desenchufar', { equipo: 'fire', tiempo: '1 minuto', sigue: true }],
     ['Conecta el Fire TV y espera a que salga la imagen en el televisor. Si dice que no encuentra el control, es normal: sigue con el otro paso.', 'aviso', { texto: 'No se encuentra el control', nota: 'Es normal' }],
     ['Ponle las pilas al control y deja oprimida la casita 🏠 otros 10 segundos. Si el control tiene luz, titila en azul cuando se conecta.', 'control', { tipo: 'fire', boton: 'casa', nota: 'Otros 10 segundos' }],
@@ -223,7 +235,7 @@ const PASOS = {
   'Fire TV: el televisor no lo detecta': () => [
     ['Con el control del televisor (no el del Fire TV), oprime *Source*, *Input* o *Entrada*. Prueba cada opción *HDMI* y espera 10 segundos en cada una.', 'fuente'],
     ['Desconecta el Fire TV de la corriente y del televisor. Espera 1 minuto.', 'desenchufar', { equipo: 'fire', tiempo: '1 minuto', sigue: true }],
-    ['Conéctalo en otra entrada HDMI y empújalo hasta el fondo.', 'puertos', { equipo: 'fire' }],
+    ['Conéctalo directo al televisor, sin barra de sonido ni otro aparato en medio. Usa otra entrada HDMI y empújalo hasta el fondo.', 'puertos', { equipo: 'fire' }],
     CARGADOR, FUENTE,
     ['Si puedes, pruébalo en otro televisor y cuéntanos si ahí se ve.', 'chat', { texto: 'En el otro televisor sí se ve' }],
   ],
@@ -311,8 +323,8 @@ export const dependeDelEquipo = (tipo) => new Set(EQUIPOS.map(([e]) => pasosNive
 export const conGuia = Object.keys(PASOS)
 
 // Reparte los pasos en imágenes de tamaño parecido. WhatsApp achica las muy
-// largas y la letra deja de leerse, por eso van máximo 3 por imagen.
-export const POR_IMAGEN = 3
+// largas y la letra deja de leerse, por eso van máximo 2 por imagen.
+export const POR_IMAGEN = 2
 export function enImagenes(pasos) {
   const n = Math.ceil(pasos.length / POR_IMAGEN)
   const corto = Math.floor(pasos.length / n)

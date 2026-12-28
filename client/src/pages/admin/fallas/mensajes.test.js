@@ -64,13 +64,23 @@ describe('nivel 1', () => {
         if (escena === 'desenchufar') expect(/ conéctalo/.test(p)).toBe(!datos.sigue)
         // Una marca mal escrita dejaría el dibujo sin señalar nada
         for (const m of Object.keys(datos.marcas || {})) expect(datos.opciones).toContain(m)
-        expect(p.length).toBeLessThan(260)
+        expect(p.length).toBeLessThan(300)
         expect(p).not.toMatch(/undefined|de fábrica|restablec/i)
         expect((p.match(/\*/g) || []).length % 2).toBe(0)
         if (/Borrar datos/.test(p)) expect(p).toMatch(/No oprimas \*Borrar datos/)
       }
       expect(mensajeFalla({ ...base, tipo, equipo, etapa: 'aviso', reporto: true }).length).toBeLessThan(2400)
     }
+  })
+  it('en el Fire TV la ruta a Configuración sirve con y sin la tuerca en el inicio', () => {
+    const rutas = catalogo.TIPOS_FALLA.flatMap(t => pasosNivel1(t, 'fire')).filter(p => /tuerca ⚙️ al final/.test(p.texto))
+    expect(rutas.length).toBeGreaterThan(5)
+    expect(rutas.every(p => p.texto.includes('☰') && p.escena === 'fireEntrada')).toBe(true)
+  })
+  it('si Amazon bloqueó la aplicación no promete que reiniciar o reinstalar la arregle', () => {
+    const texto = pasosNivel1('Fire TV: bloquea la aplicación', 'fire').map(p => p.texto).join(' ')
+    expect(texto).toMatch(/decisión de Amazon/)
+    expect(texto).not.toMatch(/conéctalo|reinstal|instala /i)
   })
   it('no pregunta por el equipo cuando la falla ya lo dice o da lo mismo', () => {
     expect(['Fire TV: el control no responde', 'TV Box: fecha y hora mal', 'Clave o acceso'].some(dependeDelEquipo)).toBe(false)

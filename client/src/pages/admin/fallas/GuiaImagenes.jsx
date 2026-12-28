@@ -21,15 +21,21 @@ function Lamina({ tipo, pasos, i, total }) {
       {pasos.map(p => (
         <div key={p.numero} style={{ margin: '16px 18px 0', background: '#fff', borderRadius: 16, padding: 12 }}>
           <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start', marginBottom: 10 }}>
-            <span style={{ flex: 'none', width: 42, height: 42, borderRadius: 21, background: '#f97316', color: '#fff', fontSize: 24, fontWeight: 800, textAlign: 'center', lineHeight: '42px' }}>{p.numero}</span>
-            <span style={{ fontSize: 19.5, lineHeight: 1.36, color: '#0f172a', paddingTop: 4 }}><TextoWhatsApp texto={p.texto} /></span>
+            <span style={{ flex: 'none', width: 42, height: 42, borderRadius: 21, background: '#c2410c', color: '#fff', fontSize: 24, fontWeight: 800, textAlign: 'center', lineHeight: '42px' }}>{p.numero}</span>
+            <span style={{ fontSize: 23, lineHeight: 1.32, color: '#0f172a', paddingTop: 5 }}><TextoWhatsApp texto={p.texto} /></span>
           </div>
           <Dibujo escena={p.escena} datos={p.datos} />
         </div>
       ))}
-      <div style={{ textAlign: 'center', fontSize: 15, color: '#475569', padding: '14px 30px 0' }}>
-        {i + 1 < total ? `Sigue en la imagen ${i + 2}` : 'Si algo no se ve igual en tu equipo, envíanos una foto y te ayudamos.'}
-      </div>
+      {i + 1 < total ? (
+        <div style={{ textAlign: 'center', fontSize: 19, fontWeight: 700, color: '#334155', padding: '14px 30px 0' }}>¿Ya funciona? No sigas. Si no, mira la imagen {i + 2}</div>
+      ) : (
+        <div style={{ margin: '16px 18px 0', background: '#1e293b', color: '#fff', borderRadius: 16, padding: '14px 20px', textAlign: 'center' }}>
+          <div style={{ fontSize: 21, fontWeight: 800 }}>Al terminar, respóndenos con un número</div>
+          <div style={{ fontSize: 21, marginTop: 6 }}><b style={{ color: '#86efac' }}>1</b> Ya funciona &nbsp;&nbsp;·&nbsp;&nbsp; <b style={{ color: '#fdba74' }}>2</b> Sigue igual</div>
+          <div style={{ fontSize: 16, color: '#cbd5e1', marginTop: 6 }}>¿Tu pantalla se ve distinta? Envíanos una foto y te guiamos.</div>
+        </div>
+      )}
     </div>
   )
 }
