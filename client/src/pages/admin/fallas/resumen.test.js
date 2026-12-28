@@ -28,6 +28,11 @@ describe('fallas y soporte', () => {
     expect(porCuenta(l, [], HOY)).toEqual([])
     expect(bajasTrasFalla([{ idBaja: 'B1', customerId: '1', fechaBaja: '2026-03-05' }], l, 0, HOY).tras).toHaveLength(1)
   })
+  it('si un cliente tumbó la cuenta completa, no se culpa a la cuenta pero sí se cruza con las bajas', () => {
+    const l = [f('M1', '2026-03-01', HOY, 'Clave o acceso', { origen: 'cliente', clientes: ['1', '2'] })]
+    expect(porCuenta(l, [], HOY)).toEqual([])
+    expect(bajasTrasFalla([{ idBaja: 'B2', customerId: '2', fechaBaja: '2026-03-05' }], l, 0, HOY).tras).toHaveLength(1)
+  })
   it('pantallas sin servicio: no suma dos veces al cliente de una cuenta caída', () => {
     const l = [f('M1', HOY, null, 'Otra', { pantallas: 5 }), f('M1', HOY, null, 'Otra', { idPantalla: 'M1-1' }), f('M2', HOY, null, 'Otra', { idPantalla: 'M2-1', pantallas: 2 }), f('M3', HOY, HOY, 'Otra', { pantallas: 9 })]
     expect(pantallasAfectadas(l)).toBe(7)
@@ -40,7 +45,7 @@ describe('fallas y soporte', () => {
     expect(contiene('Peña', 'pena')).toBe(true)
   })
   it('bajas: solo si la falla afectó a ese cliente y fue hasta 30 días antes', () => {
-    const l = [f('M1', '2026-02-01', null, 'Sin señal', { clientes: ['1', '2'] }), f('M2', '2026-02-01', null, 'Otra', { clientes: ['3'], causa: 'Equipo del cliente', origen: 'cliente' })]
+    const l = [f('M1', '2026-02-01', null, 'Sin señal', { clientes: ['1', '2'] }), f('M2', '2026-02-01', null, 'Otra', { clientes: ['3'], idPantalla: 'M2-1', causa: 'Equipo del cliente', origen: 'cliente' })]
     const b = (customerId, fechaBaja, clave = 'otro') => ({ idBaja: `B${customerId}`, customerId, fechaBaja, clave })
     const r = bajasTrasFalla([b('1', '2026-03-03', 'senal'), b('2', '2026-03-04'), b('3', '2026-02-02'), b('1', '2026-01-31'), b(null, '2026-02-02')], l, 0, HOY)
     expect([r.total, r.porMotivo, r.tras.map(x => [x.idBaja, x.dias])]).toEqual([5, 1, [['B1', 30]]])

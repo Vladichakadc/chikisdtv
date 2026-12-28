@@ -25,11 +25,13 @@ const GRUPOS_FALLA = [
     'Cuenta bloqueada',
     'Límite de dispositivos',
     'Aparece vencida estando al día',
+    'Pide iniciar sesión de nuevo',
   ] },
   { grupo: 'Aplicación', tipos: [
     'La aplicación no abre',
     'La aplicación se cierra sola',
     'La aplicación pide actualizar',
+    'La aplicación ya no aparece',
     'Error al instalar o actualizar la aplicación',
   ] },
   { grupo: 'Fire TV', delCliente: true, tipos: [
@@ -65,7 +67,8 @@ const GRUPOS_FALLA = [
 //   cuenta   cuenta contra la cuenta padre (hay que reclamarle al proveedor)
 //   nuestra  la responsabilidad fue del negocio
 //   tercero  Amazon o el operador de internet bloquean el servicio
-//   cliente  su equipo, su internet o el uso; no se relaciona con una baja
+//   cliente  su equipo, su internet o lo que hizo; no se relaciona con su baja
+// `afectaCuenta`: aunque lo haga un cliente, puede tumbar la cuenta completa.
 const GRUPOS_CAUSA = [
   { grupo: 'Proveedor y cuenta padre', origen: 'cuenta', causas: [
     'Proveedor o cuenta padre',
@@ -92,11 +95,37 @@ const GRUPOS_CAUSA = [
     'Modelo de Fire TV que no acepta la aplicación',
     'El operador de internet bloquea el servicio',
   ] },
+  { grupo: 'Cliente: cuenta de FlujoTV', origen: 'cliente', afectaCuenta: true, causas: [
+    'Cliente deshabilitó la cuenta de FlujoTV',
+    'Cliente cambió la clave de FlujoTV',
+    'Cliente cerró la sesión de FlujoTV',
+    'Cliente entró con otra cuenta de FlujoTV',
+    'Cliente compartió la cuenta con otras personas',
+  ] },
+  { grupo: 'Cliente: cuenta de Amazon', origen: 'cliente', causas: [
+    'Cliente deshabilitó la cuenta de Amazon',
+    'Cliente cambió la cuenta o la clave de Amazon',
+  ] },
+  { grupo: 'Cliente: mala manipulación', origen: 'cliente', causas: [
+    'Mala manipulación del equipo',
+    'Cliente borró la aplicación',
+    'Cliente borró los datos de la aplicación',
+    'Cliente restableció el equipo de fábrica',
+    'Cliente cambió la configuración',
+    'Cliente instaló otras aplicaciones',
+    'Cliente activó un PIN o control parental',
+    'Equipo golpeado o mojado',
+    'Equipo desconectado o sin corriente',
+  ] },
   { grupo: 'Uso del cliente', origen: 'cliente', causas: [
     'Clave mal escrita',
     'Más dispositivos de los permitidos',
     'Aplicación borrada o sin actualizar',
     'Televisor en la entrada equivocada',
+    'Servicio vencido por falta de pago',
+    'Cliente usa el servicio en otro equipo',
+    'VPN activada por el cliente',
+    'Cliente no siguió las instrucciones',
   ] },
   { grupo: 'Equipo del cliente', origen: 'cliente', causas: [
     'Equipo del cliente',
@@ -114,6 +143,7 @@ const GRUPOS_CAUSA = [
     'Plan de internet lento',
     'Wifi lejos del equipo o con interferencia',
     'Clave del wifi cambiada',
+    'Cliente cambió de operador o de router',
     'Operador de internet sin servicio',
   ] },
   { grupo: 'Otra', origen: 'cuenta', causas: [
@@ -123,42 +153,44 @@ const GRUPOS_CAUSA = [
 
 // Las causas más probables de cada falla, que se ofrecen primero
 const CAUSAS_PROBABLES = {
-  'Sin señal': ['Servidor del proveedor caído', 'Cuenta padre vencida', 'Cuenta padre bloqueada', 'Operador de internet sin servicio', 'El operador de internet bloquea el servicio'],
-  'Se congela': ['Proveedor saturado en hora pico', 'Plan de internet lento', 'Wifi lejos del equipo o con interferencia', 'Memoria llena', 'Equipo dañado o muy viejo'],
-  'Pantalla negra': ['Servidor del proveedor caído', 'Versión de la aplicación con errores', 'Memoria llena', 'Cable o puerto HDMI dañado'],
+  'Sin señal': ['Servidor del proveedor caído', 'Cuenta padre vencida', 'Cuenta padre bloqueada', 'Operador de internet sin servicio', 'El operador de internet bloquea el servicio', 'Servicio vencido por falta de pago'],
+  'Se congela': ['Proveedor saturado en hora pico', 'Plan de internet lento', 'Wifi lejos del equipo o con interferencia', 'Memoria llena', 'Equipo dañado o muy viejo', 'VPN activada por el cliente'],
+  'Pantalla negra': ['Servidor del proveedor caído', 'Versión de la aplicación con errores', 'Memoria llena', 'Cable o puerto HDMI dañado', 'Cliente cambió la configuración'],
   'Imagen borrosa o pixelada': ['Plan de internet lento', 'Wifi lejos del equipo o con interferencia', 'Proveedor saturado en hora pico', 'Guía, audio o imagen mal cargados por el proveedor'],
   'Sin sonido': ['Guía, audio o imagen mal cargados por el proveedor', 'Versión de la aplicación con errores', 'Cable o puerto HDMI dañado'],
   'Sonido desfasado de la imagen': ['Guía, audio o imagen mal cargados por el proveedor', 'Memoria llena', 'Equipo dañado o muy viejo'],
-  'Faltan canales': ['Canal o contenido retirado por el proveedor', 'Servidor del proveedor caído', 'Aplicación borrada o sin actualizar'],
-  'Películas o series no abren': ['Canal o contenido retirado por el proveedor', 'Proveedor saturado en hora pico', 'Aplicación borrada o sin actualizar', 'Plan de internet lento'],
+  'Faltan canales': ['Canal o contenido retirado por el proveedor', 'Servidor del proveedor caído', 'Aplicación borrada o sin actualizar', 'Cliente activó un PIN o control parental', 'Cliente cambió la configuración'],
+  'Películas o series no abren': ['Canal o contenido retirado por el proveedor', 'Proveedor saturado en hora pico', 'Aplicación borrada o sin actualizar', 'Plan de internet lento', 'Cliente activó un PIN o control parental'],
   'Guía de programación vacía': ['Guía, audio o imagen mal cargados por el proveedor', 'Fecha y hora mal configuradas', 'Aplicación borrada o sin actualizar'],
-  'Audio o subtítulos en otro idioma': ['Guía, audio o imagen mal cargados por el proveedor', 'Aplicación mal instalada o configurada'],
-  'Clave o acceso': ['Clave cambiada en la cuenta padre', 'Clave mal escrita', 'Clave enviada con error', 'Cuenta padre vencida', 'Fecha y hora mal configuradas'],
-  'Cuenta bloqueada': ['Cuenta padre bloqueada', 'Cuenta padre vencida', 'Más dispositivos de los permitidos'],
-  'Límite de dispositivos': ['Más dispositivos de los permitidos', 'Proveedor o cuenta padre'],
-  'Aparece vencida estando al día': ['Renovación sin registrar', 'Cuenta padre vencida', 'Fecha y hora mal configuradas'],
-  'La aplicación no abre': ['Versión de la aplicación con errores', 'Aplicación borrada o sin actualizar', 'Memoria llena', 'Sistema del equipo desactualizado'],
-  'La aplicación se cierra sola': ['Memoria llena', 'Versión de la aplicación con errores', 'Aplicación borrada o sin actualizar', 'Equipo dañado o muy viejo'],
+  'Audio o subtítulos en otro idioma': ['Guía, audio o imagen mal cargados por el proveedor', 'Aplicación mal instalada o configurada', 'Cliente cambió la configuración'],
+  'Clave o acceso': ['Clave cambiada en la cuenta padre', 'Clave mal escrita', 'Clave enviada con error', 'Cuenta padre vencida', 'Fecha y hora mal configuradas', 'Cliente cambió la clave de FlujoTV', 'Cliente entró con otra cuenta de FlujoTV', 'Servicio vencido por falta de pago'],
+  'Cuenta bloqueada': ['Cuenta padre bloqueada', 'Cuenta padre vencida', 'Más dispositivos de los permitidos', 'Cliente deshabilitó la cuenta de FlujoTV', 'Cliente compartió la cuenta con otras personas'],
+  'Límite de dispositivos': ['Más dispositivos de los permitidos', 'Proveedor o cuenta padre', 'Cliente compartió la cuenta con otras personas', 'Cliente usa el servicio en otro equipo'],
+  'Aparece vencida estando al día': ['Renovación sin registrar', 'Cuenta padre vencida', 'Fecha y hora mal configuradas', 'Cliente entró con otra cuenta de FlujoTV'],
+  'Pide iniciar sesión de nuevo': ['Cliente cerró la sesión de FlujoTV', 'Cliente borró los datos de la aplicación', 'Clave cambiada en la cuenta padre', 'Cliente cambió la clave de FlujoTV', 'Más dispositivos de los permitidos'],
+  'La aplicación no abre': ['Versión de la aplicación con errores', 'Aplicación borrada o sin actualizar', 'Memoria llena', 'Sistema del equipo desactualizado', 'Cliente borró los datos de la aplicación'],
+  'La aplicación se cierra sola': ['Memoria llena', 'Versión de la aplicación con errores', 'Aplicación borrada o sin actualizar', 'Equipo dañado o muy viejo', 'Cliente instaló otras aplicaciones'],
   'La aplicación pide actualizar': ['Aplicación borrada o sin actualizar', 'Versión de la aplicación con errores'],
+  'La aplicación ya no aparece': ['Cliente borró la aplicación', 'Cliente restableció el equipo de fábrica', 'Cliente deshabilitó la cuenta de Amazon', 'Amazon bloqueó la aplicación'],
   'Error al instalar o actualizar la aplicación': ['Memoria llena', 'Sistema del equipo desactualizado', 'Amazon bloqueó la aplicación', 'Aplicación mal instalada o configurada'],
-  'Fire TV: bloquea la aplicación': ['Amazon bloqueó la aplicación', 'Aplicación borrada o sin actualizar'],
-  'Fire TV: no deja instalar aplicaciones': ['Modelo de Fire TV que no acepta la aplicación', 'Amazon bloqueó la aplicación', 'Memoria llena', 'Aplicación mal instalada o configurada'],
-  'Fire TV: pide cuenta de Amazon': ['Aplicación mal instalada o configurada', 'Equipo del cliente'],
-  'Fire TV: no enciende o se queda en el logo': ['Cargador o cable de corriente dañado', 'Equipo dañado o muy viejo', 'Equipo vendido con defecto', 'Cable o puerto HDMI dañado'],
+  'Fire TV: bloquea la aplicación': ['Amazon bloqueó la aplicación', 'Aplicación borrada o sin actualizar', 'Cliente cambió la configuración'],
+  'Fire TV: no deja instalar aplicaciones': ['Modelo de Fire TV que no acepta la aplicación', 'Amazon bloqueó la aplicación', 'Memoria llena', 'Aplicación mal instalada o configurada', 'Cliente cambió la configuración'],
+  'Fire TV: pide cuenta de Amazon': ['Cliente deshabilitó la cuenta de Amazon', 'Cliente cambió la cuenta o la clave de Amazon', 'Cliente restableció el equipo de fábrica', 'Aplicación mal instalada o configurada'],
+  'Fire TV: no enciende o se queda en el logo': ['Cargador o cable de corriente dañado', 'Equipo dañado o muy viejo', 'Equipo vendido con defecto', 'Cable o puerto HDMI dañado', 'Equipo golpeado o mojado', 'Equipo desconectado o sin corriente'],
   'Fire TV: se reinicia o se calienta': ['Equipo recalentado', 'Cargador o cable de corriente dañado', 'Memoria llena', 'Equipo vendido con defecto'],
-  'Fire TV: lento o sin espacio': ['Memoria llena', 'Equipo dañado o muy viejo', 'Sistema del equipo desactualizado'],
-  'Fire TV: el control no responde': ['Control sin pilas o desvinculado', 'Equipo vendido con defecto'],
+  'Fire TV: lento o sin espacio': ['Memoria llena', 'Equipo dañado o muy viejo', 'Sistema del equipo desactualizado', 'Cliente instaló otras aplicaciones'],
+  'Fire TV: el control no responde': ['Control sin pilas o desvinculado', 'Equipo vendido con defecto', 'Mala manipulación del equipo'],
   'Fire TV: el televisor no lo detecta': ['Televisor en la entrada equivocada', 'Cable o puerto HDMI dañado', 'Cargador o cable de corriente dañado'],
-  'TV Box: no enciende o se queda en el logo': ['Cargador o cable de corriente dañado', 'Equipo dañado o muy viejo', 'Equipo vendido con defecto', 'Cable o puerto HDMI dañado'],
+  'TV Box: no enciende o se queda en el logo': ['Cargador o cable de corriente dañado', 'Equipo dañado o muy viejo', 'Equipo vendido con defecto', 'Cable o puerto HDMI dañado', 'Equipo golpeado o mojado', 'Equipo desconectado o sin corriente'],
   'TV Box: se reinicia o se calienta': ['Equipo recalentado', 'Cargador o cable de corriente dañado', 'Memoria llena', 'Equipo vendido con defecto'],
-  'TV Box: lento o sin espacio': ['Memoria llena', 'Equipo dañado o muy viejo', 'Sistema del equipo desactualizado'],
-  'TV Box: el control no responde': ['Control sin pilas o desvinculado', 'Equipo vendido con defecto'],
+  'TV Box: lento o sin espacio': ['Memoria llena', 'Equipo dañado o muy viejo', 'Sistema del equipo desactualizado', 'Cliente instaló otras aplicaciones'],
+  'TV Box: el control no responde': ['Control sin pilas o desvinculado', 'Equipo vendido con defecto', 'Mala manipulación del equipo'],
   'TV Box: el televisor no lo detecta': ['Televisor en la entrada equivocada', 'Cable o puerto HDMI dañado', 'Cargador o cable de corriente dañado'],
-  'TV Box: fecha y hora mal': ['Fecha y hora mal configuradas', 'Equipo dañado o muy viejo'],
+  'TV Box: fecha y hora mal': ['Fecha y hora mal configuradas', 'Equipo dañado o muy viejo', 'Cliente cambió la configuración'],
   'Android desactualizado o no compatible': ['Sistema del equipo desactualizado', 'Equipo dañado o muy viejo'],
-  'El equipo no conecta al wifi': ['Clave del wifi cambiada', 'Wifi lejos del equipo o con interferencia', 'Operador de internet sin servicio', 'Equipo dañado o muy viejo'],
+  'El equipo no conecta al wifi': ['Clave del wifi cambiada', 'Wifi lejos del equipo o con interferencia', 'Operador de internet sin servicio', 'Equipo dañado o muy viejo', 'Cliente cambió de operador o de router'],
   'Internet lento o inestable': ['Plan de internet lento', 'Wifi lejos del equipo o con interferencia', 'Operador de internet sin servicio'],
-  'Solo falla con un operador de internet': ['El operador de internet bloquea el servicio', 'Operador de internet sin servicio'],
+  'Solo falla con un operador de internet': ['El operador de internet bloquea el servicio', 'Operador de internet sin servicio', 'Cliente cambió de operador o de router'],
 };
 
 const TIPOS_FALLA = GRUPOS_FALLA.flatMap(g => g.tipos);
