@@ -24,8 +24,12 @@ test('origen: manda la causa y, sin ella, lo que pasó', () => {
   for (const [tipo, causa, origen] of casos) assert.equal(origenDe({ tipo, causa }), origen, `${tipo} / ${causa}`);
 });
 
-test('errores de FlujoTV: cada uno tiene su guía y en toda la cuenta cuentan como de la cuenta', () => {
-  assert.deepEqual(TIPOS_FALLA.filter(t => t.startsWith('FlujoTV: ')).sort(), Object.keys(GUIA_FALLA).sort());
+test('cada falla tiene la guía de quien atiende', () => {
+  assert.deepEqual(Object.keys(GUIA_FALLA).sort(), TIPOS_FALLA.filter(t => t !== 'Otra').sort());
+  for (const [tipo, l] of Object.entries(GUIA_FALLA)) assert.ok(l.length > 1 && l.every(t => t.endsWith('.')), tipo);
+});
+
+test('errores de FlujoTV: en toda la cuenta cuentan como de la cuenta', () => {
   assert.equal(origenDe({ tipo: 'FlujoTV: error 508', causa: null, idPantalla: 'M1-1' }), 'cliente');
   assert.equal(origenDe({ tipo: 'FlujoTV: error 508', causa: null, idPantalla: null }), 'cuenta');
 });

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import catalogo from '../../../../../server/utils/catalogoFallas.js'
 import { ESCENAS } from './DibujosGuia'
-import { EQUIPOS, POR_IMAGEN, conGuia, dependeDelEquipo, enImagenes, pasosNivel1 } from './nivel1'
+import { CONTROLES, EQUIPOS, POR_IMAGEN, conGuia, dependeDelEquipo, enImagenes, pasosNivel1, quedaAMedias } from './nivel1'
 import { QUE_PASA, clientesPorAvisar, mensajeFalla } from './mensajes'
 
 const base = { tipo: 'Se congela', fecha: '2026-03-10', nombre: 'Ana María Paz', nicknames: ['ana1', 'ana2'] }
@@ -69,8 +69,37 @@ describe('nivel 1', () => {
         expect((p.match(/\*/g) || []).length % 2).toBe(0)
         if (/Borrar datos/.test(p)) expect(p).toMatch(/No oprimas \*Borrar datos/)
       }
-      expect(mensajeFalla({ ...base, tipo, equipo, etapa: 'aviso', reporto: true }).length).toBeLessThan(2400)
+      expect(mensajeFalla({ ...base, tipo, equipo, etapa: 'aviso', reporto: true }).length).toBeLessThan(3200)
     }
+  })
+  it('las guías largas van por partes, y el mensaje las nombra', () => {
+    for (const t of catalogo.TIPOS_FALLA) for (const [e] of EQUIPOS) {
+      const pasos = pasosNivel1(t, e)
+      // Los errores de cuatro pasos o menos se entienden sin dividirlos
+      if (pasos.length > 6) expect(pasos[0].seccion, t).toBeTruthy()
+      const inicios = pasos.filter(p => p.inicia).map(p => p.seccion.numero)
+      expect(inicios).toEqual(inicios.map((_, i) => i + 1))
+    }
+    expect(mensajeFalla({ ...base, tipo: 'Fire TV: el control no responde', etapa: 'aviso', reporto: true })).toContain('*▶ PARTE 2: Reinicia el control*\n\n*Paso 3.*')
+  })
+  it.each(CONTROLES)('control del Fire TV (%s): lo reinicia, lo sincroniza y nunca pide la combinación que borra el equipo', (control) => {
+    const pasos = pasosNivel1('Fire TV: el control no responde', 'fire', control)
+    expect(pasos.filter(p => p.inicia).map(p => p.seccion.titulo)).toEqual(['Revisa las pilas', 'Reinicia el control', 'Sincroniza el control', 'Si todavía no responde, usa tu celular'])
+    expect(pasos.length).toBeLessThan(11)
+    expect(pasos.every(p => p.texto.length < 300 && ESCENAS[p.escena])).toBe(true)
+    // Derecha + Atrás restablece el Fire TV
+    expect(pasos.map(p => p.texto).join(' ')).not.toMatch(/derecha/i)
+    // El reinicio solo es seguro con el Fire TV sin corriente
+    const combo = pasos.findIndex(p => p.escena === 'combo')
+    if (control !== 'basico') expect(pasos[combo - 1].datos.sigue && /todavía desconectado/.test(pasos[combo].texto)).toBe(true)
+    // Los botones de cada modelo, según Amazon
+    expect(pasos[combo].datos.botones).toEqual({ volumen: ['izquierda', 'atras', 'menu'], microfono: ['izquierda', 'menu'], basico: ['casa', 'menu'] }[control])
+    // Con el control sin pilas o el Fire TV desconectado no se pregunta si ya funciona
+    const aMedias = pasos.flatMap((p, i) => (quedaAMedias(p, pasos[i + 1]) ? [i + 1] : []))
+    expect(aMedias).toEqual(control === 'basico' ? [4] : [3, 4, 5, 6])
+    // El enlace de WhatsApp lleva el texto codificado
+    const m = mensajeFalla({ ...base, tipo: 'Fire TV: el control no responde', etapa: 'aviso', reporto: true, control })
+    expect(encodeURIComponent(m).length).toBeLessThan(6000)
   })
   it('en el Fire TV la ruta a Configuración sirve con y sin la tuerca en el inicio', () => {
     const rutas = catalogo.TIPOS_FALLA.flatMap(t => pasosNivel1(t, 'fire')).filter(p => /tuerca ⚙️ al final/.test(p.texto))

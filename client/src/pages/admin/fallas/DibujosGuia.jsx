@@ -53,26 +53,28 @@ const Tuerca = ({ x, y, r = 11, c = '#fff' }) => <g stroke={c} fill="none"><circ
 const Casa = ({ x, y, c = '#fff' }) => <path d={`M${x - 9} ${y + 1}l9 -9l9 9M${x - 6} ${y}v8h12v-8`} fill="none" stroke={c} strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
 
 // Control remoto. `boton` queda resaltado
-function Mando({ x, tipo, boton }) {
-  const resaltar = (b, cx, cy, r) => b === boton && <circle cx={cx} cy={cy} r={r} fill="none" stroke={NARANJA} strokeWidth="6" />
+// `basico`: el del Fire TV que no trae micrófono
+function Mando({ x, tipo: modelo, boton, botones = [boton] }) {
+  const tipo = modelo === 'basico' ? 'fire' : modelo
+  const resaltar = (b, cx, cy, r) => botones.includes(b) && <circle cx={cx} cy={cy} r={r} fill="none" stroke={NARANJA} strokeWidth="4" />
   const fila = tipo === 'tv' ? 40 : 152
   return (
     <g>
       <rect x={x - 42} y={6} width="84" height="238" rx={tipo === 'fire' ? 34 : 18} fill="#111827" />
       {tipo === 'tv'
         ? <g><rect x={x - 28} y={fila - 13} width="56" height="26" rx="7" fill={boton === 'fuente' ? OSCURO : '#475569'} /><T x={x} y={fila + 5} t={13} c="#fff" b>Source</T></g>
-        : <circle cx={x} cy={33} r="10" fill={tipo === 'fire' ? '#0ea5e9' : ROJO} />}
+        : modelo !== 'basico' && <circle cx={x} cy={33} r="10" fill={tipo === 'fire' ? '#0ea5e9' : ROJO} />}
       <circle cx={x} cy={96} r="33" fill="#374151" /><circle cx={x} cy={96} r="15" fill={boton === 'ok' ? NARANJA : '#111827'} />
       {tipo !== 'fire' && <T x={x} y={100} t={11} c="#fff" b>OK</T>}
       <path d={`M${x - 5} 73l5 -5l5 5M${x - 5} 119l5 5l5 -5M${x - 23} 91l-5 5l5 5M${x + 23} 91l5 5l-5 5`} fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
       {tipo !== 'tv' && <g>
-        {[-26, 0, 26].map(d => <circle key={d} cx={x + d} cy={152} r="11.5" fill={d === 0 && boton === 'casa' ? NARANJA : '#374151'} />)}
-        <path d={`M${x - 23} 147l-6 5l6 5`} fill="none" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" /><g transform={`translate(${x} 152) scale(.72)`}><Casa x={0} y={0} /></g>
+        {[-26, 0, 26].map(d => <circle key={d} cx={x + d} cy={152} r="11.5" fill={botones.includes(['atras', 'casa', 'menu'][d / 26 + 1]) ? OSCURO : '#374151'} />)}
+        <path d={`M${x - 21} 157v-1.5q0 -4 -4 -4h-6m3 -3.5l-3.5 3.5l3.5 3.5`} fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /><g transform={`translate(${x} 152) scale(.72)`}><Casa x={0} y={0} /></g>
         <path d={`M${x + 21} 148h10M${x + 21} 152h10M${x + 21} 156h10`} stroke="#fff" strokeWidth="2" />
       </g>}
       {tipo === 'tv' && [[-24, '+'], [24, '−']].map(([d, s]) => <g key={s}><circle cx={x + d} cy={158} r="13" fill={boton === 'volumen' ? NARANJA : '#374151'} /><T x={x + d} y={164} t={18} c="#fff" b>{s}</T></g>)}
       {[-24, 0, 24].map(d => <circle key={d} cx={x + d} cy={190} r="9" fill="#374151" />)}
-      {resaltar('casa', x, 152, 19)}{resaltar('ok', x, 96, 24)}
+      {resaltar('casa', x, 152, 13)}{resaltar('atras', x - 26, 152, 13)}{resaltar('menu', x + 26, 152, 13)}{resaltar('izquierda', x - 24, 96, 11)}{resaltar('ok', x, 96, 24)}
     </g>
   )
 }
@@ -246,6 +248,55 @@ const Pilas = () => (
   </g>
 )
 const Control = ({ tipo, boton, nota }) => <g><Mando x={150} tipo={tipo} boton={boton} /><Flecha x={272} y={boton === 'casa' ? 152 : 96} largo={74} giro={180} />{boton === 'casa' ? <g><rect x="296" y="92" width="224" height="118" rx="14" fill="#fff" stroke={NARANJA} strokeWidth="4" /><g transform="translate(408 128) scale(1.9)"><Casa x={0} y={0} c={TINTA} /></g><T x={408} y={186} t={18} b>{nota}</T></g> : <g><rect x="296" y="62" width="224" height="68" rx="14" fill="#fff" stroke={NARANJA} strokeWidth="4" /><T x={408} y={103} t={20} b>{nota}</T></g>}</g>
+// Varios botones a la vez: a la izquierda dónde están, a la derecha cuáles son
+const BOTONES = { izquierda: 'Flecha izquierda', atras: 'Atrás', casa: 'Casita', menu: 'Tres rayitas' }
+const Boton = ({ b, x, y }) => (
+  <g><circle cx={x} cy={y} r="19" fill={OSCURO} />
+    {b === 'casa' ? <Casa x={x} y={y} /> : <path d={{ izquierda: `M${x + 5} ${y - 9}l-10 9l10 9`, atras: `M${x + 9} ${y + 8}v-3q0 -6 -6 -6h-11m5 -6l-6 6l6 6`, menu: `M${x - 9} ${y - 7}h18m-18 7h18m-18 7h18` }[b]} fill="none" stroke="#fff" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" />}
+  </g>
+)
+const Combo = ({ tipo, botones, tiempo, veces }) => {
+  const alto = 46
+  const y0 = 140 - ((botones.length - 1) * alto) / 2
+  return (
+    <g>
+      <Mando x={84} tipo={tipo} botones={botones} />
+      {veces ? (
+        <g>
+          <T x={176} y={34} t={17} b c={OSCURO} a="start">1. Sostén la casita y oprime 3 veces</T><Boton b="casa" x={200} y={72} /><T x={240} y={80} t={24} b>+</T><Boton b="menu" x={280} y={72} /><T x={312} y={80} t={24} b a="start">× 3</T>
+          <path d="M176 118H520" stroke="#e2e8f0" strokeWidth="3" /><T x={176} y={152} t={17} b c={OSCURO} a="start">2. Suelta la casita y oprime 9 veces</T><Boton b="menu" x={200} y={194} /><T x={232} y={202} t={24} b a="start">× 9</T>
+        </g>
+      ) : (
+        <g>
+          <rect x="160" y="16" width="230" height="218" rx="14" fill="#fff" stroke={NARANJA} strokeWidth="4" /><T x={275} y={46} t={17} b>Al mismo tiempo</T>
+          {botones.map((b, i) => <g key={b}><Boton b={b} x={192} y={y0 + i * alto} /><T x={222} y={y0 + 6 + i * alto} t={17} b a="start">{BOTONES[b]}</T></g>)}
+          <Reloj x={464} y={100} r={42} /><T x={464} y={176} t={18} b c={OSCURO}>{tiempo}</T><T x={464} y={200} t={15}>sin soltar</T>
+        </g>
+      )}
+    </g>
+  )
+}
+const SacarPilas = () => (
+  <g>
+    <T x={92} y={34} t={17} b c={OSCURO}>1. Espera</T><Reloj x={92} y={116} r={44} texto="5 segundos" /><Flecha x={164} y={120} largo={48} />
+    <T x={378} y={26} t={17} b c={OSCURO}>2. Saca las pilas</T><rect x="244" y="42" width="106" height="192" rx="28" fill="#111827" /><rect x="262" y="76" width="70" height="122" rx="8" fill="#374151" /><Flecha x={362} y={138} largo={44} />
+    {[424, 470].map((x, i) => <g key={x}><rect x={x} y="78" width="34" height="126" rx="6" fill={OSCURO} /><rect x={x} y={i ? 166 : 78} width="34" height="38" rx="6" fill={TINTA} /><T x={x + 17} y={i ? 194 : 106} t={26} c="#fff" b>+</T></g>)}
+  </g>
+)
+const Sincronizado = () => (
+  <g>
+    <Mando x={80} tipo="fire" boton="casa" /><circle cx="80" cy="33" r="17" fill="none" stroke="#38bdf8" strokeWidth="5" />
+    <Ondas x={140} y={70} c="#0284c7" /><T x={196} y={150} t={15} b a="start">Oprime</T><T x={196} y={170} t={15} b a="start">la casita</T><Flecha x={188} y={158} largo={58} giro={180} />
+    <Tv x={290} w={226} h={140} y={26}><Bien x={403} y={78} r={24} /><T x={403} y={128} t={16} c="#fff" b>Control conectado</T></Tv><T x={403} y={226} t={16} b>Luz azul: quedó listo</T>
+  </g>
+)
+const Camara = () => (
+  <g>
+    <g transform="translate(4 124) rotate(-90 60 0) scale(.72)"><Mando x={60} tipo="box" /></g>
+    <Flecha x={240} y={136} largo={56} /><Celular x={330} w={128} y={5} h={240}><rect x="336" y="30" width="116" height="150" fill="#0f172a" /><rect x="372" y="86" width="44" height="94" rx="10" fill="#374151" /><circle cx="394" cy="84" r="24" fill="#c084fc" opacity=".4" /><circle cx="394" cy="84" r="11" fill="#f3e8ff" /><circle cx="394" cy="206" r="15" fill="#fff" stroke={NARANJA} strokeWidth="5" /></Celular>
+    <T x={110} y={204} t={16} b>Oprime un botón</T><T x={500} y={74} t={15} b>¿Se ve</T><T x={500} y={94} t={15} b>la luz?</T>
+  </g>
+)
 const Usb = ({ x, y }) => <g><rect x={x - 26} y={y - 11} width="52" height="22" rx="3" fill="#fff" /><rect x={x - 20} y={y - 6} width="40" height="7" fill="#475569" /><T x={x} y={y + 28} t={13} c="#fff">USB</T></g>
 const Pared = ({ equipo = 'fire', multitoma }) => (
   <g>
@@ -292,7 +343,7 @@ export const ESCENAS = {
   datos: Datos, confusos: Confusos, compartir: Compartir, pilas: Pilas, control: Control, pared: Pared, fuente: Fuente, puertos: Puertos,
   logo: Logo, cable: Cable, enfriar: Enfriar, aire: LugarAire, luz: Luz, apuntar: Apuntar, mouse: Mouse, cerca: Cerca, volumen: Volumen,
   reproductor: Reproductor, otros: Otros, aviso: Aviso, apps: Apps, noBorrar: NoBorrar, codigo: Codigo, celularControl: CelularControl,
-  celularWifi: CelularWifi, claveWifi: ClaveWifi, llamar: Llamar,
+  combo: Combo, sacarPilas: SacarPilas, sincronizado: Sincronizado, camara: Camara, celularWifi: CelularWifi, claveWifi: ClaveWifi, llamar: Llamar,
 }
 
 export function Dibujo({ escena, datos }) {
