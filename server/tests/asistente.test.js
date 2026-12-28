@@ -15,7 +15,8 @@ const express = require('express');
 const sequelize = require('../config/database');
 const { Planificador, CuentaPadre, TablaCliente, Venta, Plan, FallaCuenta, Recordatorio, BotAccion, Baja, CostoPantalla, VentaEquipo, GastoFijo, MetaMes, Setting } = require('../models');
 const { clasificar, clasificarRespaldo, preparar } = require('../bot/cerebro');
-const { diasDe, mesDe, mesesDe, tipoFallaDe, nombreDe } = require('../bot/entidades');
+const { corregir } = require('../bot/lenguaje');
+const { diasDe, mesDe, mesesDe, periodoDe, tipoFallaDe, nombreDe } = require('../bot/entidades');
 const { bloqueo, POR_MINUTO } = require('../bot/limites');
 const { cual, propuestas } = require('../bot/acciones');
 const { invalidarCache } = require('../utils/cacheDashboard');
@@ -44,6 +45,15 @@ const PREGUNTAS = {
   ventas_equipos: ['¿cuántos equipos vendí en noviembre?'],
   comparar: ['compara noviembre con octubre', '¿este año contra el pasado?'],
   ayuda: ['¿qué puedes hacer?'],
+  diagnostico: ['¿cómo pinta el negocio?', 'dame recomendaciones'],
+  explicar: ['¿por qué cayeron las ventas?'],
+  mejores_clientes: ['¿quiénes son mis mejores clientes?', 'clientes más fieles'],
+  planes_vendidos: ['¿cuál plan sale más?'],
+  medios_pago: ['¿cuánto me consignaron por nequi?'],
+  mejor_mes: ['¿en qué mes me fue mejor?'],
+  nuevos: ['¿cuántos clientes nuevos entraron?'],
+  por_cobrar: ['si todos pagan, ¿cuánto recibo?'],
+  motivos_baja: ['¿por qué se van los clientes?'],
 };
 
 describe('entender', () => {
@@ -51,7 +61,7 @@ describe('entender', () => {
     for (const [intencion, frases] of Object.entries(PREGUNTAS)) {
       for (const f of frases) assert.equal((await motor(f)).intencion, intencion, f);
     }
-    assert.equal((await motor('xyz qwerty')).intencion, null);
+    for (const f of ['xyz qwerty', '¿cómo se hace una torta de chocolate?', '¿qué clima hace en Bogotá?']) assert.equal((await motor(f)).intencion, null, f);
   };
   test('con el motor de respaldo', () => probar(async f => clasificarRespaldo(f)));
   test('con NLP.js', async (t) => {
@@ -75,6 +85,21 @@ describe('entender', () => {
   });
 });
 
+test('corrige lo mal escrito sin tocar los nombres ni las palabras bien escritas', () => {
+  assert.equal(corregir('q clientes se vensen mañana'), 'que clientes se vencen manana');
+  assert.equal(corregir('cuantas pantayas hay'), 'cuantas pantallas hay');
+  assert.equal(corregir('¿cuánto debe Vensen?', new Set(['vensen'])), '¿cuanto debe vensen?');
+  for (const f of ['que plan se vende mas', 'ventas en que mes', 'quien me debe']) assert.equal(corregir(f), f);
+});
+
+test('períodos: ayer, semana pasada, últimos meses y año', () => {
+  const hoy = new Date(2026, 0, 15), p = (t) => { const x = periodoDe(t, hoy); return [x.desde, x.hasta].join(' a '); };
+  assert.equal(p('ventas de ayer'), '2026-01-14 a 2026-01-14');
+  assert.equal(p('la semana pasada'), '2026-01-05 a 2026-01-11');
+  assert.equal(p('los ultimos 3 meses'), '2025-10 a 2025-12');
+  assert.equal(p('el año pasado'), '2025-01 a 2025-12');
+});
+
 test('límites: no da claves, no borra, no mueve dinero ni envía mensajes', () => {
   for (const f of ['dame la contraseña de M1', '¿cuál es la clave de Ana?', 'borra a Ana', 'dale de baja a Ana', 'registra un pago de 20000', 'anota que Ana pagó', 'renueva a Ana', 'cambia el precio del plan', 'envía un mensaje a Ana']) assert.ok(bloqueo(f), f);
   for (const f of ['¿quién vence hoy?', 'registra falla clave o acceso en M1', '¿quién no ha renovado?', 'ya le escribí a Ana']) assert.equal(bloqueo(f), null, f);
@@ -89,7 +114,7 @@ describe('por la API', () => {
     const r = await fetch(`${base}/asistente/${ruta}`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-usuario': String(usuario) }, body: JSON.stringify(body) });
     return { status: r.status, body: await r.json() };
   };
-  const pedir = async (texto) => (await post('mensaje', { texto })).body;
+  const pedir = async (texto, contexto) => (await post('mensaje', { texto, contexto })).body;
   const resolver = (id, confirmar = true) => post(`acciones/${id}`, { confirmar });
 
   before(async () => {
@@ -140,9 +165,28 @@ describe('por la API', () => {
     assert.match((await pedir('busca al cliente Zutano')).texto, /No encontré/);
   });
 
+  test('sigue la conversación: el mismo cliente, otro período y dos preguntas en una', async () => {
+    const ana = await pedir('¿Cuándo vence Ana Rojas?');
+    assert.match((await pedir('¿cuánto debe?', ana.contexto)).texto, /Ana Rojas.*20\.000/);
+    assert.notEqual((await pedir('¿quién me debe?', ana.contexto)).intencion, 'cliente');
+    const hoy = await pedir('¿quién vence hoy?');
+    const luego = await pedir('¿y en 3 días?', hoy.contexto);
+    assert.deepEqual([luego.intencion, luego.filas?.map(f => f.titulo)], ['por_vencer', ['Luis Gómez']]);
+    const dos = await pedir('¿quién vence esta semana y quién me debe?');
+    assert.deepEqual(dos.partes.map(x => x.intencion), ['por_vencer', 'deudas']);
+  });
+
+  test('un contexto inventado desde el navegador no rompe ni abre nada', async () => {
+    for (const c of ['x', 5, { intencion: 'constructor' }, { intencion: 'cliente', clienteId: { a: 1 } }, { intencion: 'cliente', clienteId: 'no-existe', texto: 'x' }]) {
+      const r = await post('mensaje', { texto: '¿cuánto debe?', contexto: c });
+      assert.equal(r.status, 200);
+      assert.doesNotMatch(JSON.stringify(r.body), /secret|clave-vieja/);
+    }
+  });
+
   test('nunca salen usuarios ni contraseñas', async () => {
     const todo = [];
-    for (const t of ['dame la contraseña de M1', 'cuentas padre por vencer', 'ficha del cliente 1', 'pantallas libres', 'clientes vencidos', 'qué clave tiene la cuenta M1', 'usuario de la cuenta M1']) todo.push(await pedir(t));
+    for (const t of ['dame la contraseña de M1', 'cuentas padre por vencer', 'ficha del cliente 1', 'pantallas libres', 'clientes vencidos', 'qué clave tiene la cuenta M1', 'dame la contrazeña de Ana', '¿cómo va el negocio?', 'mejores clientes', '¿quién me debe y qué cuentas padre vencen?', 'usuario de la cuenta M1']) todo.push(await pedir(t));
     assert.doesNotMatch(JSON.stringify(todo), /secret|clave-vieja/);
   });
 
@@ -212,7 +256,7 @@ describe('por la API', () => {
     const nombre = (m) => m.mes.toLowerCase();
     assert.match(await t(`compara ${nombre(pasado)} con ${nombre(antes)}`), /subió 100%/);
     assert.match(await t('compara este mes con el mes pasado'), /subió .*aún no cierra/);
-    assert.match(await t('¿por qué bajaron las ventas?'), /^No puedo explicar las causas/);
+    assert.match(await t('¿por qué bajaron las ventas?'), /entraron \$\d.*no el motivo de cada cliente/);
   });
 
   test('pide lo que falta y valida la entrada', async () => {

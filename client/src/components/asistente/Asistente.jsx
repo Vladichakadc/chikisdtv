@@ -4,8 +4,9 @@ import { ArrowRight, Send, Square, Volume2, VolumeX, X } from 'lucide-react'
 import api from '../../config/api'
 import { cn } from '../../utils/cn'
 import { Button } from '../ui/Button'
-import { INICIO, MAX_TEXTO, mensajeError, reducir } from './conversacion'
-import { callar, decir, frasesDe, guardarPreferencia, hayMotor, leerPreferencia, pedirVoces, prepararVoz } from './voz'
+import { INICIO, MAX_TEXTO, mensajeError, reducir, sinLeer } from './conversacion'
+import AvisoVoz from './AvisoVoz'
+import { aceptarInternet, alCambiarVoces, callar, decir, estadoVoz, frasesDe, guardarPreferencia, leerPreferencia, prepararVoz } from './voz'
 
 const ENLACE = 'font-medium text-brand-dark underline-offset-2 hover:underline'
 
@@ -18,17 +19,21 @@ function Mensaje({ m, ocupado, onPreguntar, onResolver, onNavegar, onEscuchar, s
       <p className={cn('break-words leading-relaxed', m.error && 'text-red-700')}>{m.texto}</p>
 
       {m.filas?.length > 0 && (
-        <dl className="w-full divide-y divide-ui-border rounded-xl border border-ui-border bg-ui-surface">
-          {m.filas.map((f, i) => (
+        <div className="w-full divide-y divide-ui-border rounded-xl border border-ui-border bg-ui-surface">
+          <dl className="divide-y divide-ui-border">{m.filas.map((f, i) => (
             <div key={i} className="flex items-baseline justify-between gap-3 px-3 py-2">
               <dt className="min-w-0 break-words font-medium text-slate-800">
                 {f.a ? <Link to={f.a} onClick={onNavegar} className={ENLACE}>{f.titulo}</Link> : f.titulo}
               </dt>
               <dd className="max-w-[55%] text-right text-[13px] tabular-nums text-slate-600">{f.detalle}</dd>
             </div>
-          ))}
-          {m.masFilas > 0 && <div className="px-3 py-2 text-[13px] text-slate-500">y {m.masFilas} más</div>}
-        </dl>
+          ))}</dl>
+          {m.masFilas > 0 && (
+            <button type="button" disabled={ocupado} onClick={() => onPreguntar('Ver más', m.contexto)} className={cn('min-h-[40px] w-full px-3 py-2 text-left text-[13px] disabled:opacity-50', ENLACE)}>
+              Ver {m.masFilas} más
+            </button>
+          )}
+        </div>
       )}
 
       {m.accion && (
@@ -57,7 +62,7 @@ function Mensaje({ m, ocupado, onPreguntar, onResolver, onNavegar, onEscuchar, s
       {m.sugerencias?.length > 0 && (
         <div className="flex flex-wrap gap-2">
           {m.sugerencias.map(s => (
-            <button key={s} type="button" disabled={ocupado} onClick={() => onPreguntar(s)}
+            <button key={s} type="button" disabled={ocupado} onClick={() => onPreguntar(s, m.contexto)}
               className="min-h-[36px] rounded-full border border-ui-border bg-ui-surface px-3 py-1.5 text-left text-[13px] text-slate-700 transition-colors hover:border-brand-primary disabled:opacity-50">
               {s}
             </button>
@@ -72,41 +77,51 @@ export default function Asistente({ abierto, onCerrar }) {
   const [mensajes, enviar] = useReducer(reducir, [INICIO])
   const [texto, setTexto] = useState('')
   const [ocupado, setOcupado] = useState(false)
-  const hayVoz = hayMotor()
-  const [avisoVoz, setAvisoVoz] = useState(null)    // por qué no se pudo leer
+  const [voz, setVoz] = useState(() => estadoVoz().estado) // 'lista' | 'internet' | 'falta'
+  const [aviso, setAviso] = useState(null)                 // por qué no suena, si no suena
   const [leer, setLeer] = useState(leerPreferencia) // leer cada respuesta en voz alta
   const [sonando, setSonando] = useState(null)      // qué mensaje se está leyendo
   const campo = useRef(null), final = useRef(null)
 
   useEffect(() => { if (abierto) campo.current?.focus() }, [abierto])
-  useEffect(() => { if (abierto) pedirVoces() }, [abierto])
+  useEffect(() => alCambiarVoces(() => setVoz(estadoVoz().estado)), [])
   // Al cerrar el panel o salir del CRM se calla
   useEffect(() => {
     if (!abierto) { callar(); setSonando(null) }
     return callar
   }, [abierto])
   const vigente = useRef({})
-  vigente.current = { leer, abierto }
+  vigente.current = { leer: leer && voz === 'lista', abierto }
 
-  const leerMensaje = (i, m) => {
-    setAvisoVoz(null)
+  const leerMensaje = (i, ...ms) => {
+    if (estadoVoz().estado !== 'lista') { setAviso(estadoVoz().estado); return }
     setSonando(i)
-    decir(frasesDe(m), { alFallar: setAvisoVoz, alTerminar: () => setSonando(s => (s === i ? null : s)) })
+    decir(ms.flatMap(frasesDe), {
+      alTerminar: () => setSonando(s => (s === i ? null : s)),
+      alFallar: () => { if (vigente.current.abierto) setAviso('fallo') },
+    })
   }
   const silencio = () => { callar(); setSonando(null) }
   // Lee la respuesta que acaba de llegar, si la persona lo activó
   const ultimo = mensajes.length - 1
   useEffect(() => {
-    if (ultimo > 0 && mensajes[ultimo].de === 'bot' && vigente.current.leer && vigente.current.abierto) leerMensaje(ultimo, mensajes[ultimo])
+    if (ultimo > 0 && mensajes[ultimo].de === 'bot' && vigente.current.leer && vigente.current.abierto) leerMensaje(ultimo, ...sinLeer(mensajes))
   }, [ultimo]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  const encender = () => {
+    const { estado } = estadoVoz()
+    setVoz(estado)
+    setAviso(estado === 'lista' ? null : estado)
+    if (estado !== 'lista') return
+    setLeer(true)
+    guardarPreferencia(true)
+    decir(['Listo, te leo las respuestas.'], { alFallar: () => setAviso('fallo') })
+  }
   const cambiarVoz = () => {
-    const nuevo = !leer
-    setLeer(nuevo)
-    guardarPreferencia(nuevo)
-    setAvisoVoz(null)
-    if (nuevo) decir(['Voz activada.'], { alFallar: setAvisoVoz })
-    else silencio()
+    if (!leer || voz !== 'lista') { encender(); return }
+    setLeer(false)
+    guardarPreferencia(false)
+    silencio()
   }
 
   // En la ventana: al confirmar, el botón desaparece y el panel pierde el foco
@@ -118,16 +133,17 @@ export default function Asistente({ abierto, onCerrar }) {
   }, [abierto, onCerrar])
   useEffect(() => { if (abierto) final.current?.scrollIntoView({ block: 'end' }) }, [abierto, mensajes, ocupado])
 
-  const preguntar = async (t) => {
+  // `contexto`: de qué se venía hablando, para entender "¿y mañana?" o "¿cuánto debe?"
+  const preguntar = async (t, contexto = mensajes.findLast(m => m.contexto)?.contexto) => {
     const limpio = t.trim()
     if (!limpio || ocupado) return
     silencio()
-    if (leer) prepararVoz()
+    if (vigente.current.leer) prepararVoz()
     enviar({ tipo: 'pregunta', texto: limpio })
     setTexto('')
     setOcupado(true)
     try {
-      const { data } = await api.post('/admin/asistente/mensaje', { texto: limpio })
+      const { data } = await api.post('/admin/asistente/mensaje', { texto: limpio, contexto })
       enviar({ tipo: 'respuesta', datos: data })
     } catch (err) {
       enviar({ tipo: 'error', texto: mensajeError(err) })
@@ -136,7 +152,7 @@ export default function Asistente({ abierto, onCerrar }) {
 
   const resolver = async (id, confirmar) => {
     silencio()
-    if (leer) prepararVoz()
+    if (vigente.current.leer) prepararVoz()
     setOcupado(true)
     try {
       const { data } = await api.post(`/admin/asistente/acciones/${id}`, { confirmar })
@@ -158,22 +174,20 @@ export default function Asistente({ abierto, onCerrar }) {
       <header className="flex h-14 flex-shrink-0 items-center justify-between bg-brand-accent pl-4 pr-2 text-white">
         <h2 className="text-[15px] font-bold">Asistente</h2>
         <div className="flex items-center">
-          {hayVoz && (
-            <button type="button" onClick={cambiarVoz} aria-pressed={leer} aria-label="Leer respuestas en voz alta"
-              className="flex h-10 items-center gap-1.5 rounded-xl px-3 text-[13px] font-medium hover:bg-white/10">
-              {leer ? <><Volume2 size={18} className="text-brand-primary" /> Voz activa</> : <><VolumeX size={18} /> Voz apagada</>}
-            </button>
-          )}
+          <button type="button" onClick={cambiarVoz} aria-pressed={leer && voz === 'lista'} aria-label="Leer respuestas en voz alta"
+            className="flex h-10 items-center gap-1.5 rounded-xl px-3 text-[13px] font-medium hover:bg-white/10">
+            {voz !== 'lista' ? <><VolumeX size={18} className="text-brand-primary" /> Activar voz</>
+              : leer ? <><Volume2 size={18} className="text-brand-primary" /> Voz activa</> : <><VolumeX size={18} /> Voz apagada</>}
+          </button>
           <button type="button" onClick={onCerrar} aria-label="Cerrar asistente" className="grid h-10 w-10 place-items-center rounded-xl hover:bg-white/10"><X size={20} /></button>
         </div>
       </header>
-
-      {avisoVoz && <p role="alert" className="flex-shrink-0 border-b border-amber-200 bg-amber-50 px-4 py-2.5 text-[13px] text-amber-900">{avisoVoz}</p>}
+      {aviso && <AvisoVoz motivo={aviso} onReintentar={encender} onCerrar={() => setAviso(null)} onAceptar={() => { aceptarInternet(); encender() }} />}
 
       <div className="flex-1 overflow-y-auto px-4 py-4" aria-live="polite">
         <div className="flex flex-col gap-5">
           {mensajes.map((m, i) => <Mensaje key={i} m={m} ocupado={ocupado} onPreguntar={preguntar} onResolver={resolver} onNavegar={alNavegar}
-            sonando={sonando === i} onEscuchar={hayVoz && i > 0 && m.de === 'bot' ? () => (sonando === i ? silencio() : leerMensaje(i, m)) : null} />)}
+            sonando={sonando === i} onEscuchar={i > 0 && m.de === 'bot' ? () => (sonando === i ? silencio() : leerMensaje(i, m)) : null} />)}
           {ocupado && <p className="text-sm text-slate-500">Consultando…</p>}
           <div ref={final} />
         </div>

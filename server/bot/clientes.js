@@ -18,6 +18,7 @@ function coincidencias(tokens, { tabla, pantallas }, { completas = false } = {})
     c.nombre ||= [p.nombre, p.apellido].map(txt).filter(Boolean).join(' ');
     c.nicknames.push(txt(p.nickname));
   }
+  if (!tokens) return [...clientes.values()]; // todos, para buscar nombres parecidos
   if (!tokens.length) return [];
   if (tokens.length === 1) {
     const exacto = [...clientes.values()].find(c => c.customerId.toLowerCase() === tokens[0]);

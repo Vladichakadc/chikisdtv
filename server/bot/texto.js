@@ -14,7 +14,9 @@ const deuda = (c, u) => [Number(c) > 0 && cop(c), Number(u) > 0 && usd(u)].filte
 const vence = (d) => (d == null ? 'sin fecha de fin' : d < 0 ? `venció hace ${dias(-d)}` : d === 0 ? 'vence hoy' : d === 1 ? 'vence mañana' : `vence en ${dias(d)}`);
 
 const MAX_FILAS = 6;
-const recortar = (filas) => ({ filas: filas.slice(0, MAX_FILAS), masFilas: Math.max(0, filas.length - MAX_FILAS) });
+const MAX_VER_MAS = 40;
+// index.js corta la lista: 6 filas, o hasta 40 si piden "ver más"
+const recortar = (filas) => ({ filas, lista: true });
 const ruta = (id) => (id ? `/admin/clients/${encodeURIComponent(String(id).trim())}` : null);
 
-module.exports = { MESES, plano, palabras, raiz, dias, cop, deuda, vence, recortar, ruta };
+module.exports = { MAX_FILAS, MAX_VER_MAS, MESES, plano, palabras, raiz, dias, cop, deuda, vence, recortar, ruta };
