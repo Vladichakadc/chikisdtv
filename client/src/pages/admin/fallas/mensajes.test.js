@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import catalogo from '../../../../../server/utils/catalogoFallas.js'
-import { EQUIPOS, conGuia, dependeDelEquipo, pasosNivel1 } from './nivel1'
+import { ESCENAS } from './DibujosGuia'
+import { EQUIPOS, POR_IMAGEN, conGuia, dependeDelEquipo, enImagenes, pasosNivel1 } from './nivel1'
 import { QUE_PASA, clientesPorAvisar, mensajeFalla } from './mensajes'
 
 const base = { tipo: 'Se congela', fecha: '2026-03-10', nombre: 'Ana María Paz', nicknames: ['ana1', 'ana2'] }
@@ -49,19 +50,26 @@ describe('nivel 1', () => {
   it('cada opción de "Qué pasó" tiene su guía', () => {
     expect(conGuia.toSorted()).toEqual(catalogo.TIPOS_FALLA.toSorted())
   })
-  it.each(catalogo.TIPOS_FALLA)('%s: pocos pasos, cortos y sin nada que borre algo', (tipo) => {
+  it.each(catalogo.TIPOS_FALLA)('%s: pasos claros, con su dibujo y sin nada que borre algo', (tipo) => {
     for (const [equipo] of EQUIPOS) {
       const pasos = pasosNivel1(tipo, equipo)
       expect(pasos.length).toBeGreaterThan(2)
-      expect(pasos.length).toBeLessThan(8)
-      expect(new Set(pasos).size).toBe(pasos.length)
-      for (const p of pasos) {
-        expect(p.length).toBeLessThan(215)
+      expect(pasos.length).toBeLessThan(11)
+      expect(new Set(pasos.map(p => p.texto)).size).toBe(pasos.length)
+      expect(enImagenes(pasos).flat().map(p => p.numero)).toEqual(pasos.map((_, i) => i + 1))
+      expect(Math.max(...enImagenes(pasos).map(l => l.length))).toBeLessThanOrEqual(POR_IMAGEN)
+      for (const { texto: p, escena, datos } of pasos) {
+        expect(Object.keys(ESCENAS)).toContain(escena)
+        // El dibujo solo muestra «Conecta» si el texto lo dice
+        if (escena === 'desenchufar') expect(/ conéctalo/.test(p)).toBe(!datos.sigue)
+        // Una marca mal escrita dejaría el dibujo sin señalar nada
+        for (const m of Object.keys(datos.marcas || {})) expect(datos.opciones).toContain(m)
+        expect(p.length).toBeLessThan(260)
         expect(p).not.toMatch(/undefined|de fábrica|restablec/i)
         expect((p.match(/\*/g) || []).length % 2).toBe(0)
         if (/Borrar datos/.test(p)) expect(p).toMatch(/No oprimas \*Borrar datos/)
       }
-      expect(mensajeFalla({ ...base, tipo, equipo, etapa: 'aviso', reporto: true }).length).toBeLessThan(1700)
+      expect(mensajeFalla({ ...base, tipo, equipo, etapa: 'aviso', reporto: true }).length).toBeLessThan(2400)
     }
   })
   it('no pregunta por el equipo cuando la falla ya lo dice o da lo mismo', () => {

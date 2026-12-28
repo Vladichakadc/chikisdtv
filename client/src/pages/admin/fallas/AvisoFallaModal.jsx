@@ -12,6 +12,7 @@ import { SelectorMedida } from '../../../components/ui/Panel'
 import { TextoWhatsApp } from '../cuentasPadre/AvisoCredencialesModal'
 import { Ventana } from '../gastos/GastoModal'
 import { clientesPorAvisar, mensajeFalla, pasosPara } from './mensajes'
+import { GuiaImagenes } from './GuiaImagenes'
 import { EQUIPOS, dependeDelEquipo } from './nivel1'
 
 // `nivel1`: se abre para enviarle los pasos a quien reportó, aunque ya se le haya escrito
@@ -121,6 +122,7 @@ export function AvisoFallaModal({ ids, nivel1 = false, onClose, onCambio }) {
           <Button type="button" variant="secondary" className="mt-4" onClick={cerrar}>Cerrar</Button>
         </div>
       )}
+      {nivel1 && conPasos && !arreglada && total > 0 && <GuiaImagenes tipo={datos.tipo} equipo={equipo} />}
     </Ventana>
   )
 }

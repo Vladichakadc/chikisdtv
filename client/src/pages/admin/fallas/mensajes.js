@@ -68,7 +68,7 @@ export function mensajeFalla({ etapa, tipo, fecha, nombre, nicknames = [], repor
         '🛠️ *Vamos a solucionarlo paso a paso*',
         `Recibimos tu reporte de que tu servicio${cual} ${QUE_PASA[tipo] || 'está presentando una falla'}.${revisamosNosotros(tipo) ? ' También lo estamos revisando nosotros.' : ''}`,
         'Haz los pasos en orden, con calma. Si en alguno ya funciona, no sigas con los demás.',
-        ...pasos.map((p, i) => `*Paso ${i + 1}.* ${p}`),
+        ...pasos.map((p, i) => `*Paso ${i + 1}.* ${p.texto}`),
         'Al terminar, respóndenos con un número:\n*1* si ya funciona\n*2* si sigue igual, y dinos en qué paso quedaste',
       ]
     : [
