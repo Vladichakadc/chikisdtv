@@ -96,8 +96,7 @@ const CSS = `
   .iv-th-sort { transition: background .15s ease }
   .iv-th-sort:hover { background: rgba(255,255,255,.12) }
 
-  .iv-action-btn { transition: all .18s ease; opacity: 0 }
-  tr:hover .iv-action-btn { opacity: 1 }
+  .iv-action-btn { transition: all .18s ease }
   .iv-action-btn:hover { transform: scale(1.15) }
 
   @media (prefers-reduced-motion: reduce) {
