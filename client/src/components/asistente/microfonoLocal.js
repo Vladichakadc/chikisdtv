@@ -20,7 +20,7 @@ let modelo = null
 export function cargarModelo() {
   modelo ??= import('vosk-browser')
     .then(v => (v.createModel || v.default.createModel)(MODELO))
-    .then((m) => { m.setLogLevel?.(-1); try { localStorage.setItem(CLAVE, MODELO) } catch { /* volverá a preguntar */ } return m })
+    .then((m) => { m.setLogLevel?.(-2); try { localStorage.setItem(CLAVE, MODELO) } catch { /* volverá a preguntar */ } return m })
     .catch((e) => { modelo = null; throw e })
   return modelo
 }
@@ -38,7 +38,7 @@ const limpio = (t) => String(t || '').replace(/\[unk\]/g, ' ').replace(/\s+/g, '
 // iPhone exige abrir el audio ahí. Lo que se diga mientras carga no se pierde.
 export function escucharLocal({ frases, alOir, alTerminar, alFallar }) {
   const ctx = new (Audio())()
-  ctx.resume?.()
+  ctx.resume?.()?.catch(() => {})
   let pista = null, nodo = null, rec = null, cerrado = false, cerrando = false, yaDijo = false, parcial = ''
   let espera = []
   const relojes = {}

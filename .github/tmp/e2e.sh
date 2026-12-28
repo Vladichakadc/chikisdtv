@@ -7,7 +7,7 @@ if [ ! -f $F ]; then
 fi
 npm install --prefix server --no-audit --no-fund 2>&1 | tail -1; npm install --prefix client --no-audit --no-fund 2>&1 | tail -1
 (cd client && npx vite build 2>&1 | tail -25)
-sudo apt-get install -y -q ffmpeg >/dev/null 2>&1; pip install -q piper-tts 2>&1 | tail -1
+sudo apt-get install -y -q ffmpeg pulseaudio >/dev/null 2>&1; pip install -q piper-tts 2>&1 | tail -1
 mkdir -p /tmp/e && cd /tmp/e && npm init -y >/dev/null && npm i playwright >/dev/null 2>&1 && npx playwright install --with-deps webkit chromium >/dev/null 2>&1
 python3 -m piper.download_voices es_MX-claude-high es_MX-ald-medium 2>/dev/null
 i=0; while read -r l; do i=$((i+1)); for v in *.onnx; do echo "$l" | python3 -m piper -m $v -f b.wav 2>/dev/null; ffmpeg -loglevel error -y -i b.wav -af "adelay=600,apad=pad_dur=4" -ar 44100 -ac 1 p_${i}_${v%.onnx}.wav; done; done <<'Q'
@@ -18,5 +18,6 @@ Registra falla sin señal en la cuenta eme uno.
 Ficha de Carolina Hernández.
 Compara noviembre con octubre.
 Q
+pulseaudio -D --exit-idle-time=-1 && pactl load-module module-null-sink sink_name=x && pactl set-default-sink x || true
 cd $RAIZ/server; JWT_SECRET=prueba-ci DATABASE_PATH=/tmp/e/db.sqlite PORT=4000 node server.js > /tmp/e/srv.log 2>&1 & sleep 8; tail -3 /tmp/e/srv.log
 cp $RAIZ/.github/tmp/e2e.mjs /tmp/e/; cd /tmp/e; node e2e.mjs
