@@ -83,7 +83,7 @@ export default function Asistente({ abierto, onCerrar }) {
   const [aviso, setAviso] = useState(null)                 // por qué no suena, si no suena
   const [leer, setLeer] = useState(leerPreferencia) // leer cada respuesta en voz alta
   const [sonando, setSonando] = useState(null)      // qué mensaje se está leyendo
-  const [oyendo, setOyendo] = useState(false)
+  const [oyendo, setOyendo] = useState(false) // false · 'espera' · 'voz' · 'entendiendo'
   const [avisoMic, setAvisoMic] = useState(null) // por qué no se pudo escuchar
   const [pidePermiso, setPidePermiso] = useState(false)
   // Quién convierte la voz en texto: el navegador, el modelo local o el teclado
@@ -176,11 +176,11 @@ export default function Asistente({ abierto, onCerrar }) {
     silencio() // para que no se oiga a sí mismo
     prepararVoz()
     setTexto('')
-    setOyendo(true)
+    setOyendo('espera')
     const fin = () => { escucha.current = null; setOyendo(false) }
     const avisos = { alOir: setTexto, alTerminar: (dicho) => { fin(); preguntar(dicho, undefined, true) } }
     escucha.current = oido === 'local'
-      ? escucharLocal({ ...avisos, frases: traerFrases(), alFallar: (codigo) => { fin(); setAvisoMic(mensajeMicrofono(codigo, navigator.userAgent)) } })
+      ? escucharLocal({ ...avisos, frases: traerFrases(), alHablar: () => setOyendo('voz'), alProcesar: () => setOyendo('entendiendo'), alFallar: (codigo) => { fin(); setAvisoMic(mensajeMicrofono(codigo, navigator.userAgent)) } })
       : escuchar({ ...avisos, alFallar: (motivo) => {
         fin()
         // El navegador tiene dictado pero no lo deja usar: se pasa al local
@@ -281,13 +281,13 @@ export default function Asistente({ abierto, onCerrar }) {
 
       <form onSubmit={(e) => { e.preventDefault(); preguntar(texto) }}
         className="flex flex-shrink-0 items-center gap-2 border-t border-ui-border bg-ui-surface p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-        <input ref={campo} value={texto} onChange={(e) => setTexto(e.target.value)} maxLength={MAX_TEXTO} readOnly={oyendo} aria-label="Escribe tu pregunta" placeholder={oyendo ? 'Escuchando… habla ahora' : 'Escribe tu pregunta'}
+        <input ref={campo} value={texto} onChange={(e) => setTexto(e.target.value)} maxLength={MAX_TEXTO} readOnly={!!oyendo} aria-label="Escribe tu pregunta" placeholder={{ espera: 'Habla ahora', voz: 'Te escucho. Toca ■ al terminar', entendiendo: 'Entendiendo…' }[oyendo] || 'Escribe tu pregunta'}
           className="h-11 min-w-0 flex-1 rounded-xl border border-ui-border bg-ui-background px-3 text-base text-slate-800 outline-none placeholder:text-slate-500 focus:border-brand-primary md:text-sm" />
         {texto.trim() && !oyendo ? (
           <button type="submit" disabled={ocupado} aria-label="Enviar"
             className="grid h-11 w-11 flex-shrink-0 place-items-center rounded-xl bg-brand-accent text-white transition-colors hover:bg-slate-700 disabled:opacity-40"><Send size={18} /></button>
         ) : (
-          <button type="button" onClick={tocarMicrofono} disabled={ocupado} aria-pressed={oyendo} aria-label={oyendo ? 'Terminar de hablar' : 'Preguntar hablando'}
+          <button type="button" onClick={tocarMicrofono} disabled={ocupado || oyendo === 'entendiendo'} aria-pressed={!!oyendo} aria-label={oyendo ? 'Terminar de hablar' : 'Preguntar hablando'}
             className={cn('grid h-11 w-11 flex-shrink-0 place-items-center rounded-xl text-white transition-colors disabled:opacity-40', oyendo ? 'bg-red-600 hover:bg-red-700' : 'bg-brand-accent hover:bg-slate-700')}>
             {oyendo ? <Square size={16} /> : <Mic size={20} />}
           </button>
