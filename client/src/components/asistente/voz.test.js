@@ -8,6 +8,8 @@ describe('voz del asistente', () => {
     expect(elegirVoz([v('en-US'), v('es-ES'), v('es_MX')]).lang).toBe('es_MX')
     expect(elegirVoz([v('es-CO', false), v('es-AR')]).lang).toBe('es-AR')
     expect(elegirVoz([v('es-CO', false), v('en-US'), v('est-EE')])).toBeNull()
+    // iPhone: todas son del equipo
+    expect(elegirVoz([v('en-US'), v('es-MX', false)], { apple: true }).lang).toBe('es-MX')
   })
   it('dice pesos, dólares, fechas y pantallas como se hablan', () => {
     expect(comoSeDice('Debe $1.020.000. Son US$1,250.5')).toBe('Debe 1.020.000 pesos. Son 1250,5 dólares')
