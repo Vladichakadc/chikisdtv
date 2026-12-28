@@ -1,6 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { TIPOS_FALLA, CAUSAS_FALLA, CAUSAS_PROBABLES, GRUPOS_SOLUCION, SOLUCIONES_PROBABLES, origenDe } = require('../utils/catalogoFallas');
+const { TIPOS_FALLA, CAUSAS_FALLA, CAUSAS_PROBABLES, GRUPOS_SOLUCION, SOLUCIONES_PROBABLES, GUIA_FALLA, origenDe } = require('../utils/catalogoFallas');
 
 test('opciones de fallas: sin repetidas y las de antes siguen', () => {
   for (const l of [TIPOS_FALLA, CAUSAS_FALLA]) assert.equal(new Set(l).size, l.length);
@@ -22,6 +22,12 @@ test('origen: manda la causa y, sin ella, lo que pasó', () => {
     ['Fire TV: bloquea la aplicación', 'Amazon bloqueó la aplicación', 'tercero'], ['Sin señal', 'Clave o aplicación', 'cuenta'],
     ['Fire TV: pide cuenta de Amazon', 'Cliente deshabilitó la cuenta de Amazon', 'cliente'], ['Cuenta bloqueada', 'Cliente deshabilitó la cuenta de FlujoTV', 'cliente'], ['Otra', 'Otra', 'cuenta']];
   for (const [tipo, causa, origen] of casos) assert.equal(origenDe({ tipo, causa }), origen, `${tipo} / ${causa}`);
+});
+
+test('errores de FlujoTV: cada uno tiene su guía y en toda la cuenta cuentan como de la cuenta', () => {
+  assert.deepEqual(TIPOS_FALLA.filter(t => t.startsWith('FlujoTV: ')).sort(), Object.keys(GUIA_FALLA).sort());
+  assert.equal(origenDe({ tipo: 'FlujoTV: error 508', causa: null, idPantalla: 'M1-1' }), 'cliente');
+  assert.equal(origenDe({ tipo: 'FlujoTV: error 508', causa: null, idPantalla: null }), 'cuenta');
 });
 
 test('cada causa ofrece soluciones que existen', () => {
