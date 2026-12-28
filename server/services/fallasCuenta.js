@@ -4,6 +4,7 @@
 // porque cambian con los filtros.
 const { FallaCuenta, AvisoFalla, CuentaPadre, Planificador, Baja } = require('../models');
 const { todayStr } = require('../utils/dateUtils');
+const { fechaValida } = require('../utils/validaciones');
 const { categoriaMotivo } = require('../utils/motivosBaja');
 const { GRUPOS_FALLA, TIPOS_FALLA, GRUPOS_CAUSA, CAUSAS_FALLA, CAUSAS_PROBABLES, GRUPOS_SOLUCION, SOLUCIONES_PROBABLES, GUIA_FALLA, origenDe } = require('../utils/catalogoFallas');
 
@@ -43,4 +44,50 @@ async function fallasCuenta() {
   };
 }
 
-module.exports = { TIPOS_FALLA, CAUSAS_FALLA, nombreCompleto, pantallasEnUso, fallasCuenta };
+const texto = (v, max = 200) => String(v ?? '').trim().slice(0, max) || null;
+const pasada = (v) => fechaValida(v) && v <= todayStr();
+
+function leerFalla(body) {
+  const d = {
+    fecha: String(body.fecha || ''), tipo: String(body.tipo || ''), detalle: texto(body.detalle),
+    solucionada: body.solucionada ? String(body.solucionada) : null, causa: body.causa || null, solucion: texto(body.solucion),
+  };
+  if (!pasada(d.fecha)) return { error: 'La fecha de la falla no es válida o es futura' };
+  if (!TIPOS_FALLA.includes(d.tipo)) return { error: 'Elige qué pasó' };
+  if (d.causa && !CAUSAS_FALLA.includes(d.causa)) return { error: 'La causa no es válida' };
+  if (d.solucionada && (!pasada(d.solucionada) || d.solucionada < d.fecha)) return { error: 'La fecha de solución debe estar entre el día de la falla y hoy' };
+  return { d };
+}
+
+// Reporte de un cliente (`idPantalla`) o falla general, que puede afectar
+// varias cuentas: en ese caso queda un registro por cada una.
+// Devuelve { status, error } o { ids }
+async function registrarFalla(body, usuarioEmail) {
+  const { error, d } = leerFalla(body || {});
+  if (error) return { status: 400, error };
+
+  if (body.idPantalla) {
+    const [p] = await pantallasEnUso({ idPantalla: String(body.idPantalla) });
+    if (!p) return { status: 400, error: 'Esa pantalla ya no tiene cliente. Recarga la página' };
+    const falla = await FallaCuenta.create({
+      ...d, cuentaId: p.cuentaId, idPantalla: p.idPantalla, customerId: p.customerId, cliente: nombreCompleto(p),
+      clientes: JSON.stringify(p.customerId ? [p.customerId] : []), pantallas: Number(p.pantallas) || 1, usuarioEmail,
+    });
+    return { ids: [falla.id] };
+  }
+
+  const ids = Array.isArray(body.cuentas) ? [...new Set(body.cuentas.map(String))] : [];
+  if (!ids.length) return { status: 400, error: 'Elige el cliente o al menos una cuenta padre' };
+  if (await CuentaPadre.count({ where: { cuentaId: ids } }) !== ids.length) return { status: 400, error: 'Una de las cuentas ya no existe. Recarga la página' };
+  const usadas = await pantallasEnUso({ cuentaId: ids });
+  const creadas = await FallaCuenta.bulkCreate(ids.map((cuentaId) => {
+    const suyas = usadas.filter(p => p.cuentaId === cuentaId);
+    return {
+      ...d, cuentaId, usuarioEmail, pantallas: suyas.reduce((n, p) => n + (Number(p.pantallas) || 1), 0),
+      clientes: JSON.stringify([...new Set(suyas.map(p => p.customerId).filter(Boolean))]),
+    };
+  }));
+  return { ids: creadas.map(f => f.id) };
+}
+
+module.exports = { leerFalla, registrarFalla, TIPOS_FALLA, CAUSAS_FALLA, nombreCompleto, pantallasEnUso, fallasCuenta };

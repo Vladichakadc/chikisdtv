@@ -7,6 +7,7 @@ const { registrarCambio, presentar, deshacerCambio, deshacerLote, ConflictoDesha
 const { registrarRenovacion, inicioSugerido, ErrorRenovacion } = require('../../services/renovacionService');
 const { conCuentaPadre, guardarDatosCuenta, mapaCuentas } = require('../../services/cuentaPadreDatos');
 const { buscarUltimosPagos } = require('../../utils/ultimosPagos');
+const { registrarRecordatorio } = require('../../services/recordatorios');
 const { registrarAccesoCredencial } = require('../../services/bitacoraCredenciales');
 const asyncHandler = require('../../middleware/asyncHandler');
 const { crearExcel, enviarExcel, fechaCorta } = require('../../utils/excelCorporativo');
@@ -274,36 +275,10 @@ router.get('/planificador/credenciales/accesos', asyncHandler(async (req, res) =
 }));
 
 // POST /planificador/recordatorios — registra un recordatorio/comprobante enviado
-const TIPOS_RECORDATORIO  = new Set(['renovacion', 'comprobante', 'cobro']);
-const ETAPAS_COBRO = new Set(['antes', 'dia', 'despues']);
-const CANALES_RECORDATORIO = new Set(['whatsapp', 'copiado', 'manual']);
 router.post('/planificador/recordatorios', asyncHandler(async (req, res) => {
-  const idPantalla = String(req.body?.idPantalla || '').trim();
-  const tipo  = String(req.body?.tipo || '').trim();
-  const canal = String(req.body?.canal || '').trim();
-  if (!idPantalla) return res.status(400).json({ error: 'idPantalla es obligatorio.' });
-  if (!TIPOS_RECORDATORIO.has(tipo) || !CANALES_RECORDATORIO.has(canal)) {
-    return res.status(400).json({ error: 'Tipo o canal de recordatorio no válido.' });
-  }
-  const etapa = req.body?.etapa ? String(req.body.etapa).trim() : null;
-  if (etapa && !ETAPAS_COBRO.has(etapa)) return res.status(400).json({ error: 'Etapa de cobro no válida.' });
-  const pantalla = await Planificador.findByPk(idPantalla, { raw: true });
-  if (!pantalla) return res.status(404).json({ error: 'Pantalla no encontrada' });
-
-  const dias = calcDiasDB(pantalla.duracionReal);
-  const rec = await Recordatorio.create({
-    idPantalla,
-    nickname:        pantalla.nickname || null,
-    customerId:      pantalla.customerId || null,
-    tipo,
-    canal,
-    etapa:           tipo === 'renovacion' ? etapa : null,
-    estadoAlEnviar:  estadoFromDias(dias) || null,
-    diasAlEnviar:    dias,
-    finPlanAlEnviar: pantalla.duracionReal || null,
-    usuarioEmail:    req.user?.email || null,
-  });
-  res.status(201).json({ id: rec.id, idPantalla, tipo, canal, etapa: rec.etapa, createdAt: rec.createdAt });
+  const { status, error, rec } = await registrarRecordatorio(req.body, req.user?.email);
+  if (error) return res.status(status).json({ error });
+  res.status(201).json({ id: rec.id, idPantalla: rec.idPantalla, tipo: rec.tipo, canal: rec.canal, etapa: rec.etapa, createdAt: rec.createdAt });
 }));
 
 // DELETE /planificador/recordatorios/:id — desmarca una tarea marcada a mano

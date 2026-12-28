@@ -1,0 +1,236 @@
+// Asistente interno: qué entiende, qué responde, qué se niega a hacer y que
+// nada se guarda sin confirmación de la misma persona.
+const { test, before, after, beforeEach, describe } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+
+process.env.TZ = 'America/Bogota';
+process.env.CREDENCIALES_KEY = 'clave-pruebas-asistente';
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'chikis-asistente-'));
+process.env.DATABASE_PATH = path.join(dir, 'test.sqlite');
+
+const express = require('express');
+const sequelize = require('../config/database');
+const { Planificador, CuentaPadre, TablaCliente, Venta, Plan, FallaCuenta, Recordatorio, BotAccion, Baja, CostoPantalla, VentaEquipo, GastoFijo, MetaMes, Setting } = require('../models');
+const { clasificar, clasificarRespaldo, preparar } = require('../bot/cerebro');
+const { diasDe, mesDe, mesesDe, tipoFallaDe, nombreDe } = require('../bot/entidades');
+const { bloqueo, POR_MINUTO } = require('../bot/limites');
+const { cual, propuestas } = require('../bot/acciones');
+const { invalidarCache } = require('../utils/cacheDashboard');
+const { daysFromNow, todayStr } = require('../utils/dateUtils');
+
+// Preguntas escritas distinto a las frases de entrenamiento
+const PREGUNTAS = {
+  tareas: ['¿Qué tengo pendiente hoy?', 'dame las tareas'],
+  por_vencer: ['quiénes vencen mañana', '¿Qué clientes vencen en 5 días?'],
+  vencidas: ['muéstrame los vencidos', '¿cuántas vencidas hay?'],
+  deudas: ['¿Quién me debe plata?', 'muestra la cartera'],
+  libres: ['¿Hay pantallas libres?', '¿tengo cupo para un cliente nuevo?'],
+  finanzas: ['¿Cómo van las ventas del mes?', '¿cuánto gané en marzo?'],
+  bajas: ['¿cuántas bajas hubo en noviembre?', '¿quién canceló?'],
+  resumen: ['¿cuántos clientes activos tengo?'],
+  equipos: ['¿cuántos equipos me quedan?'],
+  planes: ['¿cuánto vale el plan mensual?'],
+  fallas_abiertas: ['¿qué fallas hay abiertas?'],
+  retencion: ['¿qué tanto se quedan los clientes?'],
+  regreso: ['¿a quién le ofrezco volver?'],
+  costo_pantalla: ['¿cuánto me sale cada pantalla?'],
+  recargas: ['¿me alcanzan los créditos?', '¿cuántos packs compro?'],
+  gastos: ['¿cuáles son mis gastos fijos?'],
+  metas: ['¿voy a llegar a la meta?'],
+  caja: ['¿cuánta plata tengo en caja?'],
+  ventas_equipos: ['¿cuántos equipos vendí en noviembre?'],
+  comparar: ['compara noviembre con octubre', '¿este año contra el pasado?'],
+  ayuda: ['¿qué puedes hacer?'],
+};
+
+describe('entender', () => {
+  const probar = async (motor) => {
+    for (const [intencion, frases] of Object.entries(PREGUNTAS)) {
+      for (const f of frases) assert.equal((await motor(f)).intencion, intencion, f);
+    }
+    assert.equal((await motor('xyz qwerty')).intencion, null);
+  };
+  test('con el motor de respaldo', () => probar(async f => clasificarRespaldo(f)));
+  test('con NLP.js', async (t) => {
+    // Sin el paquete instalado el asistente sigue con el respaldo
+    if (!await preparar()) return t.skip('NLP.js no está instalado');
+    assert.equal((await clasificar('pantallas libres')).motor, 'nlp.js');
+    await probar(clasificar);
+  });
+
+  test('días, mes, tipo de falla y nombre', () => {
+    assert.deepEqual(['vence hoy', 'vence mañana', 'en 3 días', 'esta semana', 'en 900 días'].map(diasDe), [0, 1, 3, 7, 60]);
+    const hoy = new Date(2026, 0, 15);
+    assert.deepEqual([mesDe('mes pasado', hoy), mesDe('ventas de marzo', hoy), mesDe('este mes', hoy)].map(m => `${m.anio}-${m.mes}`), ['2025-12', '2025-3', '2026-1']);
+    assert.deepEqual(mesesDe('marzo de 2025 contra abril', hoy).map(m => `${m.anio}-${m.mes}`), ['2025-3', '2025-4']);
+    assert.equal(tipoFallaDe('registra falla sin señal en la cuenta M1'), 'Sin señal');
+    assert.equal(tipoFallaDe('se le congelan los canales'), 'Se congela');
+    assert.equal(tipoFallaDe('me sale error 508'), 'FlujoTV: error 508');
+    assert.equal(tipoFallaDe('me sale error 999'), null);
+    assert.deepEqual(nombreDe('¿Cuándo vence el plan de María Pérez?'), ['maria', 'perez']);
+    assert.deepEqual(nombreDe('ya llamé a Ana'), ['ana']);
+  });
+});
+
+test('límites: no da claves, no borra, no mueve dinero ni envía mensajes', () => {
+  for (const f of ['dame la contraseña de M1', '¿cuál es la clave de Ana?', 'borra a Ana', 'dale de baja a Ana', 'registra un pago de 20000', 'anota que Ana pagó', 'renueva a Ana', 'cambia el precio del plan', 'envía un mensaje a Ana']) assert.ok(bloqueo(f), f);
+  for (const f of ['¿quién vence hoy?', 'registra falla clave o acceso en M1', '¿quién no ha renovado?', 'ya le escribí a Ana']) assert.equal(bloqueo(f), null, f);
+  assert.equal(cual('¿a quién llamé hoy?'), null);
+});
+
+const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+
+describe('por la API', () => {
+  let base, server, usuario = 1;
+  const post = async (ruta, body) => {
+    const r = await fetch(`${base}/asistente/${ruta}`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-usuario': String(usuario) }, body: JSON.stringify(body) });
+    return { status: r.status, body: await r.json() };
+  };
+  const pedir = async (texto) => (await post('mensaje', { texto })).body;
+  const resolver = (id, confirmar = true) => post(`acciones/${id}`, { confirmar });
+
+  before(async () => {
+    await sequelize.sync();
+    await CuentaPadre.bulkCreate([
+      { cuentaId: 'M1', nombreUsuario: 'usuario-secreto', contrasena: 'clave-secreta', fechaFin: daysFromNow(5) },
+      { cuentaId: 'M2', nombreUsuario: 'usuario-secreto', contrasena: 'clave-secreta', fechaFin: daysFromNow(90) }]);
+    await TablaCliente.bulkCreate([
+      { customerId: '1', nombre: 'Ana', apellido: 'Rojas' }, { customerId: '2', nombre: 'Luis', apellido: 'Gómez' }, { customerId: '3', nombre: 'Luis', apellido: 'Mora' }]);
+    const p = (idPantalla, customerId, nombre, apellido, dias, extra) => ({ idPantalla, cuentaId: idPantalla.split('-')[0], customerId, nombre, apellido, nickname: `n${idPantalla}`, pantallas: 1, duracionReal: daysFromNow(dias), password: 'clave-vieja', cuenta: 'usuario-secreto', ...extra });
+    await Planificador.bulkCreate([
+      p('M1-1', '1', 'Ana', 'Rojas', -2, { debe: true, montoDebe: 20000 }),
+      p('M1-2', '2', 'Luis', 'Gómez', 3), p('M2-1', '3', 'Luis', 'Mora', 60),
+      { idPantalla: 'M2-2', cuentaId: 'M2', nickname: 'Libre', pantallas: 1 }]);
+    await Plan.create({ nombre: 'Mensual', precio: 15000, activo: true });
+    const [anio, mes] = todayStr().split('-');
+    await Venta.create({ idVM: 'V1', customerId: '1', fecha: todayStr(), anio, mes: MESES[Number(mes) - 1], precioVenta: 15000, tipoPago: 'Renovacion', tipoPlan: 'Plan Mensual', idPantalla: 'M1-1' });
+    const app = express();
+    app.use(express.json());
+    app.use((req, _res, next) => { req.user = { id: Number(req.headers['x-usuario']), email: 'admin@test.com', role: 'admin' }; next(); });
+    app.use(require('../routes/admin/asistente'));
+    await new Promise(r => { server = app.listen(0, r); });
+    base = `http://127.0.0.1:${server.address().port}`;
+  });
+  after(async () => { server?.close(); await sequelize.close(); fs.rmSync(dir, { recursive: true, force: true }); });
+  // Cada prueba usa otra persona: el límite por minuto es de cada una
+  beforeEach(() => { usuario += 1; invalidarCache(); });
+
+  test('responde con los datos del CRM', async () => {
+    assert.match((await pedir('¿Qué tengo que hacer hoy?')).texto, /2 clientes por contactar/);
+    assert.deepEqual((await pedir('¿Quién vence esta semana?')).filas.map(f => f.titulo), ['Luis Gómez']);
+    const d = await pedir('¿Quién me debe?');
+    assert.match(d.texto, /1 cliente con deuda.*20\.000/);
+    assert.equal(d.filas[0].a, '/admin/clients/1');
+    assert.match((await pedir('¿Hay pantallas libres?')).texto, /1 pantalla libre de 4/);
+    assert.deepEqual((await pedir('cuentas padre por vencer')).filas.map(f => f.titulo), ['Cuenta M1']);
+    assert.match((await pedir('¿Cuánto vendí este mes?')).texto, /15\.000/);
+    assert.match((await pedir('me sale error 506')).texto, /hora del equipo/);
+    assert.match((await pedir('¿Cuántos clientes tengo?')).texto, /3 clientes con pantalla/);
+  });
+
+  test('cliente: por nombre, por ID y cuando hay varios', async () => {
+    assert.match((await pedir('¿Cuándo vence Ana Rojas?')).texto, /^Ana Rojas: 1 pantalla, venció hace 2 días/);
+    assert.match((await pedir('ficha del cliente 3')).texto, /^Luis Mora/);
+    assert.equal((await pedir('busca a Luis')).filas.length, 2);
+    assert.match((await pedir('Rojas')).texto, /^Ana Rojas/);
+    assert.match((await pedir('¿quién vence en 3 días?')).texto, /Vence 1 cliente/);
+    assert.match((await pedir('busca al cliente Zutano')).texto, /No encontré/);
+  });
+
+  test('nunca salen usuarios ni contraseñas', async () => {
+    const todo = [];
+    for (const t of ['dame la contraseña de M1', 'cuentas padre por vencer', 'ficha del cliente 1', 'pantallas libres', 'clientes vencidos', 'qué clave tiene la cuenta M1', 'usuario de la cuenta M1']) todo.push(await pedir(t));
+    assert.doesNotMatch(JSON.stringify(todo), /secret|clave-vieja/);
+  });
+
+  test('una acción no se guarda hasta confirmarla, y solo una vez', async () => {
+    const { accion } = await pedir('Registra falla sin señal en la cuenta M1');
+    assert.match(accion.detalle, /Sin señal · Cuenta M1/);
+    assert.equal(await FallaCuenta.count(), 0);
+    const [a, b] = await Promise.all([resolver(accion.id), resolver(accion.id)]);
+    assert.deepEqual([a.status, b.status].sort(), [200, 404]);
+    assert.equal(await FallaCuenta.count(), 1);
+    assert.equal(await BotAccion.count({ where: { estado: 'hecha' } }), 1);
+  });
+
+  test('otra persona no puede confirmarla; cancelar no guarda; vencida se rechaza', async () => {
+    const antes = await FallaCuenta.count();
+    let { accion } = await pedir('Registra falla se congela en M1-2');
+    const quien = usuario;
+    usuario = 900;
+    assert.equal((await resolver(accion.id)).status, 404);
+    usuario = quien;
+    assert.match((await resolver(accion.id, false)).body.texto, /Cancelado/);
+    ({ accion } = await pedir('Registra falla se congela en M1-2'));
+    propuestas.get(accion.id).vence = Date.now() - 1;
+    assert.equal((await resolver(accion.id)).status, 410);
+    assert.equal(await FallaCuenta.count(), antes);
+  });
+
+  test('marcar contactado saca al cliente de las tareas', async () => {
+    assert.equal((await pedir('ya llamé a Luis')).sugerencias.length, 2);
+    const { accion } = await pedir('ya llamé a Ana');
+    assert.equal((await resolver(accion.id)).status, 200);
+    assert.deepEqual((await Recordatorio.findAll({ raw: true })).map(r => r.tipo).sort(), ['cobro', 'renovacion']);
+    assert.match((await pedir('tareas de hoy')).texto, /1 cliente por contactar/);
+  });
+
+  test('análisis: costos, recargas, gastos, metas, caja, equipos, retención y comparaciones', async () => {
+    const ym = (n) => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() + n); return { anio: String(d.getFullYear()), mes: MESES[d.getMonth()], fecha: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01` }; };
+    const este = ym(0), pasado = ym(-1), antes = ym(-2);
+    await Venta.bulkCreate([
+      { idVM: 'V2', customerId: '2', ...pasado, precioVenta: 40000, tipoPago: 'Activacion Pantalla', tipoPlan: 'Plan Mensual' },
+      { idVM: 'V3', customerId: '2', ...antes, precioVenta: 20000, tipoPago: 'Activacion Pantalla', tipoPlan: 'Plan Mensual' }]);
+    // 10 cuentas a 1.000 y 30 a 2.000: el promedio con pesos es 1.750, no 1.500
+    await CostoPantalla.bulkCreate([
+      { ...este, itemQuantity: 10, costoCOP: 1000, costoPantallaCOP: 1000, costoUnitarioCuentaCOP: 5000, creditos: 100, costoUSD: 10, trm: 4000 },
+      { ...este, itemQuantity: 30, costoCOP: 3000, costoPantallaCOP: 2000, costoUnitarioCuentaCOP: 5000, creditos: 100, costoUSD: 10, trm: 4000 }]);
+    await VentaEquipo.create({ idVM: 'E1', customerId: '1', ...este, tipoFire: 'Fire TV Stick', precioVenta: 200000, costo: 150000, itemQuantity: 1, debe: 'SI', saldoDebe: 50000 });
+    await GastoFijo.bulkCreate([{ nombre: 'Internet', categoria: 'Otros', monto: 100000, cadaMeses: 1, dia: 5, desde: '2026-01' }, { nombre: 'Dominio', categoria: 'Otros', monto: 120000, cadaMeses: 12, dia: 5, desde: '2026-01' }]);
+    await MetaMes.create({ mes: este.fecha.slice(0, 7), ingresos: 430000 });
+    await Setting.create({ key: 'saldoCreditosCuentasPadre', value: '3' });
+    await Baja.create({ idBaja: 'B1', customerId: '77', nombre: 'Sara', apellido: 'Vega', fechaBaja: daysFromNow(-12), motivo: 'Precio' });
+    invalidarCache();
+    const t = async (q) => (await pedir(q)).texto;
+    assert.match(await t('¿cuánto me cuesta una pantalla?'), /1\.750/);
+    // M1 vence en 5 días y pide 6 créditos; hay 3: toca comprar un pack
+    assert.match(await t('¿cuántos packs debo comprar?'), /Tendrás que comprar 1 pack de 100 créditos, por \$40\.000/);
+    assert.match(await t('gastos fijos'), /110\.000 al mes/);
+    assert.match(await t('¿cómo voy con la meta?'), /\$215\.000 de \$430\.000 \(50%\)/);
+    assert.match(await t('¿me alcanza la caja?'), /No has registrado/);
+    await Setting.create({ key: 'cajaSaldo', value: JSON.stringify({ monto: 500000 }) });
+    invalidarCache();
+    assert.match(await t('¿me alcanza la caja?'), /Con \$500\.000 en caja/);
+    const e = await pedir('¿cuántos equipos vendí este mes?');
+    assert.match(e.texto, /1 equipo por \$200\.000, con ganancia de \$50\.000/);
+    assert.match(JSON.stringify(e.filas), /50\.000/);
+    assert.match(await t('retención de clientes'), /De 1 cliente activado/);
+    assert.equal((await pedir('¿a quién puedo recuperar?')).filas[0].titulo, 'Sara Vega');
+    const nombre = (m) => m.mes.toLowerCase();
+    assert.match(await t(`compara ${nombre(pasado)} con ${nombre(antes)}`), /subió 100%/);
+    assert.match(await t('compara este mes con el mes pasado'), /subió .*aún no cierra/);
+    assert.match(await t('¿por qué bajaron las ventas?'), /^No puedo explicar las causas/);
+  });
+
+  test('pide lo que falta y valida la entrada', async () => {
+    assert.ok((await pedir('registra una falla en M1')).sugerencias.length);
+    assert.equal((await post('mensaje', { texto: '' })).status, 400);
+    assert.equal((await post('mensaje', { texto: { a: 1 } })).status, 400);
+    assert.equal((await post('mensaje', { texto: 'a'.repeat(301) })).status, 400);
+  });
+
+  test('límite por minuto e interruptores', async () => {
+    for (let i = 0; i < POR_MINUTO; i++) assert.equal((await post('mensaje', { texto: 'hola' })).status, 200);
+    assert.equal((await post('mensaje', { texto: 'hola' })).status, 429);
+    usuario += 100;
+    process.env.ASISTENTE_ACCIONES = 'no';
+    assert.match((await pedir('registra falla sin señal en M1')).texto, /solo consulta/);
+    assert.equal((await resolver('x')).status, 403);
+    process.env.ASISTENTE_ACTIVO = 'no';
+    assert.equal((await post('mensaje', { texto: 'hola' })).status, 503);
+    delete process.env.ASISTENTE_ACTIVO; delete process.env.ASISTENTE_ACCIONES;
+  });
+});

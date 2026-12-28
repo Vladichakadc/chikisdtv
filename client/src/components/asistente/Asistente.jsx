@@ -1,0 +1,135 @@
+import { useEffect, useReducer, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { ArrowRight, Send, X } from 'lucide-react'
+import api from '../../config/api'
+import { cn } from '../../utils/cn'
+import { Button } from '../ui/Button'
+import { INICIO, MAX_TEXTO, mensajeError, reducir } from './conversacion'
+
+const ENLACE = 'font-medium text-brand-dark underline-offset-2 hover:underline'
+
+function Mensaje({ m, ocupado, onPreguntar, onResolver, onNavegar }) {
+  if (m.de === 'yo') {
+    return <p className="ml-10 self-end whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-brand-accent px-3.5 py-2 text-sm text-white">{m.texto}</p>
+  }
+  return (
+    <div className="flex flex-col items-start gap-2 text-sm text-slate-700">
+      <p className={cn('break-words leading-relaxed', m.error && 'text-red-700')}>{m.texto}</p>
+
+      {m.filas?.length > 0 && (
+        <dl className="w-full divide-y divide-ui-border rounded-xl border border-ui-border bg-ui-surface">
+          {m.filas.map((f, i) => (
+            <div key={i} className="flex items-baseline justify-between gap-3 px-3 py-2">
+              <dt className="min-w-0 break-words font-medium text-slate-800">
+                {f.a ? <Link to={f.a} onClick={onNavegar} className={ENLACE}>{f.titulo}</Link> : f.titulo}
+              </dt>
+              <dd className="max-w-[55%] text-right text-[13px] tabular-nums text-slate-600">{f.detalle}</dd>
+            </div>
+          ))}
+          {m.masFilas > 0 && <div className="px-3 py-2 text-[13px] text-slate-500">y {m.masFilas} más</div>}
+        </dl>
+      )}
+
+      {m.accion && (
+        <div className="w-full rounded-xl border border-brand-primary/50 bg-orange-50 p-3">
+          <p className="font-semibold text-slate-800">{m.accion.titulo}</p>
+          <p className="mt-0.5 break-words text-slate-700">{m.accion.detalle}</p>
+          {!m.resuelta && (
+            <div className="mt-3 flex gap-2">
+              <Button size="sm" disabled={ocupado} onClick={() => onResolver(m.accion.id, true)}>Confirmar</Button>
+              <Button size="sm" variant="secondary" disabled={ocupado} onClick={() => onResolver(m.accion.id, false)}>Cancelar</Button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {m.enlaces?.map(e => (
+        <Link key={e.a} to={e.a} onClick={onNavegar} className={cn('inline-flex items-center gap-1', ENLACE)}>{e.texto} <ArrowRight size={14} /></Link>
+      ))}
+
+      {m.sugerencias?.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {m.sugerencias.map(s => (
+            <button key={s} type="button" disabled={ocupado} onClick={() => onPreguntar(s)}
+              className="min-h-[36px] rounded-full border border-ui-border bg-ui-surface px-3 py-1.5 text-left text-[13px] text-slate-700 transition-colors hover:border-brand-primary disabled:opacity-50">
+              {s}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+export default function Asistente({ abierto, onCerrar }) {
+  const [mensajes, enviar] = useReducer(reducir, [INICIO])
+  const [texto, setTexto] = useState('')
+  const [ocupado, setOcupado] = useState(false)
+  const campo = useRef(null), final = useRef(null)
+
+  useEffect(() => { if (abierto) campo.current?.focus() }, [abierto])
+  // En la ventana: al confirmar, el botón desaparece y el panel pierde el foco
+  useEffect(() => {
+    if (!abierto) return undefined
+    const tecla = (e) => { if (e.key === 'Escape') onCerrar() }
+    window.addEventListener('keydown', tecla)
+    return () => window.removeEventListener('keydown', tecla)
+  }, [abierto, onCerrar])
+  useEffect(() => { if (abierto) final.current?.scrollIntoView({ block: 'end' }) }, [abierto, mensajes, ocupado])
+
+  const preguntar = async (t) => {
+    const limpio = t.trim()
+    if (!limpio || ocupado) return
+    enviar({ tipo: 'pregunta', texto: limpio })
+    setTexto('')
+    setOcupado(true)
+    try {
+      const { data } = await api.post('/admin/asistente/mensaje', { texto: limpio })
+      enviar({ tipo: 'respuesta', datos: data })
+    } catch (err) {
+      enviar({ tipo: 'error', texto: mensajeError(err) })
+    } finally { setOcupado(false) }
+  }
+
+  const resolver = async (id, confirmar) => {
+    setOcupado(true)
+    try {
+      const { data } = await api.post(`/admin/asistente/acciones/${id}`, { confirmar })
+      enviar({ tipo: 'resuelta', id, texto: data.texto })
+    } catch (err) {
+      // Sin respuesta no se sabe si se guardó: no se ofrece repetir a ciegas
+      const texto = err.response ? mensajeError(err) : 'Se perdió la conexión y no sé si quedó guardado. Revísalo en su página antes de repetirlo.'
+      enviar({ tipo: 'resuelta', id, texto, error: true })
+    } finally { setOcupado(false) }
+  }
+
+  // En el celular tapa toda la pantalla: al abrir un enlace hay que cerrarlo
+  const alNavegar = () => { if (window.matchMedia('(max-width: 767px)').matches) onCerrar() }
+
+  if (!abierto) return null
+  return (
+    <section role="dialog" aria-label="Asistente"
+      className="fixed inset-0 z-[60] flex flex-col bg-ui-background md:inset-auto md:bottom-5 md:right-5 md:h-[min(620px,calc(100dvh-2.5rem))] md:w-[390px] md:overflow-hidden md:rounded-2xl md:border md:border-ui-border md:shadow-2xl">
+      <header className="flex h-14 flex-shrink-0 items-center justify-between bg-brand-accent pl-4 pr-2 text-white">
+        <h2 className="text-[15px] font-bold">Asistente</h2>
+        <button type="button" onClick={onCerrar} aria-label="Cerrar asistente" className="grid h-10 w-10 place-items-center rounded-xl hover:bg-white/10"><X size={20} /></button>
+      </header>
+
+      <div className="flex-1 overflow-y-auto px-4 py-4" aria-live="polite">
+        <div className="flex flex-col gap-5">
+          {mensajes.map((m, i) => <Mensaje key={i} m={m} ocupado={ocupado} onPreguntar={preguntar} onResolver={resolver} onNavegar={alNavegar} />)}
+          {ocupado && <p className="text-sm text-slate-500">Consultando…</p>}
+          <div ref={final} />
+        </div>
+      </div>
+
+      <form onSubmit={(e) => { e.preventDefault(); preguntar(texto) }}
+        className="flex flex-shrink-0 items-center gap-2 border-t border-ui-border bg-ui-surface p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        <input ref={campo} value={texto} onChange={(e) => setTexto(e.target.value)} maxLength={MAX_TEXTO} aria-label="Escribe tu pregunta" placeholder="Escribe tu pregunta"
+          className="h-11 min-w-0 flex-1 rounded-xl border border-ui-border bg-ui-background px-3 text-base text-slate-800 outline-none placeholder:text-slate-500 focus:border-brand-primary md:text-sm" />
+        <button type="submit" disabled={!texto.trim() || ocupado} aria-label="Enviar"
+          className="grid h-11 w-11 flex-shrink-0 place-items-center rounded-xl bg-brand-accent text-white transition-colors hover:bg-slate-700 disabled:opacity-40"><Send size={18} /></button>
+      </form>
+    </section>
+  )
+}
