@@ -3,6 +3,7 @@
 // antes que el motor; lo que no encaja aquí sigue a cerebro.js.
 const { CuentaPadre, Planificador, TablaCliente } = require('../models');
 const { fechaDe, mesesDe, aniosDe, rangoVence, umbralDias, umbralMonto, planDe, periodoDe, tipoFallaDe, porCodigo } = require('./entidades');
+const { guia } = require('./guia');
 const { plano, palabras } = require('./texto');
 
 const limpio = (t) => plano(t).replace(/[¿?¡!.,;:]+(?= |$)|[¿¡]/g, '').trim();
@@ -29,11 +30,11 @@ async function lugarDe(texto) {
   return donde || (/\bviven? en\b/.test(t) ? m[2] : null);
 }
 
-const PREGUNTA_COMO = /^como (puedo |se |hago para |hago |le hago para )?(agreg|registr|renuev|renov|anot|edit|cambi|borr|elimin|export|imprim|descarg)\w*\b|^como (puedo |se |hago para )?(creo|crear|crea|ingreso|ingresar|ingresa)\b/;
-
 async function regla(texto, { esCliente = false } = {}) {
   const t = limpio(texto), dice = (re) => re.test(t);
   const tipo = tipoFallaDe(t);
+  if (dice(/\b(redact\w*|escrib\w*|prepar\w*|arm(a|ame|ar)|haz(me)?|dame|necesito|quiero|hacer(me)?|crea(me)?)\b.*\bmensajes?\b|^mensaje (de|para)\b|^(y )?que le (escribo|digo|mando|pongo) a\b/)) return 'mensaje';
+  if (!/\berror\b/.test(t) && guia(t)) return 'como_se_hace';
   // "a Luis se le congela la imagen": primero cómo ayudarlo
   if (esCliente) return tipo && dice(/\b(se le|no le|le sale|a el|dice que|tiene)\b/) && !dice(/\bfallas\b/) ? 'guia_falla' : null;
   if (dice(/\berror\D{0,12}\d{3}\b|\btime ?out\b/)) return null;
@@ -48,7 +49,6 @@ async function regla(texto, { esCliente = false } = {}) {
   if (dice(/\b(eso no (es|era)|no (es|era) (eso|lo que)|no te pregunte|estas? (equivocad|mal)\w*|te equivocaste|respuesta (esta )?(mal|equivocada)|no entendiste)\b/)) return 'correccion';
   if (dice(/^(quien eres|como te llamas|eres (un )?(robot|bot|humano|persona))\b/)) return 'ayuda';
   if (dice(/\b(que (dia|fecha|hora) (es|son|estamos)|a como estamos|en que fecha estamos)\b/) && !dice(/\ben (?!colombia|bogota|que\b)[a-z]+$/)) return 'fecha';
-  if (dice(PREGUNTA_COMO) || dice(/^que (es|son) (un|una|unos|unas)\b|^que (significa|quiere decir)\b/)) return 'como_se_hace';
   if (dice(/\bvoy a (vender|perder|ganar|facturar)\b/) && !dice(/\bmeta\b/)) return 'pronostico';
   if (dice(/\b(que|cual) cuentas?\b.*\b(deja|dejan|gana\w*|rentables?|margen)\b/)) return 'ganancia_cuenta';
 
@@ -95,8 +95,8 @@ async function regla(texto, { esCliente = false } = {}) {
 
 // Lo que se pidió y la respuesta no separó. Es mejor decirlo que dejar creer que
 // la cifra ya viene filtrada.
-const CON_FECHA = new Set(['por_vencer', 'vencidas', 'cuentas_padre', 'finanzas', 'bajas', 'motivos_baja', 'explicar', 'mejores_clientes', 'planes_vendidos', 'medios_pago', 'mejor_mes', 'nuevos', 'por_cobrar', 'ventas_equipos', 'comparar', 'cliente', 'pagos_lista', 'fallas_resumen', 'deudas', 'tareas', 'recargas', 'caja', 'cuenta', 'fecha', 'pronostico', 'correccion', 'como_se_hace', 'guia_falla', 'equipos_lista', 'diagnostico', 'promedio', 'saludo', 'gracias', 'ayuda', 'ganancia_cuenta', 'metas', 'gastos', 'no_entendidas']);
-const CON_PLAN = new Set(['por_vencer', 'vencidas', 'planes', 'planes_vendidos', 'por_plan', 'pagos_lista', 'cliente', 'cuenta', 'como_se_hace', 'correccion', 'pronostico', 'guia_falla']);
+const CON_FECHA = new Set(['por_vencer', 'vencidas', 'cuentas_padre', 'finanzas', 'bajas', 'motivos_baja', 'explicar', 'mejores_clientes', 'planes_vendidos', 'medios_pago', 'mejor_mes', 'nuevos', 'por_cobrar', 'ventas_equipos', 'comparar', 'cliente', 'pagos_lista', 'fallas_resumen', 'deudas', 'tareas', 'recargas', 'caja', 'cuenta', 'fecha', 'pronostico', 'correccion', 'como_se_hace', 'guia_falla', 'equipos_lista', 'diagnostico', 'promedio', 'saludo', 'gracias', 'ayuda', 'ganancia_cuenta', 'metas', 'gastos', 'no_entendidas', 'mensaje']);
+const CON_PLAN = new Set(['por_vencer', 'vencidas', 'planes', 'planes_vendidos', 'por_plan', 'pagos_lista', 'cliente', 'cuenta', 'mensaje', 'como_se_hace', 'correccion', 'pronostico', 'guia_falla']);
 function avisos(texto, intencion) {
   const p = periodoDe(texto), partes = [];
   if (p.dicho && !p.enCurso && p.tipo !== 'todo' && p.nombre !== 'hoy' && !CON_FECHA.has(intencion)) partes.push('no separé por la fecha que dijiste, es la situación de hoy');

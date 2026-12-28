@@ -6,6 +6,7 @@ import { cn } from '../../utils/cn'
 import { Button } from '../ui/Button'
 import { INICIO, MAX_TEXTO, mensajeError, reducir, sinLeer } from './conversacion'
 import AvisoVoz from './AvisoVoz'
+import MensajeListo from './MensajeListo'
 import { AVISO_PRIVACIDAD, AVISO_TECLADO, avisoAceptado, escuchar, faltaAvisar, mensajeMicrofono, puedeEscuchar, revisarLocal } from './microfono'
 import { cargarModelo, descargado, escucharLocal, puedeLocal, soltarModelo } from './microfonoLocal'
 import { aceptarInternet, alCambiarVoces, callar, decir, estadoVoz, frasesDe, guardarPreferencia, leerPreferencia, prepararVoz } from './voz'
@@ -19,6 +20,12 @@ function Mensaje({ m, ocupado, onPreguntar, onResolver, onNavegar, onEscuchar, s
   return (
     <div className="flex flex-col items-start gap-2 text-sm text-slate-700">
       <p className={cn('break-words leading-relaxed', m.error && 'text-red-700')}>{m.texto}</p>
+
+      {m.pasos?.length > 0 && (
+        <ol className="w-full list-decimal space-y-1.5 pl-5 leading-relaxed marker:font-semibold marker:text-slate-500">{m.pasos.map(p => <li key={p}>{p}</li>)}</ol>
+      )}
+      {m.nota && <p className="leading-relaxed text-slate-600">{m.nota}</p>}
+      {m.mensajes?.map((x, i) => <MensajeListo key={i} m={x} />)}
 
       {m.filas?.length > 0 && (
         <div className="w-full divide-y divide-ui-border rounded-xl border border-ui-border bg-ui-surface">

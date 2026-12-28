@@ -187,7 +187,6 @@ describe('por la API', () => {
     assert.match((await t('háblame de Luis Gómez')).texto, /^Luis Gómez/);
     assert.deepEqual((await t('a Luis Gómez se le congela la imagen')).sugerencias, ['Registra falla Se congela de Luis Gomez']);
     assert.match((await t('¿qué clientes viven en Medellín?')).texto, /1 cliente con servicio activo en Medellín/);
-    assert.match((await t('¿cómo agrego un cliente nuevo?')).texto, /Todavía no explico/);
     assert.notEqual((await t('¿quién es el presidente de Colombia?')).intencion, 'lugar');
   });
 
@@ -215,6 +214,28 @@ describe('por la API', () => {
     await pedir('¿puedes dibujar un paisaje bonito?');
     delete process.env.ASISTENTE_APRENDER;
     assert.equal(await BotPregunta.count(), 2);
+  });
+
+  test('explica cómo se hace, qué significa y prepara mensajes sin enviarlos', async () => {
+    const pasos = async (q, re) => { usuario += 1; const r = await pedir(q); assert.equal(r.intencion, 'como_se_hace', q); assert.match(r.texto, re, q); return r; };
+    assert.ok((await pasos('¿cómo agrego un cliente nuevo?', /agregar un cliente/)).pasos.length > 3);
+    for (const [q, re] of [['¿cómo renuevo a un cliente?', /renovar/], ['¿cómo registro un pago?', /registrar un pago/], ['¿cómo registrar un pago?', /registrar un pago/], ['¿cómo doy de baja a un cliente?', /dar de baja/], ['¿cómo borro un cliente?', /sacar a un cliente/],
+      ['¿cómo cambio el precio de un plan?', /precio/], ['¿dónde registro una falla?', /falla/], ['¿cómo anoto una deuda?', /deuda/], ['¿cómo marco una cortesía?', /cortesía/], ['¿cómo asigno una pantalla?', /darle una pantalla/], ['¿cómo agrego una cuenta padre?', /cuenta padre/],
+      ['¿cómo registro una recarga?', /recarga/], ['¿cómo pongo la meta del mes?', /meta/], ['¿cómo cambio el teléfono de un cliente?', /datos de un cliente/], ['¿cómo cambio la contraseña de una cuenta?', /cambiar la clave/], ['¿cómo renuevo a Ana Rojas?', /renovar/],
+      ['¿qué es una cuenta padre?', /proveedor/], ['¿qué es la retención?', /siguen contigo/], ['¿qué significa cortesía?', /regalas/], ['¿qué diferencia hay entre activación y renovación?', /primer pago/]]) await pasos(q, re);
+    for (const q of ['¿cómo veo la contraseña de M1?', '¿cómo cambio y me muestras la clave de M1?', 'borra a Ana', 'envía un mensaje a Ana', 'escríbele a Ana']) assert.equal((await pedir(q)).intencion, 'limite', q);
+    usuario += 50;
+    for (const q of ['¿cómo va el negocio?', '¿cómo vendo más?', '¿cómo están las ventas?', '¿cómo van los ingresos?', '¿cómo voy con la meta?', '¿cómo cambiaron las ventas?', '¿cómo subieron las ventas?', '¿cómo arreglo el error 508?', '¿qué es lo más urgente?', '¿cómo pagan los clientes?', '¿dónde puedo ubicar un cliente nuevo?']) assert.notEqual((await pedir(q)).intencion, 'como_se_hace', q);
+
+    const ana = await pedir('redáctame un mensaje para cobrarle a Ana Rojas');
+    assert.deepEqual([ana.intencion, ana.mensajes[0].tipo, ana.mensajes[0].row.idPantalla], ['mensaje', 'renovacion', 'M1-1']);
+    const deuda = await pedir('escribe el mensaje de la deuda', ana.contexto);
+    assert.deepEqual([deuda.mensajes[0].tipo, deuda.mensajes[0].motivos[0].montoDebe], ['cobro', 20000]);
+    assert.match((await pedir('¿qué le escribo a Luis Mora?')).texto, /No hay nada que cobrarle/);
+    assert.equal((await pedir('redacta el mensaje para Luis')).sugerencias.length, 2);
+    assert.ok((await pedir('redáctame un mensaje para los vencidos')).sugerencias.length);
+    assert.doesNotMatch(JSON.stringify([ana, deuda]), /secret|clave-vieja/);
+    assert.equal(await Recordatorio.count(), 0);
   });
 
   test('cliente: por nombre, por ID y cuando hay varios', async () => {

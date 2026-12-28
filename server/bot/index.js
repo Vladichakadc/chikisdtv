@@ -37,14 +37,14 @@ async function responder(original, usuario, contextoRecibido) {
 
   const dos = await dosPreguntas(texto);
   if (dos) return { partes: [await contestar(dos[0], previo, original), await contestar(dos[1], {}, original)] };
-  const r = await contestar(texto, previo, original);
+  const { sinGuia, ...r } = await contestar(texto, previo, original);
   // Lo que no supo se guarda sin datos de nadie, para enseñárselo después
   if (!r.intencion) await apuntar(original, 'no_entendida');
-  else if (SIN_RESPUESTA.has(r.intencion)) await apuntar(original, 'sin_respuesta');
+  else if (sinGuia || SIN_RESPUESTA.has(r.intencion)) await apuntar(original, 'sin_respuesta');
   else if (r.intencion === 'correccion' && previo.texto) await apuntar(previo.texto, 'equivocada');
   return r;
 }
-const SIN_RESPUESTA = new Set(['pronostico', 'ganancia_cuenta', 'como_se_hace']);
+const SIN_RESPUESTA = new Set(['pronostico', 'ganancia_cuenta']);
 
 // "¿quién vence hoy y quién me debe?": solo si cada mitad se entiende por su lado
 async function dosPreguntas(texto) {
@@ -64,8 +64,11 @@ async function contestar(texto, previo, original) {
     const propios = new Set((await buscarClientes(null)).flatMap(c => palabras(c.nombre))), suyas = letras.filter(w => propios.has(w));
     if (suyas.length >= 2 && (await buscarClientes(suyas, { completas: true })).length) { nombre = suyas; letras = suyas; esCliente = true; }
   }
-  const sigue = seguir(texto, previo, { nombre, esCliente });
-  const directa = sigue ? null : await regla(texto, { esCliente });
+  // Pedir un mensaje o los pasos es claro por sí solo, aunque nombre la deuda
+  // del cliente anterior; lo demás primero se mira si sigue la conversación
+  const propia = await regla(texto, { esCliente }), clara = ['mensaje', 'como_se_hace'].includes(propia);
+  const sigue = clara ? null : seguir(texto, previo, { nombre, esCliente });
+  const directa = sigue ? null : propia;
   const { intencion, motor, parecidas = [] } = sigue ? { intencion: sigue.intencion, motor: 'contexto' } : directa ? { intencion: directa, motor: 'reglas' } : await clasificar(texto);
   const elegida = sigue || directa ? intencion : afinar(texto, intencion, { nombre, esCliente });
   if (!elegida) {
@@ -73,7 +76,10 @@ async function contestar(texto, previo, original) {
     return { texto: cerca.length ? 'No estoy seguro de haber entendido. ¿Es algo de esto?' : 'Eso no lo sé responder. Puedo ayudarte con esto:', sugerencias: cerca.length ? cerca : EJEMPLOS, intencion: null, motor };
   }
   const pregunta = sigue?.texto || texto, aspecto = elegida === 'cliente' ? sigue?.aspecto || aspectoDe(pregunta) : undefined;
-  const { lista, clienteId, ...r } = await consultas[elegida](pregunta, { clienteId: sigue?.clienteId, aspecto, nombre: sigue ? undefined : letras.length && esCliente ? letras : undefined, quien: esCliente ? letras.map(w => w[0].toUpperCase() + w.slice(1)).join(' ') : undefined });
+  const { lista, clienteId, ...r } = await consultas[elegida](pregunta, {
+    // "redáctame el mensaje" después de hablar de Ana es para Ana
+    clienteId: sigue?.clienteId || (elegida === 'mensaje' && !nombre.length ? previo.clienteId : undefined), aspecto,
+    nombre: sigue ? undefined : elegida === 'mensaje' ? nombre : letras.length && esCliente ? letras : undefined, quien: esCliente ? letras.map(w => w[0].toUpperCase() + w.slice(1)).join(' ') : undefined });
   r.texto += avisos(pregunta, elegida);
   if (lista) {
     const max = sigue?.max || MAX_FILAS;

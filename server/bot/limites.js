@@ -31,12 +31,22 @@ const BLOQUEOS = [
   },
   {
     es: (t) => /^(por favor )?(envia|enviale|manda|mandale|escribe|escribele)\b/.test(t),
-    texto: 'No envío mensajes a clientes. En Tareas de hoy tienes el mensaje listo para mandarlo tú por WhatsApp.',
+    texto: 'No envío mensajes a clientes. Pídeme "redacta el mensaje para Ana" y lo mandas tú por WhatsApp.',
     enlaces: [{ texto: 'Abrir Dashboard', a: '/admin' }],
   },
 ];
 
-const bloqueo = (texto) => { const t = plano(texto); return BLOQUEOS.find(b => b.es(t)) || null; };
+// "¿cómo borro un cliente?" pide los pasos, no que lo haga. Los pasos no muestran
+// claves, pero solo se explican para cambiarlas o avisar, nunca para verlas.
+const pideAyuda = (t) => /^[¿ ]*(y )?(como|donde|que pasos|pasos para)\b/.test(t);
+const cambiaClave = (t) => pideAyuda(t) && /\b(cambi|edit|actualiz|avis)\w*/.test(t) && !/\b(ver|veo|saber|cual|dame|dime|muestra\w*)\b/.test(t);
+// "escribe un mensaje para Ana" se redacta aquí; enviarlo, no
+const redacta = (t) => /\bmensajes?\b/.test(t) && !/\b(envi|mand)\w*/.test(t);
+const bloqueo = (texto) => {
+  const t = plano(texto), b = BLOQUEOS.find(x => x.es(t));
+  if (!b || (b === BLOQUEOS[0] ? cambiaClave(t) : pideAyuda(t) || (b === BLOQUEOS.at(-1) && redacta(t)))) return null;
+  return b;
+};
 
 // Interruptores en las variables de entorno: apagarlo todo o dejarlo solo de consulta
 const apagado = (v) => /^(no|0|false|off)$/i.test(String(v || '').trim());
