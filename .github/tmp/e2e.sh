@@ -1,18 +1,22 @@
 set -e
-RAIZ=$PWD; mkdir -p /tmp/e && cd /tmp/e && npm init -y >/dev/null && npm i playwright vosk-browser@0.0.8 >/dev/null 2>&1 && npx playwright install --with-deps webkit chromium >/dev/null 2>&1
-cp node_modules/vosk-browser/dist/vosk.js . ; cp $RAIZ/client/public/voz/*.gz m.tar.gz
-python3 - <<'J'
-import re,base64
-s=open('vosk.js',encoding='utf8').read()
-b=[x for x in re.split(r'["\'`]',s) if len(x)>5000]
-print('inicio b64',[(len(x),x[:20]) for x in b])
-w=s
-for x in sorted(b,key=len,reverse=True)[:1]:
-    try: w=base64.b64decode(x).decode('utf8','replace')
-    except Exception as e: print(e)
-print('W',len(w))
-k=w.find('class RecognizerWorker'); print(w[k:k+9000] if k>0 else w[-9000:])
-for q in ['INITIAL_MEMORY','INITIAL_INITIAL','new WebAssembly.Memory','SharedArrayBuffer','abortOnCannotGrow','emscripten_resize_heap']:
-    for m in list(re.finditer(q,w))[:3]: print('##',q,w[max(0,m.start()-120):m.start()+220].replace('\n',' '))
-J
-cp $RAIZ/.github/tmp/e2e.mjs . ; node e2e.mjs
+RAIZ=$PWD; D=client/public/voz; F=$D/vosk-model-small-es-0.42.tar.gz
+if [ ! -f $F ]; then
+  mkdir -p $D; (cd /tmp && curl -sL -o m.zip https://alphacephei.com/vosk/models/vosk-model-small-es-0.42.zip && unzip -q m.zip && tar --sort=name --mtime=2022-01-01 --owner=0 --group=0 -cf - vosk-model-small-es-0.42 | gzip -9n > m.tar.gz)
+  cp /tmp/m.tar.gz $F; sha256sum /tmp/m.zip $F; ls -la $F
+  git config user.name Claude; git config user.email noreply@anthropic.com; git add $F; git commit -qm "Modelo de voz en español (Vosk small es 0.42, Apache 2.0)"; git push -q origin HEAD:feat/microfono-chrome && echo MODELO_SUBIDO
+fi
+npm install --prefix server --no-audit --no-fund 2>&1 | tail -1; npm install --prefix client --no-audit --no-fund 2>&1 | tail -1
+(cd client && npx vite build 2>&1 | tail -25)
+sudo apt-get install -y -q ffmpeg >/dev/null 2>&1; pip install -q piper-tts 2>&1 | tail -1
+mkdir -p /tmp/e && cd /tmp/e && npm init -y >/dev/null && npm i playwright >/dev/null 2>&1 && npx playwright install --with-deps webkit chromium >/dev/null 2>&1
+python3 -m piper.download_voices es_MX-claude-high es_MX-ald-medium 2>/dev/null
+i=0; while read -r l; do i=$((i+1)); for v in *.onnx; do echo "$l" | python3 -m piper -m $v -f b.wav 2>/dev/null; ffmpeg -loglevel error -y -i b.wav -af "adelay=600,apad=pad_dur=4" -ar 44100 -ac 1 p_${i}_${v%.onnx}.wav; done; done <<'Q'
+¿Quién vence esta semana?
+Registra falla sin señal en la cuenta eme uno.
+¿Cuánto debe María Pérez?
+¿Cuánto vendí este mes?
+Ficha de Carolina Hernández.
+Compara noviembre con octubre.
+Q
+cd $RAIZ/server; JWT_SECRET=prueba-ci DATABASE_PATH=/tmp/e/db.sqlite PORT=4000 node server.js > /tmp/e/srv.log 2>&1 & sleep 8; tail -3 /tmp/e/srv.log
+cp $RAIZ/.github/tmp/e2e.mjs /tmp/e/; cd /tmp/e; node e2e.mjs
