@@ -1,0 +1,24 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { TIPOS_FALLA, CAUSAS_FALLA, CAUSAS_PROBABLES, origenDe } = require('../utils/catalogoFallas');
+
+test('opciones de fallas: sin repetidas y las de antes siguen', () => {
+  for (const l of [TIPOS_FALLA, CAUSAS_FALLA]) assert.equal(new Set(l).size, l.length);
+  for (const t of ['Sin señal', 'Se congela', 'Faltan canales', 'Clave o acceso', 'Cuenta bloqueada', 'Otra']) assert.ok(TIPOS_FALLA.includes(t), t);
+  for (const c of ['Proveedor o cuenta padre', 'Clave o aplicación', 'Internet del cliente', 'Equipo del cliente', 'Otra']) assert.ok(CAUSAS_FALLA.includes(c), c);
+});
+
+test('cada falla ofrece causas probables que existen', () => {
+  assert.deepEqual(TIPOS_FALLA.filter(t => !CAUSAS_PROBABLES[t]), ['Otra']);
+  for (const [tipo, l] of Object.entries(CAUSAS_PROBABLES)) {
+    assert.ok(TIPOS_FALLA.includes(tipo), tipo);
+    assert.deepEqual(l.filter(c => !CAUSAS_FALLA.includes(c)), [], tipo);
+  }
+});
+
+test('origen: manda la causa y, sin ella, lo que pasó', () => {
+  const casos = [['Sin señal', null, 'cuenta'], ['Fire TV: lento o sin espacio', null, 'cliente'], ['Sin señal', 'Internet del cliente', 'cliente'],
+    ['Internet lento o inestable', 'Proveedor o cuenta padre', 'cuenta'], ['Clave o acceso', 'Clave enviada con error', 'nuestra'],
+    ['Fire TV: bloquea la aplicación', 'Amazon bloqueó la aplicación', 'tercero'], ['Sin señal', 'Clave o aplicación', 'cuenta'], ['Otra', 'Otra', 'cuenta']];
+  for (const [tipo, causa, origen] of casos) assert.equal(origenDe({ tipo, causa }), origen, `${tipo} / ${causa}`);
+});
