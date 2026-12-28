@@ -1,10 +1,11 @@
 import { useEffect, useReducer, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowRight, Send, Square, Volume2, VolumeX, X } from 'lucide-react'
+import { ArrowRight, Mic, Send, Square, Volume2, VolumeX, X } from 'lucide-react'
 import api from '../../config/api'
 import { cn } from '../../utils/cn'
 import { Button } from '../ui/Button'
 import { INICIO, MAX_TEXTO, mensajeError, reducir } from './conversacion'
+import { AVISO_PRIVACIDAD, AVISO_TECLADO, avisoAceptado, escuchar, faltaAvisar, puedeEscuchar, revisarLocal } from './microfono'
 import { callar, decir, frasesDe, guardarPreferencia, hayMotor, leerPreferencia, pedirVoces, prepararVoz } from './voz'
 
 const ENLACE = 'font-medium text-brand-dark underline-offset-2 hover:underline'
@@ -76,14 +77,17 @@ export default function Asistente({ abierto, onCerrar }) {
   const [avisoVoz, setAvisoVoz] = useState(null)    // por qué no se pudo leer
   const [leer, setLeer] = useState(leerPreferencia) // leer cada respuesta en voz alta
   const [sonando, setSonando] = useState(null)      // qué mensaje se está leyendo
+  const [oyendo, setOyendo] = useState(false)
+  const [pidePermiso, setPidePermiso] = useState(false)
+  const escucha = useRef(null), porVoz = useRef(false) // la última pregunta se hizo hablando
   const campo = useRef(null), final = useRef(null)
 
   useEffect(() => { if (abierto) campo.current?.focus() }, [abierto])
-  useEffect(() => { if (abierto) pedirVoces() }, [abierto])
-  // Al cerrar el panel o salir del CRM se calla
+  useEffect(() => { if (abierto) { pedirVoces(); revisarLocal() } }, [abierto])
+  // Al cerrar el panel o salir del CRM se calla y suelta el micrófono
   useEffect(() => {
-    if (!abierto) { callar(); setSonando(null) }
-    return callar
+    if (!abierto) { setSonando(null); setOyendo(false); setPidePermiso(false) }
+    return () => { callar(); escucha.current?.cancelar(); escucha.current = null }
   }, [abierto])
   const vigente = useRef({})
   vigente.current = { leer, abierto }
@@ -94,10 +98,10 @@ export default function Asistente({ abierto, onCerrar }) {
     decir(frasesDe(m), { alFallar: setAvisoVoz, alTerminar: () => setSonando(s => (s === i ? null : s)) })
   }
   const silencio = () => { callar(); setSonando(null) }
-  // Lee la respuesta que acaba de llegar, si la persona lo activó
+  // Lee la respuesta que acaba de llegar, si activó la voz o preguntó hablando
   const ultimo = mensajes.length - 1
   useEffect(() => {
-    if (ultimo > 0 && mensajes[ultimo].de === 'bot' && vigente.current.leer && vigente.current.abierto) leerMensaje(ultimo, mensajes[ultimo])
+    if (ultimo > 0 && mensajes[ultimo].de === 'bot' && (vigente.current.leer || porVoz.current) && vigente.current.abierto) leerMensaje(ultimo, mensajes[ultimo])
   }, [ultimo]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const cambiarVoz = () => {
@@ -118,9 +122,10 @@ export default function Asistente({ abierto, onCerrar }) {
   }, [abierto, onCerrar])
   useEffect(() => { if (abierto) final.current?.scrollIntoView({ block: 'end' }) }, [abierto, mensajes, ocupado])
 
-  const preguntar = async (t) => {
-    const limpio = t.trim()
+  const preguntar = async (t, { hablada = false } = {}) => {
+    const limpio = t.trim().slice(0, MAX_TEXTO)
     if (!limpio || ocupado) return
+    porVoz.current = hablada
     silencio()
     if (leer) prepararVoz()
     enviar({ tipo: 'pregunta', texto: limpio })
@@ -132,6 +137,28 @@ export default function Asistente({ abierto, onCerrar }) {
     } catch (err) {
       enviar({ tipo: 'error', texto: mensajeError(err) })
     } finally { setOcupado(false) }
+  }
+
+  const empezarAEscuchar = () => {
+    setPidePermiso(false)
+    setAvisoVoz(null)
+    silencio() // para que no se oiga a sí mismo
+    prepararVoz()
+    setTexto('')
+    setOyendo(true)
+    const fin = () => { escucha.current = null; setOyendo(false) }
+    escucha.current = escuchar({
+      alOir: setTexto,
+      alTerminar: (dicho) => { fin(); preguntar(dicho, { hablada: true }) },
+      alFallar: (motivo) => { fin(); setAvisoVoz(motivo) },
+    })
+  }
+  const tocarMicrofono = () => {
+    if (oyendo) { escucha.current?.terminar(); return }
+    // Con el campo activo se abre el teclado, que tiene su propio micrófono
+    if (!puedeEscuchar()) { setAvisoVoz(AVISO_TECLADO); campo.current?.focus(); return }
+    if (faltaAvisar()) { setPidePermiso(true); return }
+    empezarAEscuchar()
   }
 
   const resolver = async (id, confirmar) => {
@@ -179,12 +206,29 @@ export default function Asistente({ abierto, onCerrar }) {
         </div>
       </div>
 
+      {pidePermiso && (
+        <div role="alertdialog" aria-label="Usar el micrófono" className="flex-shrink-0 border-t border-ui-border bg-ui-surface px-4 py-3 text-sm text-slate-700">
+          <p>{AVISO_PRIVACIDAD}</p>
+          <div className="mt-3 flex gap-2">
+            <Button size="sm" onClick={() => { avisoAceptado(); empezarAEscuchar() }}>Usar micrófono</Button>
+            <Button size="sm" variant="secondary" onClick={() => setPidePermiso(false)}>Ahora no</Button>
+          </div>
+        </div>
+      )}
+
       <form onSubmit={(e) => { e.preventDefault(); preguntar(texto) }}
         className="flex flex-shrink-0 items-center gap-2 border-t border-ui-border bg-ui-surface p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-        <input ref={campo} value={texto} onChange={(e) => setTexto(e.target.value)} maxLength={MAX_TEXTO} aria-label="Escribe tu pregunta" placeholder="Escribe tu pregunta"
+        <input ref={campo} value={texto} onChange={(e) => setTexto(e.target.value)} maxLength={MAX_TEXTO} readOnly={oyendo} aria-label="Escribe tu pregunta" placeholder={oyendo ? 'Escuchando… habla ahora' : 'Escribe tu pregunta'}
           className="h-11 min-w-0 flex-1 rounded-xl border border-ui-border bg-ui-background px-3 text-base text-slate-800 outline-none placeholder:text-slate-500 focus:border-brand-primary md:text-sm" />
-        <button type="submit" disabled={!texto.trim() || ocupado} aria-label="Enviar"
-          className="grid h-11 w-11 flex-shrink-0 place-items-center rounded-xl bg-brand-accent text-white transition-colors hover:bg-slate-700 disabled:opacity-40"><Send size={18} /></button>
+        {texto.trim() && !oyendo ? (
+          <button type="submit" disabled={ocupado} aria-label="Enviar"
+            className="grid h-11 w-11 flex-shrink-0 place-items-center rounded-xl bg-brand-accent text-white transition-colors hover:bg-slate-700 disabled:opacity-40"><Send size={18} /></button>
+        ) : (
+          <button type="button" onClick={tocarMicrofono} disabled={ocupado} aria-pressed={oyendo} aria-label={oyendo ? 'Terminar de hablar' : 'Preguntar hablando'}
+            className={cn('grid h-11 w-11 flex-shrink-0 place-items-center rounded-xl text-white transition-colors disabled:opacity-40', oyendo ? 'bg-red-600 hover:bg-red-700' : 'bg-brand-accent hover:bg-slate-700')}>
+            {oyendo ? <Square size={16} /> : <Mic size={20} />}
+          </button>
+        )}
       </form>
     </section>
   )
