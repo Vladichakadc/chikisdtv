@@ -9,26 +9,35 @@ import { useUi } from '../../../context/UiContext'
 import { esDispositivoMovil } from '../../../utils/telefono'
 import { TextoWhatsApp } from '../cuentasPadre/AvisoCredencialesModal'
 import { Dibujo } from './DibujosGuia'
-import { enImagenes, pasosNivel1 } from './nivel1'
+import { enImagenes, pasosNivel1, quedaAMedias } from './nivel1'
 
-function Lamina({ tipo, pasos, i, total }) {
+// `sigue`: la imagen termina a medias, así que aún no hay nada que probar
+function Lamina({ tipo, pasos, i, total, sigue }) {
   return (
     <div style={{ width: 600, background: '#f1f5f9', padding: '0 0 18px' }}>
       <div style={{ background: '#1e293b', borderBottom: '6px solid #f97316', color: '#fff', padding: '18px 30px' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 16, fontWeight: 700, color: '#fdba74' }}><span>{MARCA_CLIENTE} · Paso a paso</span><span>{total > 1 ? `Imagen ${i + 1} de ${total}` : ''}</span></div>
         <div style={{ fontSize: 25, fontWeight: 800, lineHeight: 1.25, marginTop: 4 }}>{tipo === 'Otra' ? 'Solucionemos la falla' : tipo}</div>
       </div>
-      {pasos.map(p => (
-        <div key={p.numero} style={{ margin: '16px 18px 0', background: '#fff', borderRadius: 16, padding: 12 }}>
+      {pasos.map((p, j) => (
+        <div key={p.numero}>
+          {p.seccion && (p.inicia || j === 0) && (
+            <div style={{ margin: '16px 18px -6px', display: 'flex', gap: 10, alignItems: 'baseline', color: '#0f172a' }}>
+              <span style={{ flex: 'none', background: '#1e293b', color: '#fff', borderRadius: 8, padding: '3px 10px', fontSize: 16, fontWeight: 800 }}>Parte {p.seccion.numero}</span>
+              <span style={{ fontSize: 21, fontWeight: 800, lineHeight: 1.2 }}>{p.seccion.titulo}</span>
+            </div>
+          )}
+        <div style={{ margin: '16px 18px 0', background: '#fff', borderRadius: 16, padding: 12 }}>
           <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start', marginBottom: 10 }}>
             <span style={{ flex: 'none', width: 42, height: 42, borderRadius: 21, background: '#c2410c', color: '#fff', fontSize: 24, fontWeight: 800, textAlign: 'center', lineHeight: '42px' }}>{p.numero}</span>
             <span style={{ fontSize: 23, lineHeight: 1.32, color: '#0f172a', paddingTop: 5 }}><TextoWhatsApp texto={p.texto} /></span>
           </div>
           <Dibujo escena={p.escena} datos={p.datos} />
         </div>
+        </div>
       ))}
       {i + 1 < total ? (
-        <div style={{ textAlign: 'center', fontSize: 19, fontWeight: 700, color: '#334155', padding: '14px 30px 0' }}>¿Ya funciona? No sigas. Si no, mira la imagen {i + 2}</div>
+        <div style={{ textAlign: 'center', fontSize: 19, fontWeight: 700, color: '#334155', padding: '14px 30px 0' }}>{sigue ? 'Todavía no termines: sigue con' : '¿Ya funciona? No sigas. Si no, mira'} la imagen {i + 2}</div>
       ) : (
         <div style={{ margin: '16px 18px 0', background: '#1e293b', color: '#fff', borderRadius: 16, padding: '14px 20px', textAlign: 'center' }}>
           <div style={{ fontSize: 21, fontWeight: 800 }}>Al terminar, respóndenos con un número</div>
@@ -40,13 +49,13 @@ function Lamina({ tipo, pasos, i, total }) {
   )
 }
 
-export function GuiaImagenes({ tipo, equipo }) {
+export function GuiaImagenes({ tipo, equipo, control }) {
   const { showToast } = useUi()
   const cont = useRef(null)
   const [fotos, setFotos] = useState([])     // { blob, url } por lámina
   const [error, setError] = useState(false)
   const [copiadas, setCopiadas] = useState([])
-  const laminas = useMemo(() => enImagenes(pasosNivel1(tipo, equipo)), [tipo, equipo])
+  const laminas = useMemo(() => enImagenes(pasosNivel1(tipo, equipo, control)), [tipo, equipo, control])
 
   useEffect(() => {
     let vivo = true
@@ -113,7 +122,7 @@ export function GuiaImagenes({ tipo, equipo }) {
             </>
           )}
       {/* Se dibujan fuera de la vista para convertirlas en imagen */}
-      <div aria-hidden="true" style={{ position: 'fixed', left: -10000, top: 0 }}><div ref={cont}>{laminas.map((pasos, i) => <Lamina key={i} tipo={tipo} pasos={pasos} i={i} total={laminas.length} />)}</div></div>
+      <div aria-hidden="true" style={{ position: 'fixed', left: -10000, top: 0 }}><div ref={cont}>{laminas.map((pasos, i) => <Lamina key={i} tipo={tipo} pasos={pasos} i={i} total={laminas.length} sigue={quedaAMedias(pasos.at(-1), laminas[i + 1]?.[0])} />)}</div></div>
     </section>
   )
 }

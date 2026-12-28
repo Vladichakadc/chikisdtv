@@ -53,10 +53,10 @@ export const QUE_PASA = {
 }
 
 // Si falló toda la cuenta no depende del cliente, así que solo van a quien reportó
-export const pasosPara = ({ etapa, tipo, reporto, equipo }) => (etapa === 'aviso' && reporto ? pasosNivel1(tipo, equipo) : null)
+export const pasosPara = ({ etapa, tipo, reporto, equipo, control }) => (etapa === 'aviso' && reporto ? pasosNivel1(tipo, equipo, control) : null)
 
-export function mensajeFalla({ etapa, tipo, fecha, nombre, nicknames = [], reporto = false, nota, conPasos = true, equipo }) {
-  const pasos = conPasos && pasosPara({ etapa, tipo, reporto, equipo })
+export function mensajeFalla({ etapa, tipo, fecha, nombre, nicknames = [], reporto = false, nota, conPasos = true, equipo, control }) {
+  const pasos = conPasos && pasosPara({ etapa, tipo, reporto, equipo, control })
   const cual = nicknames.length ? ` (${listar(nicknames)})` : ''
   const cuerpo = etapa === 'arreglada'
     ? [
@@ -68,7 +68,7 @@ export function mensajeFalla({ etapa, tipo, fecha, nombre, nicknames = [], repor
         '🛠️ *Vamos a solucionarlo paso a paso*',
         `Recibimos tu reporte de que tu servicio${cual} ${QUE_PASA[tipo] || 'está presentando una falla'}.${revisamosNosotros(tipo) ? ' También lo estamos revisando nosotros.' : ''}`,
         'Haz los pasos en orden, con calma. Si en alguno ya funciona, no sigas con los demás.',
-        ...pasos.map((p, i) => `*Paso ${i + 1}.* ${p.texto}`),
+        ...pasos.map((p, i) => `${p.inicia ? `*▶ PARTE ${p.seccion.numero}: ${p.seccion.titulo}*\n\n` : ''}*Paso ${i + 1}.* ${p.texto}`),
         'Al terminar, respóndenos con un número:\n*1* si ya funciona\n*2* si sigue igual, y dinos en qué paso quedaste',
       ]
     : [
