@@ -58,7 +58,8 @@ const BAJAS = [
   { key: 'tipo', label: 'Qué falló', render: (b) => <span className="whitespace-nowrap">{b.tipo} <span className="text-slate-500">· {b.cuentaId}</span></span> },
   { key: 'motivo', label: 'Motivo que dio', render: (b) => b.motivo || 'Sin motivo registrado' },
 ]
-const INICIAL = { hoy: '', tipos: [], causas: [], cuentas: [], pantallas: [], bajas: [], fallas: [] }
+const MAX_TIPOS = 10
+const INICIAL = { hoy: '', gruposTipos: [], causas: [], cuentas: [], pantallas: [], bajas: [], fallas: [] }
 
 export default function FallasPage() {
   const { showToast } = useUi()
@@ -161,7 +162,7 @@ export default function FallasPage() {
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           <MultiSelect label="Estado" placeholder="Todos" options={opciones(['Sin arreglar', 'Arreglada'])} selected={f.estados} onChange={poner('estados')} />
           <MultiSelect label="Cuenta" placeholder="Todas" options={opciones(data.cuentas)} selected={f.cuentas} onChange={poner('cuentas')} />
-          <MultiSelect label="Qué pasó" placeholder="Todo" options={opciones(data.tipos)} selected={f.tipos} onChange={poner('tipos')} />
+          <MultiSelect label="Qué pasó" placeholder="Todo" options={data.gruposTipos.flatMap(g => g.tipos.map(t => ({ value: t, label: t, grupo: g.grupo })))} selected={f.tipos} onChange={poner('tipos')} />
           <MultiSelect label="Causa" placeholder="Todas" options={opciones([...data.causas, SIN_CAUSA])} selected={f.causas} onChange={poner('causas')} />
         </div>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 mt-3 text-sm text-slate-600">
@@ -193,9 +194,9 @@ export default function FallasPage() {
 
       {d.fallas.length > 0 && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          {[['¿Qué falla más?', 'Reportes según lo que pasó', d.tipos, '#dc2626'], ['¿Por qué falla?', 'Reportes según la causa', d.causas, '#ea580c']].map(([titulo, detalle, datos, color]) => (
+          {[['¿Qué falla más?', d.tipos.length > MAX_TIPOS ? `Las ${MAX_TIPOS} más reportadas, de ${d.tipos.length}` : 'Reportes según lo que pasó', d.tipos.slice(0, MAX_TIPOS), '#dc2626'], ['¿Por qué falla?', 'Reportes según la causa', d.causas, '#ea580c']].map(([titulo, detalle, datos, color]) => (
             <Panel key={titulo} titulo={titulo} detalle={detalle}>
-              <Ranking datos={datos} campo="nombre" valor="reportes" formato={(v) => String(v)} color={color} movil={movil}
+              <Ranking datos={datos} campo="nombre" valor="reportes" formato={(v) => String(v)} color={color} movil={movil} nombresLargos
                 detalle={(x) => [plural(x.reportes, 'reporte', 'reportes'), `${Math.round((x.reportes / d.fallas.length) * 100)}% del total`]} />
             </Panel>
           ))}

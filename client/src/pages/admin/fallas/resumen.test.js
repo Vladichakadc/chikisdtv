@@ -23,6 +23,11 @@ describe('fallas y soporte', () => {
     expect([c.recientes, c.abiertas, c.problematica]).toEqual([1, 3, false])
     expect(porCliente(l)[0]).toMatchObject({ customerId: '1', reportes: 2 })
   })
+  it('sin causa, un equipo dañado no cuenta contra la cuenta; si la causa fue el proveedor, sí', () => {
+    const equipo = { customerId: '1', tipoDelCliente: true }
+    const l = [f('M1', HOY, null, 'Fire TV: lento o sin espacio', equipo), f('M2', HOY, null, 'Internet lento o inestable', { ...equipo, causa: 'Proveedor o cuenta padre' })]
+    expect(porCuenta(l, [], HOY).map(c => c.cuentaId)).toEqual(['M2'])
+  })
   it('pantallas sin servicio: no suma dos veces al cliente de una cuenta caída', () => {
     const l = [f('M1', HOY, null, 'Otra', { pantallas: 5 }), f('M1', HOY, null, 'Otra', { idPantalla: 'M1-1' }), f('M2', HOY, null, 'Otra', { idPantalla: 'M2-1', pantallas: 2 }), f('M3', HOY, HOY, 'Otra', { pantallas: 9 })]
     expect(pantallasAfectadas(l)).toBe(7)

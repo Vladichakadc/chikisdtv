@@ -63,6 +63,14 @@ export function FallaModal({ falla, arreglar, cuentaId, pantallaInicial = null, 
   const [error, setError] = useState(null)
   const [guardando, setGuardando] = useState(false)
   const [avisar, setAvisar] = useState(null)   // fallas recién guardadas cuyos clientes conviene avisar
+  // Lo del equipo o el internet le pasa a una persona, no a toda la cuenta. Al
+  // editar se deja la opción guardada aunque no corresponda.
+  const deCuenta = falla ? !falla.idPantalla : alcance === 'cuentas'
+  const grupos = datos.gruposTipos.filter(g => !deCuenta || !g.delCliente || g.tipos.includes(falla?.tipo))
+  const cambiarAlcance = (v) => {
+    setAlcance(v); setError(null)
+    if (v === 'cuentas' && datos.gruposTipos.some(g => g.delCliente && g.tipos.includes(f.tipo))) setF(x => ({ ...x, tipo: '' }))
+  }
   const poner = (k) => (e) => { const { value } = e.target; setF(x => ({ ...x, [k]: value })) }
 
   const guardar = async (e) => {
@@ -95,7 +103,7 @@ export function FallaModal({ falla, arreglar, cuentaId, pantallaInicial = null, 
         {!falla && !cuentaId && (
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-sm font-medium text-brand-accent">¿A quién le falla?</span>
-            <SelectorMedida opciones={[['cliente', 'A un cliente'], ['cuentas', 'A toda la cuenta']]} valor={alcance} onChange={(v) => { setAlcance(v); setError(null) }} />
+            <SelectorMedida opciones={[['cliente', 'A un cliente'], ['cuentas', 'A toda la cuenta']]} valor={alcance} onChange={cambiarAlcance} />
           </div>
         )}
         {!falla && (alcance === 'cliente'
@@ -105,7 +113,8 @@ export function FallaModal({ falla, arreglar, cuentaId, pantallaInicial = null, 
           <>
             <Select label="¿Qué pasó?" aria-label="¿Qué pasó?" value={f.tipo} onChange={poner('tipo')} required>
               <option value="">Elige una opción</option>
-              {datos.tipos.map(t => <option key={t}>{t}</option>)}
+              {grupos.map(g => (g.tipos.length === 1 ? <option key={g.grupo}>{g.tipos[0]}</option>
+                : <optgroup key={g.grupo} label={g.grupo}>{g.tipos.map(t => <option key={t}>{t}</option>)}</optgroup>))}
             </Select>
             <Input label="Detalle (opcional)" aria-label="Detalle" value={f.detalle} onChange={poner('detalle')} maxLength={200} placeholder="Ej.: se cayó en el partido" />
           </>

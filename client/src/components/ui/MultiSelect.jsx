@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useLayoutEffect, useCallback } from 'react'
+import { Fragment, useState, useRef, useEffect, useLayoutEffect, useCallback } from 'react'
 import { createPortal } from 'react-dom'
 import { ChevronDown, Check } from 'lucide-react'
 import { cn } from '../../utils/cn'
@@ -6,6 +6,7 @@ import { cn } from '../../utils/cn'
 // Dropdown de selección múltiple con checkboxes — mismo lenguaje visual que
 // Input/Select. `selected` vacío significa "todos" (sin filtro aplicado),
 // igual que la opción "todos" de los <select> nativos que reemplaza.
+// Con `grupo` en las opciones (ya ordenadas) se muestra un título por grupo.
 //
 // El panel se renderiza en un portal a document.body con posición `fixed`
 // calculada desde el botón: así escapa de cualquier ancestro con scroll o
@@ -95,10 +96,12 @@ export function MultiSelect({ label, options, selected = [], onChange, placehold
             </button>
           )}
           {options.length === 0 && <p className="px-3 py-2 text-sm text-gray-400">Sin opciones</p>}
-          {options.map((opt) => {
+          {options.map((opt, i) => {
             const checked = selected.includes(opt.value)
             return (
-              <label key={opt.value} className="flex items-center gap-2 px-3 py-2 text-sm text-brand-accent hover:bg-slate-50 focus-within:bg-slate-100 cursor-pointer">
+              <Fragment key={opt.value}>
+              {opt.grupo && opt.grupo !== options[i - 1]?.grupo && <p className="px-3 pt-2.5 pb-1 text-xs font-bold text-slate-600">{opt.grupo}</p>}
+              <label className="flex items-center gap-2 px-3 py-2 text-sm text-brand-accent hover:bg-slate-50 focus-within:bg-slate-100 cursor-pointer">
                 <span
                   className={cn(
                     'flex h-4 w-4 flex-shrink-0 items-center justify-center rounded border',
@@ -110,6 +113,7 @@ export function MultiSelect({ label, options, selected = [], onChange, placehold
                 <input type="checkbox" className="sr-only" checked={checked} onChange={() => toggle(opt.value)} />
                 <span className="flex-1">{opt.label}</span>
               </label>
+              </Fragment>
             )
           })}
         </div>,

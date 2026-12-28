@@ -98,8 +98,8 @@ export function Torta({ datos, formato, centro, movil }) {
   )
 }
 
-const ejeNombre = (campo, movil, extra) => (
-  <YAxis type="category" dataKey={campo} width={movil ? 112 : 160} tick={EJE_NOMBRE} axisLine={false} tickLine={false} interval={0}
+const ejeNombre = (campo, movil, extra, ancho = movil ? 112 : 160) => (
+  <YAxis type="category" dataKey={campo} width={ancho} tick={EJE_NOMBRE} axisLine={false} tickLine={false} interval={0}
     tickFormatter={(v, i) => (extra ? extra(v, i) : corto(v, movil ? 17 : 25))} />
 )
 export const cuadricula = (props) => <CartesianGrid stroke="#eef2f7" {...props} />
@@ -161,14 +161,15 @@ export function CapitalYGanancia({ datos, movil }) {
 }
 
 // Barras horizontales de una sola medida, ordenadas de mayor a menor
-export function Ranking({ datos, campo, valor, formato, eje = formato, color, detalle, movil, vacio }) {
+// `nombresLargos`: el nombre va completo en varias líneas, sin recortar
+export function Ranking({ datos, campo, valor, formato, eje = formato, color, detalle, movil, vacio, nombresLargos }) {
   if (!datos.length) return <Vacio>{vacio}</Vacio>
   return (
-    <ResponsiveContainer width="100%" height={datos.length * 34 + 34}>
+    <ResponsiveContainer width="100%" height={datos.length * (nombresLargos && movil ? 44 : 34) + 34}>
       <BarChart data={datos} layout="vertical" margin={{ top: 4, right: 64, left: 0, bottom: 0 }}>
         {cuadricula({ horizontal: false })}
         <XAxis type="number" allowDecimals={false} tick={EJE} tickFormatter={eje} axisLine={false} tickLine={false} tickCount={movil ? 3 : 5} />
-        {ejeNombre(campo, movil)}
+        {nombresLargos ? ejeNombre(campo, movil, (v) => v, movil ? 160 : 200) : ejeNombre(campo, movil)}
         <Tooltip cursor={{ fill: '#f8fafc' }} content={<Caja render={(d) => <><p className="font-bold text-slate-900">{d[campo]}</p>{detalle(d).map(t => <p key={t}>{t}</p>)}</>} />} />
         <Bar dataKey={valor} fill={color} radius={[0, 4, 4, 0]} maxBarSize={20} minPointSize={1} isAnimationActive={false}><LabelList dataKey={valor} content={rotuloDerecha(formato)} /></Bar>
       </BarChart>

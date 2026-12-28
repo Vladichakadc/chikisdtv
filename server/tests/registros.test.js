@@ -111,6 +111,12 @@ describe('rutas', () => {
     assert.equal((await api('POST', '/fallas-cuenta', { ...f, cuentas: ['M9'] })).status, 400);
     assert.equal((await api('POST', '/fallas-cuenta', { ...f, tipo: 'Rara' })).status, 400);
     const r = (await api('GET', '/fallas-cuenta')).body;
+    // Las que ya se usaban siguen, sin repetidas, y se marca lo que es del cliente
+    for (const t of ['Sin señal', 'Se congela', 'Faltan canales', 'Clave o acceso', 'Cuenta bloqueada', 'Otra']) assert.ok(r.tipos.includes(t), t);
+    assert.equal(new Set(r.tipos).size, r.tipos.length);
+    const { id } = (await api('POST', '/fallas-cuenta', { ...f, cuentas: ['M1'], tipo: 'Fire TV: el control no responde' })).body.ids.map(i => ({ id: i }))[0];
+    assert.deepEqual((await api('GET', '/fallas-cuenta')).body.fallas.filter(x => x.tipoDelCliente).map(x => x.id), [id]);
+    await api('DELETE', `/fallas-cuenta/${id}`);
     assert.ok(!JSON.stringify(r).includes('secreto'));
     const m1 = r.fallas.find(x => x.cuentaId === 'M1');
     assert.equal(m1.pantallas, 2);

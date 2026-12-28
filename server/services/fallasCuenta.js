@@ -6,7 +6,67 @@ const { FallaCuenta, AvisoFalla, CuentaPadre, Planificador, Baja } = require('..
 const { todayStr } = require('../utils/dateUtils');
 const { categoriaMotivo } = require('../utils/motivosBaja');
 
-const TIPOS_FALLA = ['Sin señal', 'Se congela', 'Faltan canales', 'Clave o acceso', 'Cuenta bloqueada', 'Otra'];
+// Lo que puede reportar un cliente. Los textos quedan guardados en cada falla:
+// se pueden agregar, pero al cambiar uno hay que migrar las registradas.
+// `delCliente`: es del equipo o del internet de una persona, no de la cuenta.
+// Cada tipo tiene su frase para WhatsApp en client: fallas/mensajes.js.
+const GRUPOS_FALLA = [
+  { grupo: 'Señal e imagen', tipos: [
+    'Sin señal',
+    'Se congela',
+    'Pantalla negra',
+    'Imagen borrosa o pixelada',
+    'Sin sonido',
+    'Sonido desfasado de la imagen',
+  ] },
+  { grupo: 'Canales y contenido', tipos: [
+    'Faltan canales',
+    'Películas o series no abren',
+    'Guía de programación vacía',
+    'Audio o subtítulos en otro idioma',
+  ] },
+  { grupo: 'Acceso y cuenta', tipos: [
+    'Clave o acceso',
+    'Cuenta bloqueada',
+    'Límite de dispositivos',
+    'Aparece vencida estando al día',
+  ] },
+  { grupo: 'Aplicación', tipos: [
+    'La aplicación no abre',
+    'La aplicación se cierra sola',
+    'La aplicación pide actualizar',
+    'Error al instalar o actualizar la aplicación',
+  ] },
+  { grupo: 'Fire TV', delCliente: true, tipos: [
+    'Fire TV: bloquea la aplicación',
+    'Fire TV: no deja instalar aplicaciones',
+    'Fire TV: pide cuenta de Amazon',
+    'Fire TV: no enciende o se queda en el logo',
+    'Fire TV: se reinicia o se calienta',
+    'Fire TV: lento o sin espacio',
+    'Fire TV: el control no responde',
+    'Fire TV: el televisor no lo detecta',
+  ] },
+  { grupo: 'TV Box y Android', delCliente: true, tipos: [
+    'TV Box: no enciende o se queda en el logo',
+    'TV Box: se reinicia o se calienta',
+    'TV Box: lento o sin espacio',
+    'TV Box: el control no responde',
+    'TV Box: el televisor no lo detecta',
+    'TV Box: fecha y hora mal',
+    'Android desactualizado o no compatible',
+  ] },
+  { grupo: 'Internet del cliente', delCliente: true, tipos: [
+    'El equipo no conecta al wifi',
+    'Internet lento o inestable',
+    'Solo falla con un operador de internet',
+  ] },
+  { grupo: 'Otra', tipos: [
+    'Otra',
+  ] },
+];
+const TIPOS_FALLA = GRUPOS_FALLA.flatMap(g => g.tipos);
+const TIPOS_DEL_CLIENTE = GRUPOS_FALLA.filter(g => g.delCliente).flatMap(g => g.tipos);
 // Las dos del cliente no cuentan contra la cuenta padre (copia en resumen.js)
 const CAUSAS_FALLA = ['Proveedor o cuenta padre', 'Clave o aplicación', 'Internet del cliente', 'Equipo del cliente', 'Otra'];
 
@@ -30,10 +90,10 @@ async function fallasCuenta() {
   ]);
   const claves = (id, etapa) => avisos.filter(a => a.fallaId === id && a.etapa === etapa).map(a => a.clave);
   return {
-    hoy: todayStr(), tipos: TIPOS_FALLA, causas: CAUSAS_FALLA,
+    hoy: todayStr(), tipos: TIPOS_FALLA, gruposTipos: GRUPOS_FALLA, causas: CAUSAS_FALLA,
     fallas: fallas.map((f) => {
       const avisados = claves(f.id, 'aviso'), contados = claves(f.id, 'arreglada');
-      return { ...f, clientes: f.clientes ? JSON.parse(f.clientes) : [], avisados: avisados.length, porContar: avisados.filter(c => !contados.includes(c)).length };
+      return { ...f, tipoDelCliente: TIPOS_DEL_CLIENTE.includes(f.tipo), clientes: f.clientes ? JSON.parse(f.clientes) : [], avisados: avisados.length, porContar: avisados.filter(c => !contados.includes(c)).length };
     }),
     cuentas: cuentas.map(c => c.cuentaId).sort(porId),
     pantallas: pantallas.map(p => ({ idPantalla: p.idPantalla, cuentaId: p.cuentaId, customerId: p.customerId, nickname: p.nickname, pantallas: Number(p.pantallas) || 1, cliente: nombreCompleto(p) }))
@@ -44,4 +104,4 @@ async function fallasCuenta() {
   };
 }
 
-module.exports = { TIPOS_FALLA, CAUSAS_FALLA, nombreCompleto, pantallasEnUso, fallasCuenta };
+module.exports = { GRUPOS_FALLA, TIPOS_FALLA, CAUSAS_FALLA, nombreCompleto, pantallasEnUso, fallasCuenta };
