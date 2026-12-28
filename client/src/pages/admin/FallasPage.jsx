@@ -70,7 +70,7 @@ export default function FallasPage() {
   const [f, setF] = useState(() => filtrosIniciales('fallas', VACIOS))
   const [vista, setVista] = useState('historial')
   const [modal, setModal] = useState(null)   // {} nueva · { falla } editar · { falla, arreglar }
-  const [avisar, setAvisar] = useState(null)   // id de la falla
+  const [avisar, setAvisar] = useState(null)   // { ids, nivel1 }
   const [explicar, setExplicar] = useState(null)
   const poner = (k) => (v) => setF(x => ({ ...x, [k]: v }))
   const hayFiltros = JSON.stringify(f) !== JSON.stringify(VACIOS)
@@ -109,7 +109,7 @@ export default function FallasPage() {
       const quien = x.cliente || x.cuentaId
       return (
         <div className="grid grid-cols-2 w-max sm:flex gap-0.5">
-          <button type="button" onClick={() => setAvisar(x.id)} title={x.solucionada ? 'Contarles que ya quedó' : 'Avisar por WhatsApp'} aria-label={`Escribir por WhatsApp por la falla de ${quien}`} className="p-2 rounded-lg text-emerald-700 hover:bg-emerald-50"><MessageCircle size={15} /></button>
+          <button type="button" onClick={() => setAvisar({ ids: [x.id], nivel1: !x.solucionada && !!x.idPantalla })} title={x.solucionada ? 'Contarles que ya quedó' : x.idPantalla ? 'Nivel 1: enviarle los pasos por WhatsApp' : 'Avisar por WhatsApp'} aria-label={`Escribir por WhatsApp por la falla de ${quien}`} className="p-2 rounded-lg text-emerald-700 hover:bg-emerald-50"><MessageCircle size={15} /></button>
           {!x.solucionada && <button type="button" onClick={() => setModal({ falla: x, arreglar: true })} title="Ya se arregló" aria-label={`Marcar como arreglada la falla de ${quien}`} className="p-2 rounded-lg text-emerald-700 hover:bg-emerald-50"><Check size={15} /></button>}
           <button type="button" onClick={() => setModal({ falla: x })} title="Editar" aria-label={`Editar la falla de ${quien}`} className="p-2 rounded-lg text-indigo-600 hover:bg-indigo-50"><Pencil size={15} /></button>
           <button type="button" onClick={() => borrar(x)} title="Borrar" aria-label={`Borrar la falla de ${quien}`} className="p-2 rounded-lg text-red-500 hover:bg-red-50"><Trash2 size={15} /></button>
@@ -135,7 +135,7 @@ export default function FallasPage() {
     <div className="space-y-5 pb-12">
       <KpiExplainModal info={explicar} onClose={() => setExplicar(null)} />
       {modal && <FallaModal {...modal} datos={data} onClose={() => setModal(null)} onGuardado={reload} />}
-      {avisar && <AvisoFallaModal ids={[avisar]} onClose={() => setAvisar(null)} onCambio={reload} />}
+      {avisar && <AvisoFallaModal {...avisar} onClose={() => setAvisar(null)} onCambio={reload} />}
 
       <div className="relative rounded-3xl overflow-hidden px-6 py-7 sm:px-7 sm:py-8 flex flex-wrap items-end justify-between gap-4" style={{ background: 'linear-gradient(135deg,#7f1d1d 0%,#1c0a0a 100%)' }}>
         <div>

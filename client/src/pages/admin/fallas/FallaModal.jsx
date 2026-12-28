@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { X } from 'lucide-react'
+import { LifeBuoy, X } from 'lucide-react'
 import api from '../../../config/api'
 import { useUi } from '../../../context/UiContext'
 import { todayStr } from '../../../utils/dateUtils'
@@ -97,7 +97,8 @@ export function FallaModal({ falla, arreglar, cuentaId, pantallaInicial = null, 
   }
   const poner = (k) => (e) => { const { value } = e.target; setF(x => ({ ...x, [k]: value })) }
 
-  const guardar = async (e) => {
+  // Con `nivel1` la falla queda abierta y se pasa a enviarle los pasos al cliente
+  const guardar = async (e, nivel1 = false) => {
     e.preventDefault()
     if (!falla && alcance === 'cliente' && !pantalla) { setError('Busca y elige el cliente que reporta.'); return }
     if (!falla && alcance === 'cuentas' && !ids.length) { setError('Elige al menos una cuenta padre.'); return }
@@ -110,7 +111,7 @@ export function FallaModal({ falla, arreglar, cuentaId, pantallaInicial = null, 
       // Al caerse una cuenta hay que avisar; al arreglarse, contarle a quien ya sabía
       const conAviso = falla ? arreglar && (falla.idPantalla || falla.avisados > 0)
         : alcance === 'cuentas' && datos.pantallas.some(p => ids.includes(p.cuentaId))
-      if (conAviso) setAvisar(falla ? [falla.id] : data.ids)
+      if (conAviso || nivel1) setAvisar({ ids: falla ? [falla.id] : data.ids, nivel1 })
       else onClose()
     } catch (err) {
       setError(err.response?.data?.error || 'No se pudo guardar la falla.')
@@ -118,7 +119,7 @@ export function FallaModal({ falla, arreglar, cuentaId, pantallaInicial = null, 
     }
   }
 
-  if (avisar) return <AvisoFallaModal ids={avisar} onClose={onClose} onCambio={onGuardado} />
+  if (avisar) return <AvisoFallaModal {...avisar} onClose={onClose} onCambio={onGuardado} />
 
   const quien = falla && (falla.cliente || `Cuenta ${falla.cuentaId}`)
   return (
@@ -168,6 +169,12 @@ export function FallaModal({ falla, arreglar, cuentaId, pantallaInicial = null, 
           </>
         )}
         {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+        {!deCuenta && !arreglar && !f.solucionada && (
+          <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3">
+            <button type="button" disabled={guardando} onClick={e => e.currentTarget.form.reportValidity() && guardar(e, true)} className="w-full inline-flex items-center justify-center gap-2 rounded-lg text-sm font-semibold text-white bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 min-h-[44px]"><LifeBuoy size={17} /> Nivel 1</button>
+            <p className="mt-1.5 text-xs text-emerald-900 text-center">Guarda la falla y abre el WhatsApp con la solución paso a paso para el cliente.</p>
+          </div>
+        )}
         <div className="grid grid-cols-2 gap-2 pt-1">
           <Button type="button" variant="secondary" onClick={onClose}>Cancelar</Button>
           <Button type="submit" disabled={guardando}>{guardando ? 'Guardando…' : 'Guardar'}</Button>

@@ -1,0 +1,294 @@
+// Dibujos de los pasos de nivel 1. Las pantallas imitan cómo se ven los menús
+// del Fire TV y de Android TV; son dibujos propios, no fotos. Todos miden
+// 540 × 250 para que las imágenes que se envían salgan parejas.
+const W = 540
+const H = 250
+const NARANJA = '#f97316'
+const VERDE = '#059669'
+const ROJO = '#dc2626'
+const TINTA = '#1e293b'
+const GRIS = '#94a3b8'
+
+// ── Piezas ──
+const T = ({ x, y, children, t = 15, c = TINTA, b, a = 'middle' }) => <text x={x} y={y} fontSize={t} fill={c} fontWeight={b ? 700 : 500} textAnchor={a}>{children}</text>
+const Bien = ({ x, y, r = 15 }) => <g><circle cx={x} cy={y} r={r} fill={VERDE} /><path d={`M${x - r * 0.45} ${y}l${r * 0.33} ${r * 0.35}l${r * 0.6} ${-r * 0.7}`} fill="none" stroke="#fff" strokeWidth={r * 0.2} strokeLinecap="round" strokeLinejoin="round" /></g>
+const Mal = ({ x, y, r = 15 }) => <g><circle cx={x} cy={y} r={r} fill={ROJO} /><path d={`M${x - r * 0.38} ${y - r * 0.38}l${r * 0.76} ${r * 0.76}m0 ${-r * 0.76}l${-r * 0.76} ${r * 0.76}`} stroke="#fff" strokeWidth={r * 0.22} strokeLinecap="round" /></g>
+const Numero = ({ x, y, n }) => <g><circle cx={x} cy={y} r={13} fill={NARANJA} /><T x={x} y={y + 5.5} t={16} c="#fff" b>{n}</T></g>
+const Flecha = ({ x, y, largo = 40, giro = 0, c = NARANJA }) => <g transform={`translate(${x} ${y}) rotate(${giro})`}><path d={`M0 0H${largo - 10}`} stroke={c} strokeWidth="7" strokeLinecap="round" /><path d={`M${largo} 0l-17 -12v24z`} fill={c} /></g>
+const Tv = ({ x = 110, y = 14, w = 320, h = 186, fondo = '#0f172a', children }) => (
+  <g>
+    <rect x={x + w / 2 - 50} y={y + h + 8} width="100" height="9" rx="4" fill="#475569" /><rect x={x + w / 2 - 9} y={y + h} width="18" height="14" fill="#475569" />
+    <rect x={x - 7} y={y - 7} width={w + 14} height={h + 14} rx="10" fill="#334155" /><rect x={x} y={y} width={w} height={h} rx="4" fill={fondo} />
+    {children}
+  </g>
+)
+const Celular = ({ x = 205, y = 5, w = 130, h = 240, children }) => <g><rect x={x} y={y} width={w} height={h} rx="18" fill={TINTA} /><rect x={x + 6} y={y + 12} width={w - 12} height={h - 24} rx="9" fill="#fff" />{children}</g>
+const Reloj = ({ x, y, r = 34, texto }) => (
+  <g>
+    <circle cx={x} cy={y} r={r} fill="#fff" stroke={NARANJA} strokeWidth="6" /><path d={`M${x} ${y - r * 0.55}V${y}l${r * 0.4} ${r * 0.28}`} fill="none" stroke={TINTA} strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
+    {texto && <T x={x} y={y + r + 28} t={19} b>{texto}</T>}
+  </g>
+)
+const Enchufe = ({ x, y }) => <g><rect x={x - 28} y={y - 36} width="56" height="72" rx="9" fill="#fff" stroke={GRIS} strokeWidth="3" /><rect x={x - 12} y={y - 13} width="6" height="22" rx="2" fill={TINTA} /><rect x={x + 6} y={y - 13} width="6" height="22" rx="2" fill={TINTA} /></g>
+const Clavija = ({ x, y }) => <g><rect x={x} y={y - 17} width="38" height="34" rx="7" fill={TINTA} /><rect x={x - 14} y={y - 11} width="15" height="5" fill={GRIS} /><rect x={x - 14} y={y + 6} width="15" height="5" fill={GRIS} /></g>
+const ANTENAS = [-34, 34]
+const Equipo = ({ x, y, tipo }) => (tipo === 'router' ? (
+  <g>
+    {ANTENAS.map(d => <rect key={d} x={x + d - 3} y={y - 62} width="7" height="48" rx="3" fill="#475569" />)}
+    <rect x={x - 56} y={y - 18} width="112" height="38" rx="9" fill={TINTA} />{[-34, -14, 6, 26].map(d => <circle key={d} cx={x + d} cy={y + 1} r="5" fill="#4ade80" />)}
+    <T x={x} y={y + 44}>Router</T>
+  </g>
+) : tipo === 'box' ? (
+  <g><rect x={x - 54} y={y - 20} width="108" height="40" rx="10" fill={TINTA} /><circle cx={x + 36} cy={y} r="5" fill="#38bdf8" /><T x={x - 10} y={y + 5} t={14} c="#fff" b>TV Box</T></g>
+) : (
+  <g><rect x={x - 52} y={y - 16} width="92" height="32" rx="7" fill={TINTA} /><rect x={x + 40} y={y - 8} width="20" height="16" rx="2" fill={GRIS} /><T x={x - 6} y={y + 5} t={14} c="#fff" b>Fire TV</T></g>
+))
+const Router = Equipo
+const Ondas = ({ x, y, giro = 0, c = NARANJA }) => <g transform={`translate(${x} ${y}) rotate(${giro})`} fill="none" stroke={c} strokeWidth="5" strokeLinecap="round">{[14, 28, 42].map(r => <path key={r} d={`M${r * 0.7} ${-r * 0.7}A${r} ${r} 0 0 1 ${r * 0.7} ${r * 0.7}`} />)}</g>
+const Play = ({ x, y, r = 24, c = ROJO }) => <g><circle cx={x} cy={y} r={r} fill={c} /><path d={`M${x - r * 0.3} ${y - r * 0.45}v${r * 0.9}l${r * 0.8} ${-r * 0.45}z`} fill="#fff" /></g>
+const Tuerca = ({ x, y, r = 11, c = '#fff' }) => <g stroke={c} fill="none"><circle cx={x} cy={y} r={r * 0.62} strokeWidth={r * 0.36} />{[0, 45, 90, 135, 180, 225, 270, 315].map(g => <path key={g} d={`M0 ${-r * 0.78}V${-r * 1.12}`} transform={`translate(${x} ${y}) rotate(${g})`} strokeWidth={r * 0.4} />)}</g>
+const Cuadritos = ({ x, y, c = '#fff', l = 7 }) => <g fill="none" stroke={c} strokeWidth="2">{[[0, 0], [l + 4, 0], [0, l + 4], [l + 4, l + 4]].map(([a, b]) => <rect key={`${a}${b}`} x={x - l - 2 + a} y={y - l - 2 + b} width={l} height={l} rx="1" />)}</g>
+const Casa = ({ x, y, c = '#fff' }) => <path d={`M${x - 9} ${y + 1}l9 -9l9 9M${x - 6} ${y}v8h12v-8`} fill="none" stroke={c} strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+
+// Control remoto. `boton` queda resaltado
+function Mando({ x, tipo, boton }) {
+  const resaltar = (b, cx, cy, r) => b === boton && <circle cx={cx} cy={cy} r={r} fill="none" stroke={NARANJA} strokeWidth="6" />
+  const fila = tipo === 'tv' ? 40 : 152
+  return (
+    <g>
+      <rect x={x - 42} y={6} width="84" height="238" rx={tipo === 'fire' ? 34 : 18} fill="#111827" />
+      {tipo === 'tv'
+        ? <g><rect x={x - 28} y={fila - 13} width="56" height="26" rx="7" fill={boton === 'fuente' ? NARANJA : '#475569'} /><T x={x} y={fila + 5} t={13} c="#fff" b>Source</T></g>
+        : <circle cx={x} cy={33} r="10" fill={tipo === 'fire' ? '#0ea5e9' : ROJO} />}
+      <circle cx={x} cy={96} r="33" fill="#374151" /><circle cx={x} cy={96} r="15" fill={boton === 'ok' ? NARANJA : '#111827'} />
+      {tipo !== 'fire' && <T x={x} y={100} t={11} c="#fff" b>OK</T>}
+      <path d={`M${x - 5} 73l5 -5l5 5M${x - 5} 119l5 5l5 -5M${x - 23} 91l-5 5l5 5M${x + 23} 91l5 5l-5 5`} fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+      {tipo !== 'tv' && <g>
+        {[-26, 0, 26].map(d => <circle key={d} cx={x + d} cy={152} r="11.5" fill={d === 0 && boton === 'casa' ? NARANJA : '#374151'} />)}
+        <path d={`M${x - 23} 147l-6 5l6 5`} fill="none" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" /><g transform={`translate(${x} 152) scale(.72)`}><Casa x={0} y={0} /></g>
+        <path d={`M${x + 21} 148h10M${x + 21} 152h10M${x + 21} 156h10`} stroke="#fff" strokeWidth="2" />
+      </g>}
+      {tipo === 'tv' && [[-24, '+'], [24, '−']].map(([d, s]) => <g key={s}><circle cx={x + d} cy={158} r="13" fill={boton === 'volumen' ? NARANJA : '#374151'} /><T x={x + d} y={164} t={18} c="#fff" b>{s}</T></g>)}
+      {[-24, 0, 24].map(d => <circle key={d} cx={x + d} cy={190} r="9" fill="#374151" />)}
+      {resaltar('casa', x, 152, 19)}{resaltar('ok', x, 96, 24)}
+    </g>
+  )
+}
+
+// ── Pantallas de menús ──
+// Marca de una opción: 'si' (elegir), un número de orden o 'no' (no tocar)
+const Marca = ({ x, y, m }) => (m === 'no' ? <Mal x={x} y={y} r={12} /> : m === 'si' ? <Flecha x={x + 28} y={y} largo={38} giro={180} /> : m ? <Numero x={x} y={y} n={m} /> : null)
+
+function FireBarra({ y, donde }) {
+  return (
+    <g>
+      <Casa x={44} y={y} c="#cbd5e1" /><circle cx={84} cy={y - 1} r="6.5" fill="none" stroke="#cbd5e1" strokeWidth="2.6" /><path d={`M89 ${y + 4}l5 5`} stroke="#cbd5e1" strokeWidth="2.6" />
+      {['#dc2626', '#2563eb', '#7c3aed', '#0d9488', '#ea580c'].map((c, i) => <rect key={c} x={196 + i * 46} y={y - 13} width="40" height="26" rx="3" fill={c} />)}
+      <Play x={400} y={y} r={8} c="#0f172a" />
+      <Cuadritos x={446} y={y} /><Tuerca x={490} y={y} />
+      {donde && <rect x={(donde === 'tuerca' ? 490 : 446) - 21} y={y - 21} width="42" height="42" rx="8" fill="none" stroke={NARANJA} strokeWidth="5" />}
+    </g>
+  )
+}
+function FireInicio({ donde }) {
+  return (
+    <g>
+      <rect width={W} height={H} rx="10" fill="#111418" /><rect width={W} height="104" rx="10" fill="#1e3a5f" /><rect x="30" y="26" width="170" height="17" rx="4" fill="#fff" opacity=".85" /><rect x="30" y="54" width="110" height="11" rx="4" fill="#fff" opacity=".45" />
+      <FireBarra y={134} donde={donde} />
+      {[0, 1, 2, 3, 4].map(i => <rect key={i} x={30 + i * 98} y={176} width="90" height="52" rx="4" fill="#334155" />)}
+      {donde && <Flecha x={donde === 'tuerca' ? 490 : 446} y={226} largo={64} giro={-90} />}
+      {!donde && <Bien x={490} y={44} r={22} />}
+    </g>
+  )
+}
+const CUADROS = ['Notificaciones', 'Cuenta y perfil', 'Red', 'Pantalla y sonidos', 'Aplicaciones', 'Control de equipo', 'Controles y Bluetooth', 'Alexa', 'Preferencias', 'Mi Fire TV', 'Accesibilidad', 'Ayuda']
+const partir = (t) => {
+  if (t.length < 15) return [t]
+  const p = t.split(' '); const m = Math.ceil(p.length / 2)
+  return [p.slice(0, m).join(' '), p.slice(m).join(' ')]
+}
+function FireCuadros({ opcion }) {
+  return (
+    <g>
+      <rect width={W} height={H} rx="10" fill="#111418" />
+      {CUADROS.map((c, i) => {
+        const x = 18 + (i % 4) * 127; const y = 14 + Math.floor(i / 4) * 76; const si = c === opcion
+        const l = partir(c)
+        return (
+          <g key={c}>
+            <rect x={x} y={y} width="121" height="70" rx="4" fill={si ? '#475569' : '#272c33'} stroke={si ? NARANJA : 'none'} strokeWidth="5" />
+            {l.map((s, j) => <T key={s} x={x + 60} y={y + 40 + j * 17 - (l.length - 1) * 8} t={si ? 15 : 13} c="#fff" b={si}>{s}</T>)}
+          </g>
+        )
+      })}
+      {(() => { const i = CUADROS.indexOf(opcion); const x = 18 + (i % 4) * 127 + 100; const y = 14 + Math.floor(i / 4) * 76 + 60; return <g transform={`translate(${x} ${y})`}><path d="M0 0l9 27l6 -10l12 -4z" fill="#fff" stroke={TINTA} strokeWidth="2" strokeLinejoin="round" /></g> })()}
+    </g>
+  )
+}
+function FireLista({ titulo, opciones, marcas = {} }) {
+  const alto = Math.min(44, 192 / opciones.length)
+  return (
+    <g>
+      <rect width={W} height={H} rx="10" fill="#111418" /><rect x="168" width="290" height={H} fill="#23272e" />
+      <g transform="translate(84 104) scale(2.2)"><Cuadritos x={0} y={0} /></g>
+      {partir(titulo).map((s, i) => <T key={s} x={84} y={162 + i * 19} t={15} c="#fff">{s}</T>)}
+      <T x={186} y={32} t={13} c="#cbd5e1" a="start">{titulo.toUpperCase()}</T>
+      {opciones.map((o, i) => {
+        const y = 46 + i * alto; const m = marcas[o]; const si = m && m !== 'no'
+        return (
+          <g key={o}>
+            {si && <rect x="168" y={y} width="290" height={alto - 3} fill="#fff" />}
+            <T x={186} y={y + alto / 2 + 4} t={15.5} c={si ? '#111418' : m === 'no' ? '#fca5a5' : '#e2e8f0'} b={!!si} a="start">{o}</T>
+            <Marca x={m === 'si' ? 470 : 482} y={y + alto / 2 - 1} m={m} />
+          </g>
+        )
+      })}
+    </g>
+  )
+}
+const FondoAndroid = ({ claro }) => (
+  <g opacity={claro ? 1 : 0.28}>
+    {['Inicio', 'Tienda', 'Aplicaciones'].map((t, i) => <T key={t} x={34 + i * 62} y={34} t={13} c="#e2e8f0" a="start">{t}</T>)}
+    {[0, 1, 2].map(f => [0, 1, 2, 3, 4].map(k => <rect key={`${f}${k}`} x={34 + k * 97} y={76 + f * 58} width="88" height="46" rx="5" fill={['#dc2626', '#2563eb', '#0d9488', '#7c3aed', '#ea580c'][(f * 2 + k) % 5]} opacity=".75" />))}
+  </g>
+)
+const BoxInicio = () => (
+  <g>
+    <rect width={W} height={H} rx="10" fill="#1a1625" /><FondoAndroid claro />
+    <circle cx={470} cy={29} r="20" fill="#fff" /><Tuerca x={470} y={29} c={TINTA} /><circle cx={470} cy={29} r="24" fill="none" stroke={NARANJA} strokeWidth="5" />
+    <rect x="396" y="96" width="130" height="34" rx="8" fill="#fff" /><T x={461} y={119} t={17} b>Ajustes</T><Flecha x={470} y={94} largo={36} giro={-90} />
+  </g>
+)
+function BoxLista({ titulo, opciones, marcas = {} }) {
+  const alto = Math.min(44, 188 / opciones.length)
+  return (
+    <g>
+      <rect width={W} height={H} rx="10" fill="#0d0b14" /><FondoAndroid />
+      <rect x="218" width={W - 218} height={H} rx="10" fill="#202226" /><T x={240} y={34} t={18} c="#fff" b a="start">{titulo}</T>
+      {opciones.map((o, i) => {
+        const y = 52 + i * alto; const m = marcas[o]; const si = m && m !== 'no'
+        return (
+          <g key={o}>
+            {si && <rect x="224" y={y} width={W - 236} height={alto - 4} rx="6" fill="#4b5563" stroke={NARANJA} strokeWidth="3" />}
+            <T x={240} y={y + alto / 2 + 4} t={15.5} c={m === 'no' ? '#fca5a5' : '#fff'} b={!!si} a="start">{o}</T>
+            {m === 'si' ? <Flecha x={172} y={y + alto / 2 - 1} largo={46} /> : <Marca x={510} y={y + alto / 2 - 1} m={m} />}
+          </g>
+        )
+      })}
+    </g>
+  )
+}
+function Ajustes({ titulo, opciones, marcas = {} }) {
+  return (
+    <Celular x={140} w={260}>
+      <T x={270} y={48} t={18} b>{titulo}</T>
+      {opciones.map((o, i) => {
+        const y = 64 + i * 42; const m = marcas[o]
+        return <g key={o}><rect x="156" y={y} width="228" height="36" rx="8" fill={m ? '#ffedd5' : '#f1f5f9'} stroke={m ? NARANJA : 'none'} strokeWidth="3" /><T x={270} y={y + 24} t={15.5} b={!!m}>{o}</T>{m === 'si' ? <Flecha x={96} y={y + 18} largo={54} /> : <Marca x={420} y={y + 18} m={m} />}</g>
+      })}
+    </Celular>
+  )
+}
+
+// ── Aparatos y acciones ──
+// `sigue`: el paso termina en la espera; conectar va en el paso siguiente
+const Desenchufar = ({ equipo, tiempo, sigue }) => (
+  <g transform={sigue ? 'translate(90 0)' : undefined}>
+    <T x={92} y={26} b t={17} c={ROJO}>1. Desconecta</T><Enchufe x={44} y={86} /><Clavija x={104} y={86} /><path d="M142 86c24 0 24 74 -10 74h-30" fill="none" stroke={TINTA} strokeWidth="6" /><Mal x={84} y={50} />
+    <Equipo x={80} y={equipo === 'router' ? 192 : 184} tipo={equipo} />
+    <Flecha x={172} y={120} largo={42} /><T x={270} y={26} b t={17} c={NARANJA}>2. Espera</T><Reloj x={270} y={112} r={44} texto={tiempo} />
+    {!sigue && <><Flecha x={328} y={120} largo={42} />
+    <T x={456} y={26} b t={17} c={VERDE}>3. Conecta</T><Enchufe x={416} y={86} /><Clavija x={424} y={86} /><path d="M462 86c34 0 34 74 -4 74h-20" fill="none" stroke={TINTA} strokeWidth="6" /><Bien x={464} y={54} />
+    <Equipo x={456} y={equipo === 'router' ? 192 : 184} tipo={equipo} /></>}
+  </g>
+)
+const RelojGrande = ({ titulo, tiempo }) => <g><T x={270} y={36} t={21} b>{titulo}</T><Reloj x={270} y={126} r={62} /><T x={270} y={226} t={24} b c={NARANJA}>{tiempo}</T></g>
+const Video = () => <Tv fondo="#1f2937"><rect x="122" y="26" width="86" height="24" rx="5" fill="#fff" /><Play x={136} y={38} r={8} /><T x={176} y={43} t={13} b>YouTube</T><Play x={270} y={110} r={32} /><rect x="126" y="176" width="288" height="7" rx="3" fill="#64748b" /><rect x="126" y="176" width="120" height="7" rx="3" fill={ROJO} /></Tv>
+const Canal = () => (
+  <Tv fondo="#0b3b2e">
+    <rect x="110" y="14" width="96" height="186" fill="#0f172a" />{['Canal 1', 'Canal 2', 'Canal 3', 'Canal 4'].map((c, i) => <g key={c}><rect x="116" y={24 + i * 42} width="84" height="34" rx="5" fill={i === 1 ? NARANJA : '#334155'} /><T x={158} y={46 + i * 42} t={14} c="#fff" b={i === 1}>{c}</T></g>)}
+    <circle cx="318" cy="106" r="38" fill="none" stroke="#fff" strokeWidth="3" opacity=".6" /><path d="M318 14V200" stroke="#fff" strokeWidth="3" opacity=".6" /><Bien x={398} y={44} r={20} />
+  </Tv>
+)
+const Foto = () => (
+  <g>
+    <Tv x={40} w={260} h={160} y={22}><rect x="86" y="62" width="168" height="78" rx="8" fill="#fff" /><T x={170} y={96} t={20} b c={ROJO}>Error</T><T x={170} y={120} t={14}>Aviso en pantalla</T></Tv>
+    <Celular x={376} w={112} y={18} h={214}><rect x="388" y="52" width="88" height="66" fill="#0f172a" /><rect x="402" y="66" width="60" height="38" rx="4" fill="#fff" /><T x={432} y={91} t={15} b c={ROJO}>Error</T><circle cx="432" cy="186" r="19" fill="#fff" stroke={NARANJA} strokeWidth="6" /></Celular>
+    <Flecha x={316} y={110} largo={50} />
+  </g>
+)
+const FotoControl = () => (
+  <g><Mando x={90} tipo="box" /><Equipo x={236} y={130} tipo="box" /><Flecha x={310} y={128} largo={54} /><Celular x={388} w={112} y={18} h={214}><circle cx="444" cy="186" r="19" fill="#fff" stroke={NARANJA} strokeWidth="6" /><g transform="translate(409 46) scale(.42)"><Mando x={46} tipo="box" /></g><rect x="454" y="86" width="34" height="14" rx="4" fill={TINTA} /></Celular></g>
+)
+const Cerrar = () => (
+  <g>
+    <Tv x={24} w={204} h={136} y={36}><rect x="52" y="60" width="148" height="86" rx="7" fill={NARANJA} /><T x={126} y={110} t={17} c="#fff" b>Aplicación</T><Mal x={200} y={60} r={20} /></Tv><T x={126} y={228} b t={17}>1. Ciérrala</T>
+    <Flecha x={246} y={106} largo={48} /><Tv x={312} w={204} h={136} y={36}><rect x="340" y="60" width="148" height="86" rx="7" fill={NARANJA} /><Play x={414} y={103} r={22} c={TINTA} /></Tv><T x={414} y={228} b t={17}>2. Ábrela otra vez</T>
+  </g>
+)
+const Chat = ({ texto, nuestro }) => <g><rect x="40" y="14" width="460" height="222" rx="14" fill="#efeae2" />{nuestro ? <><rect x="60" y="50" width="350" height="116" rx="12" fill="#fff" /><T x={78} y={82} t={19} b a="start">🔑 {texto}</T><rect x="78" y="100" width="210" height="13" rx="5" fill="#cbd5e1" /><rect x="78" y="126" width="160" height="13" rx="5" fill="#cbd5e1" /></> : <><rect x="60" y="34" width="230" height="46" rx="12" fill="#fff" /><T x={78} y={63} t={16} a="start">¿Cómo te fue?</T><rect x="150" y="104" width="330" height="62" rx="12" fill="#d9fdd3" /><T x={168} y={141} t={18} b a="start">{texto}</T></>}<rect x="60" y="188" width="360" height="34" rx="17" fill="#fff" /><circle cx="456" cy="205" r="18" fill={VERDE} /><path d="M449 197l16 8l-16 8z" fill="#fff" /></g>
+const Datos = ({ no }) => <Tv><T x={270} y={48} t={18} c="#fff" b>Iniciar sesión</T>{[['Usuario', '7 3 1 0 …'], ['Contraseña', '• • • • • •']].map(([l, v], i) => <g key={l}><T x={150} y={78 + i * 52} t={13} c="#cbd5e1" a="start">{l}</T><rect x="150" y={84 + i * 52} width="240" height="27" rx="5" fill="#fff" /><T x={162} y={103 + i * 52} t={16} a="start">{v}</T></g>)}<rect x="210" y="170" width="120" height="24" rx="5" fill={no ? '#64748b' : NARANJA} /><T x={270} y={187} t={14} c="#fff" b>Entrar</T>{no ? <Mal x={400} y={36} r={26} /> : <Bien x={400} y={36} r={18} />}</Tv>
+const Confusos = () => <g>{[['0', 'número cero', 'O', 'letra o'], ['l', 'ele minúscula', 'I', 'i mayúscula'], ['5', 'número cinco', 'S', 'letra ese']].map(([a, la, b, lb], i) => <g key={a} transform={`translate(${i * 178 + 8} 0)`}><rect x="4" y="20" width="160" height="206" rx="12" fill="#fff" stroke="#e2e8f0" strokeWidth="2" /><text x="46" y="118" fontSize="64" fontFamily="Courier New, monospace" fontWeight="700" textAnchor="middle" fill={TINTA}>{a}</text><T x={84} y={108} t={30} c={ROJO} b>≠</T><text x="124" y="118" fontSize="64" fontFamily="Courier New, monospace" fontWeight="700" textAnchor="middle" fill={NARANJA}>{b}</text><T x={84} y={164} t={16}>{la}</T><T x={84} y={196} t={16} c="#c2410c" b>{lb}</T></g>)}</g>
+const Compartir = () => <g><Celular x={36} w={120} y={14} h={222}><T x={96} y={62} t={15} b>Zona wifi</T><rect x="70" y="80" width="52" height="28" rx="14" fill={VERDE} /><circle cx="108" cy="94" r="11" fill="#fff" /><T x={96} y={140} t={13}>Activada</T></Celular><Ondas x={170} y={118} /><Tv x={256} w={250} h={150} y={34}><T x={381} y={66} t={16} c="#fff" b>Wifi</T><rect x="276" y="82" width="210" height="34" rx="6" fill={NARANJA} /><T x={381} y={105} t={16} c="#fff" b>Mi celular</T><rect x="276" y="124" width="210" height="30" rx="6" fill="#334155" /><T x={381} y={145} t={14} c="#cbd5e1">Wifi de la casa</T></Tv></g>
+const Pilas = () => (
+  <g>
+    <rect x="60" y="16" width="150" height="218" rx="30" fill="#111827" /><rect x="84" y="52" width="102" height="146" rx="8" fill="#374151" />
+    {[[98, '+', '−'], [140, '−', '+']].map(([x, a, b]) => <g key={x}><rect x={x} y="62" width="34" height="126" rx="6" fill={NARANJA} /><rect x={x} y={a === '+' ? 62 : 150} width="34" height="38" rx="6" fill={TINTA} /><T x={x + 17} y={90} t={26} c="#fff" b>{a}</T><T x={x + 17} y={178} t={26} c="#fff" b>{b}</T></g>)}
+    <Flecha x={300} y={124} largo={76} giro={180} /><T x={412} y={94} t={21} b>Pilas nuevas</T><T x={412} y={126} t={17}>El + con el +</T><T x={412} y={150} t={17}>y el – con el –</T><Bien x={412} y={188} r={20} />
+  </g>
+)
+const Control = ({ tipo, boton, nota }) => <g><Mando x={150} tipo={tipo} boton={boton} /><Flecha x={272} y={boton === 'casa' ? 152 : 96} largo={74} giro={180} />{boton === 'casa' ? <g><rect x="296" y="92" width="224" height="118" rx="14" fill="#fff" stroke={NARANJA} strokeWidth="4" /><g transform="translate(408 128) scale(1.9)"><Casa x={0} y={0} c={TINTA} /></g><T x={408} y={186} t={18} b>{nota}</T></g> : <g><rect x="296" y="62" width="224" height="68" rx="14" fill="#fff" stroke={NARANJA} strokeWidth="4" /><T x={408} y={103} t={20} b>{nota}</T></g>}</g>
+const Usb = ({ x, y }) => <g><rect x={x - 26} y={y - 11} width="52" height="22" rx="3" fill="#fff" /><rect x={x - 20} y={y - 6} width="40" height="7" fill="#475569" /><T x={x} y={y + 28} t={13} c="#fff">USB</T></g>
+const Pared = ({ equipo = 'fire', multitoma }) => (
+  <g>
+    <rect x="14" y="10" width="246" height="230" rx="14" fill="#ecfdf5" stroke={VERDE} strokeWidth="3" /><T x={137} y={40} b t={18} c={VERDE}>Así sí</T><Enchufe x={70} y={104} /><Clavija x={78} y={104} /><path d="M116 104c60 0 80 20 70 62" fill="none" stroke={TINTA} strokeWidth="6" /><Equipo x={176} y={184} tipo={equipo} /><T x={78} y={168} t={14}>Enchufe</T><T x={78} y={186} t={14}>de la pared</T><Bien x={232} y={36} r={16} />
+    <rect x="280" y="10" width="246" height="230" rx="14" fill="#fef2f2" stroke={ROJO} strokeWidth="3" /><T x={403} y={40} b t={18} c={ROJO}>Así no</T>
+    {multitoma ? <g><rect x="306" y="88" width="196" height="48" rx="10" fill="#fff" stroke={GRIS} strokeWidth="3" />{[336, 382, 428, 474].map(x => <g key={x}><rect x={x - 8} y="102" width="4" height="16" fill={TINTA} /><rect x={x + 4} y="102" width="4" height="16" fill={TINTA} /></g>)}<T x={403} y={176} t={16}>Multitoma llena</T></g>
+      : <g><rect x="310" y="68" width="186" height="112" rx="8" fill="#334155" /><Usb x={360} y={110} /><path d="M386 110h40v40" fill="none" stroke="#fff" strokeWidth="5" /><T x={403} y={210} t={16}>USB del televisor</T></g>}
+    <Mal x={498} y={36} r={16} />
+  </g>
+)
+const Fuente = () => <g><Mando x={80} tipo="tv" boton="fuente" /><Flecha x={136} y={40} largo={58} /><Tv x={216} w={300} h={176} y={20}><T x={366} y={48} t={17} c="#fff" b>Entrada / Source</T>{['TV', 'HDMI 1', 'HDMI 2', 'HDMI 3'].map((o, i) => <g key={o}><rect x="250" y={60 + i * 33} width="232" height="28" rx="5" fill={i === 2 ? NARANJA : '#334155'} /><T x={366} y={80 + i * 33} t={16} c="#fff" b={i === 2}>{o}</T></g>)}</Tv></g>
+const Puertos = ({ equipo, extension }) => (
+  <g>
+    <rect x="20" y="14" width="300" height="222" rx="12" fill="#334155" /><T x={170} y={42} t={16} c="#fff" b>Atrás del televisor</T>
+    {[1, 2, 3].map(n => <g key={n}><path d={`M70 ${56 + n * 46 - 14}h64v14l-8 12h-48l-8 -12z`} fill="#0f172a" stroke={n === 2 ? NARANJA : GRIS} strokeWidth={n === 2 ? 5 : 2} /><T x={200} y={56 + n * 46 + 5} t={17} c="#fff" b={n === 2}>HDMI {n}</T></g>)}
+    {extension || equipo === 'box' ? <g><rect x="140" y="136" width="20" height="24" rx="3" fill={GRIS} opacity="0" /><Flecha x={330} y={150} largo={78} giro={180} /><path d="M338 150H400" stroke={TINTA} strokeWidth="8" /></g> : <Flecha x={372} y={150} largo={110} giro={180} />}
+    <Equipo x={450} y={150} tipo={equipo} />
+    <T x={430} y={206} t={16} b>{extension ? 'Con el cable corto' : 'Cámbialo de entrada'}</T>{extension && <T x={430} y={228} t={14}>le entra más aire</T>}
+  </g>
+)
+const Logo = ({ tiempo }) => <g><Tv x={30} w={290} h={176} y={20}><T x={175} y={116} t={34} c="#fff" b>Logo</T><circle cx="175" cy="156" r="13" fill="none" stroke={NARANJA} strokeWidth="5" strokeDasharray="56 30" /></Tv><Reloj x={436} y={94} r={48} texto={tiempo} /><T x={436} y={202} t={15}>sin desconectarlo</T></g>
+const Cable = () => <g><Clavija x={70} y={90} /><path d="M108 90c70 0 60 90 130 90h40" fill="none" stroke={TINTA} strokeWidth="8" /><rect x="276" y="166" width="38" height="28" rx="5" fill={TINTA} /><rect x="314" y="173" width="18" height="14" fill={GRIS} /><T x={98} y={138} t={17} b>Otro cargador</T><T x={296} y={224} t={17} b>Otro cable</T><Flecha x={350} y={180} largo={48} /><Equipo x={460} y={180} tipo="fire" /></g>
+const Aire = ({ x, y }) => <g fill="none" stroke="#38bdf8" strokeWidth="5" strokeLinecap="round">{[0, 26, 52].map(d => <path key={d} d={`M${x + d} ${y}q10 -14 0 -28t0 -28`} />)}</g>
+const Enfriar = ({ equipo, tiempo }) => <g><Equipo x={150} y={170} tipo={equipo} /><Aire x={118} y={134} /><Enchufe x={330} y={170} /><Clavija x={400} y={170} /><Mal x={376} y={124} /><T x={150} y={226} t={16} b>Déjalo enfriar</T><T x={376} y={232} t={16} b>Desconectado</T><Reloj x={270} y={50} r={30} /><T x={370} y={57} t={20} b c={NARANJA}>{tiempo}</T></g>
+const LugarAire = () => <g><rect x="24" y="190" width="230" height="10" rx="3" fill="#a16207" /><Equipo x={138} y={168} tipo="box" /><Aire x={112} y={134} /><Bien x={138} y={42} r={20} /><T x={138} y={230} t={16} b>Despejado</T><rect x="290" y="190" width="230" height="10" rx="3" fill="#a16207" /><Equipo x={404} y={168} tipo="box" /><rect x="336" y="122" width="136" height="24" rx="3" fill="#7c3aed" /><rect x="346" y="100" width="116" height="22" rx="3" fill="#0d9488" /><Mal x={404} y={62} r={20} /><T x={404} y={230} t={16} b>Con cosas encima</T></g>
+const Luz = () => <g><rect x="70" y="80" width="400" height="104" rx="22" fill={TINTA} /><T x={210} y={142} t={30} c="#fff" b>TV Box</T><circle cx="404" cy="132" r="30" fill="#38bdf8" opacity=".3" /><circle cx="404" cy="132" r="13" fill="#38bdf8" /><circle cx="404" cy="132" r="38" fill="none" stroke={NARANJA} strokeWidth="6" /><Flecha x={404} y={30} largo={58} giro={90} /><T x={270} y={222} t={18} b>¿Prende? ¿De qué color?</T></g>
+const Apuntar = () => <g><Tv x={300} w={210} h={116} y={16} /><Equipo x={404} y={196} tipo="box" /><g transform="translate(20 128) rotate(-90 60 60) scale(.62)"><Mando x={60} tipo="box" /></g><path d="M178 190H330" stroke={ROJO} strokeWidth="5" strokeDasharray="12 9" /><T x={250} y={176} t={15} b>Directo</T><Bien x={490} y={196} /></g>
+const Mouse = () => <g><rect x="50" y="86" width="230" height="78" rx="16" fill={TINTA} /><T x={136} y={132} t={22} c="#fff" b>TV Box</T><Usb x={236} y={118} /><path d="M264 118c60 0 50 60 110 50" fill="none" stroke={GRIS} strokeWidth="7" /><rect x="372" y="104" width="86" height="118" rx="42" fill="#fff" stroke={TINTA} strokeWidth="5" /><path d="M415 106v42M374 150h82" stroke={TINTA} strokeWidth="4" /><T x={415} y={92} t={16} b>Mouse USB</T></g>
+const Cerca = () => <g><Router x={110} y={116} tipo="router" /><Ondas x={178} y={106} /><Tv x={262} w={150} h={100} y={50}><Play x={337} y={100} r={18} c={VERDE} /></Tv><Bien x={446} y={62} r={18} /><T x={270} y={206} t={18} b>Cerca y sin otros aparatos usando el internet</T></g>
+const Volumen = () => <g><Mando x={110} tipo="tv" boton="volumen" /><Flecha x={232} y={158} largo={58} giro={180} /><T x={290} y={152} t={17} b>Súbele</T><Tv x={350} w={160} h={104} y={30}><path d="M396 72h12l16 -14v48l-16 -14h-12z" fill="#fff" /><path d="M434 68q10 14 0 28M444 60q18 22 0 44" fill="none" stroke="#4ade80" strokeWidth="5" strokeLinecap="round" /></Tv><T x={430} y={182} t={16} b>Que no diga</T><T x={430} y={204} t={16} b>“silencio” 🔇</T></g>
+const Reproductor = ({ titulo, opciones, elegir }) => <Tv fondo="#312e81"><rect x="250" y="30" width="166" height="150" rx="9" fill="#0f172a" /><T x={333} y={56} t={16} c="#fff" b>{titulo}</T>{opciones.map((o, i) => <g key={o}><rect x="262" y={66 + i * 36} width="142" height="30" rx="5" fill={o === elegir ? NARANJA : '#334155'} /><T x={333} y={87 + i * 36} t={16} c="#fff" b={o === elegir}>{o}</T></g>)}<Play x={180} y={104} r={24} c="#4f46e5" /></Tv>
+const Otros = () => <g><Tv x={30} w={150} h={98} y={56}><T x={105} y={110} t={15} c="#fff">Otro televisor</T><Mal x={180} y={56} r={18} /></Tv><Celular x={222} w={76} y={34} h={146}><T x={260} y={112} t={13}>Celular</T><Mal x={298} y={40} r={18} /></Celular><Tv x={350} w={160} h={104} y={52}><Play x={430} y={104} r={18} c={VERDE} /><Bien x={510} y={54} r={18} /></Tv><T x={150} y={226} t={17} b c={ROJO}>Ciérrala aquí</T><T x={430} y={226} t={17} b c={VERDE}>Solo en el tuyo</T></g>
+const Aviso = ({ texto, boton, nota }) => <Tv><rect x="142" y="44" width="256" height="122" rx="10" fill="#fff" /><T x={270} y={84} t={18} b>{texto}</T>{boton ? <g><rect x="204" y="106" width="132" height="38" rx="7" fill={NARANJA} /><T x={270} y={131} t={17} c="#fff" b>{boton}</T></g> : <g><Bien x={206} y={126} /><T x={284} y={132} t={18} b c={VERDE}>{nota}</T></g>}</Tv>
+const Apps = () => <Tv>{Array.from({ length: 12 }, (_, i) => { const x = 124 + (i % 4) * 74; const y = 28 + Math.floor(i / 4) * 56; const si = i === 9; return <g key={i}><rect x={x} y={y} width="66" height="46" rx="6" fill={si ? NARANJA : '#334155'} stroke={si ? '#fff' : 'none'} strokeWidth="3" />{si && <><T x={x + 33} y={y + 21} t={11.5} c="#fff" b>Aplicación</T><T x={x + 33} y={y + 36} t={11.5} c="#fff" b>de TV</T></>}</g> })}<Flecha x={60} y={163} largo={128} /></Tv>
+const NoBorrar = () => <g><Tv><rect x="190" y="46" width="160" height="62" rx="8" fill={NARANJA} /><T x={270} y={83} t={17} c="#fff" b>Aplicación de TV</T><rect x="205" y="126" width="130" height="36" rx="7" fill="#64748b" /><T x={270} y={150} t={16} c="#fff" b>Desinstalar</T><Mal x={346} y={144} r={20} /></Tv></g>
+const Codigo = () => <Tv><T x={270} y={52} t={16} c="#fff">Registra tu Fire TV</T><rect x="160" y="72" width="220" height="62" rx="9" fill="#fff" stroke={NARANJA} strokeWidth="5" /><T x={270} y={114} t={32} b>A B C 1 2 3</T><T x={270} y={170} t={16} c="#cbd5e1">amazon.com/code</T></Tv>
+const CelularControl = () => <g><Celular x={70} w={130} y={5} h={240}><T x={135} y={42} t={13} b>Amazon Fire TV</T><circle cx="135" cy="112" r="42" fill="#e2e8f0" /><circle cx="135" cy="112" r="17" fill={TINTA} />{[-36, 0, 36].map(d => <circle key={d} cx={135 + d} cy="186" r="13" fill="#e2e8f0" />)}<Casa x={135} y={186} c={TINTA} /></Celular><Ondas x={214} y={112} /><Tv x={300} w={210} h={132} y={40}><Bien x={405} y={106} r={24} /></Tv><T x={405} y={224} t={16} b>El mismo wifi en los dos</T></g>
+const CelularWifi = () => <g><Router x={120} y={130} tipo="router" /><Ondas x={196} y={120} /><Celular x={300} w={130} y={5} h={240}><T x={365} y={50} t={15} b>¿Abre páginas?</T><rect x="318" y="68" width="94" height="12" rx="4" fill="#cbd5e1" /><rect x="318" y="90" width="94" height="52" rx="6" fill="#e2e8f0" /><rect x="318" y="152" width="70" height="12" rx="4" fill="#cbd5e1" /><Bien x={342} y={202} /><Mal x={390} y={202} /></Celular></g>
+const ClaveWifi = () => <g><rect x="24" y="54" width="230" height="136" rx="14" fill={TINTA} /><rect x="46" y="78" width="186" height="88" rx="5" fill="#fff" /><T x={139} y={106} t={15}>Wifi: MiCasa</T><T x={139} y={134} t={17} b c="#c2410c">Clave: Ab3dE9</T><T x={139} y={216} t={15} b>Etiqueta debajo del router</T><Flecha x={262} y={120} largo={42} /><Tv x={326} w={192} h={126} y={50}><T x={422} y={84} t={15} c="#fff" b>MiCasa</T><rect x="344" y="98" width="156" height="32" rx="5" fill="#fff" /><T x={422} y={120} t={17} b>Ab3dE9</T></Tv></g>
+const Llamar = () => <g><Celular x={205}><circle cx="270" cy="88" r="30" fill="#e2e8f0" /><T x={270} y={96} t={24}>📞</T><T x={270} y={148} t={15} b>Operador</T><T x={270} y={168} t={15} b>de internet</T><circle cx="270" cy="204" r="17" fill={VERDE} /></Celular></g>
+
+export const ESCENAS = {
+  fireInicio: FireInicio, fireCuadros: FireCuadros, fireLista: FireLista, boxInicio: BoxInicio, boxLista: BoxLista, celular: Ajustes,
+  desenchufar: Desenchufar, reloj: RelojGrande, video: Video, canal: Canal, foto: Foto, fotoControl: FotoControl, cerrar: Cerrar, chat: Chat,
+  datos: Datos, confusos: Confusos, compartir: Compartir, pilas: Pilas, control: Control, pared: Pared, fuente: Fuente, puertos: Puertos,
+  logo: Logo, cable: Cable, enfriar: Enfriar, aire: LugarAire, luz: Luz, apuntar: Apuntar, mouse: Mouse, cerca: Cerca, volumen: Volumen,
+  reproductor: Reproductor, otros: Otros, aviso: Aviso, apps: Apps, noBorrar: NoBorrar, codigo: Codigo, celularControl: CelularControl,
+  celularWifi: CelularWifi, claveWifi: ClaveWifi, llamar: Llamar,
+}
+
+export function Dibujo({ escena, datos }) {
+  const Escena = ESCENAS[escena]
+  return <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} aria-hidden="true" style={{ display: 'block' }}><Escena {...datos} /></svg>
+}

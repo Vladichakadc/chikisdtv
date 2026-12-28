@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import catalogo from '../../../../../server/utils/catalogoFallas.js'
-import { PASOS, QUE_PASA, clientesPorAvisar, mensajeFalla } from './mensajes'
+import { ESCENAS } from './DibujosGuia'
+import { EQUIPOS, POR_IMAGEN, conGuia, dependeDelEquipo, enImagenes, pasosNivel1 } from './nivel1'
+import { QUE_PASA, clientesPorAvisar, mensajeFalla } from './mensajes'
 
 const base = { tipo: 'Se congela', fecha: '2026-03-10', nombre: 'Ana María Paz', nicknames: ['ana1', 'ana2'] }
 
@@ -19,19 +21,17 @@ describe('mensajeFalla', () => {
   it('cada opción de "Qué pasó" tiene su frase', () => {
     expect(catalogo.TIPOS_FALLA.filter(t => !QUE_PASA[t])).toEqual(['Otra'])
   })
-  it('a quien reporta un error de FlujoTV le explica los pasos, salvo que se quiten', () => {
+  it('a quien reporta le explica los pasos de su equipo, salvo que se quiten', () => {
     const x = { ...base, tipo: 'FlujoTV: error 506', etapa: 'aviso', reporto: true, nota: 'Nota' }
     const m = mensajeFalla(x)
     expect(m).toContain('muestra el error 506')
-    expect(m).toContain('1. En los ajustes')
-    expect(m).toContain('\n2. Si estaban bien')
+    expect(m).toContain('*Paso 1.* Oprime la casita')
+    expect(m).toContain('*2* si sigue igual')
     expect(m).toContain('\n\nNota\n\n')
     expect(m).not.toContain('no tienes que hacer nada')
+    expect(mensajeFalla({ ...x, equipo: 'box' })).toContain('*Preferencias del dispositivo*')
     for (const y of [{ conPasos: false }, { reporto: false }]) expect(mensajeFalla({ ...x, ...y })).toContain('no tienes que hacer nada')
-    expect(mensajeFalla({ ...x, etapa: 'arreglada' })).not.toContain('1. ')
-  })
-  it('cada error con guía tiene sus pasos', () => {
-    expect(Object.keys(PASOS).toSorted()).toEqual(Object.keys(catalogo.GUIA_FALLA).toSorted())
+    expect(mensajeFalla({ ...x, etapa: 'arreglada' })).not.toContain('*Paso 1.*')
   })
   it('un tipo desconocido no deja el texto a medias', () => {
     expect(mensajeFalla({ ...base, tipo: 'Otra', etapa: 'aviso' })).toContain('está presentando una falla')
@@ -44,4 +44,36 @@ it('clientesPorAvisar: al arreglarse solo a quienes supieron de la falla', () =>
   expect(claves('aviso', 'faltan')).toBe('bc')
   expect(claves('arreglada', 'faltan')).toBe('ac')
   expect(claves('arreglada', 'todos')).toBe('abcd')
+})
+
+describe('nivel 1', () => {
+  it('cada opción de "Qué pasó" tiene su guía', () => {
+    expect(conGuia.toSorted()).toEqual(catalogo.TIPOS_FALLA.toSorted())
+  })
+  it.each(catalogo.TIPOS_FALLA)('%s: pasos claros, con su dibujo y sin nada que borre algo', (tipo) => {
+    for (const [equipo] of EQUIPOS) {
+      const pasos = pasosNivel1(tipo, equipo)
+      expect(pasos.length).toBeGreaterThan(2)
+      expect(pasos.length).toBeLessThan(11)
+      expect(new Set(pasos.map(p => p.texto)).size).toBe(pasos.length)
+      expect(enImagenes(pasos).flat().map(p => p.numero)).toEqual(pasos.map((_, i) => i + 1))
+      expect(Math.max(...enImagenes(pasos).map(l => l.length))).toBeLessThanOrEqual(POR_IMAGEN)
+      for (const { texto: p, escena, datos } of pasos) {
+        expect(Object.keys(ESCENAS)).toContain(escena)
+        // El dibujo solo muestra «Conecta» si el texto lo dice
+        if (escena === 'desenchufar') expect(/ conéctalo/.test(p)).toBe(!datos.sigue)
+        // Una marca mal escrita dejaría el dibujo sin señalar nada
+        for (const m of Object.keys(datos.marcas || {})) expect(datos.opciones).toContain(m)
+        expect(p.length).toBeLessThan(260)
+        expect(p).not.toMatch(/undefined|de fábrica|restablec/i)
+        expect((p.match(/\*/g) || []).length % 2).toBe(0)
+        if (/Borrar datos/.test(p)) expect(p).toMatch(/No oprimas \*Borrar datos/)
+      }
+      expect(mensajeFalla({ ...base, tipo, equipo, etapa: 'aviso', reporto: true }).length).toBeLessThan(2400)
+    }
+  })
+  it('no pregunta por el equipo cuando la falla ya lo dice o da lo mismo', () => {
+    expect(['Fire TV: el control no responde', 'TV Box: fecha y hora mal', 'Clave o acceso'].some(dependeDelEquipo)).toBe(false)
+    expect(['La aplicación no abre', 'El equipo no conecta al wifi', 'Otra'].every(dependeDelEquipo)).toBe(true)
+  })
 })
