@@ -1,0 +1,6 @@
+vosk-model-small-es-0.42.tar.gz
+Modelo de reconocimiento de voz en español de Alpha Cephei (https://alphacephei.com/vosk/models), licencia Apache 2.0.
+Es el zip oficial vuelto a empaquetar en tar.gz, sin cambios. SHA-256 del zip original:
+09b239888f633ef2f0b4e09736e3d9936acfd810bc65d53fad45261762c6511f
+Lo usa client/src/components/asistente/microfonoLocal.js. Si se cambia el modelo, cambiar también el nombre del archivo:
+el navegador lo guarda por nombre.

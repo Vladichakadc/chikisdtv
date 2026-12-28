@@ -6,6 +6,7 @@ const router = express.Router();
 const { rateLimit } = require('express-rate-limit');
 const asyncHandler = require('../../middleware/asyncHandler');
 const { responder } = require('../../bot');
+const { vocabulario } = require('../../bot/vocabulario');
 const { resolver } = require('../../bot/acciones');
 const { MAX_TEXTO, POR_MINUTO, ACCIONES_POR_MINUTO, activo, permiteAcciones } = require('../../bot/limites');
 
@@ -23,6 +24,11 @@ router.post('/asistente/mensaje', limitar(POR_MINUTO), asyncHandler(async (req, 
   if (typeof texto !== 'string' || !texto.trim()) return res.status(400).json({ error: 'Escribe una pregunta' });
   if (texto.length > MAX_TEXTO) return res.status(400).json({ error: `Escribe máximo ${MAX_TEXTO} letras` });
   res.json(await responder(texto.trim(), req.user, contexto));
+}));
+
+// Lo que el micrófono local necesita para reconocer nombres y códigos
+router.get('/asistente/vocabulario', limitar(POR_MINUTO), asyncHandler(async (_req, res) => {
+  res.set('Cache-Control', 'no-store').json({ frases: await vocabulario() });
 }));
 
 router.post('/asistente/acciones/:id', limitar(ACCIONES_POR_MINUTO), asyncHandler(async (req, res) => {

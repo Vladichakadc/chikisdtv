@@ -1,3 +1,5 @@
+import { numerosADigitos } from './numeros'
+
 // Preguntar hablando: usa el dictado del navegador (Web Speech API). Sin costo.
 // El asistente nunca ejecuta nada por voz: las acciones se confirman tocando.
 const CLAVE = 'chikisdtv:asistente-microfono'
@@ -14,6 +16,7 @@ export const puedeEscuchar = () => !!Motor() && !iosSinDictado(navigator.userAge
 export const AVISO_TECLADO = 'Este navegador no deja usar el micrófono aquí. Toca el micrófono de tu teclado para dictar la pregunta y luego Enviar. En iPhone también puedes abrir la página en Safari.'
 export const AVISO_PRIVACIDAD = 'Para convertir tu voz en texto, el navegador puede enviar el audio a su fabricante (Apple, Google o Microsoft). Evita decir contraseñas.'
 
+const BLOQUEADO_IOS = 'El micrófono está bloqueado. En los Ajustes del iPhone entra a tu navegador (por ejemplo, Chrome), activa Micrófono y vuelve a abrir la página.'
 const ERRORES = {
   'not-allowed': 'El micrófono está bloqueado. Permítelo en los ajustes del navegador para esta página y vuelve a intentar.',
   'service-not-allowed': AVISO_TECLADO,
@@ -22,10 +25,11 @@ const ERRORES = {
   'no-speech': 'No te escuché. Toca el micrófono e intenta de nuevo.',
   network: 'El dictado necesita internet. Revisa la conexión o escribe la pregunta.',
 }
-export const mensajeMicrofono = (codigo) => ERRORES[codigo] || 'No se pudo usar el micrófono. Intenta de nuevo o escribe la pregunta.'
+// En iPhone el permiso de Chrome también se apaga desde los Ajustes del teléfono
+export const mensajeMicrofono = (codigo, ua = '') => (codigo === 'not-allowed' && iosSinDictado(ua) ? BLOQUEADO_IOS : ERRORES[codigo]) || 'No se pudo usar el micrófono. Intenta de nuevo o escribe la pregunta.'
 
 // "eme uno" llega como "M 1" y nadie dice el guion: "M1 pantalla 3" → "M1-3"
-export const arreglarDictado = (t) => String(t || '').replace(/\s+/g, ' ').trim()
+export const arreglarDictado = (t) => numerosADigitos(t)
   .replace(/\b(?:eme|m) ?(\d+)(?: ?(?:-|gui[oó]n|raya|pantalla) ?(\d+))?\b/gi, (_, c, p) => (p ? `M${c}-${p}` : `M${c}`))
 
 // Si el navegador tiene español instalado, el audio no sale del equipo

@@ -6,7 +6,8 @@ import { cn } from '../../utils/cn'
 import { Button } from '../ui/Button'
 import { INICIO, MAX_TEXTO, mensajeError, reducir, sinLeer } from './conversacion'
 import AvisoVoz from './AvisoVoz'
-import { AVISO_PRIVACIDAD, AVISO_TECLADO, avisoAceptado, escuchar, faltaAvisar, puedeEscuchar, revisarLocal } from './microfono'
+import { AVISO_PRIVACIDAD, AVISO_TECLADO, avisoAceptado, escuchar, faltaAvisar, mensajeMicrofono, puedeEscuchar, revisarLocal } from './microfono'
+import { cargarModelo, descargado, escucharLocal, puedeLocal, soltarModelo } from './microfonoLocal'
 import { aceptarInternet, alCambiarVoces, callar, decir, estadoVoz, frasesDe, guardarPreferencia, leerPreferencia, prepararVoz } from './voz'
 
 const ENLACE = 'font-medium text-brand-dark underline-offset-2 hover:underline'
@@ -85,12 +86,23 @@ export default function Asistente({ abierto, onCerrar }) {
   const [oyendo, setOyendo] = useState(false)
   const [avisoMic, setAvisoMic] = useState(null) // por qué no se pudo escuchar
   const [pidePermiso, setPidePermiso] = useState(false)
+  // Quién convierte la voz en texto: el navegador, el modelo local o el teclado
+  const [oido, setOido] = useState(() => (puedeEscuchar() ? 'navegador' : puedeLocal() ? 'local' : 'teclado'))
+  const [descarga, setDescarga] = useState(null)     // null · 'pedir' · 'bajando' · 'lista'
+  const frases = useRef(null)
   const escucha = useRef(null), porVoz = useRef(false) // la última pregunta se hizo hablando
   const campo = useRef(null), final = useRef(null)
 
   useEffect(() => { if (abierto) campo.current?.focus() }, [abierto])
   useEffect(() => alCambiarVoces(() => setVoz(estadoVoz().estado)), [])
   useEffect(() => { if (abierto) revisarLocal() }, [abierto])
+  const traerFrases = () => { frases.current ??= api.get('/admin/asistente/vocabulario', { silent: true }).then(r => r.data.frases).catch(() => { frases.current = null; return [] }); return frases.current }
+  // Con el modelo ya descargado se alista al abrir, para que oiga de inmediato
+  useEffect(() => {
+    if (!abierto || oido !== 'local') return undefined
+    if (descargado()) { traerFrases(); cargarModelo().catch(() => {}) }
+    return () => { soltarModelo(); frases.current = null; setDescarga(null) }
+  }, [abierto, oido])
   // Al cerrar el panel o salir del CRM se calla y suelta el micrófono
   useEffect(() => {
     if (!abierto) { setSonando(null); setOyendo(false); setPidePermiso(false); setAvisoMic(null) }
@@ -166,16 +178,35 @@ export default function Asistente({ abierto, onCerrar }) {
     setTexto('')
     setOyendo(true)
     const fin = () => { escucha.current = null; setOyendo(false) }
-    escucha.current = escuchar({
-      alOir: setTexto,
-      alTerminar: (dicho) => { fin(); preguntar(dicho, undefined, true) },
-      alFallar: (motivo) => { fin(); setAvisoMic(motivo) },
-    })
+    const avisos = { alOir: setTexto, alTerminar: (dicho) => { fin(); preguntar(dicho, undefined, true) } }
+    escucha.current = oido === 'local'
+      ? escucharLocal({ ...avisos, frases: traerFrases(), alFallar: (codigo) => { fin(); setAvisoMic(mensajeMicrofono(codigo, navigator.userAgent)) } })
+      : escuchar({ ...avisos, alFallar: (motivo) => {
+        fin()
+        // El navegador tiene dictado pero no lo deja usar: se pasa al local
+        if (motivo === AVISO_TECLADO && puedeLocal()) { setOido('local'); setDescarga(descargado() ? 'lista' : 'pedir') } else setAvisoMic(motivo)
+      } })
+  }
+  const bajarModelo = async () => {
+    setDescarga('bajando')
+    setAvisoMic(null)
+    traerFrases()
+    try { await cargarModelo(); setDescarga('lista') } catch {
+      setDescarga(null)
+      setAvisoMic('No se pudo descargar. Revisa tu conexión y toca el micrófono para intentarlo de nuevo.')
+    }
   }
   const tocarMicrofono = () => {
     if (oyendo) { escucha.current?.terminar(); return }
     // Con el campo activo se abre el teclado, que tiene su propio micrófono
-    if (!puedeEscuchar()) { setAvisoMic(AVISO_TECLADO); campo.current?.focus(); return }
+    if (oido === 'teclado') { setAvisoMic(AVISO_TECLADO); campo.current?.focus(); return }
+    if (oido === 'local') {
+      if (descarga === 'bajando') return
+      if (!descargado() && descarga !== 'lista') { setDescarga('pedir'); return }
+      setDescarga(null)
+      empezarAEscuchar()
+      return
+    }
     if (faltaAvisar()) { setPidePermiso(true); return }
     empezarAEscuchar()
   }
@@ -231,6 +262,20 @@ export default function Asistente({ abierto, onCerrar }) {
             <Button size="sm" onClick={() => { avisoAceptado(); empezarAEscuchar() }}>Usar micrófono</Button>
             <Button size="sm" variant="secondary" onClick={() => setPidePermiso(false)}>Ahora no</Button>
           </div>
+        </div>
+      )}
+
+      {descarga && (
+        <div role="status" className="flex-shrink-0 border-t border-ui-border bg-ui-surface px-4 py-3 text-sm text-slate-700">
+          {descarga === 'pedir' && <>
+            <p>Para oírte aquí, este navegador necesita descargar una vez el reconocimiento de voz (40 MB, mejor con wifi). Tu voz se convierte en texto dentro del equipo: el audio no se envía a nadie.</p>
+            <div className="mt-3 flex gap-2">
+              <Button size="sm" onClick={bajarModelo}>Descargar</Button>
+              <Button size="sm" variant="secondary" onClick={() => setDescarga(null)}>Ahora no</Button>
+            </div>
+          </>}
+          {descarga === 'bajando' && <p>Descargando el reconocimiento de voz. Puede tardar un minuto; no cierres este panel.</p>}
+          {descarga === 'lista' && <p>Listo. Toca el micrófono y haz tu pregunta.</p>}
         </div>
       )}
 
