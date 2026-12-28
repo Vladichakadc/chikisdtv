@@ -26,7 +26,9 @@ export function numerosADigitos(texto) {
     const n = leer(min, i)
     // "un cliente" o "una pantalla" no son un código, salvo tras "eme" o "pantalla"
     const suelto = n?.usadas === 1 && /^un[oa]?$/.test(min[i]) && !/^(eme|m|pantalla|cuenta|error)$/.test(min[i - 1] || '')
-    if (!n || suelto) { out.push(ws[i]); i += 1; continue }
+    // "20 mil" ya viene con cifras del dictado del navegador: se deja así
+    const yaCifra = min[i] === 'mil' && /^\d/.test(min[i - 1] || '')
+    if (!n || suelto || yaCifra) { out.push(ws[i]); i += 1; continue }
     out.push(String(n.valor))
     i += n.usadas
   }
