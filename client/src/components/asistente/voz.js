@@ -42,6 +42,8 @@ export function frasesDe(m) {
   const partes = String(m.texto || '').split(/(?<=[.?!:])\s+/)
   const filas = m.filas || [], faltan = Math.max(0, filas.length - MAX_LEIDAS) + (m.masFilas || 0)
   for (const f of filas.slice(0, MAX_LEIDAS)) partes.push(f.detalle ? `${f.titulo}: ${f.detalle}.` : `${f.titulo}.`)
+  ;(m.pasos || []).forEach((p, i) => partes.push(`Paso ${i + 1}: ${p}`))
+  if (m.nota) partes.push(m.nota)
   if (faltan > 0) partes.push(`Y ${faltan} más.`)
   if (m.accion) partes.push(`${m.accion.titulo}: ${m.accion.detalle}.`, 'Confirma o cancela en la pantalla.')
   return partes.map(comoSeDice).filter(Boolean)

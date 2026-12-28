@@ -10,6 +10,7 @@ const { enCache } = require('../utils/cacheDashboard');
 const { periodoDe, enPeriodo, planDe, cifra, nombreMes } = require('./entidades');
 const { porCliente, conPantallas, nPantallas, nClientes } = require('./clientes');
 const { codigosDe, lugarDe } = require('./reglas');
+const { guia } = require('./guia');
 const { plano, dias, cop, vence, recortar, ruta } = require('./texto');
 
 const num = (v) => Number(v) || 0;
@@ -168,16 +169,9 @@ const consultasDetalle = {
   pronostico: async () => ({ texto: 'No hago pronósticos de ventas ni de clientes que se irán. Sí te puedo decir cuánto entra si renuevan los que vencen pronto, y cuánto vendes en promedio.', sugerencias: ['¿Cuánto entra si todos renuevan?', '¿Cuánto vendo en promedio al mes?'] }),
   ganancia_cuenta: async () => ({ texto: 'No calculo la ganancia de cada cuenta. Tengo la ganancia por mes y el costo promedio por pantalla.', sugerencias: ['¿Cuánto me cuesta una pantalla?', '¿Cuánto gané este mes?'] }),
   async como_se_hace(texto) {
-    const t = plano(texto);
-    const [, nombre, a] = PAGINAS.find(([re]) => re.test(t)) || [null, 'Dashboard', '/admin'];
-    return { texto: `Todavía no explico los pasos ni los términos de la aplicación. Eso está en ${nombre}.`, enlaces: enlace(`Abrir ${nombre}`, a) };
+    const { sinGuia, ...g } = guia(texto) || { sinGuia: true };
+    return sinGuia ? { texto: 'Eso todavía no lo sé explicar. Te puedo guiar en esto:', sugerencias: ['¿Cómo agrego un cliente nuevo?', '¿Cómo renuevo a un cliente?', '¿Cómo registro un pago?', '¿Qué es una cuenta padre?'], sinGuia } : g;
   },
 };
-
-const PAGINAS = [
-  [/\bcuentas? padres?\b/, 'Cuentas Padre', '/admin/cuentas-padre'], [/\bgarantias?|vent\w* de (equipo|dispositivo)/, 'Venta de Dispositivos', '/admin/ventas-dispositivos'], [/\b(equipos?|inventario|dispositivos?)\b/, 'Inventario', '/admin/devices'],
-  [/\bfallas?\b/, 'Fallas y Soporte', '/admin/fallas'], [/\b(gastos?|metas?)\b/, 'Gastos y Metas', '/admin/gastos-y-metas'], [/\bbajas?\b/, 'Bajas', '/admin/bajas'], [/\b(renuev\w*|renov\w*|pantallas?|cortesias?)\b/, 'Planificador', '/admin/planificador'],
-  [/\b(pagos?|ventas?)\b/, 'Pagos', '/admin/payments'], [/\bplan(es)?\b/, 'Planes', '/admin/plans'], [/\bclientes?\b/, 'Clientes', '/admin/clients'],
-];
 
 module.exports = { consultasDetalle };
