@@ -5,7 +5,7 @@ import api from '../../config/api'
 import { cn } from '../../utils/cn'
 import { Button } from '../ui/Button'
 import { INICIO, MAX_TEXTO, mensajeError, reducir } from './conversacion'
-import { alCambiarVoces, callar, decir, frasesDe, guardarPreferencia, leerPreferencia, prepararVoz, vozDisponible } from './voz'
+import { callar, decir, frasesDe, guardarPreferencia, hayMotor, leerPreferencia, pedirVoces, prepararVoz } from './voz'
 
 const ENLACE = 'font-medium text-brand-dark underline-offset-2 hover:underline'
 
@@ -72,13 +72,14 @@ export default function Asistente({ abierto, onCerrar }) {
   const [mensajes, enviar] = useReducer(reducir, [INICIO])
   const [texto, setTexto] = useState('')
   const [ocupado, setOcupado] = useState(false)
-  const [hayVoz, setHayVoz] = useState(() => !!vozDisponible())
+  const hayVoz = hayMotor()
+  const [avisoVoz, setAvisoVoz] = useState(null)    // por qué no se pudo leer
   const [leer, setLeer] = useState(leerPreferencia) // leer cada respuesta en voz alta
   const [sonando, setSonando] = useState(null)      // qué mensaje se está leyendo
   const campo = useRef(null), final = useRef(null)
 
   useEffect(() => { if (abierto) campo.current?.focus() }, [abierto])
-  useEffect(() => alCambiarVoces(() => setHayVoz(!!vozDisponible())), [])
+  useEffect(() => { if (abierto) pedirVoces() }, [abierto])
   // Al cerrar el panel o salir del CRM se calla
   useEffect(() => {
     if (!abierto) { callar(); setSonando(null) }
@@ -88,8 +89,9 @@ export default function Asistente({ abierto, onCerrar }) {
   vigente.current = { leer, abierto }
 
   const leerMensaje = (i, m) => {
+    setAvisoVoz(null)
     setSonando(i)
-    decir(frasesDe(m), { alTerminar: () => setSonando(s => (s === i ? null : s)) })
+    decir(frasesDe(m), { alFallar: setAvisoVoz, alTerminar: () => setSonando(s => (s === i ? null : s)) })
   }
   const silencio = () => { callar(); setSonando(null) }
   // Lee la respuesta que acaba de llegar, si la persona lo activó
@@ -102,7 +104,8 @@ export default function Asistente({ abierto, onCerrar }) {
     const nuevo = !leer
     setLeer(nuevo)
     guardarPreferencia(nuevo)
-    if (nuevo) decir(['Voz activada.'])
+    setAvisoVoz(null)
+    if (nuevo) decir(['Voz activada.'], { alFallar: setAvisoVoz })
     else silencio()
   }
 
@@ -164,6 +167,8 @@ export default function Asistente({ abierto, onCerrar }) {
           <button type="button" onClick={onCerrar} aria-label="Cerrar asistente" className="grid h-10 w-10 place-items-center rounded-xl hover:bg-white/10"><X size={20} /></button>
         </div>
       </header>
+
+      {avisoVoz && <p role="alert" className="flex-shrink-0 border-b border-amber-200 bg-amber-50 px-4 py-2.5 text-[13px] text-amber-900">{avisoVoz}</p>}
 
       <div className="flex-1 overflow-y-auto px-4 py-4" aria-live="polite">
         <div className="flex flex-col gap-5">
