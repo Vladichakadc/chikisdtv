@@ -7,7 +7,9 @@ const DEL_CLIENTE = ['Internet del cliente', 'Equipo del cliente']
 
 export const dias = (a, b) => Math.round((new Date(`${b}T00:00:00`) - new Date(`${a}T00:00:00`)) / 86400000)
 export const estadoDe = (f) => (f.solucionada ? 'Arreglada' : 'Sin arreglar')
-const deLaCuenta = (f) => !DEL_CLIENTE.includes(f.causa)
+// Manda la causa; mientras no se sepa, lo que pasó (un Fire TV dañado no es
+// culpa de la cuenta padre)
+const deLaCuenta = (f) => (f.causa ? !DEL_CLIENTE.includes(f.causa) : !f.tipoDelCliente)
 const plano = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
 export const contiene = (texto, buscado) => plano(buscado).split(/\s+/).every(p => plano(texto).includes(p))
 

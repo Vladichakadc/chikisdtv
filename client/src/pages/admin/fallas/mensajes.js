@@ -3,12 +3,44 @@
 import { listar, saludoDe } from '../cuentasPadre/avisoCredenciales'
 import { formatDate } from '../../../utils/excelUtils'
 
-const QUE_PASA = {
+// Sigue a "tu servicio…"
+export const QUE_PASA = {
   'Sin señal': 'está sin señal',
   'Se congela': 'se está congelando',
+  'Pantalla negra': 'abre pero muestra la pantalla negra',
+  'Imagen borrosa o pixelada': 'se está viendo borroso',
+  'Sin sonido': 'se ve pero no tiene sonido',
+  'Sonido desfasado de la imagen': 'tiene el sonido desfasado de la imagen',
   'Faltan canales': 'tiene canales que no abren',
+  'Películas o series no abren': 'tiene películas o series que no abren',
+  'Guía de programación vacía': 'no está mostrando la guía de programación',
+  'Audio o subtítulos en otro idioma': 'tiene el audio o los subtítulos en otro idioma',
   'Clave o acceso': 'no te está dejando entrar',
   'Cuenta bloqueada': 'no te está dejando entrar',
+  'Límite de dispositivos': 'muestra un aviso de límite de dispositivos',
+  'Aparece vencida estando al día': 'aparece vencido aunque estás al día',
+  'La aplicación no abre': 'tiene una falla: la aplicación no abre',
+  'La aplicación se cierra sola': 'tiene una falla: la aplicación se cierra sola',
+  'La aplicación pide actualizar': 'tiene una falla: la aplicación pide actualizarse',
+  'Error al instalar o actualizar la aplicación': 'tiene una falla al instalar o actualizar la aplicación',
+  'Fire TV: bloquea la aplicación': 'tiene una falla: el Fire TV está bloqueando la aplicación',
+  'Fire TV: no deja instalar aplicaciones': 'tiene una falla: el Fire TV no deja instalar la aplicación',
+  'Fire TV: pide cuenta de Amazon': 'tiene una falla: el Fire TV está pidiendo la cuenta de Amazon',
+  'Fire TV: no enciende o se queda en el logo': 'tiene una falla: el Fire TV no termina de encender',
+  'Fire TV: se reinicia o se calienta': 'tiene una falla: el Fire TV se reinicia o se calienta',
+  'Fire TV: lento o sin espacio': 'tiene una falla: el Fire TV está lento o sin espacio',
+  'Fire TV: el control no responde': 'tiene una falla: el control del Fire TV no responde',
+  'Fire TV: el televisor no lo detecta': 'tiene una falla: el televisor no detecta el Fire TV',
+  'TV Box: no enciende o se queda en el logo': 'tiene una falla: el TV Box no termina de encender',
+  'TV Box: se reinicia o se calienta': 'tiene una falla: el TV Box se reinicia o se calienta',
+  'TV Box: lento o sin espacio': 'tiene una falla: el TV Box está lento o sin espacio',
+  'TV Box: el control no responde': 'tiene una falla: el control del TV Box no responde',
+  'TV Box: el televisor no lo detecta': 'tiene una falla: el televisor no detecta el TV Box',
+  'TV Box: fecha y hora mal': 'tiene una falla: el TV Box tiene mal la fecha y la hora',
+  'Android desactualizado o no compatible': 'tiene una falla: la versión de Android del equipo no es compatible',
+  'El equipo no conecta al wifi': 'tiene una falla: el equipo no conecta al wifi',
+  'Internet lento o inestable': 'tiene una falla: el internet está lento o inestable',
+  'Solo falla con un operador de internet': 'solo está fallando con tu operador de internet',
 }
 
 export function mensajeFalla({ etapa, tipo, fecha, nombre, nicknames = [], reporto = false, nota }) {
