@@ -538,6 +538,8 @@ function EquipoDrawer({
 /* ══════════════════════════════════════════════════════════════
    MAIN PAGE
 ══════════════════════════════════════════════════════════════ */
+const faltaCosto = (venta) => !(Number(venta.costo) > 0)
+
 export default function VentaDispositivosPage() {
   const { showToast } = useUi()
   const location  = useLocation()
@@ -547,6 +549,7 @@ export default function VentaDispositivosPage() {
   const [loading, setLoading]   = useState(true)
   const [error, setError]       = useState(null)
   const [search, setSearch]     = useState('')
+  const [soloSinCosto, setSoloSinCosto] = useState(false)
   const [sortCol, setSortCol]   = useState('fecha')
   const [sortDir, setSortDir]   = useState('desc')
   const [explain, setExplain]   = useState(null)
@@ -774,10 +777,14 @@ export default function VentaDispositivosPage() {
   }
 
   /* ── Search + sort ── */
+  // Misma regla que Análisis Financiero: sin costo, la ganancia sale inflada.
+  const cuantasSinCosto = useMemo(() => rows.filter(faltaCosto).length, [rows])
+
   const searched = useMemo(() => {
-    if (!search) return rows
+    const base = soloSinCosto ? rows.filter(faltaCosto) : rows
+    if (!search) return base
     const s = search.toLowerCase()
-    return rows.filter(r =>
+    return base.filter(r =>
       (r.idVM || '').toLowerCase().includes(s) ||
       (r.customerId || '').toString().toLowerCase().includes(s) ||
       (r.nombre || '').toLowerCase().includes(s) ||
@@ -787,7 +794,7 @@ export default function VentaDispositivosPage() {
       (r.sku || '').toLowerCase().includes(s) ||
       (r.serial || '').toLowerCase().includes(s)
     )
-  }, [rows, search])
+  }, [rows, search, soloSinCosto])
 
   const stats = useMemo(() => {
     const total    = searched.length
@@ -1001,8 +1008,8 @@ export default function VentaDispositivosPage() {
         {/* ── SEARCH + TABLE ── */}
         <div className="iv-a4">
           {/* Search bar */}
-          <div className="flex items-center gap-3 mb-4">
-            <div className="relative flex-1 max-w-sm">
+          <div className="flex flex-wrap items-center gap-3 mb-4">
+            <div className="relative flex-1 min-w-[14rem] max-w-sm">
               <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
               <input type="search" placeholder="Buscar por ID, nombre, equipo, serial…"
                 value={search} onChange={e => setSearch(e.target.value)}
@@ -1010,6 +1017,14 @@ export default function VentaDispositivosPage() {
                 className="iv-search w-full pl-9 pr-4 py-2.5 rounded-xl border border-slate-200
                            bg-white text-sm text-slate-700 placeholder:text-slate-400 transition-shadow" />
             </div>
+            {!loading && (cuantasSinCosto > 0 || soloSinCosto) && (
+              <button type="button" aria-pressed={soloSinCosto} onClick={() => setSoloSinCosto(v => !v)}
+                title="Ventas sin costo registrado: su ganancia sale más alta de lo real"
+                className={`inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl border text-sm font-medium whitespace-nowrap transition-colors ${
+                  soloSinCosto ? 'bg-amber-500 border-amber-500 text-slate-900' : 'bg-white border-amber-300 text-amber-800 hover:bg-amber-50'}`}>
+                <AlertTriangle size={14} aria-hidden="true" /> Sin costo ({cuantasSinCosto.toLocaleString('es-CO')})
+              </button>
+            )}
             {!loading && (
               <span className="text-xs text-slate-400 whitespace-nowrap">
                 {filtered.length.toLocaleString()} de {rows.length.toLocaleString()} registros
@@ -1032,7 +1047,16 @@ export default function VentaDispositivosPage() {
                   </div>
                 )
                 : filtered.length === 0
-                  ? <EmptyState onNew={openNew} />
+                  ? (soloSinCosto && cuantasSinCosto === 0
+                    ? (
+                      <div className="py-16 text-center">
+                        <p className="text-slate-600 text-sm">Todas las ventas ya tienen costo registrado.</p>
+                        <button onClick={() => setSoloSinCosto(false)} className="mt-4 px-4 py-2 rounded-xl border border-slate-200 text-sm text-slate-600 hover:bg-slate-50 transition-colors">
+                          Ver todas las ventas
+                        </button>
+                      </div>
+                    )
+                    : <EmptyState onNew={openNew} />)
                   : (
                     <>
                       <div className="overflow-auto max-h-[36rem] [&::-webkit-scrollbar]:h-2.5 [&::-webkit-scrollbar]:w-2.5
