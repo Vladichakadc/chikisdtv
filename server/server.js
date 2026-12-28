@@ -226,6 +226,7 @@ async function seedDevicesFromVentas() {
     const server = app.listen(PORT, () => {
       console.log(`[CHIKISDTV] Servidor corriendo en http://localhost:${PORT}`);
       programarCopias();
+      require('./bot/cerebro').preparar(); // aprende las frases sin demorar el arranque
     });
 
     // Graceful shutdown — Railway envía SIGTERM antes de redeployar.

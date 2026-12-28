@@ -1,0 +1,26 @@
+import { readFileSync } from 'node:fs'
+import { describe, it, expect } from 'vitest'
+import { INICIO, MAX_TEXTO, mensajeError, reducir } from './conversacion'
+
+describe('conversación del asistente', () => {
+  const propuesta = (id) => ({ tipo: 'respuesta', datos: { texto: 'Revisa', accion: { id } } })
+  it('una propuesta nueva cierra la anterior; una consulta no', () => {
+    let l = reducir([INICIO], propuesta('a'))
+    l = reducir(l, { tipo: 'respuesta', datos: { texto: 'Otra cosa' } })
+    expect(l[1].resuelta).toBeUndefined()
+    l = reducir(l, propuesta('b'))
+    expect([l[1].resuelta, l[3].resuelta]).toEqual([true, undefined])
+  })
+  it('al confirmar se quitan los botones de esa propuesta', () => {
+    const l = reducir(reducir([], propuesta('a')), { tipo: 'resuelta', id: 'a', texto: 'Listo' })
+    expect(l[0].resuelta).toBe(true)
+    expect(l[1].texto).toBe('Listo')
+  })
+  it('muestra el error del servidor o avisa que no hay conexión', () => {
+    expect(mensajeError({ response: { data: { error: 'Vas muy rápido' } } })).toBe('Vas muy rápido')
+    expect(mensajeError({})).toMatch(/conexión/)
+  })
+  it('usa el mismo máximo de letras que el servidor', () => {
+    expect(readFileSync('../server/bot/limites.js', 'utf8')).toContain(`MAX_TEXTO = ${MAX_TEXTO};`)
+  })
+})

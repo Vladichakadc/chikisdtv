@@ -1,11 +1,11 @@
 // Registros que se llevan a mano: ofertas de regreso y fallas por cuenta padre.
 const express = require('express');
 const router = express.Router();
-const { Baja, OfertaRegreso, FallaCuenta, AvisoFalla, CuentaPadre } = require('../../models');
+const { Baja, OfertaRegreso, FallaCuenta, AvisoFalla } = require('../../models');
 const asyncHandler = require('../../middleware/asyncHandler');
 const { fechaValida } = require('../../utils/validaciones');
 const { todayStr } = require('../../utils/dateUtils');
-const { TIPOS_FALLA, CAUSAS_FALLA, fallasCuenta, nombreCompleto, pantallasEnUso } = require('../../services/fallasCuenta');
+const { fallasCuenta, leerFalla, registrarFalla } = require('../../services/fallasCuenta');
 const { ETAPAS, CANALES, datosAvisoFallas } = require('../../services/avisoFallas');
 
 const MEDIOS = ['WhatsApp', 'Copiada', 'Llamada', 'En persona', 'Otro'];
@@ -71,18 +71,6 @@ router.delete('/ofertas-regreso/:id', asyncHandler(async (req, res) => {
 }));
 
 // ── Fallas y soporte ────────────────────────────────────────────────────────
-function leerFalla(body) {
-  const d = {
-    fecha: String(body.fecha || ''), tipo: String(body.tipo || ''), detalle: texto(body.detalle),
-    solucionada: body.solucionada ? String(body.solucionada) : null, causa: body.causa || null, solucion: texto(body.solucion),
-  };
-  if (!pasada(d.fecha)) return { error: 'La fecha de la falla no es válida o es futura' };
-  if (!TIPOS_FALLA.includes(d.tipo)) return { error: 'Elige qué pasó' };
-  if (d.causa && !CAUSAS_FALLA.includes(d.causa)) return { error: 'La causa no es válida' };
-  if (d.solucionada && (!pasada(d.solucionada) || d.solucionada < d.fecha)) return { error: 'La fecha de solución debe estar entre el día de la falla y hoy' };
-  return { d };
-}
-
 router.get('/fallas-cuenta', asyncHandler(async (_req, res) => res.json(await fallasCuenta())));
 
 // Avisos por WhatsApp a los afectados. ?ids=1,2 si la falla cubre varias cuentas
@@ -107,32 +95,9 @@ router.post('/fallas-cuenta/avisos', asyncHandler(async (req, res) => {
 // Reporte de un cliente (`idPantalla`) o falla general, que puede afectar
 // varias cuentas: en ese caso queda un registro por cada una
 router.post('/fallas-cuenta', asyncHandler(async (req, res) => {
-  const { error, d } = leerFalla(req.body || {});
-  if (error) return res.status(400).json({ error });
-  const usuarioEmail = req.user?.email;
-
-  if (req.body.idPantalla) {
-    const [p] = await pantallasEnUso({ idPantalla: String(req.body.idPantalla) });
-    if (!p) return res.status(400).json({ error: 'Esa pantalla ya no tiene cliente. Recarga la página' });
-    const falla = await FallaCuenta.create({
-      ...d, cuentaId: p.cuentaId, idPantalla: p.idPantalla, customerId: p.customerId, cliente: nombreCompleto(p),
-      clientes: JSON.stringify(p.customerId ? [p.customerId] : []), pantallas: Number(p.pantallas) || 1, usuarioEmail,
-    });
-    return res.status(201).json({ registradas: 1, ids: [falla.id] });
-  }
-
-  const ids = Array.isArray(req.body.cuentas) ? [...new Set(req.body.cuentas.map(String))] : [];
-  if (!ids.length) return res.status(400).json({ error: 'Elige el cliente o al menos una cuenta padre' });
-  if (await CuentaPadre.count({ where: { cuentaId: ids } }) !== ids.length) return res.status(400).json({ error: 'Una de las cuentas ya no existe. Recarga la página' });
-  const usadas = await pantallasEnUso({ cuentaId: ids });
-  const creadas = await FallaCuenta.bulkCreate(ids.map((cuentaId) => {
-    const suyas = usadas.filter(p => p.cuentaId === cuentaId);
-    return {
-      ...d, cuentaId, usuarioEmail, pantallas: suyas.reduce((n, p) => n + (Number(p.pantallas) || 1), 0),
-      clientes: JSON.stringify([...new Set(suyas.map(p => p.customerId).filter(Boolean))]),
-    };
-  }));
-  res.status(201).json({ registradas: creadas.length, ids: creadas.map(f => f.id) });
+  const { status, error, ids } = await registrarFalla(req.body, req.user?.email);
+  if (error) return res.status(status).json({ error });
+  res.status(201).json({ registradas: ids.length, ids });
 }));
 
 router.put('/fallas-cuenta/:id', asyncHandler(async (req, res) => {

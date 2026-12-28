@@ -1,0 +1,35 @@
+// Asistente interno (server/bot). La sesión de administrador ya la validó
+// routes/admin/index.js. Va antes de la invalidación de caché porque preguntar
+// no cambia datos; al confirmar una acción la limpia bot/acciones.js.
+const express = require('express');
+const router = express.Router();
+const { rateLimit } = require('express-rate-limit');
+const asyncHandler = require('../../middleware/asyncHandler');
+const { responder } = require('../../bot');
+const { resolver } = require('../../bot/acciones');
+const { MAX_TEXTO, POR_MINUTO, ACCIONES_POR_MINUTO, activo, permiteAcciones } = require('../../bot/limites');
+
+// Por persona, no por IP: el equipo puede compartir la misma conexión
+const limitar = (max) => rateLimit({
+  windowMs: 60 * 1000, max, standardHeaders: true, legacyHeaders: false,
+  keyGenerator: (req) => `u:${req.user.id}`,
+  message: { error: 'Vas muy rápido. Espera un minuto y vuelve a intentar.' },
+});
+
+router.use('/asistente', (_req, res, next) => (activo() ? next() : res.status(503).json({ error: 'El asistente está apagado.' })));
+
+router.post('/asistente/mensaje', limitar(POR_MINUTO), asyncHandler(async (req, res) => {
+  const { texto } = req.body || {};
+  if (typeof texto !== 'string' || !texto.trim()) return res.status(400).json({ error: 'Escribe una pregunta' });
+  if (texto.length > MAX_TEXTO) return res.status(400).json({ error: `Escribe máximo ${MAX_TEXTO} letras` });
+  res.json(await responder(texto.trim(), req.user));
+}));
+
+router.post('/asistente/acciones/:id', limitar(ACCIONES_POR_MINUTO), asyncHandler(async (req, res) => {
+  if (!permiteAcciones()) return res.status(403).json({ error: 'El asistente está en modo de solo consulta.' });
+  if (typeof req.body?.confirmar !== 'boolean') return res.status(400).json({ error: 'Falta confirmar o cancelar' });
+  const { status = 200, ...r } = await resolver(req.params.id, req.user, req.body.confirmar);
+  res.status(status).json(r.error ? { error: r.error } : { texto: r.texto });
+}));
+
+module.exports = router;

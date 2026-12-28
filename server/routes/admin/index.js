@@ -8,6 +8,7 @@ router.use(requireRole('admin'));
 // Con la contraseña vencida o temporal no se usa el panel hasta cambiarla
 router.use(requireFreshPassword);
 router.use(require('./excel'));
+router.use(require('./asistente'));
 // Cualquier escritura exitosa invalida la caché de indicadores del Dashboard
 router.use(require('../../utils/cacheDashboard').invalidarTrasEscritura);
 

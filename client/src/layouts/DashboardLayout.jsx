@@ -1,6 +1,6 @@
 import { NavLink, Outlet, useNavigate, useLocation } from 'react-router-dom'
-import { Tv, LogOut, Menu, X, ChevronDown, ChevronsLeft } from 'lucide-react'
-import { useState, useEffect, Suspense } from 'react'
+import { Tv, LogOut, Menu, X, ChevronDown, ChevronsLeft, MessageCircle } from 'lucide-react'
+import { lazy, useState, useEffect, Suspense } from 'react'
 import { cn } from '../utils/cn'
 import { grupoDe, navSections, paginaDe } from './navegacion'
 
@@ -30,6 +30,9 @@ const SHELL_CSS = `
   }
 `
 
+// Se descarga la primera vez que se abre
+const Asistente = lazy(() => import('../components/asistente/Asistente'))
+
 // Menú abierto o contraído (solo desktop): se recuerda en este navegador
 const CLAVE_MENU = 'chikisdtv:menu'
 
@@ -39,6 +42,8 @@ export default function DashboardLayout() {
   const [open, setOpenEstado] = useState(() => localStorage.getItem(CLAVE_MENU) !== 'contraido') // desktop: expandido / rail de iconos
   const setOpen = (v) => { setOpenEstado(v); localStorage.setItem(CLAVE_MENU, v ? 'abierto' : 'contraido') }
   const [mobileOpen, setMobileOpen] = useState(false)
+  const [asistente, setAsistente] = useState({ abierto: false, usado: false })
+  const abrirAsistente = () => setAsistente({ abierto: true, usado: true })
   const [expanded, setExpanded] = useState({})    // submenús abiertos, por ruta del padre
 
   const pagina = paginaDe(location.pathname)
@@ -322,9 +327,13 @@ export default function DashboardLayout() {
             </p>
             {pagina && <p className="text-[10px] font-medium text-slate-500 leading-tight">ChikidsTV · Admin</p>}
           </div>
-          <div className="grid h-8 w-8 place-items-center rounded-lg bg-gradient-to-br from-brand-primary to-brand-dark">
-            <Tv size={16} className="text-white" />
-          </div>
+          <button
+            onClick={abrirAsistente}
+            className="flex h-10 items-center gap-1.5 rounded-xl px-3 text-[13px] font-semibold transition-colors
+                       hover:bg-white/10 active:bg-white/15 touch-manipulation"
+          >
+            <MessageCircle size={18} className="text-brand-primary" /> Preguntar
+          </button>
         </header>
 
         <main className="flex-1 overflow-y-auto">
@@ -342,6 +351,23 @@ export default function DashboardLayout() {
           </div>
         </main>
       </div>
+
+      {/* Asistente: en el celular se abre desde el encabezado, para no tapar la página */}
+      {!asistente.abierto && (
+        <button
+          onClick={abrirAsistente}
+          className="fixed bottom-5 right-5 z-30 hidden md:flex h-11 items-center gap-2 rounded-full bg-brand-accent px-4
+                     text-sm font-semibold text-white shadow-lg transition-colors hover:bg-slate-700
+                     focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary"
+        >
+          <MessageCircle size={18} className="text-brand-primary" /> Preguntar
+        </button>
+      )}
+      {asistente.usado && (
+        <Suspense fallback={null}>
+          <Asistente abierto={asistente.abierto} onCerrar={() => setAsistente(a => ({ ...a, abierto: false }))} />
+        </Suspense>
+      )}
     </div>
   )
 }
