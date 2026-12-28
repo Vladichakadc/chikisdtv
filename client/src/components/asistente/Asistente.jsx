@@ -1,14 +1,15 @@
 import { useEffect, useReducer, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowRight, Send, X } from 'lucide-react'
+import { ArrowRight, Send, Square, Volume2, VolumeX, X } from 'lucide-react'
 import api from '../../config/api'
 import { cn } from '../../utils/cn'
 import { Button } from '../ui/Button'
 import { INICIO, MAX_TEXTO, mensajeError, reducir } from './conversacion'
+import { alCambiarVoces, callar, decir, frasesDe, guardarPreferencia, leerPreferencia, prepararVoz, vozDisponible } from './voz'
 
 const ENLACE = 'font-medium text-brand-dark underline-offset-2 hover:underline'
 
-function Mensaje({ m, ocupado, onPreguntar, onResolver, onNavegar }) {
+function Mensaje({ m, ocupado, onPreguntar, onResolver, onNavegar, onEscuchar, sonando }) {
   if (m.de === 'yo') {
     return <p className="ml-10 self-end whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-brand-accent px-3.5 py-2 text-sm text-white">{m.texto}</p>
   }
@@ -47,6 +48,12 @@ function Mensaje({ m, ocupado, onPreguntar, onResolver, onNavegar }) {
         <Link key={e.a} to={e.a} onClick={onNavegar} className={cn('inline-flex items-center gap-1', ENLACE)}>{e.texto} <ArrowRight size={14} /></Link>
       ))}
 
+      {onEscuchar && (
+        <button type="button" onClick={onEscuchar} className="-ml-2 inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-2 text-[13px] text-slate-600 hover:bg-slate-200/60">
+          {sonando ? <><Square size={14} /> Detener</> : <><Volume2 size={15} /> Escuchar</>}
+        </button>
+      )}
+
       {m.sugerencias?.length > 0 && (
         <div className="flex flex-wrap gap-2">
           {m.sugerencias.map(s => (
@@ -65,9 +72,40 @@ export default function Asistente({ abierto, onCerrar }) {
   const [mensajes, enviar] = useReducer(reducir, [INICIO])
   const [texto, setTexto] = useState('')
   const [ocupado, setOcupado] = useState(false)
+  const [hayVoz, setHayVoz] = useState(() => !!vozDisponible())
+  const [leer, setLeer] = useState(leerPreferencia) // leer cada respuesta en voz alta
+  const [sonando, setSonando] = useState(null)      // qué mensaje se está leyendo
   const campo = useRef(null), final = useRef(null)
 
   useEffect(() => { if (abierto) campo.current?.focus() }, [abierto])
+  useEffect(() => alCambiarVoces(() => setHayVoz(!!vozDisponible())), [])
+  // Al cerrar el panel o salir del CRM se calla
+  useEffect(() => {
+    if (!abierto) { callar(); setSonando(null) }
+    return callar
+  }, [abierto])
+  const vigente = useRef({})
+  vigente.current = { leer, abierto }
+
+  const leerMensaje = (i, m) => {
+    setSonando(i)
+    decir(frasesDe(m), { alTerminar: () => setSonando(s => (s === i ? null : s)) })
+  }
+  const silencio = () => { callar(); setSonando(null) }
+  // Lee la respuesta que acaba de llegar, si la persona lo activó
+  const ultimo = mensajes.length - 1
+  useEffect(() => {
+    if (ultimo > 0 && mensajes[ultimo].de === 'bot' && vigente.current.leer && vigente.current.abierto) leerMensaje(ultimo, mensajes[ultimo])
+  }, [ultimo]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const cambiarVoz = () => {
+    const nuevo = !leer
+    setLeer(nuevo)
+    guardarPreferencia(nuevo)
+    if (nuevo) decir(['Voz activada.'])
+    else silencio()
+  }
+
   // En la ventana: al confirmar, el botón desaparece y el panel pierde el foco
   useEffect(() => {
     if (!abierto) return undefined
@@ -80,6 +118,8 @@ export default function Asistente({ abierto, onCerrar }) {
   const preguntar = async (t) => {
     const limpio = t.trim()
     if (!limpio || ocupado) return
+    silencio()
+    if (leer) prepararVoz()
     enviar({ tipo: 'pregunta', texto: limpio })
     setTexto('')
     setOcupado(true)
@@ -92,6 +132,8 @@ export default function Asistente({ abierto, onCerrar }) {
   }
 
   const resolver = async (id, confirmar) => {
+    silencio()
+    if (leer) prepararVoz()
     setOcupado(true)
     try {
       const { data } = await api.post(`/admin/asistente/acciones/${id}`, { confirmar })
@@ -112,12 +154,21 @@ export default function Asistente({ abierto, onCerrar }) {
       className="fixed inset-0 z-[60] flex flex-col bg-ui-background md:inset-auto md:bottom-5 md:right-5 md:h-[min(620px,calc(100dvh-2.5rem))] md:w-[390px] md:overflow-hidden md:rounded-2xl md:border md:border-ui-border md:shadow-2xl">
       <header className="flex h-14 flex-shrink-0 items-center justify-between bg-brand-accent pl-4 pr-2 text-white">
         <h2 className="text-[15px] font-bold">Asistente</h2>
-        <button type="button" onClick={onCerrar} aria-label="Cerrar asistente" className="grid h-10 w-10 place-items-center rounded-xl hover:bg-white/10"><X size={20} /></button>
+        <div className="flex items-center">
+          {hayVoz && (
+            <button type="button" onClick={cambiarVoz} aria-pressed={leer} aria-label="Leer respuestas en voz alta"
+              className="flex h-10 items-center gap-1.5 rounded-xl px-3 text-[13px] font-medium hover:bg-white/10">
+              {leer ? <><Volume2 size={18} className="text-brand-primary" /> Voz activa</> : <><VolumeX size={18} /> Voz apagada</>}
+            </button>
+          )}
+          <button type="button" onClick={onCerrar} aria-label="Cerrar asistente" className="grid h-10 w-10 place-items-center rounded-xl hover:bg-white/10"><X size={20} /></button>
+        </div>
       </header>
 
       <div className="flex-1 overflow-y-auto px-4 py-4" aria-live="polite">
         <div className="flex flex-col gap-5">
-          {mensajes.map((m, i) => <Mensaje key={i} m={m} ocupado={ocupado} onPreguntar={preguntar} onResolver={resolver} onNavegar={alNavegar} />)}
+          {mensajes.map((m, i) => <Mensaje key={i} m={m} ocupado={ocupado} onPreguntar={preguntar} onResolver={resolver} onNavegar={alNavegar}
+            sonando={sonando === i} onEscuchar={hayVoz && i > 0 && m.de === 'bot' ? () => (sonando === i ? silencio() : leerMensaje(i, m)) : null} />)}
           {ocupado && <p className="text-sm text-slate-500">Consultando…</p>}
           <div ref={final} />
         </div>
