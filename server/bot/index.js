@@ -14,6 +14,7 @@ const { tipoFallaDe, nombreDe, mesesDe, aniosDe } = require('./entidades');
 const { buscarClientes } = require('./clientes');
 const { corregir } = require('./lenguaje');
 const { regla, avisos } = require('./reglas');
+const { apuntar } = require('./aprender');
 const { aspectoDe, leerContexto, seguir } = require('./contexto');
 const { MAX_FILAS, plano, palabras } = require('./texto');
 
@@ -36,8 +37,14 @@ async function responder(original, usuario, contextoRecibido) {
 
   const dos = await dosPreguntas(texto);
   if (dos) return { partes: [await contestar(dos[0], previo, original), await contestar(dos[1], {}, original)] };
-  return contestar(texto, previo, original);
+  const r = await contestar(texto, previo, original);
+  // Lo que no supo se guarda sin datos de nadie, para enseñárselo después
+  if (!r.intencion) await apuntar(original, 'no_entendida');
+  else if (SIN_RESPUESTA.has(r.intencion)) await apuntar(original, 'sin_respuesta');
+  else if (r.intencion === 'correccion' && previo.texto) await apuntar(previo.texto, 'equivocada');
+  return r;
 }
+const SIN_RESPUESTA = new Set(['pronostico', 'ganancia_cuenta', 'como_se_hace']);
 
 // "¿quién vence hoy y quién me debe?": solo si cada mitad se entiende por su lado
 async function dosPreguntas(texto) {
@@ -82,6 +89,8 @@ function afinar(texto, intencion, { nombre, esCliente }) {
   const t = plano(texto);
   if (/\berror\D{0,12}\d{3}\b|\btime ?out\b/.test(t)) return 'guia_falla';
   if (/\bcuentas? padres?\b/.test(t) && !['fallas_abiertas', 'recargas', 'costo_pantalla'].includes(intencion)) return 'cuentas_padre';
+  // "¿puedes imprimir facturas?" pide algo que no hace: no es "¿qué puedes hacer?"
+  if (intencion === 'ayuda' && clasificarRespaldo(texto).ajenas) intencion = null;
   // "¿cuántos clientes tengo?" se parece a buscar uno, pero pide un total
   if (intencion === 'cliente' && /\bcuant[oa]s\b/.test(t)) return 'resumen';
   // Sin un cliente ni la palabra, "¿quién inventó el teléfono?" no busca a nadie

@@ -44,6 +44,7 @@ async function regla(texto, { esCliente = false } = {}) {
     return dice(/\b(fallas?|falla(do|ndo)|problemas?|danos?)\b/) ? 'fallas_resumen' : 'cuenta';
   }
 
+  if (dice(/^(y )?(que|cuales|muestra\w*|dame|dime|ver|lista\w*)\b.*\bno (te |las |los )?(entend\w*|entiend\w*|supiste|sabes|pudiste|contestaste|respondiste|has (entendido|podido))\b/)) return 'no_entendidas';
   if (dice(/\b(eso no (es|era)|no (es|era) (eso|lo que)|no te pregunte|estas? (equivocad|mal)\w*|te equivocaste|respuesta (esta )?(mal|equivocada)|no entendiste)\b/)) return 'correccion';
   if (dice(/^(quien eres|como te llamas|eres (un )?(robot|bot|humano|persona))\b/)) return 'ayuda';
   if (dice(/\b(que (dia|fecha|hora) (es|son|estamos)|a como estamos|en que fecha estamos)\b/) && !dice(/\ben (?!colombia|bogota|que\b)[a-z]+$/)) return 'fecha';
@@ -94,7 +95,7 @@ async function regla(texto, { esCliente = false } = {}) {
 
 // Lo que se pidió y la respuesta no separó. Es mejor decirlo que dejar creer que
 // la cifra ya viene filtrada.
-const CON_FECHA = new Set(['por_vencer', 'vencidas', 'cuentas_padre', 'finanzas', 'bajas', 'motivos_baja', 'explicar', 'mejores_clientes', 'planes_vendidos', 'medios_pago', 'mejor_mes', 'nuevos', 'por_cobrar', 'ventas_equipos', 'comparar', 'cliente', 'pagos_lista', 'fallas_resumen', 'deudas', 'tareas', 'recargas', 'caja', 'cuenta', 'fecha', 'pronostico', 'correccion', 'como_se_hace', 'guia_falla', 'equipos_lista', 'diagnostico', 'promedio', 'saludo', 'gracias', 'ayuda', 'ganancia_cuenta', 'metas', 'gastos']);
+const CON_FECHA = new Set(['por_vencer', 'vencidas', 'cuentas_padre', 'finanzas', 'bajas', 'motivos_baja', 'explicar', 'mejores_clientes', 'planes_vendidos', 'medios_pago', 'mejor_mes', 'nuevos', 'por_cobrar', 'ventas_equipos', 'comparar', 'cliente', 'pagos_lista', 'fallas_resumen', 'deudas', 'tareas', 'recargas', 'caja', 'cuenta', 'fecha', 'pronostico', 'correccion', 'como_se_hace', 'guia_falla', 'equipos_lista', 'diagnostico', 'promedio', 'saludo', 'gracias', 'ayuda', 'ganancia_cuenta', 'metas', 'gastos', 'no_entendidas']);
 const CON_PLAN = new Set(['por_vencer', 'vencidas', 'planes', 'planes_vendidos', 'por_plan', 'pagos_lista', 'cliente', 'cuenta', 'como_se_hace', 'correccion', 'pronostico', 'guia_falla']);
 function avisos(texto, intencion) {
   const p = periodoDe(texto), partes = [];

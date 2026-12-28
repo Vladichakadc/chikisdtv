@@ -42,5 +42,6 @@ const bloqueo = (texto) => { const t = plano(texto); return BLOQUEOS.find(b => b
 const apagado = (v) => /^(no|0|false|off)$/i.test(String(v || '').trim());
 const activo = () => !apagado(process.env.ASISTENTE_ACTIVO);
 const permiteAcciones = () => !apagado(process.env.ASISTENTE_ACCIONES);
+const aprende = () => !apagado(process.env.ASISTENTE_APRENDER);
 
-module.exports = { MAX_TEXTO, POR_MINUTO, ACCIONES_POR_MINUTO, bloqueo, activo, permiteAcciones };
+module.exports = { MAX_TEXTO, POR_MINUTO, ACCIONES_POR_MINUTO, bloqueo, activo, permiteAcciones, aprende };
