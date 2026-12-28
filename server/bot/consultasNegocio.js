@@ -91,7 +91,7 @@ const consultasNegocio = {
     const { caja: c } = await plan();
     const r = c.recargas, compras = c.salidas.filter(s => s.tipo === 'recarga');
     return {
-      texto: r.cuentas ? `En los próximos ${dias(c.dias)} vencen ${plural(r.cuentas, 'cuenta padre', 'cuentas padre')}. ${r.packs ? `Tendrás que comprar ${plural(r.packs, 'pack', 'packs')} de 100 créditos${r.pack ? `, por ${cop(r.pack * r.packs)}` : ''}.` : 'Te alcanzan los créditos que tienes.'}` : `Ninguna cuenta padre vence en los próximos ${dias(c.dias)}.`,
+      texto: r.cuentas ? `En los próximos ${dias(c.dias)} ${r.cuentas === 1 ? 'vence' : 'vencen'} ${plural(r.cuentas, 'cuenta padre', 'cuentas padre')}. ${r.packs ? `Tendrás que comprar ${plural(r.packs, 'pack', 'packs')} de 100 créditos${r.pack ? `, por ${cop(r.pack * r.packs)}` : ''}.` : 'Te alcanzan los créditos que tienes.'}` : `Ninguna cuenta padre vence en los próximos ${dias(c.dias)}.`,
       ...recortar(compras.map(s => fila(`Comprar antes del ${s.fecha}`, s.monto ? cop(s.monto) : 'sin precio registrado'))),
       enlaces: [{ texto: 'Abrir Proyección de Recargas', a: '/admin/proyeccion-recargas' }],
     };

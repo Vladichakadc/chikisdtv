@@ -70,7 +70,7 @@ function clasificarRespaldo(texto) {
   }
   const orden = [...mejores].sort((a, b) => b[1] - a[1]), [intencion, confianza] = orden[0] || [null, 0];
   const ajenas = todas.length - suyas.length;
-  return { ajenas, intencion: confianza >= CONFIANZA_RESPALDO ? intencion : null, confianza, motor: 'respaldo', parecidas: orden.slice(0, 3).filter(([, c]) => c >= 0.25).map(([i]) => i) };
+  return { ajenas, conocidas: suyas.length, intencion: confianza >= CONFIANZA_RESPALDO ? intencion : null, confianza, motor: 'respaldo', parecidas: orden.slice(0, 3).filter(([, c]) => c >= 0.25).map(([i]) => i) };
 }
 
 // ── NLP.js ──────────────────────────────────────────────────────────────────
@@ -111,7 +111,8 @@ async function clasificar(texto) {
   }
   const suya = INTENCIONES[r.intent] ? r.intent : null, [otra] = respaldo.parecidas;
   // Con palabras que no conoce ("¿quién ganó el partido?") se exige más
-  const extra = respaldo.ajenas ? CONFIANZA_AJENA : 0;
+  // y más aún si son la mitad o más de la pregunta
+  const extra = !respaldo.ajenas ? 0 : respaldo.ajenas >= respaldo.conocidas ? CONFIANZA_SOLA - CONFIANZA_ACUERDO : CONFIANZA_AJENA;
   if (suya && suya === otra && respaldo.confianza >= CONFIANZA_ACUERDO + extra) return { intencion: suya, confianza: r.score, motor: 'nlp.js', parecidas: respaldo.parecidas };
   const parecidas = [...new Set([suya, ...respaldo.parecidas].filter(Boolean))].slice(0, 3);
   if (respaldo.confianza >= CONFIANZA_SOLA + extra) return { ...respaldo, parecidas };

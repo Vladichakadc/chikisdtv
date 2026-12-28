@@ -41,18 +41,98 @@ function mesDe(texto, hoy = new Date()) {
   return { anio: String(anio), mes: String(mes), nombre: `${MESES[mes - 1]} de ${anio}` };
 }
 
+// Un día escrito: "el 15 de enero", "del 1 al 10 de marzo". `lado` dice hacia
+// dónde se busca cuando falta el año: un pago ya pasó, un vencimiento no.
+function fechaDe(texto, hoy = new Date(), lado = 'pasada') {
+  const m = plano(texto).match(new RegExp(`\\b(?:(\\d{1,2})(?: de (?:${MESES.join('|')}))? (?:al|hasta el) )?(\\d{1,2}) de (${MESES.join('|')})\\b(?: (?:de |del )?(20\\d\\d))?`));
+  if (!m) return null;
+  const mes = MESES.indexOf(m[3]), cero = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate());
+  let anio = Number(m[4]) || hoy.getFullYear();
+  if (!m[4] && lado === 'pasada' && new Date(anio, mes, m[1] || m[2]) > cero) anio -= 1;
+  if (!m[4] && lado === 'futura' && new Date(anio, mes, m[2]) < cero) anio += 1;
+  const [a, b] = [m[1] || m[2], m[2]].map(d => new Date(anio, mes, d));
+  if (b.getMonth() !== mes || a > b) return null; // 31 de febrero
+  const iso = (d) => d.toLocaleDateString('en-CA');
+  return { desde: iso(a), hasta: iso(b), nombre: `${m[1] ? `del ${Number(m[1])} al ` : 'el '}${Number(m[2])} de ${m[3]} de ${anio}` };
+}
+
+// Qué vencimientos pide: días desde hoy y cómo nombrarlos. `preciso` = habló de
+// un mes, una fecha o la otra semana.
+function rangoVence(texto, hoy = new Date()) {
+  const t = plano(texto), en = (d) => Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate())) / 86400000);
+  const f = fechaDe(t, hoy, 'futura');
+  if (f) { const [a, b] = [f.desde, f.hasta].map(x => en(new Date(`${x}T12:00`))); return { preciso: true, min: a, max: b, cuando: f.nombre }; }
+  if (/\b(proxima|otra|siguiente) semana\b|\bsemana (que viene|entrante|siguiente|proxima)\b/.test(t)) {
+    const lunes = 7 - ((hoy.getDay() + 6) % 7);
+    return { preciso: true, min: lunes, max: lunes + 6, cuando: 'la próxima semana, de lunes a domingo' };
+  }
+  const nombrado = MESES.findIndex(m => new RegExp(`\\b${m}\\b`).test(t)), siguiente = /\b(proximo|otro|siguiente) mes\b|\bmes (que viene|entrante|siguiente|proximo)\b/.test(t);
+  if (nombrado >= 0 || siguiente || /\b(este|del|el|fin de) mes\b/.test(t)) {
+    const escrito = Number(t.match(/\b(20\d\d)\b/)?.[1]);
+    let anio = hoy.getFullYear(), mes = nombrado >= 0 ? nombrado : hoy.getMonth() + (siguiente ? 1 : 0);
+    if (nombrado >= 0 && nombrado < hoy.getMonth()) anio += 1;
+    if (nombrado >= 0 && escrito) anio = escrito;
+    const [a, b] = [new Date(anio, mes, 1), new Date(anio, mes + 1, 0)], actual = en(a) <= 0 && en(b) >= 0;
+    return { preciso: true, min: actual ? 0 : en(a), max: en(b), cuando: actual ? `en lo que queda de ${MESES[b.getMonth()]}` : `en ${MESES[b.getMonth()]} de ${b.getFullYear()}` };
+  }
+  return null;
+}
+
+const CIFRAS = { un: 1, una: 1, uno: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6 };
+const cifra = (v) => CIFRAS[v] || Number(v);
+// "más de 10 días", "menos de un mes"
+function umbralDias(texto) {
+  const m = plano(texto).match(/\b(mas|menos) de (\d{1,3}|un|una|dos|tres|cuatro|cinco|seis) (dias?|semanas?|mes|meses|anos?)\b/);
+  if (!m) return null;
+  const n = cifra(m[2]) * (/^dia/.test(m[3]) ? 1 : /^sem/.test(m[3]) ? 7 : /^mes/.test(m[3]) ? 30 : 365);
+  return { mas: m[1] === 'mas', n, nombre: `${m[1] === 'mas' ? 'más' : 'menos'} de ${n === 1 ? '1 día' : `${n} días`}` };
+}
+// "más de 20 mil", "menos de $20.000", "más de 10 dólares"
+function umbralMonto(texto) {
+  const m = plano(texto).match(/\b(mas|menos) (?:de|que) \$? ?(\d[\d.,]*) ?(mil|millon|millones)?\b(?! ?(dias?|semanas?|mes|meses|anos?|pantallas?|clientes?))/);
+  if (!m) return null;
+  const usd = /\b(dolar|dolares|usd)\b/.test(plano(texto));
+  let n = Number(m[2].replace(/[.,](?=\d{3}\b)/g, '').replace(',', '.').replace(/\.$/, ''));
+  if (/^millon/.test(m[3])) n *= 1e6;
+  // "más de 20" en pesos son 20 mil; la respuesta dice el valor que usó
+  else if (m[3] || (!usd && n < 1000)) n *= 1000;
+  return Number.isFinite(n) ? { mas: m[1] === 'mas', n, usd } : null;
+}
+// Solo si habla del plan de alguien: "ventas anuales" no es un plan
+function planDe(texto) {
+  const m = plano(texto).match(/\b(?:plan|planes|cuant[oa]s|clientes?|licencias?|los|las)(?: del?)?(?: plan)? (mensual|semestral|anual)(?:es)?\b/);
+  return m ? m[1][0].toUpperCase() + m[1].slice(1) : /\bplan(es)? de (6|seis) meses\b/.test(plano(texto)) ? 'Semestral' : null;
+}
+
+// "M1-3" es "M001-3": nadie dicta los ceros. Si alguno es idéntico, manda ese.
+const sinCeros = (id) => plano(id).replace(/([a-z])0+(?=\d)/g, '$1');
+function porCodigo(ws, lista, idDe) {
+  const exactos = lista.filter(x => ws.includes(plano(idDe(x))));
+  const cortos = new Set(ws.map(sinCeros));
+  return exactos.length ? exactos : lista.filter(x => cortos.has(sinCeros(idDe(x))));
+}
+
 // De qué fechas habla: unos días, uno o varios meses, un año o todo. Sin decirlo,
 // el mes en curso con `dicho: false` para que cada consulta use el suyo.
 function periodoDe(texto, hoy = new Date()) {
   const t = plano(texto), dia = (n) => { const d = new Date(hoy); d.setDate(d.getDate() + n); return d.toLocaleDateString('en-CA'); };
   const masMes = (n) => { const d = new Date(hoy.getFullYear(), hoy.getMonth() + n, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
   const rango = (desde, hasta, nombre) => ({ dicho: true, tipo: 'dias', desde, hasta, nombre });
+  const fecha = fechaDe(t, hoy, 'pasada');
+  if (fecha) return rango(fecha.desde, fecha.hasta, fecha.nombre);
   if (/\banteayer\b|\bantes de ayer\b/.test(t)) return rango(dia(-2), dia(-2), 'anteayer');
   if (/\bayer\b/.test(t)) return rango(dia(-1), dia(-1), 'ayer');
   if (/\bhoy\b/.test(t)) return rango(dia(0), dia(0), 'hoy');
   const lunes = -((hoy.getDay() + 6) % 7);
   if (/\bsemana (pasada|anterior)\b/.test(t)) return rango(dia(lunes - 7), dia(lunes - 1), 'la semana pasada');
   if (/\bsemana\b/.test(t)) return rango(dia(lunes), dia(0), 'esta semana');
+  if (/\bquincena\b/.test(t)) {
+    const [a, m, segunda] = [hoy.getFullYear(), hoy.getMonth(), hoy.getDate() > 15], iso = (x) => x.toLocaleDateString('en-CA');
+    const actual = segunda ? [new Date(a, m, 16), hoy] : [new Date(a, m, 1), hoy], previa = segunda ? [new Date(a, m, 1), new Date(a, m, 15)] : [new Date(a, m - 1, 16), new Date(a, m, 0)];
+    return /\b(pasada|anterior)\b/.test(t) ? rango(...previa.map(iso), 'la quincena pasada') : rango(...actual.map(iso), 'esta quincena');
+  }
+  const atras = t.match(/\bhace (\d{1,3}) dias\b/);
+  if (atras) return rango(dia(-atras[1]), dia(-atras[1]), `hace ${atras[1]} días`);
   const n = t.match(/\bultimos (\d{1,3}|dos|tres|seis) (dias|meses)\b/);
   if (n) {
     const k = { dos: 2, tres: 3, seis: 6 }[n[1]] || Math.max(1, Number(n[1]));
@@ -94,7 +174,7 @@ function tipoFallaDe(texto) {
   if (/\btime ?out\b/.test(t)) return 'FlujoTV: Time Out';
   const codigo = t.match(/\berror\D{0,12}(\d{3})\b/)?.[1];
   if (codigo) return CODIGOS.get(codigo) || null;
-  const suyas = new Set(palabras(t).map(raiz));
+  const suyas = new Set(palabras(t.replace(/\bno (?:tiene|tienen|hay|le llega) (?:la |el )?(senal|sonido|audio|imagen)\b/g, 'sin $1')).map(raiz));
   let mejor = null;
   for (const { tipo, raices } of TIPOS) {
     const n = raices.filter(r => suyas.has(r)).length, parte = n / raices.length;
@@ -106,9 +186,10 @@ function tipoFallaDe(texto) {
 // Lo que sobra al quitar las palabras del oficio es el nombre del cliente
 const COMUNES = new Set([
   ...Object.values(INTENCIONES).flat().flatMap(palabras), ...TIPOS_FALLA.flatMap(palabras), ...MESES, ...DIAS_SEMANA, ...MENUDAS,
-  ...'con por para su sus le les me mi tu si ya este esta estos ese esa es son fue ha he hay al que cual cuales quien quienes cuando cuanto cuantos donde como dame dime ver veo mira muestra muestrame busca buscame buscar encuentra consulta quiero necesito saber favor señor senor senora don doña dona cliente clienta clientes nickname id codigo numero registra registrar registrale reporta reportar anota anotar crea abre falla fallas problema tiene presenta reporto cuenta cuentas pantalla pantallas llame llamar escribi contacte contactar contactado contactada hable cobre marca marcar como hecho hecha lista listo hoy ayer manana debe pago vence plan telefono movil celular whatsapp nombre ultimo ultima vez cuanta cuantas dias quedan le lo ella deuda saldo garantia equipo equipos lleva desde hace tiempo nosotros conmigo total pagado renovo vencio vencen deben sobre dato algo ahora tambien entonces decir contarme cuentame'.split(' ').flatMap(palabras),
+  ...'con por para su sus le les me mi tu si ya este esta estos ese esa es son fue ha he hay al que cual cuales quien quienes cuando cuanto cuantos donde como dame dime ver veo mira muestra muestrame busca buscame buscar encuentra consulta quiero necesito saber favor señor senor senora don doña dona cliente clienta clientes nickname id codigo numero registra registrar registrale reporta reportar anota anotar crea abre falla fallas problema tiene presenta reporto cuenta cuentas pantalla pantallas llame llamar escribi contacte contactar contactado contactada hable cobre marca marcar como hecho hecha lista listo hoy ayer manana debe pago vence plan telefono movil celular whatsapp nombre ultimo ultima vez cuanta cuantas dias quedan le lo ella deuda saldo garantia equipo equipos lleva desde hace tiempo nosotros conmigo total pagado renovo vencio vencen deben sobre dato algo ahora tambien entonces decir contarme cuentame hablame hablar pasame pasa regalame regala enviame facilitame explicame confirma confirmame averigua revisa revisame mirame dinos sabes puedes podrias quisiera gustaria necesitamos veces renovado renovada renovar renueve renueva renovaciones escribo escribir escribirle digo decirle llamo pagarme pagara siempre verdad cierto ciudad pais vive perfil persona llamado llamada senala dia mas menos todavia sigue activo activa'.split(' ').flatMap(palabras),
 ]);
 // Un número suelto puede ser un ID; "5 días" y "2026" no lo son
-const nombreDe = (texto) => palabras(plano(texto).replace(/\b\d{1,3} dias?\b|\b20\d\d\b/g, ' ')).filter(w => /^\d+$/.test(w) || !COMUNES.has(w));
+const NO_ES_ID = new RegExp(`\\b\\d{1,3} dias?\\b|\\b20\\d\\d\\b|\\b\\d{1,2} (?:de (?:${MESES.join('|')})|al|hasta)\\b|\\$ ?\\d[\\d.,]*|\\b\\d[\\d.,]* ?(?:mil|millon|millones|pesos|dolares|pantallas?)\\b|\\b(?:mas|menos) de \\d[\\d.,]*`, 'g');
+const nombreDe = (texto) => palabras(plano(texto).replace(NO_ES_ID, ' ')).filter(w => /^\d+$/.test(w) || !COMUNES.has(w));
 
-module.exports = { diasDe, mesDe, periodoDe, enPeriodo, mesesDe, aniosDe, mencionaMes, nombreMes, tipoFallaDe, nombreDe, palabras };
+module.exports = { diasDe, mesDe, fechaDe, rangoVence, umbralDias, umbralMonto, planDe, porCodigo, cifra, periodoDe, enPeriodo, mesesDe, aniosDe, mencionaMes, nombreMes, tipoFallaDe, nombreDe, palabras };

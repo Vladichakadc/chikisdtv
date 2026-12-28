@@ -9,7 +9,7 @@ const { todayStr } = require('../utils/dateUtils');
 const { invalidarCache } = require('../utils/cacheDashboard');
 const { buscarClientes } = require('./clientes');
 const { tareas } = require('./consultas');
-const { tipoFallaDe, nombreDe } = require('./entidades');
+const { tipoFallaDe, nombreDe, porCodigo } = require('./entidades');
 const { plano, palabras } = require('./texto');
 
 const VIGENCIA_MS = 2 * 60 * 1000;
@@ -47,14 +47,6 @@ function proponer(usuarioId, herramienta, datos, { titulo, detalle, hecho }) {
 }
 
 const elegir = (l, frase) => ({ texto: `Hay ${l.length} clientes que coinciden. ¿Cuál es?`, sugerencias: l.slice(0, 5).map(c => frase(c)) });
-
-// "M1-3" es "M001-3": nadie dicta los ceros. Si alguno es idéntico, manda ese.
-const sinCeros = (id) => plano(id).replace(/([a-z])0+(?=\d)/g, '$1');
-function porCodigo(ws, lista, idDe) {
-  const exactos = lista.filter(x => ws.includes(plano(idDe(x))));
-  const cortos = new Set(ws.map(sinCeros));
-  return exactos.length ? exactos : lista.filter(x => cortos.has(sinCeros(idDe(x))));
-}
 
 async function prepararFalla(texto, usuarioId) {
   const ws = palabras(texto);

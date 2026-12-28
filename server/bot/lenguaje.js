@@ -22,7 +22,7 @@ function parecida(a, b) {
   return (x.length <= 1 && y.length <= 1) || (x.length === 2 && y.length === 2 && x[0] === y[1] && x[1] === y[0]);
 }
 
-const EXTRAS = 'debe deben vence vencen vencio vencido pago pagos pagar renovar renovo cliente cuenta cuentas error registra registrar falla fallas llame contacte semana manana ayer quincena anterior pasado cuando cuanto quien quienes como donde porque telefono equipo garantia vende venden vendio vendieron vendimos gano ganaron tiempo partido';
+const EXTRAS = 'debe deben vence vencen vencio vencido pago pagos pagar renovar renovo cliente cuenta cuentas error registra registrar falla fallas llame contacte semana manana ayer quincena anterior pasado cuando cuanto quien quienes como donde porque telefono equipo garantia vende venden vendio vendieron vendimos gano ganaron tiempo partido pasada proxima siguiente entrante viene quincena viven ciudad pais';
 const VOCABULARIO = new Set([...Object.values(INTENCIONES).flat(), ...TIPOS_FALLA, EXTRAS, MESES.join(' ')].flatMap(palabras));
 const LARGAS = [...VOCABULARIO].filter(w => w.length >= 5);
 const POR_SONIDO = new Map([...VOCABULARIO].filter(w => w.length >= 4).map(w => [sonido(w), w]));
@@ -33,8 +33,8 @@ function corregir(texto, nombres = new Set()) {
     if (ABREVIADAS[w]) return ABREVIADAS[w];
     if (VOCABULARIO.has(w) || nombres.has(w) || w.length < 4 || /\d/.test(w)) return w;
     if (POR_SONIDO.has(sonido(w))) return POR_SONIDO.get(sonido(w));
-    // Un plural o un tiempo verbal no es un error de escritura
-    return w.length >= 6 ? LARGAS.find(v => v[0] === w[0] && parecida(w, v)) || w : w;
+    // Un género ("pasada", "pasado"), un plural o un tiempo verbal no es un error de escritura
+    return w.length >= 6 ? LARGAS.find(v => v[0] === w[0] && v.slice(0, -1) !== w.slice(0, -1) && parecida(w, v)) || w : w;
   });
 }
 
