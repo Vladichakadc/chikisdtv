@@ -13,7 +13,7 @@ import { TextoWhatsApp } from '../cuentasPadre/AvisoCredencialesModal'
 import { Ventana } from '../gastos/GastoModal'
 import { clientesPorAvisar, mensajeFalla, pasosPara } from './mensajes'
 import { GuiaImagenes } from './GuiaImagenes'
-import { EQUIPOS, dependeDelEquipo } from './nivel1'
+import { CONTROLES, EQUIPOS, dependeDelEquipo, preguntaControl } from './nivel1'
 
 // `nivel1`: se abre para enviarle los pasos a quien reportó, aunque ya se le haya escrito
 export function AvisoFallaModal({ ids, nivel1 = false, onClose, onCambio }) {
@@ -26,6 +26,7 @@ export function AvisoFallaModal({ ids, nivel1 = false, onClose, onCambio }) {
   const [nota, setNota] = useState('')
   const [conPasos, setConPasos] = useState(true)
   const [equipo, setEquipo] = useState('fire')
+  const [control, setControl] = useState('volumen')
   const lista = ids.join(',')
 
   useEffect(() => {
@@ -46,7 +47,7 @@ export function AvisoFallaModal({ ids, nivel1 = false, onClose, onCambio }) {
 
   const c = cola[indice]
   const tel = c && normalizarTelefono(c.telefono, c.pais)
-  const mensaje = c && mensajeFalla({ ...datos, ...c, nota, conPasos, equipo })
+  const mensaje = c && mensajeFalla({ ...datos, ...c, nota, conPasos, equipo, control })
   const total = datos.clientes.length
   const faltan = clientesPorAvisar(datos.clientes, datos.etapa, 'faltan').length
 
@@ -92,6 +93,15 @@ export function AvisoFallaModal({ ids, nivel1 = false, onClose, onCambio }) {
               <SelectorMedida opciones={EQUIPOS} valor={equipo} onChange={setEquipo} />
             </div>
           )}
+          {conPasos && pasosPara({ ...datos, ...c }) && preguntaControl(datos.tipo) && (
+            <div>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-sm font-medium text-brand-accent">¿Cómo es su control?</span>
+                <SelectorMedida opciones={CONTROLES} valor={control} onChange={setControl} />
+              </div>
+              <p className="mt-1 text-xs text-slate-500">{control === 'microfono' ? 'Si con estos pasos no conecta, envíale los de «Con volumen»: algunos modelos los usan.' : 'Cada modelo se reinicia distinto. Si no lo sabes, pídele una foto del control.'}</p>
+            </div>
+          )}
           <div className="rounded-xl p-3" style={{ background: '#efeae2' }}>
             <div className="rounded-xl rounded-tr-sm bg-[#d9fdd3] px-3 py-2 text-[13.5px] leading-[1.5] text-[#111b21] break-words max-h-[36dvh] overflow-y-auto"><TextoWhatsApp texto={mensaje} /></div>
           </div>
@@ -122,7 +132,7 @@ export function AvisoFallaModal({ ids, nivel1 = false, onClose, onCambio }) {
           <Button type="button" variant="secondary" className="mt-4" onClick={cerrar}>Cerrar</Button>
         </div>
       )}
-      {nivel1 && conPasos && !arreglada && total > 0 && <GuiaImagenes tipo={datos.tipo} equipo={equipo} />}
+      {nivel1 && conPasos && !arreglada && total > 0 && <GuiaImagenes tipo={datos.tipo} equipo={equipo} control={control} />}
     </Ventana>
   )
 }
