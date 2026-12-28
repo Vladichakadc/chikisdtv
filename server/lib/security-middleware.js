@@ -5,7 +5,7 @@
 //   setupSecurity(app, { origins: ['https://tudominio.com'] });
 
 const helmet = require('helmet');
-const rateLimit = require('express-rate-limit');
+const { rateLimit } = require('express-rate-limit');
 const hpp = require('hpp');
 const cors = require('cors');
 
