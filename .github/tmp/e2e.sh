@@ -1,22 +1,9 @@
 set -e
-RAIZ=$PWD; D=client/public/voz; F=$D/vosk-model-small-es-0.42.tar.gz
-if [ ! -f $F ]; then
-  mkdir -p $D; (cd /tmp && curl -sL -o m.zip https://alphacephei.com/vosk/models/vosk-model-small-es-0.42.zip && unzip -q m.zip && tar --sort=name --mtime=2022-01-01 --owner=0 --group=0 -cf - vosk-model-small-es-0.42 | gzip -9n > m.tar.gz)
-  cp /tmp/m.tar.gz $F; sha256sum /tmp/m.zip $F; ls -la $F
-  git config user.name Claude; git config user.email noreply@anthropic.com; git add $F; git commit -qm "Modelo de voz en español (Vosk small es 0.42, Apache 2.0)"; git push -q origin HEAD:feat/microfono-chrome && echo MODELO_SUBIDO
-fi
-npm install --prefix server --no-audit --no-fund 2>&1 | tail -1; npm install --prefix client --no-audit --no-fund 2>&1 | tail -1
-(cd client && npx vite build 2>&1 | tail -25)
-sudo apt-get install -y -q ffmpeg >/dev/null 2>&1; pip install -q piper-tts 2>&1 | tail -1
-mkdir -p /tmp/e && cd /tmp/e && npm init -y >/dev/null && npm i playwright >/dev/null 2>&1 && npx playwright install --with-deps webkit chromium >/dev/null 2>&1
-python3 -m piper.download_voices es_MX-claude-high es_MX-ald-medium 2>/dev/null
-i=0; while read -r l; do i=$((i+1)); for v in *.onnx; do echo "$l" | python3 -m piper -m $v -f b.wav 2>/dev/null; ffmpeg -loglevel error -y -i b.wav -af "adelay=600,apad=pad_dur=4" -ar 44100 -ac 1 p_${i}_${v%.onnx}.wav; done; done <<'Q'
-¿Quién vence esta semana?
-Registra falla sin señal en la cuenta eme uno.
-¿Cuánto debe María Pérez?
-¿Cuánto vendí este mes?
-Ficha de Carolina Hernández.
-Compara noviembre con octubre.
-Q
-cd $RAIZ/server; JWT_SECRET=prueba-ci DATABASE_PATH=/tmp/e/db.sqlite PORT=4000 node server.js > /tmp/e/srv.log 2>&1 & sleep 8; tail -3 /tmp/e/srv.log
-cp $RAIZ/.github/tmp/e2e.mjs /tmp/e/; cd /tmp/e; node e2e.mjs
+RAIZ=$PWD; mkdir -p /tmp/e && cd /tmp/e && npm init -y >/dev/null && npm i playwright vosk-browser@0.0.8 >/dev/null 2>&1 && npx playwright install --with-deps webkit chromium >/dev/null 2>&1
+cp node_modules/vosk-browser/dist/vosk.js . ; cp $RAIZ/client/public/voz/*.gz m.tar.gz
+node - <<'J'
+const s=require('fs').readFileSync('vosk.js','utf8');console.log('inicio',s.slice(0,300));const b=[...s.matchAll(/'([A-Za-z0-9+\/=]{5000,})'/g)].map(m=>m[1]).concat([...s.matchAll(/"([A-Za-z0-9+\/=]{5000,})"/g)].map(m=>m[1]));console.log('b64',b.map(x=>x.length))
+const w=Buffer.from(b.sort((a,c)=>c.length-a.length)[0]||'','base64').toString('utf8');const i=w.search(/class RecognizerWorker|IDBFS\s*,|syncfs\(true/);console.log('W',w.length,i);
+const k=w.indexOf('class RecognizerWorker');console.log(w.slice(k>0?k:Math.max(0,i-3000),(k>0?k:i)+9000));for(const q of ['INITIAL_MEMORY','maximum','TOTAL_MEMORY'])for(const m of [...w.matchAll(new RegExp('.{80}'+q+'.{160}','g'))].slice(0,4))console.log(q,m[0])
+J
+cp $RAIZ/.github/tmp/e2e.mjs . ; node e2e.mjs
