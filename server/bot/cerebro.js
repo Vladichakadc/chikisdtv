@@ -50,10 +50,9 @@ function preparar() {
       const { Nlp } = require('@nlpjs/nlp');
       const { LangEs } = require('@nlpjs/lang-es');
       const contenedor = await containerBootstrap();
-      contenedor.use(Nlp);
       contenedor.use(LangEs);
-      const motor = contenedor.get('nlp');
-      motor.settings.autoSave = false; // no escribe el modelo en disco
+      // autoSave: no escribe el modelo en disco · log: sin una línea por vuelta
+      const motor = new Nlp({ autoSave: false, nlu: { log: false } }, contenedor);
       motor.addLanguage('es');
       for (const [intencion, frases] of Object.entries(INTENCIONES)) frases.forEach(f => motor.addDocument('es', f, intencion));
       await motor.train();
