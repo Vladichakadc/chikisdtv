@@ -1,0 +1,173 @@
+// Consultas de detalle: quién está en una cuenta, quién pagó, cuántos por plan,
+// de dónde son, qué falla más. Solo leen, y nunca piden usuario ni contraseña.
+const { Planificador, CuentaPadre, TablaCliente, Client, Venta, VentaEquipo, FallaCuenta } = require('../models');
+const { familiaPlan, medioNormal } = require('../services/analisisPagos');
+const { analisisFinanciero } = require('../services/finanzas');
+const { nombreCompleto } = require('../services/fallasCuenta');
+const { esPago } = require('../utils/ingresos');
+const { calcDias, varianteDe } = require('../utils/planificadorAlerta');
+const { enCache } = require('../utils/cacheDashboard');
+const { periodoDe, enPeriodo, planDe, cifra, nombreMes } = require('./entidades');
+const { porCliente, conPantallas, nPantallas, nClientes } = require('./clientes');
+const { codigosDe, lugarDe } = require('./reglas');
+const { plano, dias, cop, vence, recortar, ruta } = require('./texto');
+
+const num = (v) => Number(v) || 0;
+const txt = (v) => String(v ?? '').trim();
+const n = (k, uno, varios) => `${k} ${k === 1 ? uno : varios}`;
+const fila = (titulo, detalle, a) => ({ titulo, detalle, a });
+const enlace = (texto, a) => [{ texto, a }];
+const mayus = (t) => t[0].toUpperCase() + t.slice(1);
+const cuandoEs = (p) => (p.tipo === 'dias' ? p.nombre : `en ${p.nombre}`);
+const planif = enlace('Abrir Planificador', '/admin/planificador');
+const CAMPOS = ['idPantalla', 'cuentaId', 'customerId', 'nombre', 'apellido', 'nickname', 'pantallas', 'duracionReal', 'finalizacion', 'cortesia', 'alertaReal', 'tipoPlan'];
+
+const todasPantallas = async () => (await Planificador.findAll({ attributes: CAMPOS, raw: true })).map(p => ({ ...p, variante: varianteDe(p), dias: calcDias(p.duracionReal || p.finalizacion) }));
+const enUso = async () => (await todasPantallas()).filter(p => p.variante !== 'libre');
+const contar = (l, clave) => { const m = new Map(); for (const x of l) m.set(clave(x), (m.get(clave(x)) || 0) + 1); return [...m].sort((a, b) => b[1] - a[1]); };
+const quienPaga = (v) => txt(v.customerId) || `n:${plano(v.nickname || nombreCompleto(v))}`;
+const ventas = () => enCache('asistente-ventas', async () => (await Venta.findAll({
+  attributes: ['idVM', 'fecha', 'fechaAlta', 'precioVenta', 'tipoPago', 'tipoPlan', 'medioPago', 'customerId', 'nickname', 'nombre', 'apellido'], raw: true,
+})).filter(esPago));
+
+const consultasDetalle = {
+  async cuenta(texto) {
+    const { cuentas, pantallas, pedido } = await codigosDe(texto), enlaces = planif;
+    if (!cuentas.length && !pantallas.length) return { texto: `No encontré la cuenta o pantalla "${txt(pedido).toUpperCase()}". Revisa el código.`, enlaces };
+    const todas = await todasPantallas();
+    if (pantallas.length) {
+      const l = todas.filter(p => pantallas.includes(p.idPantalla));
+      const una = l[0], quien = nombreCompleto(una) || una.nickname;
+      return {
+        texto: l.length > 1 ? `Encontré ${l.length} pantallas.` : una.variante === 'libre' ? `La pantalla ${una.idPantalla} está libre.` : `La pantalla ${una.idPantalla} es de ${quien} y ${vence(una.dias)}.`,
+        ...recortar(l.filter(p => p.variante !== 'libre').map(p => fila(nombreCompleto(p) || p.nickname, `${p.idPantalla} · ${familiaPlan(p.tipoPlan)} · ${vence(p.dias)}`, ruta(p.customerId)))), enlaces,
+      };
+    }
+    const id = cuentas[0], suyas = todas.filter(p => p.cuentaId === id), libres = suyas.filter(p => p.variante === 'libre'), usadas = suyas.filter(p => p.variante !== 'libre').sort((a, b) => (a.dias ?? 1e6) - (b.dias ?? 1e6));
+    const padre = await CuentaPadre.findOne({ where: { cuentaId: id }, attributes: ['fechaFin'], raw: true }), d = calcDias(padre?.fechaFin), nLibres = libres.reduce((s, p) => s + (num(p.pantallas) || 1), 0);
+    return {
+      texto: `La cuenta ${id} ${padre ? `${vence(d)}${d == null ? '' : ` (${txt(padre.fechaFin).slice(0, 10)})`}` : 'no está en Cuentas Padre'}. Tiene ${n(usadas.length, 'pantalla ocupada', 'pantallas ocupadas')} y ${nLibres ? n(nLibres, 'libre', 'libres') : 'ninguna libre'}.${cuentas.length > 1 ? ` También nombraste ${cuentas.slice(1).join(', ')}: pregúntame por una a la vez.` : ''}`,
+      ...recortar(usadas.map(p => fila(nombreCompleto(p) || p.nickname, `${p.idPantalla} · ${vence(p.dias)}`, ruta(p.customerId)))),
+      enlaces, sugerencias: [`¿Qué fallas ha tenido la cuenta ${id}?`],
+    };
+  },
+
+  async pagos_lista(texto) {
+    const t = plano(texto), dicho = periodoDe(texto), plan = planDe(texto), soloRenov = /\b(renov\w*)\b/.test(t), ultimos = /\bultim[oa]s? (\d+ )?(pago|venta|renovacion)/.test(t) && !dicho.dicho;
+    const hoy = new Date().toLocaleDateString('en-CA');
+    const l = (await ventas()).filter(v => v.fecha && v.fecha <= hoy && num(v.precioVenta) > 0 && (!soloRenov || /^renov/i.test(v.tipoPago || '')) && (!plan || familiaPlan(v.tipoPlan) === plan) && (ultimos || enPeriodo(dicho, v.fecha)))
+      .sort((a, b) => (a.fecha < b.fecha ? 1 : -1));
+    const enlaces = enlace('Abrir Pagos', '/admin/payments'), que = soloRenov ? ['renovación', 'renovaciones'] : ['pago', 'pagos'], conPlan = plan ? ` de plan ${plan.toLowerCase()}` : '';
+    const filas = l.map(v => fila(nombreCompleto(v) || v.nickname || 'Sin nombre', [cop(v.precioVenta), v.fecha, v.medioPago && medioNormal(v.medioPago)].filter(Boolean).join(' · '), ruta(v.customerId)));
+    if (!l.length) return { texto: `No hay ${que[1]} de licencias${conPlan} ${ultimos ? 'registrados' : `registrados ${cuandoEs(dicho)}`}.`.replace('renovaciones de licencias registrados', 'renovaciones de licencias registradas'), enlaces, sugerencias: ['Muéstrame los últimos pagos'] };
+    if (ultimos) return { texto: `El último registro es de ${filas[0].titulo}: ${cop(l[0].precioVenta)} el ${l[0].fecha}. Son ${que[1]} de licencias${conPlan}.`, ...recortar(filas), enlaces };
+    const gente = new Set(l.map(quienPaga)).size;
+    return { texto: `${mayus(cuandoEs(dicho))} hubo ${n(l.length, ...que)} de licencias${conPlan}, de ${nClientes(gente)}, por ${cop(l.reduce((s, v) => s + num(v.precioVenta), 0))}.`, ...recortar(filas), enlaces, sugerencias: ['¿Y ayer?', '¿Y el mes pasado?'] };
+  },
+
+  async por_plan(texto) {
+    const plan = planDe(texto), l = await enUso();
+    const de = (nombre) => l.filter(p => familiaPlan(p.tipoPlan) === nombre).sort((a, b) => (a.dias ?? 1e6) - (b.dias ?? 1e6));
+    const lista = (nombre) => porCliente(de(nombre), ps => conPantallas(vence(ps[0].dias), ps));
+    if (plan) { const c = lista(plan); return { texto: c.length ? `${nClientes(c.length)} ${c.length === 1 ? 'tiene' : 'tienen'} plan ${plan.toLowerCase()}, en ${nPantallas(de(plan).length)}.` : `Ningún cliente tiene plan ${plan.toLowerCase()} registrado.`, ...recortar(c), enlaces: planif }; }
+    const grupos = contar(l, p => familiaPlan(p.tipoPlan));
+    return { texto: grupos.length ? `El plan con más pantallas en uso es ${grupos[0][0]}, con ${grupos[0][1]} de ${l.length}.` : 'No hay pantallas en uso.', filas: grupos.map(([k, v]) => fila(k, `${nPantallas(v)} · ${nClientes(lista(k).length)}`)), enlaces: planif };
+  },
+
+  async cortesias() {
+    const l = (await enUso()).filter(p => p.cortesia || p.variante === 'cortesia'), c = porCliente(l, ps => conPantallas(vence(ps[0].dias), ps));
+    return { texto: l.length ? `Hay ${nPantallas(l.length)} de cortesía, de ${nClientes(c.length)}.` : 'No hay pantallas de cortesía.', ...recortar(c), enlaces: planif };
+  },
+
+  async varias_pantallas(texto) {
+    const t = plano(texto), m = t.match(/\b(mas de )?(\d+|una|dos|tres|cuatro|cinco|seis) pantallas?\b/), min = m ? cifra(m[2]) + (m[1] ? 1 : 0) : 2, justo = m && !m[1];
+    const filas = (await enUso()).sort((a, b) => (a.dias ?? 1e6) - (b.dias ?? 1e6));
+    const c = porCliente(filas, ps => `${nPantallas(ps.length)} · ${vence(ps[0].dias)}`, ps => !!txt(ps[0].customerId) && (justo ? ps.length === min : ps.length >= min)).sort((a, b) => parseInt(b.detalle, 10) - parseInt(a.detalle, 10));
+    const cuantas = justo ? nPantallas(min) : `${nPantallas(min)} o más`;
+    return { texto: c.length ? `${nClientes(c.length)} con ${cuantas}.` : `Ningún cliente tiene ${cuantas}.`, ...recortar(c), enlaces: planif };
+  },
+
+  async lugar(texto) {
+    const filas = (await TablaCliente.findAll({ attributes: ['customerId', 'nombre', 'apellido', 'ciudad', 'pais'], raw: true })).filter(c => txt(c.customerId));
+    const activos = new Set((await enUso()).map(p => txt(p.customerId))), donde = await lugarDe(texto), enlaces = enlace('Abrir Clientes', '/admin/clients');
+    if (donde) {
+      const l = filas.filter(c => [plano(c.ciudad), plano(c.pais)].includes(donde)).sort((a, b) => activos.has(txt(b.customerId)) - activos.has(txt(a.customerId)));
+      if (!l.length) return { texto: `No hay clientes registrados en "${donde}". Puede que falte escribirlo en su ficha.`, enlaces, sugerencias: ['¿De qué ciudades son mis clientes?'] };
+      const k = l.filter(c => activos.has(txt(c.customerId))).length, nombre = [l[0].ciudad, l[0].pais].find(x => plano(x) === donde);
+      return { texto: `Tienes ${k ? `${nClientes(k)} con servicio activo` : 'ningún cliente con servicio activo'} en ${txt(nombre)}, de ${l.length} ${l.length === 1 ? 'registrado' : 'registrados'}.`, ...recortar(l.map(c => fila(nombreCompleto(c) || c.customerId, activos.has(txt(c.customerId)) ? 'activo' : 'sin servicio', ruta(c.customerId)))), enlaces };
+    }
+    const campo = /\bpais(es)?\b/.test(plano(texto)) ? 'pais' : 'ciudad', l = filas.filter(c => activos.has(txt(c.customerId)));
+    const nombres = new Map(l.map(c => [plano(c[campo]), txt(c[campo])])), g = contar(l, c => plano(c[campo])), con = g.filter(([k]) => k), sin = g.find(([k]) => !k)?.[1] || 0;
+    return { texto: con.length ? `La mayoría de tus clientes activos son de ${nombres.get(con[0][0])}: ${con[0][1]} de ${l.length}.${sin ? ` ${sin} no ${sin === 1 ? 'tiene' : 'tienen'} este dato.` : ''}` : `Ningún cliente activo tiene ${campo === 'pais' ? 'el país' : 'la ciudad'} en su ficha.`, ...recortar(con.map(([k, v]) => fila(nombres.get(k), nClientes(v)))), enlaces };
+  },
+
+  async sin_telefono() {
+    const [tabla, cuentas, filas] = await Promise.all([TablaCliente.findAll({ attributes: ['customerId', 'movil'], raw: true }), Client.findAll({ attributes: ['customerId', 'phone'], raw: true }), enUso()]);
+    const con = new Set([...tabla.filter(c => txt(c.movil)), ...cuentas.filter(c => txt(c.phone))].map(c => txt(c.customerId)));
+    const c = porCliente(filas.filter(p => !con.has(txt(p.customerId))), ps => conPantallas(vence(ps[0].dias), ps));
+    return { texto: c.length ? `${nClientes(c.length)} con servicio activo y sin teléfono registrado.` : 'Todos los clientes activos tienen teléfono registrado.', ...recortar(c), enlaces: enlace('Abrir Clientes', '/admin/clients') };
+  },
+
+  async clientes_antiguos(texto) {
+    const reciente = /\b(recientes?|ultimo|nuevo)\b/.test(plano(texto)), hoy = new Date().toLocaleDateString('en-CA'), primero = new Map();
+    for (const v of await ventas()) for (const f of [v.fecha, v.fechaAlta].map(x => txt(x).slice(0, 10))) {
+      const id = txt(v.customerId);
+      if (id && f && f <= hoy && (!primero.has(id) || f < primero.get(id))) primero.set(id, f);
+    }
+    const c = porCliente((await enUso()).filter(p => primero.has(txt(p.customerId))), ps => primero.get(txt(ps[0].customerId))).sort((a, b) => (a.detalle < b.detalle ? -1 : 1) * (reciente ? -1 : 1));
+    if (!c.length) return { texto: 'No hay clientes activos con la fecha de su primer pago.' };
+    return { texto: `Tu cliente activo más ${reciente ? 'reciente' : 'antiguo'} es ${c[0].titulo}, desde el ${c[0].detalle}.`, ...recortar(c.map(x => fila(x.titulo, `desde el ${x.detalle}`, x.a))), enlaces: enlace('Abrir Análisis Clientes', '/admin/analisis-clientes') };
+  },
+
+  async fallas_resumen(texto) {
+    const dicho = periodoDe(texto), p = dicho.dicho ? dicho : { ...periodoDe('ultimos 12 meses'), hasta: '9999-12', nombre: 'los últimos 12 meses' }, enlaces = enlace('Abrir Fallas y Soporte', '/admin/fallas');
+    const { cuentas, pantallas } = await codigosDe(texto), de = [...pantallas, ...cuentas], donde = de.length ? ` en ${de.join(', ')}` : '';
+    const l = (await FallaCuenta.findAll({ attributes: ['cuentaId', 'idPantalla', 'tipo', 'fecha', 'solucionada'], raw: true }))
+      .filter(f => enPeriodo(p, f.fecha) && (!de.length || (pantallas.length ? pantallas.includes(f.idPantalla) || (!f.idPantalla && pantallas.some(x => x.startsWith(`${f.cuentaId}-`))) : cuentas.includes(f.cuentaId))));
+    if (!l.length) return { texto: `No hay fallas registradas${donde} ${cuandoEs(p)}.`, enlaces };
+    const porCuenta = !de.length && /\bcuentas?\b/.test(plano(texto)), g = contar(l, f => (porCuenta ? f.cuentaId : f.tipo)), empate = g.filter(([, k]) => k === g[0][1]).length;
+    const abiertas = l.filter(f => !f.solucionada).length;
+    const lider = porCuenta ? (empate > 1 ? `Hay ${empate} cuentas empatadas con ${n(g[0][1], 'falla', 'fallas')}` : `La cuenta que más falla es ${g[0][0]}, con ${g[0][1]}`) : empate > 1 ? `Hay ${empate} tipos empatados con ${n(g[0][1], 'caso', 'casos')}` : `La más repetida es "${g[0][0]}", con ${g[0][1]}`;
+    return { texto: `${mayus(cuandoEs(p))} hubo ${n(l.length, 'falla', 'fallas')}${donde}, ${abiertas ? n(abiertas, 'sin solucionar', 'sin solucionar') : 'todas solucionadas'}. ${lider}.`, ...recortar(g.map(([k, v]) => fila(porCuenta ? `Cuenta ${k}` : k, n(v, 'falla', 'fallas')))), enlaces };
+  },
+
+  async promedio(texto) {
+    const { serie } = await analisisFinanciero({}), l = serie.filter(m => !m.parcial).slice(-3), enlaces = enlace('Abrir Análisis Financiero', '/admin/analisis-financiero');
+    if (!l.length) return { texto: 'Aún no hay meses cerrados para sacar un promedio.', enlaces };
+    const t = plano(texto), total = l.reduce((s, m) => s + m.ingresos, 0), gana = l.reduce((s, m) => s + m.ganancia, 0);
+    const diasMes = l.reduce((s, m) => s + new Date(Number(m.mes.slice(0, 4)), Number(m.mes.slice(5, 7)), 0).getDate(), 0);
+    const [entre, cada] = /\b(dia|diari[oa])\b/.test(t) ? [diasMes, 'al día'] : /\bsemana(l)?\b/.test(t) ? [diasMes / 7, 'por semana'] : [l.length, 'al mes'];
+    const g = gana / entre;
+    return { texto: `En promedio entran ${cop(total / entre)} ${cada} y la ganancia es ${g < 0 ? '-' : ''}${cop(Math.abs(g))}, antes de gastos fijos. Es el promedio de ${l.length === 1 ? 'el último mes cerrado' : `los últimos ${l.length} meses cerrados`}.`, filas: l.map(m => fila(mayus(nombreMes(m.mes)), cop(m.ingresos))), enlaces };
+  },
+
+  async equipos_lista(texto) {
+    const garantia = /\bgarantias?\b/.test(plano(texto)), p = periodoDe(texto), hoy = new Date().toLocaleDateString('en-CA'), enlaces = enlace('Abrir Venta de Dispositivos', '/admin/ventas-dispositivos');
+    const l = (await VentaEquipo.findAll({ attributes: ['fecha', 'tipoFire', 'sku', 'customerId', 'nombre', 'apellido', 'nickname', 'precioVenta'], raw: true })).filter(v => v.fecha && v.fecha <= hoy && (garantia || !p.dicho || enPeriodo(p, v.fecha))).sort((a, b) => (a.fecha < b.fecha ? 1 : -1));
+    const quien = (v) => nombreCompleto(v) || v.nickname || 'Sin nombre', que = (v) => v.tipoFire || v.sku || 'Equipo';
+    if (!l.length) return { texto: `No hay ventas de equipos registradas${p.dicho && !garantia ? ` ${cuandoEs(p)}` : ''}.`, enlaces };
+    if (!garantia) return { texto: `${p.dicho ? `${mayus(cuandoEs(p))} hubo ${n(l.length, 'venta', 'ventas')} de equipos. ` : ''}La última venta de equipo fue a ${quien(l[0])}: ${que(l[0])}, el ${l[0].fecha}.`, ...recortar(l.map(v => fila(quien(v), `${que(v)} · ${v.fecha} · ${cop(v.precioVenta)}`, ruta(v.customerId)))), enlaces };
+    // La garantía dura un año desde la venta (utils/garantia.js)
+    const fin = (v) => { const [a, m, d] = txt(v.fecha).slice(0, 10).split('-'); return `${Number(a) + 1}-${m}-${d}`; };
+    const g = l.map(v => ({ v, d: calcDias(fin(v)) })).filter(x => x.d != null && x.d >= 0).sort((a, b) => a.d - b.d), pronto = g.filter(x => x.d <= 30).length;
+    return { texto: g.length ? `${n(g.length, 'equipo sigue', 'equipos siguen')} en garantía y ${pronto ? n(pronto, 'se vence', 'se vencen') : 'ninguna se vence'} en los próximos 30 días.` : 'No hay equipos en garantía.', ...recortar(g.map(({ v, d }) => fila(quien(v), `${que(v)} · garantía ${vence(d)}`, ruta(v.customerId)))), enlaces };
+  },
+
+  fecha: async () => ({ texto: `Hoy es ${new Date().toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}, son las ${new Date().toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit' })} en Colombia.` }),
+  correccion: async () => ({ texto: 'Perdón, te entendí mal. Pregúntamelo de otra forma, o dime el cliente, la cuenta o la fecha que te interesa.', sugerencias: ['¿Qué puedes hacer?'] }),
+  pronostico: async () => ({ texto: 'No hago pronósticos de ventas ni de clientes que se irán. Sí te puedo decir cuánto entra si renuevan los que vencen pronto, y cuánto vendes en promedio.', sugerencias: ['¿Cuánto entra si todos renuevan?', '¿Cuánto vendo en promedio al mes?'] }),
+  ganancia_cuenta: async () => ({ texto: 'No calculo la ganancia de cada cuenta. Tengo la ganancia por mes y el costo promedio por pantalla.', sugerencias: ['¿Cuánto me cuesta una pantalla?', '¿Cuánto gané este mes?'] }),
+  async como_se_hace(texto) {
+    const t = plano(texto);
+    const [, nombre, a] = PAGINAS.find(([re]) => re.test(t)) || [null, 'Dashboard', '/admin'];
+    return { texto: `Todavía no explico los pasos ni los términos de la aplicación. Eso está en ${nombre}.`, enlaces: enlace(`Abrir ${nombre}`, a) };
+  },
+};
+
+const PAGINAS = [
+  [/\bcuentas? padres?\b/, 'Cuentas Padre', '/admin/cuentas-padre'], [/\bgarantias?|vent\w* de (equipo|dispositivo)/, 'Venta de Dispositivos', '/admin/ventas-dispositivos'], [/\b(equipos?|inventario|dispositivos?)\b/, 'Inventario', '/admin/devices'],
+  [/\bfallas?\b/, 'Fallas y Soporte', '/admin/fallas'], [/\b(gastos?|metas?)\b/, 'Gastos y Metas', '/admin/gastos-y-metas'], [/\bbajas?\b/, 'Bajas', '/admin/bajas'], [/\b(renuev\w*|renov\w*|pantallas?|cortesias?)\b/, 'Planificador', '/admin/planificador'],
+  [/\b(pagos?|ventas?)\b/, 'Pagos', '/admin/payments'], [/\bplan(es)?\b/, 'Planes', '/admin/plans'], [/\bclientes?\b/, 'Clientes', '/admin/clients'],
+];
+
+module.exports = { consultasDetalle };

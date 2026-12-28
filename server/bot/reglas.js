@@ -1,0 +1,106 @@
+// Preguntas con un dato concreto: un código, una fecha, un valor, un plan. Se
+// reconocen por el dato y no por parecido, para no contestar otra cosa. Van
+// antes que el motor; lo que no encaja aquí sigue a cerebro.js.
+const { CuentaPadre, Planificador, TablaCliente } = require('../models');
+const { fechaDe, mesesDe, aniosDe, rangoVence, umbralDias, umbralMonto, planDe, periodoDe, tipoFallaDe, porCodigo } = require('./entidades');
+const { plano, palabras } = require('./texto');
+
+const limpio = (t) => plano(t).replace(/[¿?¡!.,;:]+(?= |$)|[¿¡]/g, '').trim();
+
+// Cuenta padre o pantalla que nombra. `pedido`: la escribió, exista o no.
+async function codigosDe(texto) {
+  const t = limpio(texto), ws = palabras(t), dicho = t.match(/\b(?:cuentas?|pantallas?)(?: padre)? ([a-z]{1,4}-?\d+(?:-\d+)?)\b/)?.[1];
+  // Un número suelto puede ser un ID o unos días: hace falta letra y número
+  const posibles = ws.filter(w => /^[a-z]+-?\d+(-\d+)?$/.test(w));
+  if (!posibles.length) return { cuentas: [], pantallas: [], pedido: null };
+  const [cuentas, filas] = await Promise.all([
+    CuentaPadre.findAll({ attributes: ['cuentaId'], raw: true }), Planificador.findAll({ attributes: ['idPantalla', 'cuentaId'], raw: true })]);
+  const ids = [...new Set([...cuentas, ...filas].map(c => c.cuentaId).filter(Boolean))];
+  return { cuentas: porCodigo(posibles, ids, x => x), pantallas: porCodigo(posibles, filas.map(f => f.idPantalla), x => x), pedido: dicho || null };
+}
+
+// "¿cuántos clientes tengo en España?": el lugar escrito y si alguien es de ahí
+async function lugarDe(texto) {
+  const t = limpio(texto), m = t.match(/\b(viven?|clientes?|quienes (?:son|estan)|cuantos)\b.*? (?:en|de|del) (?:la ciudad de |el pais |el )?([a-z][a-z ]{2,})$/);
+  if (!m) return null;
+  const filas = await TablaCliente.findAll({ attributes: ['ciudad', 'pais'], raw: true });
+  const sabidos = new Set(filas.flatMap(f => [plano(f.ciudad), plano(f.pais)]).filter(Boolean));
+  const donde = [...sabidos].find(s => t.endsWith(` ${s}`));
+  return donde || (/\bviven? en\b/.test(t) ? m[2] : null);
+}
+
+const PREGUNTA_COMO = /^como (puedo |se |hago para |hago |le hago para )?(agreg|registr|renuev|renov|anot|edit|cambi|borr|elimin|export|imprim|descarg)\w*\b|^como (puedo |se |hago para )?(creo|crear|crea|ingreso|ingresar|ingresa)\b/;
+
+async function regla(texto, { esCliente = false } = {}) {
+  const t = limpio(texto), dice = (re) => re.test(t);
+  const tipo = tipoFallaDe(t);
+  // "a Luis se le congela la imagen": primero cómo ayudarlo
+  if (esCliente) return tipo && dice(/\b(se le|no le|le sale|a el|dice que|tiene)\b/) && !dice(/\bfallas\b/) ? 'guia_falla' : null;
+  if (dice(/\berror\D{0,12}\d{3}\b|\btime ?out\b/)) return null;
+
+  const c = await codigosDe(t);
+  if (!tipo && (c.cuentas.length || c.pantallas.length || c.pedido)) {
+    if (dice(/\bque hago\b|\bno (tiene|carga|abre|funciona|sirve)\b/)) return 'guia_falla';
+    return dice(/\b(fallas?|falla(do|ndo)|problemas?|danos?)\b/) ? 'fallas_resumen' : 'cuenta';
+  }
+
+  if (dice(/\b(eso no (es|era)|no (es|era) (eso|lo que)|no te pregunte|estas? (equivocad|mal)\w*|te equivocaste|respuesta (esta )?(mal|equivocada)|no entendiste)\b/)) return 'correccion';
+  if (dice(/^(quien eres|como te llamas|eres (un )?(robot|bot|humano|persona))\b/)) return 'ayuda';
+  if (dice(/\b(que (dia|fecha|hora) (es|son|estamos)|a como estamos|en que fecha estamos)\b/) && !dice(/\ben (?!colombia|bogota|que\b)[a-z]+$/)) return 'fecha';
+  if (dice(PREGUNTA_COMO) || dice(/^que (es|son) (un|una|unos|unas)\b|^que (significa|quiere decir)\b/)) return 'como_se_hace';
+  if (dice(/\bvoy a (vender|perder|ganar|facturar)\b/) && !dice(/\bmeta\b/)) return 'pronostico';
+  if (dice(/\b(que|cual) cuentas?\b.*\b(deja|dejan|gana\w*|rentables?|margen)\b/)) return 'ganancia_cuenta';
+
+  const p = periodoDe(t), dias = umbralDias(t), plan = planDe(t), deEquipo = dice(/\b(equipos?|fire ?(tv|stick)?|televisor(es)?|aparatos?|dispositivos?|garantias?)\b/);
+  if (deEquipo) {
+    if (dice(/\bgarantias?\b/) && dice(/\b(vence\w*|acaba\w*|termina\w*|quien\w*|clientes)\b/)) return 'equipos_lista';
+    if (dice(/\b(ultim[oa]s?|a quien|quien(es)?|recientes?)\b/) && dice(/\b(vend\w*|compr\w*|ventas?)\b/)) return 'equipos_lista';
+    if (dice(/\b(vend(i|imos|ido|idos)|ventas?)\b/)) return 'ventas_equipos';
+    return null;
+  }
+  if (dice(/\bfallas?\b|\bfallan\b/) && (dice(/\b(mas|comun(es)?|frecuentes?|repite\w*|repetid\w*)\b/) || (p.dicho && dice(/\b(hubo|cuantas|tuvimos|fallas de|reportaron)\b/) && !dice(/\b(abiert\w*|pendient\w*|sin)\b/)))) return 'fallas_resumen';
+  if (tipo && dice(/^(que|cuantos|cuantas|quien|quienes|cuales)\b/) && dice(/\b(estan|esta|siguen|sigue|tienen)\b/) && !dice(/\b(hago|significa|es el error)\b/)) return 'fallas_abiertas';
+
+  if (dice(/\b(ciudad|ciudades|pais|paises)\b/) || await lugarDe(t)) return 'lugar';
+  if (dice(/\bsin (el |su )?(telefono|celular|movil|whatsapp|numero)\b|\bno tienen? (telefono|celular|movil|whatsapp|numero)\b/)) return 'sin_telefono';
+  if (dice(/\bcortesias?\b/)) return 'cortesias';
+
+  const cuentas = dice(/\bcuentas?\b|\bcreditos?\b|\bmeta\b/);
+  if (!cuentas && dice(/\bvenci(o|eron|d[oa]s?)\b/) && (dias || plan || (p.dicho && !p.enCurso))) return 'vencidas';
+  if (!cuentas && !dice(/\bcuant[oa] (plata|entra\w*|recib\w*|cobr\w*)\b|\bcuanto\b/) && dice(/\b(vencen?|venceran|vencimientos?|renuevan?|se (le|les) (acaba|termina)|(toca|tienen? que) (pagar|renovar))\b/) && (plan || rangoVence(t) || dice(/\b(hoy|manana|lunes|martes|miercoles|jueves|viernes|sabado|domingo)\b/))) return 'por_vencer';
+  if (dice(/\b(deben?|debiendo|deudas?|deudor(es)?)\b/) && (umbralMonto(t) || dias)) return 'deudas';
+
+  if (dice(/\bcuant[oa]\b.*\b(me|nos) deben?\b/)) return 'deudas';
+  if (dice(/\bclientes? nuevos?\b.*\bpag/)) return 'nuevos';
+  if (dice(/\bclientes?\b.*\bse (fue|retiro)\b.*\brecientes?\b|\bultim[oa]s?\b.*\b(se (fue|fueron)|bajas?)\b/)) return 'bajas';
+
+  if (dice(/\bpromedio\b/) && dice(/\b(vend\w*|ventas?|gan\w*|ingres\w*|entra\w*|factur\w*)\b/)) return 'promedio';
+  if (dice(/\b(vendo|gano|facturo|entra) (al|por|cada) (dia|mes|semana)\b/)) return 'promedio';
+  if (!dice(/\b(no|si|mas|mejor|deben?|donde|falta\w*|sin)\b/)) {
+    if (dice(/\b(quien|quienes|que clientes|cuantos( clientes)?)\b.*\b(pago|pagaron|pagado|renovo|renovaron|renovado)\b/)) return 'pagos_lista';
+    if (dice(/\bcuant[oa]s (renovaciones|pagos)\b/) && !dice(/\b(vienen|esperan|hay por)\b/)) return 'pagos_lista';
+    if (dice(/\bultim[oa]s? (\d+ )?(pagos?|ventas?|renovacion(es)?)\b|\b(pagos?|renovaciones) (de|del) (hoy|ayer)\b/)) return 'pagos_lista';
+    if (p.dicho && dice(/\bpagos\b.*\b(entraron|hubo|recibi|llegaron|tuve)\b/)) return 'pagos_lista';
+  }
+  // "ventas del 2025", "cuánto entró esta quincena": con fecha, y nada más que separar
+  const varios = !fechaDe(t) && (mesesDe(t).length > 1 || aniosDe(t).length > 1);
+  if (p.dicho && !varios && dice(/^(cuant[oa]|ventas|ingresos|ganancias?)\b/) && dice(/\b(vendi(mos|do)?|gane|ganamos|entro|entraron|facture|hice|hicimos|ventas|ingresos|ganancias?)\b/) && !dice(/\b(por|mas|menos|mejor|peor|client\w*|nuevos?|meta|caja|promedio|plan(es)?|compar\w*|contra|vs|frente|creditos?|recargas?)\b/)) return 'finanzas';
+  if (dice(/\b(client\w*|quien\w*|cuant[oa]s)\b.*\b(tienen?|con|hay)\b.*\b(\d+|dos|tres|cuatro|cinco|seis|varias|mas) (de una )?pantallas?\b|\bmas de una pantalla\b/) && !dice(/\b(precio|cobro|vencid\w*|libres?)\b/)) return 'varias_pantallas';
+  if (dice(/\b(client\w*|quien\w*|cuantos|gente)\b/) && !dice(/\b(prefier\w*|gusta\w*|compra\w*|vend\w*|precio|renov\w*|pag\w*|fueron|cancel\w*)\b/) && (plan || dice(/\b(cada|por) plan\b/))) return 'por_plan';
+  if (dice(/\bclientes?\b.*\bmas (antiguos?|viejos?|recientes?)\b|\bquien lleva mas tiempo\b|\bultimo cliente\b(?! que se fue)/) && !dice(/\b(fue|cancel\w*|bajas?)\b/)) return 'clientes_antiguos';
+  if (dice(/\b(fueron|fue|cancelaron|retiraron|bajas?|perdi)\b.* por (?!que\b|cual\b)[a-z]{4,}/)) return 'motivos_baja';
+  return null;
+}
+
+// Lo que se pidió y la respuesta no separó. Es mejor decirlo que dejar creer que
+// la cifra ya viene filtrada.
+const CON_FECHA = new Set(['por_vencer', 'vencidas', 'cuentas_padre', 'finanzas', 'bajas', 'motivos_baja', 'explicar', 'mejores_clientes', 'planes_vendidos', 'medios_pago', 'mejor_mes', 'nuevos', 'por_cobrar', 'ventas_equipos', 'comparar', 'cliente', 'pagos_lista', 'fallas_resumen', 'deudas', 'tareas', 'recargas', 'caja', 'cuenta', 'fecha', 'pronostico', 'correccion', 'como_se_hace', 'guia_falla', 'equipos_lista', 'diagnostico', 'promedio', 'saludo', 'gracias', 'ayuda', 'ganancia_cuenta', 'metas', 'gastos']);
+const CON_PLAN = new Set(['por_vencer', 'vencidas', 'planes', 'planes_vendidos', 'por_plan', 'pagos_lista', 'cliente', 'cuenta', 'como_se_hace', 'correccion', 'pronostico', 'guia_falla']);
+function avisos(texto, intencion) {
+  const p = periodoDe(texto), partes = [];
+  if (p.dicho && !p.enCurso && p.tipo !== 'todo' && p.nombre !== 'hoy' && !CON_FECHA.has(intencion)) partes.push('no separé por la fecha que dijiste, es la situación de hoy');
+  if (planDe(texto) && !CON_PLAN.has(intencion)) partes.push('incluye todos los planes');
+  return partes.length ? ` Ojo: ${partes.join(', e ')}.` : '';
+}
+
+module.exports = { regla, avisos, codigosDe, lugarDe };

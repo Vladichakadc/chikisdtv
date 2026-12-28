@@ -2,8 +2,9 @@
 //   1. límites (limites.js)      → lo que no hace, sin preguntarle al motor
 //   2. acciones (acciones.js)    → solo con verbo explícito; propone, no guarda
 //   3. contexto (contexto.js)    → "¿y mañana?" se entiende por lo anterior
-//   4. motor (cerebro.js)        → entiende la pregunta, ya corregida (lenguaje.js)
-//   5. consulta (consultas.js)   → lee y responde con datos del CRM
+//   4. reglas (reglas.js)        → datos concretos: un código, una fecha, un valor
+//   5. motor (cerebro.js)        → entiende la pregunta, ya corregida (lenguaje.js)
+//   6. consulta (consultas.js)   → lee y responde con datos del CRM
 const { bloqueo, permiteAcciones } = require('./limites');
 const { cual, preparar } = require('./acciones');
 const { clasificar, clasificarRespaldo } = require('./cerebro');
@@ -12,6 +13,7 @@ const { EJEMPLO_DE } = require('./intenciones');
 const { tipoFallaDe, nombreDe, mesesDe, aniosDe } = require('./entidades');
 const { buscarClientes } = require('./clientes');
 const { corregir } = require('./lenguaje');
+const { regla, avisos } = require('./reglas');
 const { aspectoDe, leerContexto, seguir } = require('./contexto');
 const { MAX_FILAS, plano, palabras } = require('./texto');
 
@@ -40,23 +42,32 @@ async function responder(original, usuario, contextoRecibido) {
 // "¿quién vence hoy y quién me debe?": solo si cada mitad se entiende por su lado
 async function dosPreguntas(texto) {
   const m = texto.match(/^(.{6,}?)[,;?]*\s+y\s+[¿]?((?:quien|quienes|cuanto|cuanta|cuantos|cuantas|que|cual|cuales|hay|a quien|como)\b.{5,})$/);
-  if (!m) return null;
-  const [a, b] = await Promise.all([m[1], m[2]].map(clasificar));
+  // "¿cuántos nuevos llegaron y cuánto pagaron?" es una sola pregunta
+  if (!m || /^cuant[oa]s? (pagaron|pago|fue|entro|dejaron|suman|deben)$/.test(plano(m[2]).replace(/[?¿!.]/g, '').trim())) return null;
+  const [a, b] = await Promise.all([m[1], m[2]].map(async x => { const r = await regla(x); return r ? { intencion: r } : clasificar(x); }));
   return a.intencion && b.intencion && a.intencion !== b.intencion ? [m[1], m[2]] : null;
 }
 
 async function contestar(texto, previo, original) {
-  const nombre = nombreDe(texto), letras = nombre.filter(w => /[a-z]/.test(w));
-  const esCliente = letras.length > 0 && (await buscarClientes(letras, { completas: true })).length > 0;
+  let nombre = nombreDe(texto), letras = nombre.filter(w => /[a-z]/.test(w));
+  let esCliente = letras.length > 0 && (await buscarClientes(letras, { completas: true })).length > 0;
+  if (!esCliente && letras.length > 2) {
+    // "convídame los datos de Ana Rojas": sobra una palabra, pero nombre y
+    // apellido son de alguien. Con uno solo no: sería adivinar.
+    const propios = new Set((await buscarClientes(null)).flatMap(c => palabras(c.nombre))), suyas = letras.filter(w => propios.has(w));
+    if (suyas.length >= 2 && (await buscarClientes(suyas, { completas: true })).length) { nombre = suyas; letras = suyas; esCliente = true; }
+  }
   const sigue = seguir(texto, previo, { nombre, esCliente });
-  const { intencion, motor, parecidas = [] } = sigue ? { intencion: sigue.intencion, motor: 'contexto' } : await clasificar(texto);
-  const elegida = sigue ? intencion : afinar(texto, intencion, { nombre, esCliente });
+  const directa = sigue ? null : await regla(texto, { esCliente });
+  const { intencion, motor, parecidas = [] } = sigue ? { intencion: sigue.intencion, motor: 'contexto' } : directa ? { intencion: directa, motor: 'reglas' } : await clasificar(texto);
+  const elegida = sigue || directa ? intencion : afinar(texto, intencion, { nombre, esCliente });
   if (!elegida) {
     const cerca = (parecidas.length ? parecidas : clasificarRespaldo(texto).parecidas).map(i => EJEMPLO_DE[i]).filter(Boolean);
     return { texto: cerca.length ? 'No estoy seguro de haber entendido. ¿Es algo de esto?' : 'Eso no lo sé responder. Puedo ayudarte con esto:', sugerencias: cerca.length ? cerca : EJEMPLOS, intencion: null, motor };
   }
   const pregunta = sigue?.texto || texto, aspecto = elegida === 'cliente' ? sigue?.aspecto || aspectoDe(pregunta) : undefined;
-  const { lista, clienteId, ...r } = await consultas[elegida](pregunta, { clienteId: sigue?.clienteId, aspecto });
+  const { lista, clienteId, ...r } = await consultas[elegida](pregunta, { clienteId: sigue?.clienteId, aspecto, nombre: sigue ? undefined : letras.length && esCliente ? letras : undefined, quien: esCliente ? letras.map(w => w[0].toUpperCase() + w.slice(1)).join(' ') : undefined });
+  r.texto += avisos(pregunta, elegida);
   if (lista) {
     const max = sigue?.max || MAX_FILAS;
     r.masFilas = Math.max(0, r.filas.length - max);

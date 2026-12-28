@@ -11,7 +11,7 @@ const { categoriaMotivo } = require('../utils/motivosBaja');
 const { esPago } = require('../utils/ingresos');
 const { calcDias } = require('../utils/planificadorAlerta');
 const { enCache } = require('../utils/cacheDashboard');
-const { diasDe, periodoDe, enPeriodo, nombreMes } = require('./entidades');
+const { diasDe, rangoVence, periodoDe, enPeriodo, nombreMes } = require('./entidades');
 const { plano, dias, cop, deuda, recortar, ruta } = require('./texto');
 
 const num = (v) => Number(v) || 0;
@@ -192,7 +192,7 @@ const consultasConsejo = {
     for (const v of activ) if (enPeriodo(p, primero.get(clave(v)))) vistos.set(clave(v), v);
     const l = [...vistos.values()].reverse(), en = p.tipo === 'dias' ? p.nombre : `en ${p.nombre}`;
     return {
-      texto: activ.length ? `${mayus(en)} hubo ${n(activ.length, 'activación', 'activaciones')} y ${n(l.length, 'cliente nuevo', 'clientes nuevos')}.${activ.length > l.length ? ' Las otras son pantallas adicionales de clientes que ya tenías o que volvieron.' : ''}` : `No hay activaciones registradas ${en}.`,
+      texto: activ.length ? `${mayus(en)} hubo ${n(activ.length, 'activación', 'activaciones')} y ${n(l.length, 'cliente nuevo', 'clientes nuevos')}.${activ.length > l.length ? ` ${l.length ? 'Las otras son' : 'Son'} pantallas adicionales de clientes que ya tenías o que volvieron.` : ''}${l.length ? ` Los nuevos pagaron ${cop(activ.filter(v => vistos.has(clave(v))).reduce((s, v) => s + num(v.precioVenta), 0))} en licencias.` : ''}` : `No hay activaciones registradas ${en}.`,
       ...recortar(l.map(v => fila([v.nombre, v.apellido].filter(Boolean).join(' ') || v.nickname || 'Sin nombre', `${v.fecha} · ${familiaPlan(v.tipoPlan)}`, ruta(v.customerId)))),
       enlaces: enlace('Abrir Pagos', '/admin/payments'), sugerencias: ['¿Y el mes pasado?', '¿Cuántas bajas hubo este mes?'],
     };
@@ -200,7 +200,7 @@ const consultasConsejo = {
 
   async por_cobrar(texto) {
     const { guia, vencidas } = await operacion();
-    const pedidos = diasDe(texto), tope = Math.min(pedidos, guia.length - 1), l = guia.filter(d => d.dias <= tope);
+    const r = rangoVence(texto), pedidos = r ? Math.max(0, r.max) : diasDe(texto), tope = Math.min(pedidos, guia.length - 1), l = guia.filter(d => d.dias <= tope);
     const valor = l.reduce((s, d) => s + d.valor, 0), sin = l.reduce((s, d) => s + d.sinPago, 0), clientes = l.reduce((s, d) => s + d.clientes.length, 0);
     const cuando = tope === 0 ? 'Hoy' : `De hoy a ${dias(tope)}`;
     return {
@@ -212,8 +212,15 @@ const consultasConsejo = {
   },
 
   async motivos_baja(texto) {
-    const p = doce(texto), l = (await bajas()).filter(b => enPeriodo(p, b.fechaBaja)), enlaces = enlace('Abrir Análisis Bajas', '/admin/analisis-bajas');
+    // Un mes en curso sí cuenta aquí: se suman bajas, no se comparan meses
+    const d = doce(texto), p = periodoDe(texto).dicho ? d : { ...d, hasta: '9999-12' }, l = (await bajas()).filter(b => enPeriodo(p, b.fechaBaja)), enlaces = enlace('Abrir Análisis Bajas', '/admin/analisis-bajas');
     if (!l.length) return { texto: `No hay bajas registradas en ${p.nombre}.`, enlaces };
+    // "¿cuántos se fueron por precio?": el motivo que nombró
+    const dicho = plano(texto).match(/\bpor (?:el |la |los |las |un |una )?(?!que\b|cual\b)([a-z]{4,})/)?.[1];
+    if (dicho) {
+      const suyas = l.filter(b => plano(`${b.categoria.nombre} ${b.motivo || ''}`).includes(dicho.slice(0, 6)));
+      return { texto: `${suyas.length ? n(suyas.length, 'baja', 'bajas') : 'Ninguna'} de las ${l.length} de ${p.nombre} ${suyas.length > 1 ? 'mencionan' : 'menciona'} "${dicho}" en el motivo.`, enlaces, sugerencias: ['¿Por qué se van los clientes?'] };
+    }
     const g = agrupar(l, b => b.categoria.nombre).sort((a, b) => b.veces - a.veces), sin = g.find(x => x.nombre === 'Sin motivo registrado'), con = g.filter(x => x !== sin);
     return {
       texto: `${con.length ? `El motivo más repetido en ${p.nombre} es "${con[0].nombre}": ${con[0].veces} de ${n(l.length, 'baja', 'bajas')}.` : `Ninguna de las ${l.length} bajas de ${p.nombre} tiene el motivo escrito.`}${sin && con.length ? ` ${n(sin.veces, 'no tiene', 'no tienen')} motivo escrito.` : ''}`,

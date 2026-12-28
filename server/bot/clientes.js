@@ -1,7 +1,8 @@
 // Busca clientes por nombre, nickname o ID en la Tabla de Clientes y el Planificador.
 const { TablaCliente, Planificador } = require('../models');
 const { esLibre } = require('../services/servicioClientes');
-const { palabras } = require('./texto');
+const { nombreCompleto } = require('../services/fallasCuenta');
+const { palabras, ruta } = require('./texto');
 
 const txt = (v) => String(v ?? '').trim();
 
@@ -49,4 +50,18 @@ async function buscarClientes(tokens, opciones) {
   return coincidencias(tokens, { tabla, pantallas }, opciones);
 }
 
-module.exports = { buscarClientes, coincidencias };
+const nPantallas = (n) => `${n} pantalla${n === 1 ? '' : 's'}`;
+const nClientes = (n) => `${n} cliente${n === 1 ? '' : 's'}`;
+// Una fila por cliente aunque tenga varias pantallas
+function porCliente(pantallas, detalle, cumple = () => true) {
+  const m = new Map();
+  for (const p of pantallas) {
+    const clave = String(p.customerId || '').trim() || `p:${p.idPantalla}`;
+    if (!m.has(clave)) m.set(clave, []);
+    m.get(clave).push(p);
+  }
+  return [...m.values()].filter(cumple).map(ps => ({ titulo: nombreCompleto(ps[0]) || ps[0].idPantalla, detalle: detalle(ps), a: ruta(ps[0].customerId) }));
+}
+const conPantallas = (texto, ps) => (ps.length > 1 ? `${texto} · ${nPantallas(ps.length)}` : texto);
+
+module.exports = { buscarClientes, coincidencias, porCliente, conPantallas, nPantallas, nClientes };

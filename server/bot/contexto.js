@@ -5,6 +5,10 @@ const { MESES, MAX_VER_MAS, plano, palabras } = require('./texto');
 
 // Qué quieren saber de un cliente
 const ASPECTOS = [
+  ['cuenta', /\b(que|cual) (cuenta|pantalla)\b|\b(nickname|perfil)\b/],
+  ['al_dia', /\bal dia\b/],
+  ['lugar', /\b(de donde|donde vive|ciudad|pais)\b/],
+  ['renovaciones', /\b(cuantas veces|cuantas renovaciones)\b/],
   ['deuda', /\b(debe|deuda|deudas|adeuda|saldo)\b/],
   ['telefono', /\b(telefono|celular|movil|whatsapp|numero)\b/],
   ['pago', /\b(ultimo pago|ultima vez que pago|cuando pago|cuanto pago|pago|renovo)\b/],
@@ -31,7 +35,7 @@ function leerContexto(c, consultas) {
 }
 
 // Las que cambian de respuesta con otro período
-const CON_PERIODO = new Set(['por_vencer', 'por_cobrar', 'finanzas', 'bajas', 'motivos_baja', 'ventas_equipos', 'nuevos', 'medios_pago', 'planes_vendidos', 'mejores_clientes', 'explicar']);
+const CON_PERIODO = new Set(['por_vencer', 'por_cobrar', 'finanzas', 'bajas', 'motivos_baja', 'ventas_equipos', 'nuevos', 'medios_pago', 'planes_vendidos', 'mejores_clientes', 'explicar', 'pagos_lista', 'fallas_resumen']);
 const RELLENO = new Set('y e a al de del el la los las en para por entonces que tal pero ahora solo tambien fue es era son este esta ese esa cuanto cuantos como mejor'.split(' '));
 const PERIODO = new Set([...MESES, ...'hoy ayer manana pasado anterior semana quincena mes meses ano anos dia dias proximo proxima proximos proximas ultimo ultimos ultimas antes total siempre dos tres seis'.split(' ')]);
 const soloPeriodo = (texto) => {

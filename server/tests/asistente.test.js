@@ -16,7 +16,7 @@ const sequelize = require('../config/database');
 const { Planificador, CuentaPadre, TablaCliente, Venta, Plan, FallaCuenta, Recordatorio, BotAccion, Baja, CostoPantalla, VentaEquipo, GastoFijo, MetaMes, Setting } = require('../models');
 const { clasificar, clasificarRespaldo, preparar } = require('../bot/cerebro');
 const { corregir } = require('../bot/lenguaje');
-const { diasDe, mesDe, mesesDe, periodoDe, tipoFallaDe, nombreDe } = require('../bot/entidades');
+const { diasDe, mesDe, mesesDe, periodoDe, rangoVence, umbralDias, umbralMonto, planDe, tipoFallaDe, nombreDe } = require('../bot/entidades');
 const { bloqueo, POR_MINUTO } = require('../bot/limites');
 const { cual, propuestas } = require('../bot/acciones');
 const { enPalabras } = require('../bot/vocabulario');
@@ -99,6 +99,16 @@ test('períodos: ayer, semana pasada, últimos meses y año', () => {
   assert.equal(p('la semana pasada'), '2026-01-05 a 2026-01-11');
   assert.equal(p('los ultimos 3 meses'), '2025-10 a 2025-12');
   assert.equal(p('el año pasado'), '2025-01 a 2025-12');
+  assert.equal(p('el 20 de diciembre'), '2025-12-20 a 2025-12-20');
+  assert.equal(p('del 1 al 10 de enero'), '2026-01-01 a 2026-01-10');
+  assert.equal(p('la quincena pasada'), '2025-12-16 a 2025-12-31');
+  assert.equal(p(corregir('la semana pasada')), '2026-01-05 a 2026-01-11');
+  const v = (t) => { const r = rangoVence(t, hoy); return r && [r.min, r.max]; };
+  assert.deepEqual([v('el 20 de enero'), v('la próxima semana'), v('en febrero'), v('este mes'), v('en 3 días')], [[5, 5], [4, 10], [17, 44], [0, 16], null]);
+  assert.deepEqual([umbralMonto('más de 20 mil'), umbralMonto('menos de $20.000'), umbralMonto('más de 10 dólares')].map(m => [m.mas, m.n, m.usd]), [[true, 20000, false], [false, 20000, false], [true, 10, true]]);
+  assert.equal(umbralMonto('más de 10 días'), null);
+  assert.equal(umbralDias('hace más de un mes').n, 30);
+  assert.deepEqual([planDe('clientes del plan anual'), planDe('ventas anuales')], ['Anual', null]);
 });
 
 test('límites: no da claves, no borra, no mueve dinero ni envía mensajes', () => {
@@ -124,7 +134,7 @@ describe('por la API', () => {
       { cuentaId: 'M1', nombreUsuario: 'usuario-secreto', contrasena: 'clave-secreta', fechaFin: daysFromNow(5) },
       { cuentaId: 'M2', nombreUsuario: 'usuario-secreto', contrasena: 'clave-secreta', fechaFin: daysFromNow(90) }]);
     await TablaCliente.bulkCreate([
-      { customerId: '1', nombre: 'Ana', apellido: 'Rojas' }, { customerId: '2', nombre: 'Luis', apellido: 'Gómez' }, { customerId: '3', nombre: 'Luis', apellido: 'Mora' }]);
+      { customerId: '1', nombre: 'Ana', apellido: 'Rojas', ciudad: 'Medellín' }, { customerId: '2', nombre: 'Luis', apellido: 'Gómez' }, { customerId: '3', nombre: 'Luis', apellido: 'Mora' }]);
     const p = (idPantalla, customerId, nombre, apellido, dias, extra) => ({ idPantalla, cuentaId: idPantalla.split('-')[0], customerId, nombre, apellido, nickname: `n${idPantalla}`, pantallas: 1, duracionReal: daysFromNow(dias), password: 'clave-vieja', cuenta: 'usuario-secreto', ...extra });
     await Planificador.bulkCreate([
       p('M1-1', '1', 'Ana', 'Rojas', -2, { debe: true, montoDebe: 20000 }),
@@ -155,6 +165,29 @@ describe('por la API', () => {
     assert.match((await pedir('¿Cuánto vendí este mes?')).texto, /15\.000/);
     assert.match((await pedir('me sale error 506')).texto, /hora del equipo/);
     assert.match((await pedir('¿Cuántos clientes tengo?')).texto, /3 clientes con pantalla/);
+  });
+
+  test('un dato concreto manda: cuenta, fecha, valor, plan o lugar', async () => {
+    const t = async (q) => pedir(q);
+    const cuenta = await t('¿quiénes están en la cuenta M1?');
+    assert.match(cuenta.texto, /La cuenta M1 vence en 5 días.*2 pantallas ocupadas y ninguna libre/);
+    assert.deepEqual(cuenta.filas.map(f => f.titulo), ['Ana Rojas', 'Luis Gómez']);
+    assert.match((await t('¿de quién es la pantalla M1-2?')).texto, /Luis Gómez/);
+    assert.match((await t('¿cuándo vence la cuenta M77?')).texto, /No encontré/);
+    assert.match((await t('¿quién me pagó hoy?')).texto, /Hoy hubo 1 pago .*15\.000/);
+    assert.match((await t('¿cuántas renovaciones hubo este mes?')).texto, /1 renovación/);
+    assert.match((await t('¿quién me pagó la semana pasada?')).texto, /la semana pasada/);
+    assert.match((await t('¿quiénes deben más de 30 mil?')).texto, /Nadie debe más de \$30\.000/);
+    assert.equal((await t('¿quién debe más de 10.000 pesos?')).filas.length, 1);
+    assert.match((await t('¿quién lleva más de 10 días vencido?')).texto, /No hay/);
+    assert.match((await t('¿cuántos clientes tienen plan anual?')).texto, /Ningún cliente tiene plan anual/);
+    assert.match((await t('¿cuánto me ha pagado Ana Rojas este año?')).texto, /pagó \$15\.000 en licencias en 20\d\d/);
+    assert.match((await t('¿Ana Rojas está al día?')).texto, /No está al día/);
+    assert.match((await t('háblame de Luis Gómez')).texto, /^Luis Gómez/);
+    assert.deepEqual((await t('a Luis Gómez se le congela la imagen')).sugerencias, ['Registra falla Se congela de Luis Gomez']);
+    assert.match((await t('¿qué clientes viven en Medellín?')).texto, /1 cliente con servicio activo en Medellín/);
+    assert.match((await t('¿cómo agrego un cliente nuevo?')).texto, /Todavía no explico/);
+    assert.notEqual((await t('¿quién es el presidente de Colombia?')).intencion, 'lugar');
   });
 
   test('cliente: por nombre, por ID y cuando hay varios', async () => {
