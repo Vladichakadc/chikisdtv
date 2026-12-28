@@ -6,7 +6,7 @@ const { Client } = require('../models');
 const { verifyToken } = require('../middleware/authMiddleware');
 
 const JWT_SECRET = require('../config/jwt');
-const rateLimit = require('express-rate-limit');
+const { rateLimit } = require('express-rate-limit');
 
 // Rate limiter para prevención de fuerza bruta (VibeSec / OWASP)
 const authLimiter = rateLimit({

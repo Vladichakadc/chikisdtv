@@ -1,6 +1,6 @@
 // Zona horaria Colombia — debe preceder a cualquier operación de fecha
 process.env.TZ = 'America/Bogota';
-require('dotenv').config();
+require('dotenv').config({ quiet: true });
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
@@ -33,6 +33,9 @@ app.use(helmet({ contentSecurityPolicy: false }));
 app.use(cors());
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+// Express 5 deja req.body sin definir cuando la petición no trae cuerpo, y las
+// rutas lo leen directo: sin esto, una petición vacía daría un error 500.
+app.use((req, _res, next) => { req.body ??= {}; next(); });
 app.use(withRLS);
 
 app.get('/health', (req, res) => res.json({ status: 'ok', app: 'ChikisdTV', time: new Date().toISOString() }));
@@ -50,7 +53,7 @@ const serveStatic = process.env.NODE_ENV === 'production' ||
 
 if (serveStatic) {
   app.use(express.static(distPath));
-  app.get('*', (req, res) => {
+  app.get('/{*ruta}', (req, res) => {
     res.sendFile(path.join(distPath, 'index.html'));
   });
 }
