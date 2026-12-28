@@ -263,7 +263,7 @@ describe('por la API', () => {
   test('micrófono local: frases con tildes, nombres y códigos hablados, sin datos de acceso', async () => {
     const r = await fetch(`${base}/asistente/vocabulario`, { headers: { 'x-usuario': '700' } });
     const { frases } = await r.json();
-    assert.ok(frases.includes('luis gómez') && frases.some(f => f.includes('vendí')) && frases.includes('cuenta eme uno'));
+    assert.ok(frases.includes('luis gómez') && frases.some(f => f.includes('vendí')) && frases.includes('cuenta eme uno') && frases.some(f => f.includes('esta semana')));
     assert.ok(frases.every(f => /^[a-záéíóúüñ ]+$/.test(f)), 'solo letras: un número en cifras no se oye');
     assert.doesNotMatch(JSON.stringify(frases), /secret|clave-vieja/);
     assert.deepEqual([enPalabras(31), enPalabras(100), enPalabras(508)], ['treinta y uno', 'cien', 'quinientos ocho']);

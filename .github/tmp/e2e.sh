@@ -20,4 +20,5 @@ Compara noviembre con octubre.
 Q
 pulseaudio -D --exit-idle-time=-1 && pactl load-module module-null-sink sink_name=x && pactl set-default-sink x || true
 cd $RAIZ/server; JWT_SECRET=prueba-ci DATABASE_PATH=/tmp/e/db.sqlite PORT=4000 node server.js > /tmp/e/srv.log 2>&1 & sleep 8; tail -3 /tmp/e/srv.log
+(cd $RAIZ && git fetch -q --depth 1 origin main && git worktree add -q /tmp/pub FETCH_HEAD && cp -r client/node_modules /tmp/pub/client/ && cp -r server/node_modules /tmp/pub/server/ && cd /tmp/pub/client && npx vite build >/dev/null 2>&1; cd /tmp/pub/server; JWT_SECRET=prueba-ci DATABASE_PATH=/tmp/e/db2.sqlite PORT=4001 node server.js > /tmp/e/srv2.log 2>&1 &) ; sleep 12
 cp $RAIZ/.github/tmp/e2e.mjs /tmp/e/; cd /tmp/e; node e2e.mjs

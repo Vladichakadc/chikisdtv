@@ -14,8 +14,8 @@ const MAX_CLIENTES = 1500;
 // entrenamiento van sin ella.
 const CON_TILDE = Object.fromEntries(('vendí perdí recibí pagué ayúdame caído caídos gané facturé recuperé renové llamé escribí contacté cobré hablé pagó venció renovó canceló volvió dejó bajó subió entró compró cumplió pidió quedó '
   + 'próximo próximos próxima próximas último últimos última últimas muéstrame búscame teléfono número código crédito créditos dólar dólares inglés fútbol electrónico '
-  + 'señal imagen película películas aplicación garantía garantías todavía energía días día así está están estás estará qué quién quiénes cuál cuáles cómo cuándo cuánto cuántos cuánta cuántas dónde por qué '
-  + 'pérdida pérdidas análisis explícame según más mío ahí aquí después también debería podría entraría faltaría vendería alcanzará año años mañana pequeño dueño contraseña').split(' ').map(w => [plano(w), w]));
+  + 'señal imagen película películas aplicación garantía garantías todavía energía días día así están qué quién quiénes cuál cuáles cómo cuándo cuánto cuántos cuánta cuántas dónde por qué '
+  + 'pérdida pérdidas análisis explícame según más ahí aquí después también debería podría entraría faltaría vendería alcanzará año años mañana pequeño dueño contraseña').split(' ').map(w => [plano(w), w]));
 const comoSeDice = (frase) => frase.toLowerCase().replace(/[^a-záéíóúüñ ]/g, ' ').split(' ').filter(Boolean)
   .map(w => CON_TILDE[plano(w)] || w.replace(/cion$/, 'ción').replace(/sion$/, 'sión')).join(' ');
 

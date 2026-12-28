@@ -5,8 +5,12 @@ for(const [id,n,a] of [['1','María','Pérez'],['2','Carolina','Hernández'],['3
 await j('POST','/admin/cuentas-padre',{cuentaId:'M001',nombreUsuario:'u',contrasena:'c',credito:6,fechaInicio:'2026-01-01',fechaFin:'2027-01-01'},token)
 console.log('vocab',(await j('GET','/admin/asistente/vocabulario',null,token)).frases?.length)
 const UA='Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/143.0.0.0 Mobile/15E148 Safari/604.1'
+for(const [k,base,ua,args,canal] of [['nuevo/iphone',4000,1,[]],['nuevo/pc',4000,0,[]],['publicado/iphone',4001,1,[]],['publicado/pc',4001,0,[]],['nuevo/pc sin gpu',4000,0,['--disable-gpu','--disable-dev-shm-usage']],['nuevo/pc completo',4000,0,[],'chromium'],['publicado/pc completo',4001,0,[],'chromium']]){
+ const b=await chromium.launch({args,channel:canal});const c=await b.newContext({viewport:{width:390,height:844},...(ua&&{userAgent:UA})});const p=await c.newPage();let cr=false;p.on('crash',()=>cr=true)
+ const l=await (await fetch('http://localhost:'+base+'/api/auth/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:'admin@chikisdtv.com',password:'admin123'})})).json().catch(()=>({}))
+ await p.addInitScript(t=>localStorage.setItem('token',t),l.token);await p.goto('http://localhost:'+base+'/admin/plans');await p.locator('button:visible',{hasText:'Preguntar'}).first().click().catch(e=>console.log(e.message.slice(0,60)));await new Promise(r=>setTimeout(r,2500));console.log('CHROMIUM',k,'token',!!l.token,cr?'SE CIERRA':'bien');await b.close().catch(()=>{})}
 for(const [n,m] of [['webkit',webkit],['chromium',chromium]]){
- const b=await m.launch(n==='chromium'?{args:['--disable-dev-shm-usage']}:{});const c=await b.newContext({viewport:{width:390,height:844},userAgent:UA});const p=await c.newPage()
+ const b=await m.launch(n==='chromium'?{channel:'chromium'}:{});const c=await b.newContext({viewport:{width:390,height:844},userAgent:UA});const p=await c.newPage()
  p.on('pageerror',e=>console.log(n,'ERR',e.message));p.on('console',m=>/warning/.test(m.type())||console.log(n,'consola',m.type(),m.text().slice(0,200)));p.on('crash',()=>console.log(n,'CRASH'));p.on('worker',()=>console.log(n,'WORKER'));p.on('response',r=>{if(/vosk|voz|vocab/.test(r.url()))console.log(n,'RESP',r.status(),r.url().slice(-50),r.headers()['content-type'],r.headers()['content-length'],r.headers()['content-encoding'])});p.on('requestfailed',r=>console.log(n,'REQFALLA',r.url().slice(-60),r.failure()?.errorText))
  let wav=null;await p.route('**/prueba.wav',r=>r.fulfill({body:fs.readFileSync(wav),contentType:'audio/wav'}))
  if(n==='chromium')await p.addInitScript(()=>Object.defineProperty(window,'speechSynthesis',{value:{getVoices:()=>[],speak(){},cancel(){}}}));await p.addInitScript(t=>{localStorage.setItem('token',t);localStorage.setItem('chikisdtv:asistente-voz','no');const g=async()=>{const x=new AudioContext();const a=await x.decodeAudioData(await (await fetch('/prueba.wav')).arrayBuffer());const d=x.createMediaStreamDestination(),s=x.createBufferSource();s.buffer=a;s.connect(d);s.start();window.pistas=(window.pistas||[]).concat(d.stream.getTracks());return d.stream};if(navigator.mediaDevices)Object.defineProperty(MediaDevices.prototype,'getUserMedia',{configurable:true,value:g});else Object.defineProperty(navigator,'mediaDevices',{value:{getUserMedia:g}})},token)
@@ -20,4 +24,6 @@ for(const [n,m] of [['webkit',webkit],['chromium',chromium]]){
  // segunda visita: ya descargado
  await p.reload();await p.locator('button:visible',{hasText:'Preguntar'}).first().click();wav='p_1_es_MX-ald-medium.wav';t=Date.now();await mic.click();try{await p.waitForSelector('p.self-end',{timeout:30000});console.log(n,'2a visita ms',Date.now()-t,await p.locator('p.self-end').allTextContents())}catch{console.log(n,'2a visita FALLA',await p.locator('[role=alert]').allTextContents())}
  console.log(n,'peticiones modelo',await p.evaluate(()=>performance.getEntriesByType('resource').filter(r=>/voz/.test(r.name)).map(r=>[r.name.slice(-30),r.transferSize])));await b.close()}
+
+
 process.exit(0)
