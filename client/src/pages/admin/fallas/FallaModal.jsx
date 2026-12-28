@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { X } from 'lucide-react'
 import api from '../../../config/api'
 import { useUi } from '../../../context/UiContext'
@@ -9,9 +9,11 @@ import { MultiSelect } from '../../../components/ui/MultiSelect'
 import { SelectorMedida } from '../../../components/ui/Panel'
 import { Ventana } from '../gastos/GastoModal'
 import { AvisoFallaModal } from './AvisoFallaModal'
+import { estaEn, opcionesCausa, opcionesSolucion } from './opciones'
 import { contiene } from './resumen'
 
 const MAX_RESULTADOS = 6
+const OTRA = '__otra'
 const texto = (p) => `${p.cliente} ${p.nickname} ${p.idPantalla} ${p.customerId || ''}`
 
 // Busca al cliente por nombre, nickname, ID o pantalla
@@ -72,15 +74,26 @@ export function FallaModal({ falla, arreglar, cuentaId, pantallaInicial = null, 
   // editar se deja la opción guardada aunque no corresponda.
   const deCuenta = falla ? !falla.idPantalla : alcance === 'cuentas'
   const grupos = datos.gruposTipos.filter(g => !deCuenta || !g.delCliente || g.tipos.includes(falla?.tipo))
-  const causas = useMemo(() => {
-    const visibles = datos.gruposCausas.filter(g => !deCuenta || g.origen !== 'cliente' || g.afectaCuenta || g.causas.includes(falla?.causa))
-    const probables = (datos.causasProbables[f.tipo] || []).filter(c => visibles.some(g => g.causas.includes(c)))
-    const resto = visibles.map(g => ({ ...g, causas: g.causas.filter(c => !probables.includes(c)) })).filter(g => g.causas.length)
-    return probables.length ? [{ grupo: 'Más probables en este caso', causas: probables }, ...resto] : resto
-  }, [datos, f.tipo, deCuenta, falla])
+  const listas = (x, cuenta) => ({
+    causas: opcionesCausa(datos, { tipo: x.tipo, deCuenta: cuenta, guardada: falla?.causa }),
+    soluciones: opcionesSolucion(datos, { tipo: x.tipo, causa: x.causa, deCuenta: cuenta, guardada: falla?.solucion }),
+  })
+  const { causas, soluciones } = listas(f, deCuenta)
+  // Lo escrito a mano, incluido lo de antes de tener la lista, se edita como texto
+  const [escribir, setEscribir] = useState(() => !!f.solucion && !estaEn(soluciones, f.solucion))
+  const elegirSolucion = (e) => {
+    const otra = e.target.value === OTRA
+    setEscribir(otra); setF(x => ({ ...x, solucion: otra ? '' : e.target.value }))
+  }
+  // Al pasar a toda la cuenta se quita lo elegido que solo aplica a una persona
   const cambiarAlcance = (v) => {
     setAlcance(v); setError(null)
-    if (v === 'cuentas' && datos.gruposTipos.some(g => g.delCliente && g.tipos.includes(f.tipo))) setF(x => ({ ...x, tipo: '' }))
+    if (v !== 'cuentas') return
+    const l = listas(f, true)
+    setF(x => ({
+      ...x, tipo: datos.gruposTipos.some(g => g.delCliente && g.tipos.includes(x.tipo)) ? '' : x.tipo,
+      causa: estaEn(l.causas, x.causa) ? x.causa : '', solucion: escribir || estaEn(l.soluciones, x.solucion) ? x.solucion : '',
+    }))
   }
   const poner = (k) => (e) => { const { value } = e.target; setF(x => ({ ...x, [k]: value })) }
 
@@ -138,9 +151,14 @@ export function FallaModal({ falla, arreglar, cuentaId, pantallaInicial = null, 
           <>
             <Select label="¿Cuál fue la causa?" aria-label="¿Cuál fue la causa?" value={f.causa} onChange={poner('causa')}>
               <option value="">Aún no se sabe</option>
-              {causas.map(g => <Opciones key={g.grupo} grupo={g.grupo} lista={g.causas} />)}
+              {causas.map(g => <Opciones key={g.grupo} grupo={g.grupo} lista={g.lista} />)}
             </Select>
-            <Input label="¿Qué se hizo? (opcional)" aria-label="¿Qué se hizo?" value={f.solucion} onChange={poner('solucion')} maxLength={200} placeholder="Ej.: se cambió la clave" />
+            <Select label="¿Qué se hizo? (opcional)" aria-label="¿Qué se hizo?" value={escribir ? OTRA : f.solucion} onChange={elegirSolucion}>
+              <option value="">Sin registrar</option>
+              {soluciones.map(g => <Opciones key={g.grupo} grupo={g.grupo} lista={g.lista} />)}
+              <option value={OTRA}>Otra (escribirla)</option>
+            </Select>
+            {escribir && <Input label="Escribe qué se hizo" aria-label="Escribe qué se hizo" value={f.solucion} onChange={poner('solucion')} maxLength={200} required />}
           </>
         )}
         {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
