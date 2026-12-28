@@ -51,13 +51,51 @@ export const QUE_PASA = {
   'Solo falla con un operador de internet': 'solo está fallando con tu operador de internet',
 }
 
-export function mensajeFalla({ etapa, tipo, fecha, nombre, nicknames = [], reporto = false, nota }) {
+const REVISAR_DATOS = [
+  'Escribe de nuevo el usuario y la contraseña, tal como te los enviamos y sin espacios.',
+  'Revisa lo que más se confunde: el número 0 con la letra O, la l minúscula con la I mayúscula y el número 5 con la letra S.',
+]
+// Lo que el cliente puede hacer solo. La guía para quien atiende está en
+// server/utils/catalogoFallas.js (GUIA_FALLA).
+export const PASOS = {
+  'FlujoTV: error 500': [
+    'Comparte internet desde tu celular y conecta el equipo a esa red.',
+    'Abre la aplicación. Si así funciona, tu operador de internet la está bloqueando: cuéntanos cuál tienes y te ayudamos.',
+  ],
+  'FlujoTV: error 506': [
+    'En los ajustes del equipo, revisa que la fecha y la hora estén bien. Si no, corrígelas.',
+    'Si estaban bien, apaga el router, espera 5 minutos y enciéndelo.',
+    'Vuelve a entrar a la aplicación.',
+  ],
+  'FlujoTV: error 508': REVISAR_DATOS,
+  'FlujoTV: error 509': [
+    'Sal de la aplicación por completo y vuelve a abrirla.',
+    'Si sigue igual, puede que tengas una versión anterior: escríbenos y te ayudamos a instalar la última.',
+  ],
+  'FlujoTV: error 513': REVISAR_DATOS,
+  'FlujoTV: Time Out': [
+    'Revisa que el equipo esté conectado a internet: abre otra aplicación, como YouTube.',
+    'Si tampoco funciona, apaga el router, espera un minuto y enciéndelo.',
+    'Vuelve a entrar a la aplicación.',
+  ],
+}
+// Si falló toda la cuenta no depende del cliente, así que solo van a quien reportó
+export const pasosPara = ({ etapa, tipo, reporto }) => (etapa === 'aviso' && reporto && PASOS[tipo]) || null
+
+export function mensajeFalla({ etapa, tipo, fecha, nombre, nicknames = [], reporto = false, nota, conPasos = true }) {
+  const pasos = conPasos && pasosPara({ etapa, tipo, reporto })
   const cual = nicknames.length ? ` (${listar(nicknames)})` : ''
   const cuerpo = etapa === 'arreglada'
     ? [
         '✅ *Tu servicio ya está funcionando*',
         `Ya arreglamos la falla del ${formatDate(fecha)} en tu servicio${cual}.`,
         'Cierra la aplicación y vuelve a abrirla. Si algo sigue fallando, respóndenos este mensaje y lo revisamos contigo.',
+      ]
+    : pasos ? [
+        '🛠️ *Prueba esto para recuperar tu servicio*',
+        `Recibimos tu reporte de que tu servicio${cual} ${QUE_PASA[tipo]}. Sigue estos pasos:`,
+        pasos.map((p, i) => `${i + 1}. ${p}`).join('\n'),
+        'Respóndenos este mensaje y cuéntanos si funcionó. Si sigue igual, lo revisamos contigo.',
       ]
     : [
         '🛠️ *Estamos trabajando en tu servicio*',

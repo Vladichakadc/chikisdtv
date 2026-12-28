@@ -11,7 +11,7 @@ import { ModoWhatsApp } from '../../../components/ui/ModoWhatsApp'
 import { SelectorMedida } from '../../../components/ui/Panel'
 import { TextoWhatsApp } from '../cuentasPadre/AvisoCredencialesModal'
 import { Ventana } from '../gastos/GastoModal'
-import { clientesPorAvisar, mensajeFalla } from './mensajes'
+import { clientesPorAvisar, mensajeFalla, pasosPara } from './mensajes'
 
 export function AvisoFallaModal({ ids, onClose, onCambio }) {
   const { showToast } = useUi()
@@ -21,6 +21,7 @@ export function AvisoFallaModal({ ids, onClose, onCambio }) {
   const [indice, setIndice] = useState(0)
   const [enviados, setEnviados] = useState(0)
   const [nota, setNota] = useState('')
+  const [conPasos, setConPasos] = useState(true)
   const lista = ids.join(',')
 
   useEffect(() => {
@@ -41,7 +42,7 @@ export function AvisoFallaModal({ ids, onClose, onCambio }) {
 
   const c = cola[indice]
   const tel = c && normalizarTelefono(c.telefono, c.pais)
-  const mensaje = c && mensajeFalla({ ...datos, ...c, nota })
+  const mensaje = c && mensajeFalla({ ...datos, ...c, nota, conPasos })
   const total = datos.clientes.length
   const faltan = clientesPorAvisar(datos.clientes, datos.etapa, 'faltan').length
 
@@ -82,6 +83,12 @@ export function AvisoFallaModal({ ids, onClose, onCambio }) {
           <div className="rounded-xl p-3" style={{ background: '#efeae2' }}>
             <div className="rounded-xl rounded-tr-sm bg-[#d9fdd3] px-3 py-2 text-[13.5px] leading-[1.5] text-[#111b21] break-words max-h-[36dvh] overflow-y-auto"><TextoWhatsApp texto={mensaje} /></div>
           </div>
+          {pasosPara({ ...datos, ...c }) && (
+            <label className="flex items-center gap-2 min-h-[40px] text-sm text-slate-700">
+              <input type="checkbox" checked={conPasos} onChange={e => setConPasos(e.target.checked)} className="h-4 w-4 accent-orange-600" />
+              Incluir los pasos para resolverlo
+            </label>
+          )}
           <Input label="Nota para todos (opcional)" aria-label="Nota para todos" value={nota} onChange={e => setNota(e.target.value)} maxLength={200} placeholder={arreglada ? 'Ej.: te sumamos un día a tu plan' : 'Ej.: esperamos tenerlo listo esta noche'} />
           <div className="grid grid-cols-3 gap-2">
             <Button type="button" variant="secondary" onClick={() => setIndice(i => i + 1)}><SkipForward size={15} /> Saltar</Button>
