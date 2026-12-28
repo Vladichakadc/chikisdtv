@@ -33,6 +33,8 @@ describe('micrófono del asistente', () => {
       r.onresult({ results: [[{ transcript: 'quién vence hoy' }]] })
       expect(f.alTerminar).not.toHaveBeenCalled()
       vi.advanceTimersByTime(2000)
+      expect(f.alTerminar).not.toHaveBeenCalled() // una pausa corta no corta
+      vi.advanceTimersByTime(1000)
       expect(f.alTerminar).toHaveBeenCalledExactlyOnceWith('quién vence hoy')
     })
     it('cancelar no envía nada, y sin voz avisa', () => {
@@ -40,7 +42,7 @@ describe('micrófono del asistente', () => {
       const e = escuchar(f)
       r.onresult({ results: [[{ transcript: 'quién' }]] })
       e.cancelar()
-      vi.advanceTimersByTime(30000)
+      vi.advanceTimersByTime(90000)
       expect(f.alTerminar).not.toHaveBeenCalled()
       const g = fns()
       escuchar(g)

@@ -3,8 +3,8 @@ import { numerosADigitos } from './numeros'
 // Preguntar hablando: usa el dictado del navegador (Web Speech API). Sin costo.
 // El asistente nunca ejecuta nada por voz: las acciones se confirman tocando.
 const CLAVE = 'chikisdtv:asistente-microfono'
-const SILENCIO_MS = 1800 // Safari no siempre nota que la persona terminó
-const MAXIMO_MS = 20000
+const SILENCIO_MS = 2800 // pausa con la que se entiende que terminó
+const MAXIMO_MS = 60000
 
 const Motor = () => (typeof window !== 'undefined' ? window.SpeechRecognition || window.webkitSpeechRecognition : null)
 
@@ -53,7 +53,8 @@ export function escuchar({ alOir, alTerminar, alFallar }) {
   r.lang = local || 'es-CO'
   if (local) r.processLocally = true
   r.interimResults = true
-  r.continuous = false
+  // Sigue oyendo en las pausas cortas. En Android repite el texto: ahí no.
+  r.continuous = !/android/i.test(navigator.userAgent)
   r.onresult = (e) => {
     dicho = arreglarDictado(Array.from(e.results, x => x[0].transcript).join(' '))
     alOir(dicho)
