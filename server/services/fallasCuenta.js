@@ -5,7 +5,7 @@
 const { FallaCuenta, AvisoFalla, CuentaPadre, Planificador, Baja } = require('../models');
 const { todayStr } = require('../utils/dateUtils');
 const { categoriaMotivo } = require('../utils/motivosBaja');
-const { GRUPOS_FALLA, TIPOS_FALLA, GRUPOS_CAUSA, CAUSAS_FALLA, CAUSAS_PROBABLES, GRUPOS_SOLUCION, SOLUCIONES_PROBABLES, origenDe } = require('../utils/catalogoFallas');
+const { GRUPOS_FALLA, TIPOS_FALLA, GRUPOS_CAUSA, CAUSAS_FALLA, CAUSAS_PROBABLES, GRUPOS_SOLUCION, SOLUCIONES_PROBABLES, GUIA_FALLA, origenDe } = require('../utils/catalogoFallas');
 
 const enUso = (p) => !!p.nickname && !/libre/i.test(p.nickname);
 const nombreCompleto = (p) => [p.nombre, p.apellido].map(v => String(v || '').trim()).filter(Boolean).join(' ') || p.nickname || null;
@@ -29,7 +29,7 @@ async function fallasCuenta() {
   return {
     hoy: todayStr(), tipos: TIPOS_FALLA, gruposTipos: GRUPOS_FALLA,
     causas: CAUSAS_FALLA, gruposCausas: GRUPOS_CAUSA, causasProbables: CAUSAS_PROBABLES,
-    gruposSoluciones: GRUPOS_SOLUCION, solucionesProbables: SOLUCIONES_PROBABLES,
+    gruposSoluciones: GRUPOS_SOLUCION, solucionesProbables: SOLUCIONES_PROBABLES, guias: GUIA_FALLA,
     fallas: fallas.map((f) => {
       const avisados = claves(f.id, 'aviso'), contados = claves(f.id, 'arreglada');
       return { ...f, origen: origenDe(f), clientes: f.clientes ? JSON.parse(f.clientes) : [], avisados: avisados.length, porContar: avisados.filter(c => !contados.includes(c)).length };

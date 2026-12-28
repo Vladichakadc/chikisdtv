@@ -61,7 +61,7 @@ const BAJAS = [
 const MAX_BARRAS = 10
 const agrupadas = (grupos, clave) => grupos.flatMap(g => g[clave].map(v => ({ value: v, label: v, grupo: g.grupo })))
 const cuantas = (l, texto) => (l.length > MAX_BARRAS ? `Las ${MAX_BARRAS} más reportadas, de ${l.length}` : texto)
-const INICIAL = { hoy: '', gruposTipos: [], gruposCausas: [], cuentas: [], pantallas: [], bajas: [], fallas: [] }
+const INICIAL = { hoy: '', gruposTipos: [], gruposCausas: [], guias: {}, cuentas: [], pantallas: [], bajas: [], fallas: [] }
 
 export default function FallasPage() {
   const { showToast } = useUi()

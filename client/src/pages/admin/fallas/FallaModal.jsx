@@ -73,7 +73,7 @@ export function FallaModal({ falla, arreglar, cuentaId, pantallaInicial = null, 
   // Lo del equipo o el internet le pasa a una persona, no a toda la cuenta. Al
   // editar se deja la opción guardada aunque no corresponda.
   const deCuenta = falla ? !falla.idPantalla : alcance === 'cuentas'
-  const grupos = datos.gruposTipos.filter(g => !deCuenta || !g.delCliente || g.tipos.includes(falla?.tipo))
+  const grupos = datos.gruposTipos.filter(g => !deCuenta || !g.delCliente || g.afectaCuenta || g.tipos.includes(falla?.tipo))
   const listas = (x, cuenta) => ({
     causas: opcionesCausa(datos, { tipo: x.tipo, deCuenta: cuenta, guardada: falla?.causa }),
     soluciones: opcionesSolucion(datos, { tipo: x.tipo, causa: x.causa, deCuenta: cuenta, guardada: falla?.solucion }),
@@ -91,7 +91,7 @@ export function FallaModal({ falla, arreglar, cuentaId, pantallaInicial = null, 
     if (v !== 'cuentas') return
     const l = listas(f, true)
     setF(x => ({
-      ...x, tipo: datos.gruposTipos.some(g => g.delCliente && g.tipos.includes(x.tipo)) ? '' : x.tipo,
+      ...x, tipo: datos.gruposTipos.some(g => g.delCliente && !g.afectaCuenta && g.tipos.includes(x.tipo)) ? '' : x.tipo,
       causa: estaEn(l.causas, x.causa) ? x.causa : '', solucion: escribir || estaEn(l.soluciones, x.solucion) ? x.solucion : '',
     }))
   }
@@ -139,6 +139,12 @@ export function FallaModal({ falla, arreglar, cuentaId, pantallaInicial = null, 
               <option value="">Elige una opción</option>
               {grupos.map(g => <Opciones key={g.grupo} grupo={g.grupo} lista={g.tipos} />)}
             </Select>
+            {datos.guias[f.tipo] && (
+              <div role="note" className="rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-900">
+                <p className="font-semibold">Qué significa y cómo resolverlo</p>
+                <ul className="mt-1 list-disc pl-4 space-y-1">{datos.guias[f.tipo].map(t => <li key={t}>{t}</li>)}</ul>
+              </div>
+            )}
             <Input label="Detalle (opcional)" aria-label="Detalle" value={f.detalle} onChange={poner('detalle')} maxLength={200} placeholder="Ej.: se cayó en el partido" />
           </>
         )}

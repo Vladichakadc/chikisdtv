@@ -4,7 +4,8 @@
 
 // Lo que puede reportar un cliente. `delCliente`: es del equipo o del internet
 // de una persona, no de la cuenta. Cada tipo tiene su frase para WhatsApp en
-// client: fallas/mensajes.js.
+// client: fallas/mensajes.js. `afectaCuenta`: aunque suele ser de una persona,
+// también le puede pasar a toda la cuenta.
 const GRUPOS_FALLA = [
   { grupo: 'Señal e imagen', tipos: [
     'Sin señal',
@@ -33,6 +34,14 @@ const GRUPOS_FALLA = [
     'La aplicación pide actualizar',
     'La aplicación ya no aparece',
     'Error al instalar o actualizar la aplicación',
+  ] },
+  { grupo: 'Errores de FlujoTV', delCliente: true, afectaCuenta: true, tipos: [
+    'FlujoTV: error 500',
+    'FlujoTV: error 506',
+    'FlujoTV: error 508',
+    'FlujoTV: error 509',
+    'FlujoTV: error 513',
+    'FlujoTV: Time Out',
   ] },
   { grupo: 'Fire TV', delCliente: true, tipos: [
     'Fire TV: bloquea la aplicación',
@@ -83,6 +92,7 @@ const GRUPOS_CAUSA = [
   { grupo: 'Aplicación', origen: 'cuenta', causas: [
     'Clave o aplicación',
     'Versión de la aplicación con errores',
+    'Conflicto al entrar a la aplicación',
   ] },
   { grupo: 'Gestión nuestra', origen: 'nuestra', causas: [
     'Renovación sin registrar',
@@ -143,6 +153,7 @@ const GRUPOS_CAUSA = [
     'Plan de internet lento',
     'Wifi lejos del equipo o con interferencia',
     'Clave del wifi cambiada',
+    'Conflicto del router con la aplicación',
     'Cliente cambió de operador o de router',
     'Operador de internet sin servicio',
   ] },
@@ -173,6 +184,12 @@ const CAUSAS_PROBABLES = {
   'La aplicación pide actualizar': ['Aplicación borrada o sin actualizar', 'Versión de la aplicación con errores'],
   'La aplicación ya no aparece': ['Cliente borró la aplicación', 'Cliente restableció el equipo de fábrica', 'Cliente deshabilitó la cuenta de Amazon', 'Amazon bloqueó la aplicación'],
   'Error al instalar o actualizar la aplicación': ['Memoria llena', 'Sistema del equipo desactualizado', 'Amazon bloqueó la aplicación', 'Aplicación mal instalada o configurada'],
+  'FlujoTV: error 500': ['El operador de internet bloquea el servicio'],
+  'FlujoTV: error 506': ['Fecha y hora mal configuradas', 'Conflicto del router con la aplicación'],
+  'FlujoTV: error 508': ['Clave mal escrita', 'Clave enviada con error', 'Clave cambiada en la cuenta padre', 'Cliente cambió la clave de FlujoTV'],
+  'FlujoTV: error 509': ['Conflicto al entrar a la aplicación', 'Aplicación borrada o sin actualizar'],
+  'FlujoTV: error 513': ['Clave mal escrita', 'Clave enviada con error', 'Clave cambiada en la cuenta padre', 'Cliente cambió la clave de FlujoTV'],
+  'FlujoTV: Time Out': ['Internet del cliente', 'Conflicto del router con la aplicación', 'Operador de internet sin servicio', 'Servidor del proveedor caído'],
   'Fire TV: bloquea la aplicación': ['Amazon bloqueó la aplicación', 'Aplicación borrada o sin actualizar', 'Cliente cambió la configuración'],
   'Fire TV: no deja instalar aplicaciones': ['Modelo de Fire TV que no acepta la aplicación', 'Amazon bloqueó la aplicación', 'Memoria llena', 'Aplicación mal instalada o configurada', 'Cliente cambió la configuración'],
   'Fire TV: pide cuenta de Amazon': ['Cliente deshabilitó la cuenta de Amazon', 'Cliente cambió la cuenta o la clave de Amazon', 'Cliente restableció el equipo de fábrica', 'Aplicación mal instalada o configurada'],
@@ -218,6 +235,7 @@ const GRUPOS_SOLUCION = [
     'Se instaló otra versión de la aplicación',
     'Se borraron los datos de la aplicación',
     'Se corrigió la configuración de la aplicación',
+    'Se cerró y se volvió a abrir la aplicación',
   ] },
   { grupo: 'Cuenta de Amazon', delCliente: true, soluciones: [
     'Se registró de nuevo la cuenta de Amazon',
@@ -245,7 +263,10 @@ const GRUPOS_SOLUCION = [
     'Se reinició el router',
     'Se conectó con la clave nueva del wifi',
     'Se acercó el equipo o se conectó por cable',
+    'Se revisó la conexión a internet',
+    'Se activó una VPN',
     'Se desactivó la VPN',
+    'Se cambió de operador de internet',
     'El cliente lo resolvió con su operador',
     'Se recomendó un plan de internet más rápido',
   ] },
@@ -274,7 +295,7 @@ const SOLUCIONES_PROBABLES = {
   'Equipo vendido con defecto': ['Se cambió el equipo por garantía', 'Se cambió el cargador o el cable'],
   'Amazon bloqueó la aplicación': ['Se instaló otra versión de la aplicación', 'Se vendió un equipo nuevo', 'Se recomendó cambiar de equipo'],
   'Modelo de Fire TV que no acepta la aplicación': ['Se vendió un equipo nuevo', 'Se recomendó cambiar de equipo', 'Se cambió el equipo por garantía'],
-  'El operador de internet bloquea el servicio': ['El cliente lo resolvió con su operador'],
+  'El operador de internet bloquea el servicio': ['Se cambió de operador de internet', 'Se activó una VPN', 'El cliente lo resolvió con su operador'],
   'Cliente deshabilitó la cuenta de FlujoTV': ['Se desbloqueó la cuenta padre', 'Se cambió la clave de la cuenta', 'Se inició sesión de nuevo'],
   'Cliente cambió la clave de FlujoTV': ['Se cambió la clave de la cuenta', 'Se envió la clave correcta', 'Se cerró la sesión en otros equipos'],
   'Cliente cerró la sesión de FlujoTV': ['Se inició sesión de nuevo', 'Se envió la clave correcta'],
@@ -308,7 +329,9 @@ const SOLUCIONES_PROBABLES = {
   'Control sin pilas o desvinculado': ['Se cambiaron las pilas o se vinculó el control'],
   'Sistema del equipo desactualizado': ['Se actualizó el sistema del equipo', 'Se recomendó cambiar de equipo'],
   'Fecha y hora mal configuradas': ['Se corrigió la fecha y la hora'],
-  'Internet del cliente': ['Se reinició el router', 'Se acercó el equipo o se conectó por cable', 'El cliente lo resolvió con su operador'],
+  'Conflicto al entrar a la aplicación': ['Se cerró y se volvió a abrir la aplicación', 'Se instaló de nuevo la aplicación'],
+  'Conflicto del router con la aplicación': ['Se reinició el router'],
+  'Internet del cliente': ['Se revisó la conexión a internet', 'Se reinició el router', 'Se acercó el equipo o se conectó por cable', 'El cliente lo resolvió con su operador'],
   'Plan de internet lento': ['Se recomendó un plan de internet más rápido', 'Se reinició el router', 'Se acercó el equipo o se conectó por cable'],
   'Wifi lejos del equipo o con interferencia': ['Se acercó el equipo o se conectó por cable', 'Se reinició el router'],
   'Clave del wifi cambiada': ['Se conectó con la clave nueva del wifi'],
@@ -316,13 +339,26 @@ const SOLUCIONES_PROBABLES = {
   'Operador de internet sin servicio': ['El cliente lo resolvió con su operador', 'Se reinició el router'],
 };
 
+// Qué significa cada error de la aplicación y cómo resolverlo. Se muestra al registrar la falla.
+const GUIA_FALLA = {
+  'FlujoTV: error 500': ['El operador de internet del cliente está bloqueando FlujoTV.', 'Cambia de operador de internet o usa una VPN conectada desde otro país.'],
+  'FlujoTV: error 506': ['La hora del equipo está mal: corrígela.', 'Si la hora está bien, el router tiene un conflicto con la aplicación: apágalo, espera 5 minutos y vuelve a entrar.'],
+  'FlujoTV: error 508': ['Los datos para entrar no son correctos. Revisa que el usuario y la contraseña estén bien escritos.', 'Se confunden fácil: el número 0 con la letra O, la l minúscula con la I mayúscula y el número 5 con la letra S.'],
+  'FlujoTV: error 509': ['Hubo un conflicto al entrar: sal de la aplicación y vuelve a abrirla.', 'Si sigue igual, la versión es antigua: instala la última versión de FlujoTV.'],
+  'FlujoTV: error 513': ['Los datos para entrar no son correctos. Revisa que el usuario y la contraseña estén bien escritos.', 'Se confunden fácil: el número 0 con la letra O, la l minúscula con la I mayúscula y el número 5 con la letra S.'],
+  'FlujoTV: Time Out': ['La aplicación no logra conectarse a los servidores de FlujoTV.', 'Revisa la conexión a internet o reinicia el router.'],
+};
+
 const TIPOS_FALLA = GRUPOS_FALLA.flatMap(g => g.tipos);
 const CAUSAS_FALLA = GRUPOS_CAUSA.flatMap(g => g.causas);
 
 // Manda la causa. Mientras no se sepa, un equipo o un internet que falla se
-// toma como del cliente y lo demás como de la cuenta.
-const origenDe = ({ tipo, causa }) => (causa
-  ? GRUPOS_CAUSA.find(g => g.causas.includes(causa))?.origen
-  : GRUPOS_FALLA.find(g => g.tipos.includes(tipo))?.delCliente && 'cliente') || 'cuenta';
+// toma como del cliente y lo demás como de la cuenta. Un tipo con `afectaCuenta`
+// es de la cuenta si le pasó a toda (idPantalla null).
+const origenDe = ({ tipo, causa, idPantalla }) => {
+  if (causa) return GRUPOS_CAUSA.find(g => g.causas.includes(causa))?.origen || 'cuenta';
+  const g = GRUPOS_FALLA.find(x => x.tipos.includes(tipo));
+  return g?.delCliente && !(g.afectaCuenta && idPantalla === null) ? 'cliente' : 'cuenta';
+};
 
-module.exports = { GRUPOS_FALLA, TIPOS_FALLA, GRUPOS_CAUSA, CAUSAS_FALLA, CAUSAS_PROBABLES, GRUPOS_SOLUCION, SOLUCIONES_PROBABLES, origenDe };
+module.exports = { GRUPOS_FALLA, TIPOS_FALLA, GRUPOS_CAUSA, CAUSAS_FALLA, CAUSAS_PROBABLES, GRUPOS_SOLUCION, SOLUCIONES_PROBABLES, GUIA_FALLA, origenDe };
