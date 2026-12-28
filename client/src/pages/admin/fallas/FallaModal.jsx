@@ -73,7 +73,7 @@ export function FallaModal({ falla, arreglar, cuentaId, pantallaInicial = null, 
   const deCuenta = falla ? !falla.idPantalla : alcance === 'cuentas'
   const grupos = datos.gruposTipos.filter(g => !deCuenta || !g.delCliente || g.tipos.includes(falla?.tipo))
   const causas = useMemo(() => {
-    const visibles = datos.gruposCausas.filter(g => !deCuenta || g.origen !== 'cliente' || g.causas.includes(falla?.causa))
+    const visibles = datos.gruposCausas.filter(g => !deCuenta || g.origen !== 'cliente' || g.afectaCuenta || g.causas.includes(falla?.causa))
     const probables = (datos.causasProbables[f.tipo] || []).filter(c => visibles.some(g => g.causas.includes(c)))
     const resto = visibles.map(g => ({ ...g, causas: g.causas.filter(c => !probables.includes(c)) })).filter(g => g.causas.length)
     return probables.length ? [{ grupo: 'Más probables en este caso', causas: probables }, ...resto] : resto

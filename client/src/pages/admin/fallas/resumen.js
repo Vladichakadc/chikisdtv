@@ -75,9 +75,10 @@ export function porCliente(fallas) {
 // Bajas del periodo y cuáles llegaron hasta DIAS_BAJA días después de una falla
 // que afectó a ese cliente (la más cercana). Las fallas del
 // cliente (su equipo, su internet o el uso) no cuentan: no dependían del servicio.
+// Si un cliente tumbó la cuenta completa, a los demás sí les falló el servicio.
 export function bajasTrasFalla(bajas, fallas, periodo, hoy) {
   const enPeriodo = bajas.filter(b => b.fechaBaja <= hoy && (!periodo || dias(b.fechaBaja, hoy) < periodo))
-  const propias = fallas.filter(f => f.origen !== 'cliente')
+  const propias = fallas.filter(f => f.origen !== 'cliente' || !f.idPantalla)
   const tras = enPeriodo.flatMap((b) => {
     const f = b.customerId && propias
       .filter(x => x.clientes.includes(b.customerId) && x.fecha <= b.fechaBaja && dias(x.fecha, b.fechaBaja) <= DIAS_BAJA)

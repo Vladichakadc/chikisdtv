@@ -19,6 +19,7 @@ test('cada falla ofrece causas probables que existen', () => {
 test('origen: manda la causa y, sin ella, lo que pasó', () => {
   const casos = [['Sin señal', null, 'cuenta'], ['Fire TV: lento o sin espacio', null, 'cliente'], ['Sin señal', 'Internet del cliente', 'cliente'],
     ['Internet lento o inestable', 'Proveedor o cuenta padre', 'cuenta'], ['Clave o acceso', 'Clave enviada con error', 'nuestra'],
-    ['Fire TV: bloquea la aplicación', 'Amazon bloqueó la aplicación', 'tercero'], ['Sin señal', 'Clave o aplicación', 'cuenta'], ['Otra', 'Otra', 'cuenta']];
+    ['Fire TV: bloquea la aplicación', 'Amazon bloqueó la aplicación', 'tercero'], ['Sin señal', 'Clave o aplicación', 'cuenta'],
+    ['Fire TV: pide cuenta de Amazon', 'Cliente deshabilitó la cuenta de Amazon', 'cliente'], ['Cuenta bloqueada', 'Cliente deshabilitó la cuenta de FlujoTV', 'cliente'], ['Otra', 'Otra', 'cuenta']];
   for (const [tipo, causa, origen] of casos) assert.equal(origenDe({ tipo, causa }), origen, `${tipo} / ${causa}`);
 });
