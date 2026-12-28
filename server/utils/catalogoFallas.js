@@ -1,4 +1,4 @@
-// Opciones de Fallas y Soporte: qué pasó y cuál fue la causa.
+// Opciones de Fallas y Soporte: qué pasó, cuál fue la causa y qué se hizo.
 // Los textos quedan guardados en cada falla: se pueden agregar, pero al cambiar
 // uno hay que migrar las registradas.
 
@@ -193,6 +193,129 @@ const CAUSAS_PROBABLES = {
   'Solo falla con un operador de internet': ['El operador de internet bloquea el servicio', 'Operador de internet sin servicio', 'Cliente cambió de operador o de router'],
 };
 
+// Qué se hizo para arreglarla. Es una ayuda para escribir menos: también se
+// acepta otro texto. `delCliente`: en el equipo o el internet de una persona.
+const GRUPOS_SOLUCION = [
+  { grupo: 'Cuenta y acceso', soluciones: [
+    'Se envió la clave correcta',
+    'Se cambió la clave de la cuenta',
+    'Se inició sesión de nuevo',
+    'Se cerró la sesión en otros equipos',
+    'Se renovó la cuenta padre',
+    'Se desbloqueó la cuenta padre',
+    'Se pasó al cliente a otra cuenta padre',
+    'Se registró la renovación',
+    'Se reactivó al recibir el pago',
+  ] },
+  { grupo: 'Proveedor', soluciones: [
+    'Se reportó al proveedor y lo corrigió',
+    'El servicio volvió solo',
+    'Se recomendó otro canal o contenido',
+  ] },
+  { grupo: 'Aplicación', soluciones: [
+    'Se actualizó la aplicación',
+    'Se instaló de nuevo la aplicación',
+    'Se instaló otra versión de la aplicación',
+    'Se borraron los datos de la aplicación',
+    'Se corrigió la configuración de la aplicación',
+  ] },
+  { grupo: 'Cuenta de Amazon', delCliente: true, soluciones: [
+    'Se registró de nuevo la cuenta de Amazon',
+    'Se recuperó la clave de Amazon',
+    'Se activó el permiso para instalar aplicaciones',
+  ] },
+  { grupo: 'Equipo', delCliente: true, soluciones: [
+    'Se reinició el equipo',
+    'Se liberó memoria',
+    'Se actualizó el sistema del equipo',
+    'Se corrigió la fecha y la hora',
+    'Se configuró el equipo desde cero',
+    'Se quitó el PIN o control parental',
+    'Se cambiaron las pilas o se vinculó el control',
+    'Se cambió el cargador o el cable',
+    'Se cambió el cable o el puerto HDMI',
+    'Se eligió la entrada correcta del televisor',
+    'Se conectó bien el equipo',
+    'Se dejó enfriar y se cambió de lugar',
+    'Se cambió el equipo por garantía',
+    'Se vendió un equipo nuevo',
+    'Se recomendó cambiar de equipo',
+  ] },
+  { grupo: 'Internet', delCliente: true, soluciones: [
+    'Se reinició el router',
+    'Se conectó con la clave nueva del wifi',
+    'Se acercó el equipo o se conectó por cable',
+    'Se desactivó la VPN',
+    'El cliente lo resolvió con su operador',
+    'Se recomendó un plan de internet más rápido',
+  ] },
+  { grupo: 'Atención al cliente', soluciones: [
+    'Se le explicó al cliente cómo usarlo',
+    'Se explicó el límite de dispositivos',
+    'Se compensó con días de servicio',
+  ] },
+];
+
+// Las soluciones más probables de cada causa, que se ofrecen primero
+const SOLUCIONES_PROBABLES = {
+  'Proveedor o cuenta padre': ['Se reportó al proveedor y lo corrigió', 'El servicio volvió solo', 'Se pasó al cliente a otra cuenta padre'],
+  'Servidor del proveedor caído': ['Se reportó al proveedor y lo corrigió', 'El servicio volvió solo', 'Se pasó al cliente a otra cuenta padre', 'Se compensó con días de servicio'],
+  'Proveedor saturado en hora pico': ['Se reportó al proveedor y lo corrigió', 'El servicio volvió solo', 'Se pasó al cliente a otra cuenta padre'],
+  'Canal o contenido retirado por el proveedor': ['Se recomendó otro canal o contenido', 'Se reportó al proveedor y lo corrigió'],
+  'Guía, audio o imagen mal cargados por el proveedor': ['Se reportó al proveedor y lo corrigió', 'El servicio volvió solo', 'Se recomendó otro canal o contenido'],
+  'Cuenta padre vencida': ['Se renovó la cuenta padre', 'Se pasó al cliente a otra cuenta padre'],
+  'Cuenta padre bloqueada': ['Se desbloqueó la cuenta padre', 'Se pasó al cliente a otra cuenta padre', 'Se reportó al proveedor y lo corrigió'],
+  'Clave cambiada en la cuenta padre': ['Se envió la clave correcta', 'Se inició sesión de nuevo'],
+  'Clave o aplicación': ['Se envió la clave correcta', 'Se inició sesión de nuevo', 'Se actualizó la aplicación', 'Se instaló de nuevo la aplicación'],
+  'Versión de la aplicación con errores': ['Se actualizó la aplicación', 'Se instaló otra versión de la aplicación', 'Se borraron los datos de la aplicación'],
+  'Renovación sin registrar': ['Se registró la renovación'],
+  'Clave enviada con error': ['Se envió la clave correcta', 'Se inició sesión de nuevo'],
+  'Aplicación mal instalada o configurada': ['Se corrigió la configuración de la aplicación', 'Se instaló de nuevo la aplicación'],
+  'Equipo vendido con defecto': ['Se cambió el equipo por garantía', 'Se cambió el cargador o el cable'],
+  'Amazon bloqueó la aplicación': ['Se instaló otra versión de la aplicación', 'Se vendió un equipo nuevo', 'Se recomendó cambiar de equipo'],
+  'Modelo de Fire TV que no acepta la aplicación': ['Se vendió un equipo nuevo', 'Se recomendó cambiar de equipo', 'Se cambió el equipo por garantía'],
+  'El operador de internet bloquea el servicio': ['El cliente lo resolvió con su operador'],
+  'Cliente deshabilitó la cuenta de FlujoTV': ['Se desbloqueó la cuenta padre', 'Se cambió la clave de la cuenta', 'Se inició sesión de nuevo'],
+  'Cliente cambió la clave de FlujoTV': ['Se cambió la clave de la cuenta', 'Se envió la clave correcta', 'Se cerró la sesión en otros equipos'],
+  'Cliente cerró la sesión de FlujoTV': ['Se inició sesión de nuevo', 'Se envió la clave correcta'],
+  'Cliente entró con otra cuenta de FlujoTV': ['Se envió la clave correcta', 'Se inició sesión de nuevo'],
+  'Cliente compartió la cuenta con otras personas': ['Se cerró la sesión en otros equipos', 'Se cambió la clave de la cuenta', 'Se explicó el límite de dispositivos'],
+  'Cliente deshabilitó la cuenta de Amazon': ['Se registró de nuevo la cuenta de Amazon', 'Se instaló de nuevo la aplicación', 'Se configuró el equipo desde cero'],
+  'Cliente cambió la cuenta o la clave de Amazon': ['Se recuperó la clave de Amazon', 'Se registró de nuevo la cuenta de Amazon'],
+  'Mala manipulación del equipo': ['Se configuró el equipo desde cero', 'Se reinició el equipo', 'Se le explicó al cliente cómo usarlo', 'Se recomendó cambiar de equipo'],
+  'Cliente borró la aplicación': ['Se instaló de nuevo la aplicación', 'Se inició sesión de nuevo'],
+  'Cliente borró los datos de la aplicación': ['Se inició sesión de nuevo', 'Se corrigió la configuración de la aplicación'],
+  'Cliente restableció el equipo de fábrica': ['Se configuró el equipo desde cero', 'Se registró de nuevo la cuenta de Amazon', 'Se instaló de nuevo la aplicación'],
+  'Cliente cambió la configuración': ['Se corrigió la configuración de la aplicación', 'Se activó el permiso para instalar aplicaciones', 'Se configuró el equipo desde cero'],
+  'Cliente instaló otras aplicaciones': ['Se liberó memoria', 'Se reinició el equipo'],
+  'Cliente activó un PIN o control parental': ['Se quitó el PIN o control parental'],
+  'Equipo golpeado o mojado': ['Se vendió un equipo nuevo', 'Se recomendó cambiar de equipo'],
+  'Equipo desconectado o sin corriente': ['Se conectó bien el equipo', 'Se reinició el equipo'],
+  'Clave mal escrita': ['Se envió la clave correcta', 'Se inició sesión de nuevo', 'Se le explicó al cliente cómo usarlo'],
+  'Más dispositivos de los permitidos': ['Se cerró la sesión en otros equipos', 'Se explicó el límite de dispositivos'],
+  'Aplicación borrada o sin actualizar': ['Se actualizó la aplicación', 'Se instaló de nuevo la aplicación'],
+  'Televisor en la entrada equivocada': ['Se eligió la entrada correcta del televisor', 'Se le explicó al cliente cómo usarlo'],
+  'Servicio vencido por falta de pago': ['Se reactivó al recibir el pago'],
+  'Cliente usa el servicio en otro equipo': ['Se cerró la sesión en otros equipos', 'Se explicó el límite de dispositivos'],
+  'VPN activada por el cliente': ['Se desactivó la VPN'],
+  'Cliente no siguió las instrucciones': ['Se le explicó al cliente cómo usarlo'],
+  'Equipo del cliente': ['Se reinició el equipo', 'Se liberó memoria', 'Se recomendó cambiar de equipo'],
+  'Equipo dañado o muy viejo': ['Se vendió un equipo nuevo', 'Se recomendó cambiar de equipo'],
+  'Memoria llena': ['Se liberó memoria', 'Se borraron los datos de la aplicación', 'Se reinició el equipo'],
+  'Equipo recalentado': ['Se dejó enfriar y se cambió de lugar', 'Se reinició el equipo'],
+  'Cargador o cable de corriente dañado': ['Se cambió el cargador o el cable'],
+  'Cable o puerto HDMI dañado': ['Se cambió el cable o el puerto HDMI'],
+  'Control sin pilas o desvinculado': ['Se cambiaron las pilas o se vinculó el control'],
+  'Sistema del equipo desactualizado': ['Se actualizó el sistema del equipo', 'Se recomendó cambiar de equipo'],
+  'Fecha y hora mal configuradas': ['Se corrigió la fecha y la hora'],
+  'Internet del cliente': ['Se reinició el router', 'Se acercó el equipo o se conectó por cable', 'El cliente lo resolvió con su operador'],
+  'Plan de internet lento': ['Se recomendó un plan de internet más rápido', 'Se reinició el router', 'Se acercó el equipo o se conectó por cable'],
+  'Wifi lejos del equipo o con interferencia': ['Se acercó el equipo o se conectó por cable', 'Se reinició el router'],
+  'Clave del wifi cambiada': ['Se conectó con la clave nueva del wifi'],
+  'Cliente cambió de operador o de router': ['Se conectó con la clave nueva del wifi', 'El cliente lo resolvió con su operador'],
+  'Operador de internet sin servicio': ['El cliente lo resolvió con su operador', 'Se reinició el router'],
+};
+
 const TIPOS_FALLA = GRUPOS_FALLA.flatMap(g => g.tipos);
 const CAUSAS_FALLA = GRUPOS_CAUSA.flatMap(g => g.causas);
 
@@ -202,4 +325,4 @@ const origenDe = ({ tipo, causa }) => (causa
   ? GRUPOS_CAUSA.find(g => g.causas.includes(causa))?.origen
   : GRUPOS_FALLA.find(g => g.tipos.includes(tipo))?.delCliente && 'cliente') || 'cuenta';
 
-module.exports = { GRUPOS_FALLA, TIPOS_FALLA, GRUPOS_CAUSA, CAUSAS_FALLA, CAUSAS_PROBABLES, origenDe };
+module.exports = { GRUPOS_FALLA, TIPOS_FALLA, GRUPOS_CAUSA, CAUSAS_FALLA, CAUSAS_PROBABLES, GRUPOS_SOLUCION, SOLUCIONES_PROBABLES, origenDe };

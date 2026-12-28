@@ -1,6 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { TIPOS_FALLA, CAUSAS_FALLA, CAUSAS_PROBABLES, origenDe } = require('../utils/catalogoFallas');
+const { TIPOS_FALLA, CAUSAS_FALLA, CAUSAS_PROBABLES, GRUPOS_SOLUCION, SOLUCIONES_PROBABLES, origenDe } = require('../utils/catalogoFallas');
 
 test('opciones de fallas: sin repetidas y las de antes siguen', () => {
   for (const l of [TIPOS_FALLA, CAUSAS_FALLA]) assert.equal(new Set(l).size, l.length);
@@ -22,4 +22,16 @@ test('origen: manda la causa y, sin ella, lo que pasó', () => {
     ['Fire TV: bloquea la aplicación', 'Amazon bloqueó la aplicación', 'tercero'], ['Sin señal', 'Clave o aplicación', 'cuenta'],
     ['Fire TV: pide cuenta de Amazon', 'Cliente deshabilitó la cuenta de Amazon', 'cliente'], ['Cuenta bloqueada', 'Cliente deshabilitó la cuenta de FlujoTV', 'cliente'], ['Otra', 'Otra', 'cuenta']];
   for (const [tipo, causa, origen] of casos) assert.equal(origenDe({ tipo, causa }), origen, `${tipo} / ${causa}`);
+});
+
+test('cada causa ofrece soluciones que existen', () => {
+  const soluciones = GRUPOS_SOLUCION.flatMap(g => g.soluciones);
+  assert.equal(new Set(soluciones).size, soluciones.length);
+  assert.deepEqual(CAUSAS_FALLA.filter(c => !SOLUCIONES_PROBABLES[c]), ['Otra']);
+  for (const [causa, l] of Object.entries(SOLUCIONES_PROBABLES)) {
+    assert.ok(CAUSAS_FALLA.includes(causa), causa);
+    assert.deepEqual(l.filter(s => !soluciones.includes(s)), [], causa);
+  }
+  const usadas = new Set(Object.values(SOLUCIONES_PROBABLES).flat());
+  assert.deepEqual(soluciones.filter(s => !usadas.has(s)), []);
 });
