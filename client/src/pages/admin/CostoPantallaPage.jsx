@@ -133,10 +133,10 @@ function renderCell(row, key, onEdit, onDelete) {
     case 'acciones':
       return (
         <div className="flex items-center gap-1">
-          <button onClick={() => onEdit(row)} className="p-1.5 rounded-lg text-orange-600 hover:bg-orange-100 transition-colors" title="Editar">
+          <button onClick={() => onEdit(row)} className="grid h-10 w-10 md:h-8 md:w-8 place-items-center rounded-lg text-orange-600 hover:bg-orange-100 transition-colors" title="Editar" aria-label={`Editar ${row.idRec || 'la recarga'}`}>
             <Pencil size={14} />
           </button>
-          <button onClick={() => onDelete(row.id)} className="p-1.5 rounded-lg text-red-500 hover:bg-red-50 transition-colors" title="Eliminar">
+          <button onClick={() => onDelete(row.id)} className="grid h-10 w-10 md:h-8 md:w-8 place-items-center rounded-lg text-red-600 hover:bg-red-50 transition-colors" title="Eliminar" aria-label={`Eliminar ${row.idRec || 'la recarga'}`}>
             <Trash2 size={14} />
           </button>
         </div>
