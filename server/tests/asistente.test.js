@@ -199,19 +199,19 @@ describe('por la API', () => {
     ]) assert.equal(sinDatos(t, nombres), limpio, t);
 
     await BotPregunta.destroy({ where: {} });
-    for (let i = 0; i < 2; i++) await pedir('¿puedes imprimir facturas para Gómez con 3001112233?');
+    for (let i = 0; i < 2; i++) await pedir('¿puedes imprimir etiquetas azules para Zapata con 3001112233?');
     await pedir('¿quién vence hoy?');
     await pedir('dame la contraseña de Ana Rojas');
     const mala = await pedir('¿cuánto vendí este mes?');
     await pedir('eso no es lo que pregunté', mala.contexto);
     const l = await BotPregunta.findAll({ order: [['id', 'ASC']], raw: true });
     assert.deepEqual(l.map(p => [p.veces, p.motivo]), [[2, 'no_entendida'], [1, 'equivocada']]);
-    assert.doesNotMatch(JSON.stringify(l.map(p => p.texto)), /gomez|rojas|\d/i);
+    assert.doesNotMatch(JSON.stringify(l.map(p => p.texto)), /zapata|rojas|\d/i);
     const r = await pedir('¿qué preguntas no entendiste?');
     assert.match(r.texto, /2 preguntas/);
     assert.match(r.filas[0].detalle, /2 veces/);
     process.env.ASISTENTE_APRENDER = 'no';
-    await pedir('¿puedes imprimir etiquetas azules?');
+    await pedir('¿puedes dibujar un paisaje bonito?');
     delete process.env.ASISTENTE_APRENDER;
     assert.equal(await BotPregunta.count(), 2);
   });
