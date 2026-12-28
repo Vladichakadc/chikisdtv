@@ -6,6 +6,7 @@ const { DIAS_ALERTA } = require('../utils/planificadorAlerta');
 const { MESES, plano, palabras, raiz } = require('./texto');
 
 const MAX_DIAS = 60;
+const DIAS_SEMANA = ['domingo', 'lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado'];
 
 function diasDe(texto) {
   const t = plano(texto);
@@ -15,6 +16,9 @@ function diasDe(texto) {
   if (/\bmanana\b/.test(t)) return 1;
   if (/\bhoy\b/.test(t)) return 0;
   if (/\bsemana\b/.test(t)) return 7;
+  // "el viernes": hasta el próximo que llegue
+  const d = DIAS_SEMANA.findIndex(s => new RegExp(`\\b${s}\\b`).test(t));
+  if (d >= 0) return (d - new Date().getDay() + 7) % 7;
   if (/\bquincena\b/.test(t)) return 15;
   if (/\bmes\b/.test(t)) return 30;
   return DIAS_ALERTA;
@@ -36,6 +40,37 @@ function mesDe(texto, hoy = new Date()) {
   }
   return { anio: String(anio), mes: String(mes), nombre: `${MESES[mes - 1]} de ${anio}` };
 }
+
+// De qué fechas habla: unos días, uno o varios meses, un año o todo. Sin decirlo,
+// el mes en curso con `dicho: false` para que cada consulta use el suyo.
+function periodoDe(texto, hoy = new Date()) {
+  const t = plano(texto), dia = (n) => { const d = new Date(hoy); d.setDate(d.getDate() + n); return d.toLocaleDateString('en-CA'); };
+  const masMes = (n) => { const d = new Date(hoy.getFullYear(), hoy.getMonth() + n, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
+  const rango = (desde, hasta, nombre) => ({ dicho: true, tipo: 'dias', desde, hasta, nombre });
+  if (/\banteayer\b|\bantes de ayer\b/.test(t)) return rango(dia(-2), dia(-2), 'anteayer');
+  if (/\bayer\b/.test(t)) return rango(dia(-1), dia(-1), 'ayer');
+  if (/\bhoy\b/.test(t)) return rango(dia(0), dia(0), 'hoy');
+  const lunes = -((hoy.getDay() + 6) % 7);
+  if (/\bsemana (pasada|anterior)\b/.test(t)) return rango(dia(lunes - 7), dia(lunes - 1), 'la semana pasada');
+  if (/\bsemana\b/.test(t)) return rango(dia(lunes), dia(0), 'esta semana');
+  const n = t.match(/\bultimos (\d{1,3}|dos|tres|seis) (dias|meses)\b/);
+  if (n) {
+    const k = { dos: 2, tres: 3, seis: 6 }[n[1]] || Math.max(1, Number(n[1]));
+    if (n[2] === 'dias') return rango(dia(1 - k), dia(0), `los últimos ${k} días`);
+    // Meses cerrados: el que va en curso está incompleto
+    return { dicho: true, tipo: 'meses', desde: masMes(-k), hasta: masMes(-1), nombre: `los últimos ${k} meses cerrados` };
+  }
+  const anio = hoy.getFullYear(), escrito = aniosDe(texto)[0], conMes = MESES.some(m => new RegExp(`\\b${m}\\b`).test(t));
+  if (!conMes && !/\bmes\b/.test(t)) {
+    const a = escrito || (/\bano (pasado|anterior)\b/.test(t) ? anio - 1 : /\b(este|en el|del) ano\b/.test(t) ? anio : null);
+    if (a) return { dicho: true, tipo: 'anio', desde: `${a}-01`, hasta: `${a}-12`, nombre: String(a) };
+    if (/\b(en total|historico|historia|de siempre|desde siempre|desde el inicio)\b/.test(t)) return { dicho: true, tipo: 'todo', desde: '0000-01', hasta: '9999-12', nombre: 'todo el historial' };
+  }
+  const m = mesDe(texto, hoy), ym = `${m.anio}-${m.mes.padStart(2, '0')}`;
+  return { dicho: conMes || /\bmes\b/.test(t), tipo: 'mes', desde: ym, hasta: ym, nombre: m.nombre, enCurso: ym === masMes(0) };
+}
+// ¿La fecha (AAAA-MM-DD) o el mes (AAAA-MM) cae en el período?
+const enPeriodo = (p, fecha) => { const f = String(fecha || '').slice(0, p.desde.length); return !!f && f >= p.desde && f <= p.hasta; };
 
 const nombreMes = (ym) => `${MESES[Number(ym.slice(5, 7)) - 1]} de ${ym.slice(0, 4)}`;
 const aniosDe = (texto) => [...new Set(plano(texto).match(/\b20\d\d\b/g) || [])];
@@ -70,10 +105,10 @@ function tipoFallaDe(texto) {
 
 // Lo que sobra al quitar las palabras del oficio es el nombre del cliente
 const COMUNES = new Set([
-  ...Object.values(INTENCIONES).flat().flatMap(palabras), ...TIPOS_FALLA.flatMap(palabras), ...MESES, ...MENUDAS,
-  ...'con por para su sus le les me mi tu si ya este esta estos ese esa es son fue ha he hay al que cual cuales quien quienes cuando cuanto cuantos donde como dame dime ver veo mira muestra muestrame busca buscame buscar encuentra consulta quiero necesito saber favor señor senor senora don doña dona cliente clienta clientes nickname id codigo numero registra registrar registrale reporta reportar anota anotar crea abre falla fallas problema tiene presenta reporto cuenta cuentas pantalla pantallas llame llamar escribi contacte contactar contactado contactada hable cobre marca marcar como hecho hecha lista listo hoy ayer manana debe pago vence plan telefono movil celular'.split(' ').flatMap(palabras),
+  ...Object.values(INTENCIONES).flat().flatMap(palabras), ...TIPOS_FALLA.flatMap(palabras), ...MESES, ...DIAS_SEMANA, ...MENUDAS,
+  ...'con por para su sus le les me mi tu si ya este esta estos ese esa es son fue ha he hay al que cual cuales quien quienes cuando cuanto cuantos donde como dame dime ver veo mira muestra muestrame busca buscame buscar encuentra consulta quiero necesito saber favor señor senor senora don doña dona cliente clienta clientes nickname id codigo numero registra registrar registrale reporta reportar anota anotar crea abre falla fallas problema tiene presenta reporto cuenta cuentas pantalla pantallas llame llamar escribi contacte contactar contactado contactada hable cobre marca marcar como hecho hecha lista listo hoy ayer manana debe pago vence plan telefono movil celular whatsapp nombre ultimo ultima vez cuanta cuantas dias quedan le lo ella deuda saldo garantia equipo equipos lleva desde hace tiempo nosotros conmigo total pagado renovo vencio vencen deben sobre dato algo ahora tambien entonces decir contarme cuentame'.split(' ').flatMap(palabras),
 ]);
 // Un número suelto puede ser un ID; "5 días" y "2026" no lo son
 const nombreDe = (texto) => palabras(plano(texto).replace(/\b\d{1,3} dias?\b|\b20\d\d\b/g, ' ')).filter(w => /^\d+$/.test(w) || !COMUNES.has(w));
 
-module.exports = { diasDe, mesDe, mesesDe, aniosDe, mencionaMes, nombreMes, tipoFallaDe, nombreDe, palabras };
+module.exports = { diasDe, mesDe, periodoDe, enPeriodo, mesesDe, aniosDe, mencionaMes, nombreMes, tipoFallaDe, nombreDe, palabras };

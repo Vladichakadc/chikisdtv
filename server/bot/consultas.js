@@ -3,20 +3,21 @@
 const { Planificador, CuentaPadre, Plan, FallaCuenta, Baja } = require('../models');
 const { indicadoresOperacion } = require('../services/dashboardOperacion');
 const { tareasDiarias } = require('../services/tareasDiarias');
-const { fichaCliente } = require('../services/fichaCliente');
-const { analisisFinanciero } = require('../services/finanzas');
 const { nombreCompleto } = require('../services/fallasCuenta');
 const { categoriaMotivo } = require('../utils/motivosBaja');
-const { computeGarantia } = require('../utils/garantia');
 const { enCache } = require('../utils/cacheDashboard');
 const { calcDias, varianteDe } = require('../utils/planificadorAlerta');
 const { CAUSAS_PROBABLES, SOLUCIONES_PROBABLES, GUIA_FALLA } = require('../utils/catalogoFallas');
 const { buscarClientes } = require('./clientes');
-const { diasDe, mesDe, tipoFallaDe, nombreDe } = require('./entidades');
+const { diasDe, tipoFallaDe, nombreDe, periodoDe, enPeriodo } = require('./entidades');
 const { consultasNegocio } = require('./consultasNegocio');
-const { dias, cop, deuda, vence, recortar, ruta } = require('./texto');
+const { consultasConsejo } = require('./consultasConsejo');
+const { respuestaCliente } = require('./fichaHablada');
+const { aspectoDe } = require('./contexto');
+const { parecida } = require('./lenguaje');
+const { dias, cop, deuda, vence, recortar, ruta, palabras } = require('./texto');
 
-const EJEMPLOS = ['¿Qué tengo que hacer hoy?', '¿Quién vence esta semana?', '¿Quién me debe?', '¿Hay pantallas libres?', '¿Cómo van las ventas del mes?'];
+const EJEMPLOS = ['¿Cómo va el negocio?', '¿Qué tengo que hacer hoy?', '¿Quién vence esta semana?', '¿Quién me debe?', '¿Hay pantallas libres?', '¿Cómo van las ventas del mes?'];
 const nPantallas = (n) => `${n} pantalla${n === 1 ? '' : 's'}`;
 const nClientes = (n) => `${n} cliente${n === 1 ? '' : 's'}`;
 
@@ -35,15 +36,17 @@ function porCliente(pantallas, detalle) {
 }
 const conPantallas = (texto, ps) => (ps.length > 1 ? `${texto} · ${nPantallas(ps.length)}` : texto);
 
+const PREGUNTA = { deuda: '¿Cuánto debe', vence: '¿Cuándo vence', pago: 'Último pago de', plan: '¿Qué plan tiene', telefono: 'Teléfono de', fallas: 'Fallas de', equipos: 'Equipos de', antiguedad: '¿Desde cuándo es cliente' };
 const TAREA = { llamar: 'llamar, ya venció', recordar: 'recordar la renovación', cobrar: 'cobrar la deuda' };
 
 const consultas = {
   ...consultasNegocio,
+  ...consultasConsejo,
   saludo: async () => ({ texto: 'Hola. ¿Qué necesitas revisar?', sugerencias: EJEMPLOS.slice(0, 4) }),
   gracias: async () => ({ texto: 'Con gusto.' }),
   ayuda: async () => ({
-    texto: 'Consulto tareas, vencimientos, deudas, pantallas libres, cuentas padre, clientes, planes, equipos y soporte. '
-      + 'También ventas, comparaciones, retención, costos, recargas, gastos, metas y caja. '
+    texto: 'Te digo cómo va el negocio y qué atender primero. Consulto tareas, vencimientos, deudas, pantallas libres, cuentas padre, clientes, planes, equipos y soporte. '
+      + 'También ventas, qué cambió de un mes a otro, mejores clientes, medios de pago, bajas y sus motivos, costos, recargas, metas y caja. '
       + 'Registro fallas y marco clientes contactados, siempre con tu confirmación.',
     sugerencias: [...EJEMPLOS, '¿Qué hago con el error 508?'],
   }),
@@ -59,15 +62,17 @@ const consultas = {
   },
 
   async por_vencer(texto) {
-    const n = diasDe(texto);
+    const n = diasDe(texto), hoyMas = (k) => { const d = new Date(); d.setDate(d.getDate() + k); return d.toLocaleDateString('es-CO', { weekday: 'long' }); };
+    // Un día puntual ("mañana", "el viernes") no es lo mismo que "en 3 días"
+    const puntual = /\b(manana|lunes|martes|miercoles|jueves|viernes|sabado|domingo)\b/.test(palabras(texto).join(' '));
     const filas = (await Planificador.findAll({
       attributes: ['idPantalla', 'customerId', 'nombre', 'apellido', 'nickname', 'duracionReal', 'finalizacion', 'cortesia', 'alertaReal'], raw: true,
     }))
       .filter(p => !['libre', 'cortesia'].includes(varianteDe(p)) && !p.cortesia)
       .map(p => ({ ...p, dias: calcDias(p.duracionReal || p.finalizacion) }))
-      .filter(p => p.dias != null && p.dias >= (n === 1 ? 1 : 0) && p.dias <= n)
+      .filter(p => p.dias != null && p.dias >= (puntual ? n : 0) && p.dias <= n)
       .sort((a, b) => a.dias - b.dias);
-    const cuando = n === 0 ? 'hoy' : n === 1 ? 'mañana' : `en los próximos ${dias(n)}`;
+    const cuando = n === 0 ? 'hoy' : n === 1 && puntual ? 'mañana' : puntual ? `el ${hoyMas(n)}` : `en los próximos ${dias(n)}`;
     const clientes = porCliente(filas, ps => conPantallas(vence(ps[0].dias), ps));
     return {
       texto: clientes.length ? `${clientes.length === 1 ? 'Vence 1 cliente' : `Vencen ${clientes.length} clientes`} ${cuando}.` : `Nadie vence ${cuando}.`,
@@ -123,55 +128,46 @@ const consultas = {
     };
   },
 
-  async cliente(texto) {
+  async cliente(texto, { clienteId, aspecto = aspectoDe(texto) } = {}) {
+    if (clienteId) return respuestaCliente(clienteId, aspecto);
     const tokens = nombreDe(texto);
     if (!tokens.length) return { texto: 'Dime el nombre, el nickname o el ID del cliente.' };
-    const l = await buscarClientes(tokens);
-    if (!l.length) return { texto: `No encontré un cliente con "${tokens.join(' ')}". Revisa cómo está escrito.`, enlaces: [{ texto: 'Abrir Clientes', a: '/admin/clients' }] };
+    let l = await buscarClientes(tokens);
+    // "Luis Mora": "mora" es una palabra del oficio, pero aquí decide entre los Luis
     if (l.length > 1) {
-      return { texto: `Hay ${l.length} clientes que coinciden. Abre el que buscas:`, ...recortar(l.map(c => ({ titulo: c.nombre || c.nicknames[0] || c.customerId, detalle: `ID ${c.customerId}`, a: ruta(c.customerId) }))) };
+      const todas = palabras(texto), puntos = (c) => palabras(c.nombre).filter(w => todas.includes(w)).length;
+      const max = Math.max(...l.map(puntos));
+      l = l.filter(c => puntos(c) === max);
     }
-    const f = await fichaCliente(l[0].customerId);
-    const s = f.servicio, debe = deuda(f.deuda.cop, f.deuda.usd);
-    const nombre = [f.cliente.nombre, f.cliente.apellido].filter(Boolean).join(' ') || l[0].nombre;
-    return {
-      texto: `${nombre}: ${s.pantallas ? `${nPantallas(s.pantallas)}, ${vence(s.diasVence)}` : 'sin servicio activo'}.`,
-      filas: [
-        { titulo: 'Deuda', detalle: debe || (f.deuda.registros ? 'sin monto registrado' : 'ninguna') },
-        { titulo: 'Último pago', detalle: s.ultimoPago ? `${s.ultimoPago}, hace ${dias(s.diasSinPagar)}` : 'sin pagos registrados' },
-        { titulo: 'Total pagado', detalle: cop(s.totalPagado) },
-        ...(f.equipos.length ? [{ titulo: 'Equipos en garantía', detalle: `${f.equipos.filter(e => computeGarantia(e.fecha) === 'SI').length} de ${f.equipos.length}` }] : []),
-        { titulo: 'Fallas abiertas', detalle: String(f.fallas.filter(x => !x.solucionada).length) },
-      ],
-      enlaces: [{ texto: 'Abrir ficha completa', a: ruta(l[0].customerId) }],
-    };
-  },
-
-  async finanzas(texto) {
-    const m = mesDe(texto);
-    const { totales: t, serie } = await analisisFinanciero({ anios: [m.anio], meses: [m.mes] });
-    const enlaces = [{ texto: 'Abrir Análisis Financiero', a: '/admin/analisis-financiero' }];
-    if (!serie.length) return { texto: `No hay movimientos registrados en ${m.nombre}.`, enlaces };
-    return {
-      texto: `En ${m.nombre} entraron ${cop(t.ingresos)} y la ganancia fue ${t.ganancia < 0 ? '-' : ''}${cop(Math.abs(t.ganancia))}, antes de gastos fijos.${serie[0].parcial ? ' El mes aún no cierra.' : ''}`,
-      filas: [
-        { titulo: 'Licencias', detalle: cop(t.ingLicencias) }, { titulo: 'Equipos', detalle: cop(t.ingEquipos) },
-        { titulo: 'Costos', detalle: cop(t.costos) }, { titulo: 'Margen', detalle: t.margen == null ? 'sin ingresos' : `${String(t.margen).replace('.', ',')}%` },
-      ],
-      enlaces,
-    };
+    const pregunta = (c) => `${PREGUNTA[aspecto] || 'Ficha de'} ${c.nombre || c.nicknames[0] || ''} ${c.customerId}`.replace(/ +/g, ' ');
+    if (!l.length) {
+      const cerca = (await buscarClientes(null)).filter(c => tokens.every(t => palabras([c.nombre, ...c.nicknames].join(' ')).some(w => w === t || (t.length >= 4 && parecida(w, t)))));
+      if (cerca.length === 1) return respuestaCliente(cerca[0].customerId, aspecto);
+      return {
+        texto: `No encontré un cliente con "${tokens.join(' ')}".${cerca.length ? ' ¿Es alguno de estos?' : ' Revisa cómo está escrito.'}`,
+        sugerencias: cerca.slice(0, 5).map(pregunta), enlaces: [{ texto: 'Abrir Clientes', a: '/admin/clients' }],
+      };
+    }
+    if (l.length > 1) {
+      return {
+        texto: `Hay ${l.length} clientes que coinciden. ¿Cuál es?`,
+        ...recortar(l.map(c => ({ titulo: c.nombre || c.nicknames[0] || c.customerId, detalle: `ID ${c.customerId}`, a: ruta(c.customerId) }))),
+        sugerencias: aspecto ? l.slice(0, 5).map(pregunta) : undefined,
+      };
+    }
+    return respuestaCliente(l[0].customerId, aspecto);
   },
 
   async bajas(texto) {
-    const m = mesDe(texto), ym = `${m.anio}-${m.mes.padStart(2, '0')}`;
+    const p = periodoDe(texto);
     // Un cambio de cuenta no es un cliente que se fue
     const l = (await Baja.findAll({ attributes: ['customerId', 'nombre', 'apellido', 'nickname', 'fechaBaja', 'motivo'], raw: true }))
-      .filter(b => String(b.fechaBaja || '').startsWith(ym) && categoriaMotivo(b.motivo).clave !== 'cambio_cuenta')
+      .filter(b => enPeriodo(p, b.fechaBaja) && categoriaMotivo(b.motivo).clave !== 'cambio_cuenta')
       .sort((a, b) => (a.fechaBaja < b.fechaBaja ? 1 : -1));
     return {
-      texto: l.length ? `${l.length} baja${l.length === 1 ? '' : 's'} en ${m.nombre}, sin contar cambios de cuenta.` : `No hay bajas registradas en ${m.nombre}.`,
+      texto: l.length ? `${l.length} baja${l.length === 1 ? '' : 's'} en ${p.nombre}, sin contar cambios de cuenta.` : `No hay bajas registradas en ${p.nombre}.`,
       ...recortar(l.map(b => ({ titulo: nombreCompleto(b) || 'Sin nombre', detalle: `${b.fechaBaja} · ${b.motivo || 'sin motivo'}`, a: ruta(b.customerId) }))),
-      enlaces: [{ texto: 'Abrir Bajas', a: '/admin/bajas' }],
+      enlaces: [{ texto: 'Abrir Bajas', a: '/admin/bajas' }], sugerencias: l.length ? ['¿Por qué se van los clientes?', '¿A quién puedo recuperar?'] : undefined,
     };
   },
 

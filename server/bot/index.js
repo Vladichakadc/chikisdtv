@@ -1,50 +1,90 @@
 // Asistente interno. Orden fijo de cada mensaje:
 //   1. límites (limites.js)      → lo que no hace, sin preguntarle al motor
 //   2. acciones (acciones.js)    → solo con verbo explícito; propone, no guarda
-//   3. motor (cerebro.js)        → entiende la pregunta
-//   4. consulta (consultas.js)   → lee y responde con datos del CRM
+//   3. contexto (contexto.js)    → "¿y mañana?" se entiende por lo anterior
+//   4. motor (cerebro.js)        → entiende la pregunta, ya corregida (lenguaje.js)
+//   5. consulta (consultas.js)   → lee y responde con datos del CRM
 const { bloqueo, permiteAcciones } = require('./limites');
 const { cual, preparar } = require('./acciones');
-const { clasificar } = require('./cerebro');
+const { clasificar, clasificarRespaldo } = require('./cerebro');
 const { consultas, EJEMPLOS } = require('./consultas');
+const { EJEMPLO_DE } = require('./intenciones');
 const { tipoFallaDe, nombreDe, mesesDe, aniosDe } = require('./entidades');
 const { buscarClientes } = require('./clientes');
-const { plano, palabras } = require('./texto');
+const { corregir } = require('./lenguaje');
+const { aspectoDe, leerContexto, seguir } = require('./contexto');
+const { MAX_FILAS, plano, palabras } = require('./texto');
 
-async function responder(texto, usuario) {
-  const limite = bloqueo(texto);
+async function responder(original, usuario, contextoRecibido) {
+  const nombres = new Set((await buscarClientes(null)).flatMap(c => palabras([c.nombre, ...c.nicknames].join(' '))));
+  const texto = corregir(original, nombres);
+  // También con lo corregido: "contrazeña" pide lo mismo que "contraseña"
+  const limite = bloqueo(original) || bloqueo(texto);
   if (limite) return { texto: limite.texto, enlaces: limite.enlaces, intencion: 'limite' };
 
-  const accion = cual(texto);
+  const previo = leerContexto(contextoRecibido, consultas);
+  // Para guardar algo se exige el verbo tal como lo escribió la persona
+  const accion = cual(original);
   if (accion) {
     if (!permiteAcciones()) return { texto: 'El asistente está en modo de solo consulta.', intencion: accion };
-    return { ...await preparar(accion, texto, usuario.id), intencion: accion };
+    // "ya lo llamé" después de hablar de un cliente: la propuesta dice quién es
+    const del = previo.clienteId && !nombreDe(original).length && /\b(lo|la|le|registrale|reportale)\b/.test(plano(original)) ? ` ${previo.clienteId}` : '';
+    return { ...await preparar(accion, original + del, usuario.id), intencion: accion };
   }
 
-  const { intencion, motor } = await clasificar(texto);
-  const elegida = await afinar(texto, intencion);
-  if (!elegida) return { texto: 'No entendí la pregunta. Prueba con una de estas:', sugerencias: EJEMPLOS, intencion: null, motor };
-  const r = await consultas[elegida](texto);
-  // Da cifras, no causas: que no parezca que respondió el porqué
-  if (/\bpor que\b/.test(plano(texto)) && elegida !== 'guia_falla') r.texto = `No puedo explicar las causas, pero estos son los datos. ${r.texto}`;
-  return { ...r, intencion: elegida, motor };
+  const dos = await dosPreguntas(texto);
+  if (dos) return { partes: [await contestar(dos[0], previo, original), await contestar(dos[1], {}, original)] };
+  return contestar(texto, previo, original);
+}
+
+// "¿quién vence hoy y quién me debe?": solo si cada mitad se entiende por su lado
+async function dosPreguntas(texto) {
+  const m = texto.match(/^(.{6,}?)[,;?]*\s+y\s+[¿]?((?:quien|quienes|cuanto|cuanta|cuantos|cuantas|que|cual|cuales|hay|a quien|como)\b.{5,})$/);
+  if (!m) return null;
+  const [a, b] = await Promise.all([m[1], m[2]].map(clasificar));
+  return a.intencion && b.intencion && a.intencion !== b.intencion ? [m[1], m[2]] : null;
+}
+
+async function contestar(texto, previo, original) {
+  const nombre = nombreDe(texto), letras = nombre.filter(w => /[a-z]/.test(w));
+  const esCliente = letras.length > 0 && (await buscarClientes(letras, { completas: true })).length > 0;
+  const sigue = seguir(texto, previo, { nombre, esCliente });
+  const { intencion, motor, parecidas = [] } = sigue ? { intencion: sigue.intencion, motor: 'contexto' } : await clasificar(texto);
+  const elegida = sigue ? intencion : afinar(texto, intencion, { nombre, esCliente });
+  if (!elegida) {
+    const cerca = (parecidas.length ? parecidas : clasificarRespaldo(texto).parecidas).map(i => EJEMPLO_DE[i]).filter(Boolean);
+    return { texto: cerca.length ? 'No estoy seguro de haber entendido. ¿Es algo de esto?' : 'Eso no lo sé responder. Puedo ayudarte con esto:', sugerencias: cerca.length ? cerca : EJEMPLOS, intencion: null, motor };
+  }
+  const pregunta = sigue?.texto || texto, aspecto = elegida === 'cliente' ? sigue?.aspecto || aspectoDe(pregunta) : undefined;
+  const { lista, clienteId, ...r } = await consultas[elegida](pregunta, { clienteId: sigue?.clienteId, aspecto });
+  if (lista) {
+    const max = sigue?.max || MAX_FILAS;
+    r.masFilas = Math.max(0, r.filas.length - max);
+    r.filas = r.filas.slice(0, max);
+    if (sigue?.max) r.masFilas = 0;
+  }
+  return { ...r, intencion: elegida, motor, contexto: { intencion: elegida, texto: pregunta.slice(0, 300), clienteId: clienteId || undefined, aspecto: aspecto || undefined } };
 }
 
 // Datos concretos del mensaje que pesan más que el parecido de las palabras
-async function afinar(texto, intencion) {
+function afinar(texto, intencion, { nombre, esCliente }) {
   const t = plano(texto);
   if (/\berror\D{0,12}\d{3}\b|\btime ?out\b/.test(t)) return 'guia_falla';
   if (/\bcuentas? padres?\b/.test(t) && !['fallas_abiertas', 'recargas', 'costo_pantalla'].includes(intencion)) return 'cuentas_padre';
   // "¿cuántos clientes tengo?" se parece a buscar uno, pero pide un total
   if (intencion === 'cliente' && /\bcuant[oa]s\b/.test(t)) return 'resumen';
+  // Sin un cliente ni la palabra, "¿quién inventó el teléfono?" no busca a nadie
+  if (intencion === 'cliente' && !esCliente && !/\b(client[ea]s?|ficha|busca\w*|datos|informacion)\b/.test(t)) intencion = null;
+  // Un porqué del dinero se contesta con lo que cambió; el de las bajas, con sus motivos
+  if (/\bpor que\b/.test(t) && ['finanzas', 'comparar', 'mejor_mes', 'metas'].includes(intencion)) return 'explicar';
+  if (/\bpor que\b/.test(t) && ['bajas', 'retencion', 'regreso'].includes(intencion)) return 'motivos_baja';
   // Dos meses, dos años o "contra" piden comparar, aunque solo diga "ventas"
-  if (/\b(compar\w*|contra|versus|vs|frente a)\b/.test(t) || (intencion === 'finanzas' && (mesesDe(texto).length > 1 || aniosDe(texto).length > 1))) return 'comparar';
-  const nombre = nombreDe(texto);
+  if (/\b(compar\w*|contra|versus|vs|frente a|(mejor|peor|mas|menos) que (el|la|en el) (mes|ano|semana|anterior|pasad[oa]))\b/.test(t) || (intencion === 'finanzas' && (mesesDe(texto).length > 1 || aniosDe(texto).length > 1))) return 'comparar';
   // "¿cuándo vence Ana?" o solo "Ana Pérez": si es un cliente, manda el cliente
-  const letras = nombre.filter(w => /[a-z]/.test(w));
-  if (letras.length && intencion !== 'cliente' && (await buscarClientes(letras, { completas: true })).length) return 'cliente';
+  if (esCliente && intencion !== 'cliente') return 'cliente';
   if (!intencion && tipoFallaDe(texto)) return 'guia_falla';
-  if (!intencion && nombre.length && nombre.length === palabras(texto).length && nombre.length <= 3) return 'cliente';
+  // "¿cuánto debe Rogas?": sin otra lectura posible, se busca un nombre parecido
+  if (!intencion && nombre.length && nombre.length <= 3 && !/^(quien|que|como|donde|traduce)\b/.test(t) && (aspectoDe(texto) || nombre.length === palabras(texto).length)) return 'cliente';
   return intencion;
 }
 

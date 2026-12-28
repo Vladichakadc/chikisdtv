@@ -1,0 +1,64 @@
+// Seguir la conversación: "¿y mañana?", "¿cuánto debe?" o "¿y Ana?" se entienden
+// por la pregunta anterior. El navegador manda de vuelta el `contexto` de la
+// última respuesta; aquí se revisa porque llega de afuera. No se guarda nada.
+const { MESES, MAX_VER_MAS, plano, palabras } = require('./texto');
+
+// Qué quieren saber de un cliente
+const ASPECTOS = [
+  ['deuda', /\b(debe|deuda|deudas|adeuda|saldo)\b/],
+  ['telefono', /\b(telefono|celular|movil|whatsapp|numero)\b/],
+  ['pago', /\b(ultimo pago|ultima vez que pago|cuando pago|cuanto pago|pago|renovo)\b/],
+  ['vence', /\b(vence|vencen|vencio|vencimiento|dias le quedan|hasta cuando|le quedan|se le acaba|termina)\b/],
+  ['plan', /\b(plan|pantallas)\b/],
+  ['fallas', /\b(fallas?|reportes?|problemas?)\b/],
+  ['equipos', /\b(equipos?|fire tv|garantia|dispositivos?)\b/],
+  ['antiguedad', /\b(desde cuando|hace cuanto|antiguedad|cuanto lleva|cuanto ha pagado|total pagado|cuanto me ha)\b/],
+];
+const aspectoDe = (texto) => {
+  const t = plano(texto);
+  if (ASPECTOS.at(-1)[1].test(t)) return 'antiguedad';
+  return ASPECTOS.find(([, re]) => re.test(t))?.[0] || null;
+};
+
+function leerContexto(c, consultas) {
+  if (!c || typeof c !== 'object') return {};
+  const texto = (v, max) => (typeof v === 'string' && v.length <= max ? v : undefined);
+  const intencion = texto(c.intencion, 40);
+  return {
+    intencion: intencion && Object.hasOwn(consultas, intencion) ? intencion : undefined,
+    texto: texto(c.texto, 300), clienteId: texto(c.clienteId, 60), aspecto: ASPECTOS.some(([a]) => a === c.aspecto) ? c.aspecto : undefined,
+  };
+}
+
+// Las que cambian de respuesta con otro período
+const CON_PERIODO = new Set(['por_vencer', 'por_cobrar', 'finanzas', 'bajas', 'motivos_baja', 'ventas_equipos', 'nuevos', 'medios_pago', 'planes_vendidos', 'mejores_clientes', 'explicar']);
+const RELLENO = new Set('y e a al de del el la los las en para por entonces que tal pero ahora solo tambien fue es era son este esta ese esa cuanto cuantos como mejor'.split(' '));
+const PERIODO = new Set([...MESES, ...'hoy ayer manana pasado anterior semana quincena mes meses ano anos dia dias proximo proxima proximos proximas ultimo ultimos ultimas antes total siempre dos tres seis'.split(' ')]);
+const soloPeriodo = (texto) => {
+  const ws = palabras(texto).filter(w => !RELLENO.has(w));
+  return ws.length > 0 && ws.every(w => PERIODO.has(w) || /^\d{1,4}$/.test(w)) && ws.some(w => PERIODO.has(w) || /^20\d\d$/.test(w));
+};
+
+// null: no depende de lo anterior
+function seguir(texto, previo, { nombre, esCliente }) {
+  const t = plano(texto).replace(/[¿?¡!.]/g, '').trim();
+  if (!previo.intencion) return null;
+  if (previo.texto && /^(ver|ve|muestra(me)?|dame|dime|quiero ver)?\s*(mas|los demas|las demas|todos|todas|la lista completa|el resto)$/.test(t)) {
+    return { intencion: previo.intencion, texto: previo.texto, clienteId: previo.clienteId, aspecto: previo.aspecto, max: MAX_VER_MAS };
+  }
+  if (/^(y )?(eso )?por que( eso| paso)?$/.test(t)) {
+    if (previo.intencion === 'bajas') return { intencion: 'motivos_baja', texto: previo.texto };
+    if (['finanzas', 'comparar', 'explicar', 'mejor_mes'].includes(previo.intencion)) return { intencion: 'explicar', texto: previo.texto };
+  }
+  if (CON_PERIODO.has(previo.intencion) && soloPeriodo(t)) return { intencion: previo.intencion, texto };
+  if (!previo.clienteId) return null;
+  // "¿y Luis?" repite lo que se preguntó del anterior
+  if (esCliente && /^y\b/.test(t)) return { intencion: 'cliente', texto, aspecto: aspectoDe(texto) || previo.aspecto };
+  // "¿cuánto debe?" habla del cliente anterior; "¿quién debe?" y "¿cuánto debo?" no
+  const aspecto = aspectoDe(texto);
+  const general = /\b(quien|quienes|clientes|cuantos clientes|me deben|debo|deben|todos|hay|cuentas|este mes|precio|cuesta|vale|registr\w*|vend\w*|planes|error)\b/.test(t);
+  if (aspecto && !general && !nombre.length && palabras(t).length <= 9) return { intencion: 'cliente', texto, clienteId: previo.clienteId, aspecto };
+  return null;
+}
+
+module.exports = { aspectoDe, leerContexto, seguir };

@@ -3,15 +3,16 @@ export const MAX_TEXTO = 300 // igual que server/bot/limites.js
 
 export const INICIO = {
   de: 'bot',
-  texto: 'Pregúntame por tareas, vencimientos, deudas, clientes o ventas. También registro fallas y marco clientes contactados.',
-  sugerencias: ['¿Qué tengo que hacer hoy?', '¿Quién vence esta semana?', '¿Quién me debe?', '¿Hay pantallas libres?'],
+  texto: 'Pregúntame como le hablarías a alguien del equipo. Recuerdo de qué venimos hablando: después de preguntar por un cliente, puedes decir solo "¿cuánto debe?".',
+  sugerencias: ['¿Cómo va el negocio?', '¿Qué tengo que hacer hoy?', '¿Quién vence esta semana?', '¿Quién me debe?'],
 }
 
 // La conversación no se guarda en el navegador: tiene datos de clientes
 export function reducir(mensajes, a) {
   switch (a.tipo) {
     case 'pregunta': return [...mensajes, { de: 'yo', texto: a.texto }]
-    case 'respuesta': return [...(a.datos.accion ? mensajes.map(cerrarPropuesta) : mensajes), { de: 'bot', ...a.datos }]
+    // Dos preguntas en una llegan como dos respuestas
+    case 'respuesta': return [...(a.datos.accion ? mensajes.map(cerrarPropuesta) : mensajes), ...(a.datos.partes || [a.datos]).map(p => ({ de: 'bot', ...p }))]
     case 'error': return [...mensajes, { de: 'bot', error: true, texto: a.texto }]
     case 'resuelta': return [...mensajes.map(m => (m.accion?.id === a.id ? { ...m, resuelta: true } : m)), { de: 'bot', texto: a.texto, error: a.error }]
     default: return mensajes
@@ -19,6 +20,9 @@ export function reducir(mensajes, a) {
 }
 // El servidor guarda una sola propuesta: al pedir otra acción, la anterior ya no vale
 const cerrarPropuesta = (m) => (m.accion ? { ...m, resuelta: true } : m)
+
+// Lo que falta por leer: todas las respuestas desde la última pregunta
+export const sinLeer = (mensajes) => mensajes.slice(mensajes.findLastIndex(m => m.de === 'yo') + 1)
 
 export function mensajeError(err) {
   if (err.response?.data?.error) return err.response.data.error

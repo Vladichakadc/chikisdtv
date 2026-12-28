@@ -1,0 +1,41 @@
+// Corrige cómo se escribe en el chat antes de entender la pregunta: "q" → que,
+// "vensen" → vencen, "pantayas" → pantallas. Los nombres de clientes no se tocan.
+const { INTENCIONES } = require('./intenciones');
+const { TIPOS_FALLA } = require('../utils/catalogoFallas');
+const { MESES, plano, palabras } = require('./texto');
+
+const ABREVIADAS = {
+  q: 'que', k: 'que', ke: 'que', qe: 'que', xq: 'por que', pq: 'por que', porque: 'por que', pa: 'para', x: 'por', d: 'de', tb: 'tambien', bn: 'bien',
+  cto: 'cuanto', cta: 'cuenta', ctas: 'cuentas', msj: 'mensaje', wsp: 'whatsapp', app: 'aplicacion', aplicativo: 'aplicacion',
+  hoi: 'hoy', aora: 'ahora', oy: 'hoy', usuarios: 'clientes', personas: 'clientes', gente: 'clientes', dinero: 'plata', platica: 'plata', lucas: 'plata',
+};
+// "vensen", "bencen" y "vencen" suenan igual
+const sonido = (w) => w.replace(/h/g, '').replace(/ll/g, 'y').replace(/v/g, 'b').replace(/qu(?=[ei])/g, 'k').replace(/c(?=[ei])/g, 's').replace(/[cq]/g, 'k').replace(/z/g, 's').replace(/g(?=[ei])/g, 'j').replace(/(.)\1/g, '$1');
+
+// Un solo cambio entre las dos: letra de más, de menos, distinta o invertida
+function parecida(a, b) {
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0, j = 0;
+  while (i < a.length && a[i] === b[i]) i++;
+  while (j < Math.min(a.length, b.length) - i && a.at(-1 - j) === b.at(-1 - j)) j++;
+  const x = a.slice(i, a.length - j), y = b.slice(i, b.length - j);
+  return (x.length <= 1 && y.length <= 1) || (x.length === 2 && y.length === 2 && x[0] === y[1] && x[1] === y[0]);
+}
+
+const EXTRAS = 'debe deben vence vencen vencio vencido pago pagos pagar renovar renovo cliente cuenta cuentas error registra registrar falla fallas llame contacte semana manana ayer quincena anterior pasado cuando cuanto quien quienes como donde porque telefono equipo garantia vende venden vendio vendieron vendimos gano ganaron tiempo partido';
+const VOCABULARIO = new Set([...Object.values(INTENCIONES).flat(), ...TIPOS_FALLA, EXTRAS, MESES.join(' ')].flatMap(palabras));
+const LARGAS = [...VOCABULARIO].filter(w => w.length >= 5);
+const POR_SONIDO = new Map([...VOCABULARIO].filter(w => w.length >= 4).map(w => [sonido(w), w]));
+
+// `nombres`: palabras de los nombres de clientes; ganan sobre la corrección
+function corregir(texto, nombres = new Set()) {
+  return plano(texto).replace(/[a-z0-9ñ-]+/g, (w) => {
+    if (ABREVIADAS[w]) return ABREVIADAS[w];
+    if (VOCABULARIO.has(w) || nombres.has(w) || w.length < 4 || /\d/.test(w)) return w;
+    if (POR_SONIDO.has(sonido(w))) return POR_SONIDO.get(sonido(w));
+    // Un plural o un tiempo verbal no es un error de escritura
+    return w.length >= 6 ? LARGAS.find(v => v[0] === w[0] && parecida(w, v)) || w : w;
+  });
+}
+
+module.exports = { corregir, parecida, sonido };

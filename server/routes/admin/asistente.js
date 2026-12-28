@@ -19,10 +19,10 @@ const limitar = (max) => rateLimit({
 router.use('/asistente', (_req, res, next) => (activo() ? next() : res.status(503).json({ error: 'El asistente está apagado.' })));
 
 router.post('/asistente/mensaje', limitar(POR_MINUTO), asyncHandler(async (req, res) => {
-  const { texto } = req.body || {};
+  const { texto, contexto } = req.body || {};
   if (typeof texto !== 'string' || !texto.trim()) return res.status(400).json({ error: 'Escribe una pregunta' });
   if (texto.length > MAX_TEXTO) return res.status(400).json({ error: `Escribe máximo ${MAX_TEXTO} letras` });
-  res.json(await responder(texto.trim(), req.user));
+  res.json(await responder(texto.trim(), req.user, contexto));
 }));
 
 router.post('/asistente/acciones/:id', limitar(ACCIONES_POR_MINUTO), asyncHandler(async (req, res) => {
