@@ -6,6 +6,7 @@ const cors = require('cors');
 const helmet = require('helmet');
 const bcrypt = require('bcryptjs');
 const path = require('path');
+const fs = require('fs');
 const sequelize = require('./config/database');
 const { Client, Plan, CostoPantalla, Planificador, Recordatorio, FallaCuenta, TablaCliente } = require('./models');
 const { withRLS } = require('./middleware/rlsContext');
@@ -48,14 +49,19 @@ app.use('/api/admin', adminRoutes);
 // Doble condición: NODE_ENV=production O la carpeta dist existe (Railway no siempre
 // inyecta NODE_ENV aunque sí construya el frontend).
 const distPath = path.join(__dirname, '..', 'client', 'dist');
-const serveStatic = process.env.NODE_ENV === 'production' ||
-  (function() { try { require('fs').accessSync(distPath); return true; } catch { return false; } })();
+const indice = path.join(distPath, 'index.html');
+const serveStatic = process.env.NODE_ENV === 'production' || fs.existsSync(distPath);
 
 if (serveStatic) {
   app.use(express.static(distPath));
-  app.get('/{*ruta}', (req, res) => {
-    res.sendFile(path.join(distPath, 'index.html'));
-  });
+  // Se lee una sola vez al arrancar (cada despliegue reinicia el servidor), en
+  // vez de ir al disco en cada visita.
+  if (fs.existsSync(indice)) {
+    const html = fs.readFileSync(indice, 'utf8');
+    app.get('/{*ruta}', (req, res) => res.set('Cache-Control', 'public, max-age=0').type('html').send(html));
+  } else {
+    console.error('[ERROR] Falta client/dist/index.html: la pantalla no está compilada.');
+  }
 }
 
 app.use((err, req, res, next) => {
