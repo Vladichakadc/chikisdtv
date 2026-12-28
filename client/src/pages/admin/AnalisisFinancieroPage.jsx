@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
-import { Loader2, ChevronDown, Info, Lightbulb, DollarSign, Wallet, PiggyBank, Percent, CalendarDays, Trophy, TrendingUp, Banknote, Users } from 'lucide-react'
+import { Loader2, Info, DollarSign, Wallet, PiggyBank, Percent, CalendarDays, Trophy, TrendingUp, Banknote, Users, Briefcase } from 'lucide-react'
 import api from '../../config/api'
 import { cn } from '../../utils/cn'
 import { useEsMovil } from '../../hooks/useEsMovil'
@@ -8,6 +8,9 @@ import { DASH_TIPOS } from './dashboard/AlAire'
 import { IngresoPorClientePanel } from './dashboard/IngresoPorClientePanel'
 import { TarjetaIndicador } from '../../components/ui/TarjetaIndicador'
 import { EncabezadoPagina } from '../../components/ui/EncabezadoPagina'
+import { FiltrosPagina } from '../../components/ui/FiltrosPagina'
+import { Lectura, Recomendaciones } from '../../components/ui/LecturaAnalisis'
+import { Plegable } from '../../components/ui/Plegable'
 import { KpiExplainModal } from '../../components/ui/KpiExplainModal'
 import { MultiSelect } from '../../components/ui/MultiSelect'
 import { Panel, SelectorMedida } from '../../components/ui/Panel'
@@ -18,8 +21,10 @@ import { COLOR, NOMBRES_MES, porPlan, recomendaciones, repartoDelIngreso, tarjet
 import { Concentracion, LineaMensual, MesAMes, PorAnio } from './financiero/GraficasFinanciero'
 import { RepartoMensual } from './financiero/RepartoMensual'
 import { ValorClientes } from './financiero/ValorClientes'
+import { Inversionistas } from './financiero/Inversionistas'
+import { PorPantalla } from './financiero/GraficasEjecutivas'
+import { calcularPulso } from './dashboard/pulso'
 import { PanelPestana, Pestanas, usePestana } from '../../components/ui/Pestanas'
-import { GuardarFiltros } from '../../components/ui/GuardarFiltros'
 import { filtrosIniciales } from '../../utils/filtrosGuardados'
 
 // Análisis Financiero: "¿cuánto entra, cuánto cuesta y cuánto queda?".
@@ -27,8 +32,8 @@ import { filtrosIniciales } from '../../utils/filtrosGuardados'
 
 const VACIOS = { lineas: [], anios: [], meses: [] }
 const ICONOS = {
-  ingresos: [DollarSign, 'orange'], costos: [Wallet, 'purple'], ganancia: [PiggyBank, 'emerald'], margen: [Percent, 'teal'],
-  promedio: [CalendarDays, 'indigo'], mejorMes: [Trophy, 'amber'], retorno: [TrendingUp, 'pink'], dolar: [Banknote, 'sky'],
+  ingresos: DollarSign, costos: Wallet, ganancia: PiggyBank, margen: Percent,
+  promedio: CalendarDays, mejorMes: Trophy, retorno: TrendingUp, dolar: Banknote,
 }
 const pct1 = (v) => fmtPct(v, 1)
 
@@ -42,50 +47,27 @@ const COLUMNAS = [
 
 // La respuesta en una frase y el reparto de cada peso
 function Titular({ data }) {
-  const t = titular(data)
-  const partes = repartoDelIngreso(data.totales)
   const color = (nombre) => (nombre === 'Ganancia' ? COLOR.ganancia : nombre === 'Recargas' ? COLOR.recargas : COLOR.equipos)
-  const pct = (p, d) => fmtPct((p.valor / data.totales.ingresos) * 100, d)
-  return (
-    <section className="mb-5 rounded-xl border border-ui-border bg-ui-surface p-4 shadow-card sm:p-5">
-      <h2 className="dash-num text-[26px] font-bold leading-tight text-brand-accent sm:text-[32px]">{t.titulo}</h2>
-      {t.detalle && <p className="mt-1 max-w-3xl text-[15px] text-slate-600">{t.detalle}</p>}
-      {partes.length > 0 && (<>
-        <div className="mt-4 flex h-3 gap-0.5 overflow-hidden rounded-full" role="img" aria-label={partes.map(p => `${p.nombre}: ${pct(p)}`).join(', ')}>
-          {partes.map(p => <span key={p.nombre} title={`${p.nombre}: ${fmtPesos(p.valor)}`} style={{ width: `${(p.valor / data.totales.ingresos) * 100}%`, background: color(p.nombre) }} />)}
-        </div>
-        <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-slate-600">
-          {partes.map(p => <li key={p.nombre} className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: color(p.nombre) }} />{p.nombre} <strong className="text-brand-accent">{pct(p, 1)}</strong></li>)}
-        </ul>
-      </>)}
-    </section>
-  )
+  const partes = repartoDelIngreso(data.totales).map(p => ({ ...p, color: color(p.nombre), texto: pct1((p.valor / data.totales.ingresos) * 100) }))
+  return <Lectura {...titular(data)} partes={partes} etiqueta="Reparto del ingreso" />
 }
 
-function Metodologia() {
-  const [abierta, setAbierta] = useState(false)
-  return (
-    <section className="bg-white rounded-2xl ring-1 ring-slate-200/80 mt-5">
-      <button type="button" onClick={() => setAbierta(a => !a)} aria-expanded={abierta} className="w-full flex items-center justify-between px-5 py-3.5 text-sm font-semibold text-slate-700">
-        <span className="inline-flex items-center gap-2"><Info size={15} /> Cómo se calcula</span>
-        <ChevronDown size={16} className={cn('transition-transform', abierta && 'rotate-180')} />
-      </button>
-      {abierta && (
-        <ul className="px-5 pb-5 space-y-1.5 text-sm text-slate-600 list-disc pl-9">
-          <li><strong>Ingresos:</strong> todo lo registrado en Pagos, sin importar el tipo de pago, más las ventas de equipos.</li>
-          <li><strong>Costos:</strong> recargas y 4x1000 para las licencias; el costo de cada equipo vendido para los equipos.</li>
-          <li><strong>Ganancia (EBITDA):</strong> ingresos menos costos. No descuenta los gastos fijos (internet, publicidad, sueldos): la ganancia después de pagarlos está en Gastos y Metas.</li>
-          <li><strong>Por qué no hay filtro por plan:</strong> las recargas no se registran por plan, y el margen saldría falso. El margen estimado por plan está en Análisis Costo Pantalla.</li>
-          <li><strong>Ingreso repartido por meses:</strong> solo licencias. Empieza en el mes del pago y no descuenta bajas. Los pagos sin un plan reconocido se dejan completos en su mes.</li>
-          <li><strong>Mes en curso:</strong> suma en los totales, pero no entra en promedios, mejor mes ni comparaciones.</li>
-        </ul>
-      )}
-    </section>
-  )
-}
+const METODOLOGIA = (
+  <Plegable titulo="Cómo se calcula" icon={Info} className="mt-5">
+    <ul className="list-disc space-y-1.5 pl-5">
+      <li><strong>Ingresos:</strong> todo lo registrado en Pagos, sin importar el tipo de pago, más las ventas de equipos.</li>
+      <li><strong>Costos:</strong> recargas y 4x1000 para las licencias; el costo de cada equipo vendido para los equipos.</li>
+      <li><strong>Ganancia (EBITDA):</strong> ingresos menos costos. No descuenta los gastos fijos (internet, publicidad, sueldos): la ganancia después de pagarlos está en Gastos y Metas.</li>
+      <li><strong>Por qué no hay filtro por plan:</strong> las recargas no se registran por plan, y el margen saldría falso. El margen estimado por plan está en Análisis Costo Pantalla.</li>
+      <li><strong>Ingreso repartido por meses:</strong> solo licencias. Empieza en el mes del pago y no descuenta bajas. Los pagos sin un plan reconocido se dejan completos en su mes.</li>
+      <li><strong>Mes en curso:</strong> suma en los totales, pero no entra en promedios, mejor mes ni comparaciones.</li>
+    </ul>
+  </Plegable>
+)
 
 const PESTANAS = [
   { clave: 'resumen', texto: 'Resumen', icon: PiggyBank },
+  { clave: 'inversionistas', texto: 'Inversionistas', icon: Briefcase },
   { clave: 'ingresos', texto: 'Ingresos', icon: DollarSign },
   { clave: 'costos', texto: 'Costos y margen', icon: Wallet },
   { clave: 'clientes', texto: 'Clientes', icon: Users },
@@ -102,6 +84,9 @@ export default function AnalisisFinancieroPage() {
   const [filtros, setFiltros] = useState(() => (state?.filtros ? { ...VACIOS, ...state.filtros } : filtrosIniciales('analisis-financiero', VACIOS)))
   const [data, setData] = useState(null)
   const [bi, setBi] = useState(null)
+  const [retencion, setRetencion] = useState(null)
+  const [operacion, setOperacion] = useState(null)
+  const [todo, setTodo] = useState(null) // sin filtros: para la vista de inversionistas
   const [error, setError] = useState(null)
   const [errorBi, setErrorBi] = useState(false)
   const [cargando, setCargando] = useState(false)
@@ -121,16 +106,21 @@ export default function AnalisisFinancieroPage() {
     }, 150)
     return () => clearTimeout(t)
   }, [filtros])
-  useEffect(() => { api.get('/admin/dashboard-bi').then(r => setBi(r.data)).catch(() => setErrorBi(true)) }, [])
+  useEffect(() => {
+    api.get('/admin/dashboard-bi').then(r => setBi(r.data)).catch(() => setErrorBi(true))
+    api.get('/admin/dashboard-bi/retencion').then(r => setRetencion(r.data)).catch(() => {})
+    api.get('/admin/dashboard/operacion').then(r => setOperacion(r.data)).catch(() => {})
+    api.get('/admin/dashboard-bi/finanzas').then(r => setTodo(r.data)).catch(() => {})
+  }, [])
 
   const cards = useMemo(() => (data ? tarjetas(data) : []), [data])
+  const economia = useMemo(() => calcularPulso({ bi, retencion, operacion })?.economia, [bi, retencion, operacion])
   const recos = useMemo(() => (data ? recomendaciones(data) : []), [data])
 
   if (error && !data) return <div className="p-6 text-sm text-red-600">{error}</div>
   if (!data) return <div className="p-16 flex justify-center text-slate-400"><Loader2 className="animate-spin" /></div>
 
   const poner = (k) => (v) => setFiltros(f => ({ ...f, [k]: v }))
-  const activos = Object.values(filtros).some(v => v.length)
   const periodo = textoPeriodo(filtros)
   const t = data.totales
   const c = data.comparacion
@@ -145,6 +135,15 @@ export default function AnalisisFinancieroPage() {
     </Panel>
   )
 
+  // Van en el Resumen y en la pestaña de su tema
+  const margen = (
+      <Panel titulo="¿El margen mejora?" detalle="Porcentaje de cada venta que queda como ganancia, por mes">
+        <LineaMensual datos={data.serie.filter(m => !m.parcial)} campo="margen" formato={(v) => fmtPct(v)} color={COLOR.ganancia} desdeCero movil={movil} vacio="Se necesitan al menos dos meses cerrados con ingresos." />
+      </Panel>
+  )
+  const acumulada = <LineaMensual datos={data.serie} campo="acumulado" formato={fmtPesosCorto} color={COLOR.ganancia} area desdeCero movil={movil} vacio="Se necesitan al menos dos meses." />
+  const tortaPlanes = <Torta movil={movil} datos={porPlan(data.planes, 'ingresos')} formato={fmtPesos} centro={{ valor: fmtPesosCorto(t.ingLicencias), texto: 'licencias' }} />
+
   return (
     <div className="dash-txt max-w-7xl mx-auto">
       <style>{DASH_TIPOS}</style>
@@ -152,27 +151,22 @@ export default function AnalisisFinancieroPage() {
       {porCliente && <IngresoPorClientePanel onClose={() => setPorCliente(false)} />}
       <EncabezadoPagina titulo="Análisis Financiero"
         pestanas={<Pestanas etiqueta="Secciones del análisis financiero" opciones={PESTANAS} activa={pestana} onChange={abrirPestana} />}>
-        <div role="group" aria-label="Filtros" className="grid grid-cols-2 gap-3 md:grid-cols-[1fr_1fr_1fr_auto] md:items-end">
+        <FiltrosPagina modulo="analisis-financiero" valores={filtros} vacios={VACIOS} onLimpiar={() => setFiltros(VACIOS)} columnas={3} cargando={cargando} error={error}
+          estado={<>
+            Analizando <strong>{data.serie.length} {data.serie.length === 1 ? 'mes' : 'meses'}</strong> · {periodo}{filtros.lineas.length === 1 ? ` · solo ${filtros.lineas[0]}` : ''}.
+            {c ? ` Los cambios comparan ${c.meses} ${c.meses === 1 ? 'mes cerrado' : 'meses cerrados'} con los mismos de ${c.anio}.` : filtros.anios.length !== 1 ? ' Elige un solo año para compararlo con el anterior.' : ' No hay datos del año anterior para comparar.'}
+          </>}>
           <MultiSelect label="Línea de negocio" placeholder="Todas" selected={filtros.lineas} onChange={poner('lineas')} options={data.opciones.lineas.map(v => ({ value: v, label: v }))} />
           <MultiSelect label="Año" placeholder="Todos" selected={filtros.anios} onChange={poner('anios')} options={data.opciones.anios.map(v => ({ value: v, label: v }))} />
           <MultiSelect label="Mes" placeholder="Todos" selected={filtros.meses} onChange={poner('meses')} options={NOMBRES_MES.map((m, i) => ({ value: String(i + 1), label: m }))} />
-          <div className="flex flex-wrap items-center gap-3">
-            <GuardarFiltros modulo="analisis-financiero" valores={filtros} vacios={VACIOS} />
-            {activos && <button type="button" onClick={() => setFiltros(VACIOS)} className="text-sm font-semibold text-brand-dark hover:underline">Limpiar filtros</button>}
-          </div>
-        </div>
-        <p role="status" className="mt-2 text-[13px] text-slate-600">
-          Analizando <strong>{data.serie.length} {data.serie.length === 1 ? 'mes' : 'meses'}</strong> · {periodo}{filtros.lineas.length === 1 ? ` · solo ${filtros.lineas[0]}` : ''}.
-          {c ? ` Los cambios comparan ${c.meses} ${c.meses === 1 ? 'mes cerrado' : 'meses cerrados'} con los mismos de ${c.anio}.` : filtros.anios.length !== 1 ? ' Elige un solo año para compararlo con el anterior.' : ' No hay datos del año anterior para comparar.'}
-          {error && <span className="block text-red-600">{error} Se muestran las cifras anteriores.</span>}
-        </p>
+        </FiltrosPagina>
       </EncabezadoPagina>
 
       <PanelPestana clave="resumen" activa={pestana}>
       <Titular data={data} />
       <div className={cn('grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-5 transition-opacity', cargando && 'opacity-60')}>
         {cards.map(k => {
-          const [icon] = ICONOS[k.clave]
+          const icon = ICONOS[k.clave]
           return (
             <TarjetaIndicador key={k.clave} titulo={k.titulo} valor={k.valor} detalle={k.alerta ? `${k.nota ? `${k.nota} · ` : ''}${k.alerta}` : k.nota}
               tono={k.alerta || (k.clave === 'ganancia' && t.ganancia < 0) ? 'alerta' : undefined}
@@ -183,18 +177,7 @@ export default function AnalisisFinancieroPage() {
         })}
       </div>
 
-      {recos.length > 0 && (
-        <Panel titulo="Qué hacer con estas cifras" className="mb-5">
-          <ul className={cn('grid gap-x-8 divide-y divide-slate-100', recos.length > 1 && 'md:grid-cols-2 md:divide-y-0 md:gap-y-3')}>
-            {recos.map((r, i) => (
-              <li key={i} className="flex gap-2.5 py-1.5 text-sm leading-relaxed text-slate-700">
-                <span aria-hidden className={cn('mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full', { mal: 'bg-red-500', bien: 'bg-emerald-500', alerta: 'bg-amber-500' }[r.tono] || 'bg-slate-300')} />
-                <span>{r.texto.split('**').map((x, j) => (j % 2 ? <strong key={j} className="text-brand-accent">{x}</strong> : x))}</span>
-              </li>
-            ))}
-          </ul>
-        </Panel>
-      )}
+      <Recomendaciones titulo="Qué hacer con estas cifras" items={recos} />
 
         {sinDatos || (
         <div className={cn('grid gap-5 lg:grid-cols-2 transition-opacity', cargando && 'opacity-60')}>
@@ -207,8 +190,20 @@ export default function AnalisisFinancieroPage() {
               <PorAnio anual={data.anual} movil={movil} />
             </Panel>
           )}
+          {margen}
+          <Panel titulo="Ganancia acumulada" detalle="Suma de la ganancia desde el primer mes del período">{acumulada}</Panel>
+          {data.planes.length > 0 && <Panel titulo="¿Qué planes traen el ingreso?" detalle={`Ingresos de licencias por plan · ${periodo}`}>{tortaPlanes}</Panel>}
+          <Panel titulo="¿De cuántos clientes depende?" detalle={top20 ? `El 20% de los clientes aporta el ${fmtPct(top20.pctIngresos)} del ingreso` : periodo} className={data.planes.length ? undefined : 'lg:col-span-2'}>
+            <Concentracion curva={data.concentracion.curva} />
+          </Panel>
         </div>
         )}
+      </PanelPestana>
+
+      <PanelPestana clave="inversionistas" activa={pestana}>
+        {bi ? <Inversionistas bi={bi} retencion={retencion} operacion={operacion} concentracion={todo?.concentracion} movil={movil} />
+          : errorBi ? <p className="text-sm text-red-600">No se pudo cargar esta vista. Recarga la página para intentarlo de nuevo.</p>
+            : <div className="flex justify-center p-16 text-slate-400"><Loader2 className="animate-spin" /></div>}
       </PanelPestana>
 
       <PanelPestana clave="ingresos" activa={pestana}>
@@ -222,7 +217,7 @@ export default function AnalisisFinancieroPage() {
           ) : null}
           {data.planes.length > 0 && (
             <Panel titulo="¿Qué planes traen el ingreso?" detalle={`Ingresos de licencias por plan · ${periodo}`}>
-              <Torta movil={movil} datos={porPlan(data.planes, 'ingresos')} formato={fmtPesos} centro={{ valor: fmtPesosCorto(t.ingLicencias), texto: 'licencias' }} />
+              {tortaPlanes}
             </Panel>
           )}
           {data.tiposEquipo.length > 0 && (
@@ -242,15 +237,27 @@ export default function AnalisisFinancieroPage() {
             {reparto.length ? <Torta movil={movil} datos={reparto} formato={fmtPesos} centro={{ valor: fmtPesosCorto(t.ingresos), texto: 'entraron' }} />
               : <p className="py-16 text-center text-sm text-slate-600">En este período los costos superaron los ingresos: no hay ganancia para repartir.</p>}
           </Panel>
-          <Panel titulo="¿El margen mejora?" detalle="Porcentaje de cada venta que queda como ganancia, por mes">
-            <LineaMensual datos={data.serie.filter(m => !m.parcial)} campo="margen" formato={(v) => fmtPct(v)} color={COLOR.ganancia} desdeCero movil={movil} vacio="Se necesitan al menos dos meses cerrados con ingresos." />
-          </Panel>
+          {margen}
           <Panel titulo="Ganancia acumulada" detalle="Suma de la ganancia desde el primer mes del período" className={soloEquipos ? 'lg:col-span-2' : undefined}>
-            <LineaMensual datos={data.serie} campo="acumulado" formato={fmtPesosCorto} color={COLOR.ganancia} area desdeCero movil={movil} vacio="Se necesitan al menos dos meses." />
+            {acumulada}
           </Panel>
           {!soloEquipos && (
-            <Panel titulo="¿A cuánto pagamos el dólar?" detalle="TRM promedio de las recargas de cada mes. El eje no arranca en cero para que se vea el cambio.">
-              <LineaMensual datos={data.serie} campo="trm" formato={fmtPesos} color={COLOR.equipos} movil={movil} vacio="Se necesitan recargas con TRM en al menos dos meses." />
+            <Panel titulo="¿Cuánto deja cada pantalla al mes?" detalle="Licencias, promedio de los últimos 12 meses. No cambia con los filtros">
+              <PorPantalla economia={economia} />
+            </Panel>
+          )}
+          {!soloEquipos && (
+            <Panel titulo="¿El dólar encarece las recargas?" detalle="Las recargas se pagan en dólares. Compara las dos líneas mes a mes" className="lg:col-span-2">
+              <div className="grid gap-5 lg:grid-cols-2">
+                <div>
+                  <h3 className="text-sm font-semibold text-slate-700">Costo de las recargas</h3>
+                  <LineaMensual datos={data.serie.filter(m => !m.parcial)} campo="recargas" formato={fmtPesosCorto} color={COLOR.recargas} area desdeCero movil={movil} vacio="Se necesitan recargas en al menos dos meses." />
+                </div>
+                <div>
+                  <h3 className="text-sm font-semibold text-slate-700">Dólar pagado (TRM). El eje no arranca en cero</h3>
+                  <LineaMensual datos={data.serie.filter(m => !m.parcial)} campo="trm" formato={fmtPesos} color={COLOR.equipos} movil={movil} vacio="Se necesitan recargas con TRM en al menos dos meses." />
+                </div>
+              </div>
             </Panel>
           )}
         </div>
@@ -280,7 +287,7 @@ export default function AnalisisFinancieroPage() {
         )}
       </PanelPestana>
 
-      <Metodologia />
+      {METODOLOGIA}
     </div>
   )
 }

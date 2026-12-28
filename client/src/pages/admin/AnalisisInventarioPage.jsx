@@ -1,29 +1,23 @@
 import { useState, useMemo, useEffect } from 'react'
-import { Package, TrendingUp, CheckCircle, Wallet, Activity, Banknote, PiggyBank, Percent, Clock, X } from 'lucide-react'
+import { Package, Wallet, Boxes } from 'lucide-react'
 import api from '../../config/api'
 import { formatCurrency } from '../../utils/excelUtils'
 import { todayStr } from '../../utils/dateUtils'
 import { useEsMovil } from '../../hooks/useEsMovil'
-import { KpiCard } from '../../components/ui/KpiCard'
+import { EncabezadoPagina } from '../../components/ui/EncabezadoPagina'
+import { FiltrosPagina } from '../../components/ui/FiltrosPagina'
+import { PanelPestana, Pestanas, usePestana } from '../../components/ui/Pestanas'
+import { Lectura } from '../../components/ui/LecturaAnalisis'
+import { TarjetaIndicador } from '../../components/ui/TarjetaIndicador'
+import { DASH_TIPOS } from './dashboard/AlAire'
 import { MultiSelect } from '../../components/ui/MultiSelect'
 import { DataTable } from '../../components/ui/DataTable'
 import { Panel, SelectorMedida } from '../../components/ui/Panel'
 import { fmtPesosCorto, fmtPct, nombreMes } from './pagos/lecturas'
 import { resumenInventario } from './inventario/resumenInventario'
-import {
-  filtrarInventario, opcionesFiltros, porEstado, porReferencia, porProveedor, porMes, antiguedadBodega, composicionCosto, SIN_FECHA,
-} from './inventario/analisisInventario'
-import {
-  Torta, ExistenciasPorReferencia, CapitalYGanancia, Ranking, ComprasYVentas, Antiguedad, Vacio,
-} from './inventario/GraficasInventario'
-import { GuardarFiltros } from '../../components/ui/GuardarFiltros'
+import { filtrarInventario, opcionesFiltros, porEstado, porReferencia, porProveedor, porMes, antiguedadBodega, composicionCosto, SIN_FECHA } from './inventario/analisisInventario'
+import { Torta, ExistenciasPorReferencia, CapitalYGanancia, Ranking, ComprasYVentas, Antiguedad, Vacio } from './inventario/GraficasInventario'
 import { filtrosIniciales } from '../../utils/filtrosGuardados'
-
-const CSS = `
-  @keyframes iv-fade-up { from { opacity:0; transform:translateY(18px) } to { opacity:1; transform:translateY(0) } }
-  .iv-a1 { animation: iv-fade-up .45s cubic-bezier(.22,1,.36,1) both }
-  @media (prefers-reduced-motion: reduce) { .iv-a1 { animation: none } }
-`
 
 const SIN_FILTROS = { estados: [], referencias: [], proveedores: [], meses: [] }
 const MAX_REFERENCIAS = 10
@@ -41,7 +35,14 @@ const COLUMNAS = [
   { key: 'margenPct', label: 'Utilidad', render: (r) => fmtPct(r.margenPct, 1) },
 ].map((c, i) => (i === 0 ? c : { ...c, className: 'text-right', cellClassName: 'text-right tabular-nums whitespace-nowrap' }))
 
+const PESTANAS = [
+  { clave: 'resumen', texto: 'Resumen', icon: Boxes },
+  { clave: 'referencias', texto: 'Por referencia', icon: Package },
+  { clave: 'compras', texto: 'Compras y costo', icon: Wallet },
+]
+
 export default function AnalisisInventarioPage() {
+  const [pestana, abrirPestana] = usePestana(PESTANAS)
   const [inventario, setInventario] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
@@ -78,95 +79,100 @@ export default function AnalisisInventarioPage() {
   const notaTop = d.referencias.length > MAX_REFERENCIAS ? ` Las ${MAX_REFERENCIAS} con más inversión; todas están en la tabla.` : ''
   const conMargen = top.filter(x => x.margenPct != null).sort((a, b) => b.margenPct - a.margenPct)
 
+  const sinDatos = !loading && filas.length === 0 && (
+    <Panel titulo="Sin equipos para analizar">
+      <Vacio>{hayFiltros ? 'Ningún equipo coincide con los filtros. Quita alguno para ver resultados.' : 'Agrega equipos en Inventario Equipos para ver el análisis.'}</Vacio>
+    </Panel>
+  )
+  const listo = !loading && filas.length > 0
+
   return (
-    <div className="space-y-5 pb-12">
-      <style hidden>{CSS}</style>
+    <div className="dash-txt max-w-7xl mx-auto pb-12">
+      <style hidden>{DASH_TIPOS}</style>
+      <EncabezadoPagina titulo="Análisis de Inventario"
+        pestanas={<Pestanas etiqueta="Secciones del análisis" opciones={PESTANAS} activa={pestana} onChange={abrirPestana} />}>
+        <FiltrosPagina modulo="analisis-inventario" valores={filtros} vacios={SIN_FILTROS} onLimpiar={() => setFiltros(SIN_FILTROS)} columnas={4}
+          estado={loading ? 'Cargando…' : hayFiltros ? <>Analizando <strong>{filas.length}</strong> de <strong>{inventario.length}</strong> registros. Tarjetas, gráficas y tabla usan este filtro.</> : <>Analizando los <strong>{inventario.length}</strong> registros del inventario.</>}>
 
-      <div className="iv-a1 relative rounded-3xl overflow-hidden px-6 py-7 sm:px-7 sm:py-8" style={{ background: 'linear-gradient(135deg,#1e1b4b 0%,#0f172a 100%)' }}>
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/15 border border-indigo-500/25 mb-4">
-          <Activity size={12} className="text-indigo-300" />
-          <span className="text-indigo-300 text-xs font-semibold tracking-widest uppercase">Análisis Financiero</span>
-        </div>
-        <h1 className="text-3xl sm:text-4xl font-extrabold text-white leading-tight" style={{ fontFamily: "'Plus Jakarta Sans',sans-serif", letterSpacing: '-0.02em' }}>Análisis de Inventario</h1>
-        <p className="text-indigo-100/70 text-sm mt-2">Qué tienes, cuánto vale, cuánto lleva guardado y qué deja más ganancia</p>
-      </div>
-
-      <section aria-label="Filtros" className="bg-ui-surface rounded-xl shadow-card border border-ui-border p-4">
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           <MultiSelect label="Estado" placeholder="Todos los estados" options={opciones(listas.estados)} selected={filtros.estados} onChange={cambiar('estados')} />
           <MultiSelect label="Referencia" placeholder="Todas las referencias" options={opciones(listas.referencias)} selected={filtros.referencias} onChange={cambiar('referencias')} />
           <MultiSelect label="Proveedor" placeholder="Todos los proveedores" options={opciones(listas.proveedores)} selected={filtros.proveedores} onChange={cambiar('proveedores')} />
           <MultiSelect label="Mes de compra" placeholder="Todos los meses" options={opciones(listas.meses, m => (m === SIN_FECHA ? m : nombreMes(m)))} selected={filtros.meses} onChange={cambiar('meses')} />
-        </div>
-        {!loading && (
-          <p role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-3 text-sm text-slate-600">
-            <span>{hayFiltros
-              ? <>Analizando <strong>{filas.length}</strong> de <strong>{inventario.length}</strong> registros. Tarjetas, gráficas y tabla usan este filtro.</>
-              : <>Analizando los <strong>{inventario.length}</strong> registros del inventario.</>}</span>
-            {hayFiltros && <button type="button" onClick={() => setFiltros(SIN_FILTROS)} className="inline-flex items-center gap-1 font-semibold text-indigo-600 hover:underline"><X size={14} /> Limpiar filtros</button>}
-            <GuardarFiltros modulo="analisis-inventario" valores={filtros} vacios={SIN_FILTROS} className="ml-auto" />
-          </p>
+        </FiltrosPagina>
+      </EncabezadoPagina>
+
+      <PanelPestana clave="resumen" activa={pestana}>
+        {listo && (
+          <Lectura titulo={r.enBodega > 0 ? `${plural(r.enBodega, 'equipo', 'equipos')} en bodega con ${formatCurrency(r.capitalBodega)} invertidos` : 'No hay equipos en bodega'}
+            detalle={r.enBodega > 0 ? `Si se venden al precio sugerido dejan ${formatCurrency(r.gananciaPotencial)} de ganancia.${d.antiguedad.diasPromedio != null ? ` En promedio llevan ${plural(d.antiguedad.diasPromedio, 'día guardado', 'días guardados')}.` : ''}` : `Las ${plural(r.unidades, 'unidad', 'unidades')} de esta selección ya salieron.`}
+            partes={d.estados.map(e => ({ nombre: e.nombre, color: e.color, valor: e.unidades, texto: e.unidades.toLocaleString('es-CO') }))} etiqueta="Unidades por estado" />
         )}
-      </section>
-
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        <KpiCard icon={Package} label="Unidades" value={r.unidades} loading={loading} tone="indigo" sub={plural(r.referencias, 'referencia', 'referencias')} />
-        <KpiCard icon={CheckCircle} label="En bodega" value={r.enBodega} loading={loading} tone="emerald" sub={`${r.vendidos} vendidas${r.otros > 0 ? ` · ${r.otros} en otro estado` : ''}`} />
-        <KpiCard icon={Wallet} label="Inversión total" value={formatCurrency(r.inversion)} loading={loading} tone="amber" sub="Costo total COP" />
-        <KpiCard icon={Banknote} label="Capital en bodega" value={formatCurrency(r.capitalBodega)} loading={loading} tone="orange" sub={r.inversion > 0 ? `${fmtPct((r.capitalBodega / r.inversion) * 100)} de la inversión` : 'Sin inversión registrada'} />
-        <KpiCard icon={TrendingUp} label="Ganancia potencial" value={formatCurrency(r.gananciaPotencial)} loading={loading} tone="pink" sub="Si se vende lo de bodega a precio sugerido" />
-        <KpiCard icon={Clock} label="Tiempo en bodega" value={d.antiguedad.diasPromedio != null ? plural(d.antiguedad.diasPromedio, 'día', 'días') : '—'} loading={loading} tone="sky" sub="Promedio desde la compra, sin vender" />
-        <KpiCard icon={PiggyBank} label="Ganancia realizada" value={formatCurrency(r.gananciaRealizada)} loading={loading} tone={r.gananciaRealizada >= 0 ? 'teal' : 'red'} sub={r.unidadesConVenta > 0 ? `${plural(r.unidadesConVenta, 'venta', 'ventas')} a precio real` : 'Aún sin ventas asociadas'} />
-        <KpiCard icon={Percent} label="Margen realizado" value={fmtPct(r.margenRealizado, 1)} loading={loading} tone="emerald" sub={r.margenRealizado != null ? `Sobre ${formatCurrency(r.ingresosRealizados)} vendidos` : 'Se calcula con ventas asociadas'} />
-      </div>
-
-      {!loading && filas.length === 0 && (
-        <Panel titulo="Sin equipos para analizar">
-          <Vacio>{hayFiltros ? 'Ningún equipo coincide con los filtros. Quita alguno para ver resultados.' : 'Agrega equipos en Inventario Equipos para ver el análisis.'}</Vacio>
-        </Panel>
-      )}
-
-      {!loading && filas.length > 0 && (
-        <>
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-5">
+          <TarjetaIndicador titulo="Unidades" valor={loading ? '…' : r.unidades} detalle={plural(r.referencias, 'referencia', 'referencias')} />
+          <TarjetaIndicador titulo="En bodega" valor={loading ? '…' : r.enBodega} detalle={`${r.vendidos} vendidas${r.otros > 0 ? ` · ${r.otros} en otro estado` : ''}`} />
+          <TarjetaIndicador titulo="Inversión total" valor={loading ? '…' : formatCurrency(r.inversion)} detalle="Costo total COP" />
+          <TarjetaIndicador titulo="Capital en bodega" valor={loading ? '…' : formatCurrency(r.capitalBodega)} detalle={r.inversion > 0 ? `${fmtPct((r.capitalBodega / r.inversion) * 100)} de la inversión` : 'Sin inversión registrada'} />
+          <TarjetaIndicador titulo="Ganancia potencial" valor={loading ? '…' : formatCurrency(r.gananciaPotencial)} detalle="Si se vende lo de bodega a precio sugerido" />
+          <TarjetaIndicador titulo="Tiempo en bodega" valor={loading ? '…' : d.antiguedad.diasPromedio != null ? plural(d.antiguedad.diasPromedio, 'día', 'días') : '—'} detalle="Promedio desde la compra, sin vender" />
+          <TarjetaIndicador titulo="Ganancia realizada" valor={loading ? '…' : formatCurrency(r.gananciaRealizada)} detalle={r.unidadesConVenta > 0 ? `${plural(r.unidadesConVenta, 'venta', 'ventas')} a precio real` : 'Aún sin ventas asociadas'} tono={r.gananciaRealizada < 0 ? 'alerta' : undefined} />
+          <TarjetaIndicador titulo="Margen realizado" valor={loading ? '…' : fmtPct(r.margenRealizado, 1)} detalle={r.margenRealizado != null ? `Sobre ${formatCurrency(r.ingresosRealizados)} vendidos` : 'Se calcula con ventas asociadas'} />
+        </div>
+        {sinDatos}
+        {listo && (
+          <div className="grid gap-5 lg:grid-cols-2">
             <Panel titulo="¿En qué estado está el inventario?" detalle={medida === 'unidades' ? 'Unidades por estado' : 'Inversión COP por estado'}
               accion={<SelectorMedida opciones={[['unidades', 'Unidades'], ['inversion', 'Inversión']]} valor={medida} onChange={setMedida} />}>
               <Torta movil={movil} datos={d.estados.map(e => ({ ...e, valor: e[medida] }))}
                 formato={medida === 'unidades' ? (v) => plural(v, 'unidad', 'unidades') : formatCurrency}
                 centro={medida === 'unidades' ? { valor: r.unidades.toLocaleString('es-CO'), texto: 'unidades' } : { valor: fmtPesosCorto(r.inversion), texto: 'invertidos' }} />
             </Panel>
-            <Panel titulo="¿De qué se compone el costo?" detalle={d.costo.equipos > 0 ? `${plural(d.costo.equipos, 'unidad importada', 'unidades importadas')} con costo en USD y TRM, en pesos` : 'Equipos importados'}>
-              {d.costo.partes.length > 0
-                ? <Torta movil={movil} datos={d.costo.partes} formato={formatCurrency} centro={{ valor: fmtPesosCorto(d.costo.partes.reduce((s, p) => s + p.valor, 0)), texto: 'costo total' }} />
-                : <Vacio>Ningún equipo filtrado tiene costo en USD y TRM registrados.</Vacio>}
+            <Panel titulo="¿Cuánto lleva guardado?" detalle="Capital en bodega según los días desde la compra">
+              {d.antiguedad.hay ? <Antiguedad tramos={d.antiguedad.tramos} /> : <Vacio>No hay equipos en bodega con los filtros actuales.</Vacio>}
             </Panel>
+          </div>
+        )}
+      </PanelPestana>
+
+      <PanelPestana clave="referencias" activa={pestana}>
+        {sinDatos}
+        {listo && (
+          <div className="grid gap-5 lg:grid-cols-2">
             <Panel titulo="Existencias por referencia" detalle={`Unidades por estado; el total va entre paréntesis.${notaTop}`}>
               <ExistenciasPorReferencia datos={top} movil={movil} />
             </Panel>
             <Panel titulo="Capital y ganancia por referencia" detalle={`Solo equipos en bodega, en pesos.${notaTop}`}>
               <CapitalYGanancia datos={top} movil={movil} />
             </Panel>
-            <Panel titulo="¿Qué referencia deja más utilidad?" detalle={`Ganancia sobre el costo, a precio sugerido.${notaTop}`}>
+            <Panel className="lg:col-span-2" titulo="¿Qué referencia deja más utilidad?" detalle={`Ganancia sobre el costo, a precio sugerido.${notaTop}`}>
               <Ranking datos={conMargen} campo="referencia" valor="margenPct" formato={(v) => fmtPct(v, 1)} eje={(v) => fmtPct(v)} color="#16a34a" movil={movil}
                 detalle={(x) => [`Utilidad: ${fmtPct(x.margenPct, 1)}`, plural(x.unidades, 'unidad', 'unidades')]} vacio="Ningún equipo filtrado tiene costo y precio sugerido." />
+            </Panel>
+            <Panel className="lg:col-span-2" titulo="Detalle por referencia" detalle="Todas las referencias del filtro. Capital y ganancia son de lo que sigue en bodega.">
+              <DataTable columns={COLUMNAS} data={d.referencias.map(x => ({ ...x, id: x.referencia }))} defaultSortKey="inversion" defaultSortDir="desc" />
+            </Panel>
+          </div>
+        )}
+      </PanelPestana>
+
+      <PanelPestana clave="compras" activa={pestana}>
+        {sinDatos}
+        {listo && (
+          <div className="grid gap-5 lg:grid-cols-2">
+            <Panel titulo="¿De qué se compone el costo?" detalle={d.costo.equipos > 0 ? `${plural(d.costo.equipos, 'unidad importada', 'unidades importadas')} con costo en USD y TRM, en pesos` : 'Equipos importados'}>
+              {d.costo.partes.length > 0
+                ? <Torta movil={movil} datos={d.costo.partes} formato={formatCurrency} centro={{ valor: fmtPesosCorto(d.costo.partes.reduce((s, p) => s + p.valor, 0)), texto: 'costo total' }} />
+                : <Vacio>Ningún equipo filtrado tiene costo en USD y TRM registrados.</Vacio>}
             </Panel>
             <Panel titulo="Inversión por proveedor" detalle="Costo total en pesos">
               <Ranking datos={d.proveedores.slice(0, MAX_REFERENCIAS)} campo="proveedor" valor="inversion" formato={fmtPesosCorto} color="#c2500a" movil={movil}
                 detalle={(x) => [formatCurrency(x.inversion), plural(x.unidades, 'unidad', 'unidades')]} vacio="Sin proveedores." />
             </Panel>
-            <Panel titulo="Compras y ventas por mes" detalle="Unidades. Ventas asociadas por la serie del equipo; máximo los últimos 12 meses">
+            <Panel className="lg:col-span-2" titulo="Compras y ventas por mes" detalle="Unidades. Ventas asociadas por la serie del equipo; máximo los últimos 12 meses">
               <ComprasYVentas datos={d.meses} />
             </Panel>
-            <Panel titulo="¿Cuánto lleva guardado?" detalle="Capital en bodega según los días desde la compra">
-              {d.antiguedad.hay ? <Antiguedad tramos={d.antiguedad.tramos} /> : <Vacio>No hay equipos en bodega con los filtros actuales.</Vacio>}
-            </Panel>
           </div>
-
-          <Panel titulo="Detalle por referencia" detalle="Todas las referencias del filtro. Capital y ganancia son de lo que sigue en bodega.">
-            <DataTable columns={COLUMNAS} data={d.referencias.map(x => ({ ...x, id: x.referencia }))} defaultSortKey="inversion" defaultSortDir="desc" />
-          </Panel>
-        </>
-      )}
+        )}
+      </PanelPestana>
     </div>
   )
 }

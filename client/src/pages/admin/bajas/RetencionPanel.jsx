@@ -95,10 +95,10 @@ export function RetencionPanel() {
     .catch(() => showToast('El mensaje salió, pero no se pudo guardar la oferta. Anótala desde "Ofertas".', 'error'))
 
   return (
-    <section className="mb-5 rounded-2xl ring-1 ring-emerald-200 bg-gradient-to-b from-emerald-50/70 to-white p-4 sm:p-5">
+    <section className="mb-5 rounded-xl border border-ui-border bg-ui-surface shadow-card p-4 sm:p-5">
       <header className="flex flex-wrap items-start justify-between gap-3 mb-3">
         <div>
-          <h2 className="dash-num text-lg font-bold text-slate-900 leading-tight flex items-center gap-2"><Gift size={18} className="text-emerald-600" /> Plan de retención</h2>
+          <h2 className="text-lg font-semibold text-brand-accent leading-tight flex items-center gap-2"><Gift size={18} className="text-emerald-600" /> Plan de retención</h2>
           <p className="dash-txt text-[13px] text-slate-600 mt-0.5 max-w-2xl">
             Todas las bajas, de la más reciente a la más antigua, con su estado. A quienes no han vuelto se les envía la misma oferta agresiva sobre su último plan: <strong>{EST.descuento}% de descuento</strong>, plan anual destacado y solo {EST.vigenciaDias} días para decidir, con precio mensual, semestral y anual.
           </p>

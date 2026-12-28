@@ -231,7 +231,7 @@ export function calcularPulso({ bi, operacion, retencion, stats } = {}, { compar
       },
     },
   ]
-  return { tarjetas, comparar }
+  return { tarjetas, comparar, economia: { ingreso: ingresoPorPantalla, costo: costoPorPantalla, contribucion, ocupadas, libres } }
 }
 
 export const GRUPOS = [

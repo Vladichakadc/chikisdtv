@@ -1,10 +1,15 @@
 import { useEffect, useState, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Tv, TrendingUp, DollarSign, PieChart as PieChartIcon, Wallet, PiggyBank, Receipt, AlertTriangle, ShieldCheck, X } from 'lucide-react'
+import { Tv, TrendingUp, DollarSign, Wallet, PiggyBank, Receipt, AlertTriangle, ShieldCheck, PieChart } from 'lucide-react'
 import api from '../../config/api'
 import { formatCurrency } from '../../utils/excelUtils'
 import { useEsMovil } from '../../hooks/useEsMovil'
-import { KpiCard } from '../../components/ui/KpiCard'
+import { EncabezadoPagina } from '../../components/ui/EncabezadoPagina'
+import { FiltrosPagina } from '../../components/ui/FiltrosPagina'
+import { PanelPestana, Pestanas, usePestana } from '../../components/ui/Pestanas'
+import { Lectura } from '../../components/ui/LecturaAnalisis'
+import { TarjetaIndicador } from '../../components/ui/TarjetaIndicador'
+import { DASH_TIPOS } from './dashboard/AlAire'
 import { KpiExplainModal } from '../../components/ui/KpiExplainModal'
 import { MultiSelect } from '../../components/ui/MultiSelect'
 import { DataTable } from '../../components/ui/DataTable'
@@ -12,17 +17,8 @@ import { Panel, SelectorMedida } from '../../components/ui/Panel'
 import { fmtPesosCorto, fmtPct } from './pagos/lecturas'
 import { Torta, Ranking, Vacio } from './inventario/GraficasInventario'
 import { UnidadesPorMes, IngresosYCosto, IngresosPorAnio } from './dispositivos/GraficasDispositivos'
-import {
-  prepararVentas, filtrarVentas, opcionesVentas, resumenVentas, porTipo, porMedio, porAnio, porMarca, porGarantia, porMes, SIN_FILTROS,
-} from './dispositivos/analisisDispositivos'
-import { GuardarFiltros } from '../../components/ui/GuardarFiltros'
+import { prepararVentas, filtrarVentas, opcionesVentas, resumenVentas, porTipo, porMedio, porAnio, porMarca, porGarantia, porMes, SIN_FILTROS } from './dispositivos/analisisDispositivos'
 import { filtrosIniciales } from '../../utils/filtrosGuardados'
-
-const CSS = `
-  @keyframes disp-fade-up { from { opacity:0; transform:translateY(18px) } to { opacity:1; transform:translateY(0) } }
-  .disp-a1 { animation: disp-fade-up .45s cubic-bezier(.22,1,.36,1) both }
-  @media (prefers-reduced-motion: reduce) { .disp-a1 { animation: none } }
-`
 
 const MAX_TIPOS = 10
 const plural = (n, uno, varios) => `${n.toLocaleString('es-CO')} ${n === 1 ? uno : varios}`
@@ -33,12 +29,12 @@ const pesosTarjeta = (v) => (Math.abs(v) >= 1e7 ? fmtPesosCorto(v) : formatCurre
 const opciones = (lista) => lista.map(v => ({ value: v, label: mayuscula(v) }))
 
 const FILTROS = [
-  ['tipos', 'Dispositivo', 'Todos los dispositivos'],
-  ['anios', 'Año', 'Todos los años'],
-  ['meses', 'Mes', 'Todos los meses'],
-  ['medios', 'Medio de pago', 'Todos los medios'],
-  ['estados', 'Estado', 'Todos los estados'],
-  ['garantias', 'Garantía', 'Vigente y vencida'],
+  ['tipos', 'Dispositivo', 'Todos'],
+  ['anios', 'Año', 'Todos'],
+  ['meses', 'Mes', 'Todos'],
+  ['medios', 'Medio de pago', 'Todos'],
+  ['estados', 'Estado', 'Todos'],
+  ['garantias', 'Garantía', 'Todas'],
 ]
 
 const COLUMNAS = [
@@ -51,7 +47,14 @@ const COLUMNAS = [
   { key: 'margenPct', label: 'Margen', render: (r) => fmtPct(r.margenPct, 1) },
 ].map((c, i) => (i === 0 ? c : { ...c, className: 'text-right', cellClassName: 'text-right tabular-nums whitespace-nowrap' }))
 
+const PESTANAS = [
+  { clave: 'resumen', texto: 'Resumen', icon: PieChart },
+  { clave: 'equipos', texto: 'Por dispositivo', icon: Tv },
+  { clave: 'ventas', texto: 'Ventas y cobro', icon: Wallet },
+]
+
 export default function AnalisisDispositivosPage() {
+  const [pestana, abrirPestana] = usePestana(PESTANAS)
   const [ventas, setVentas] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
@@ -86,72 +89,61 @@ export default function AnalisisDispositivosPage() {
 
   const irAVentas = { label: 'Ver Venta de Equipos', onClick: () => navigate('/admin/ventas-dispositivos') }
   const tarjetas = [
-    { icon: Tv, tone: 'indigo', label: 'Equipos vendidos', value: r.total.toLocaleString('es-CO'), sub: plural(r.activos, 'activo', 'activos'),
+    { icon: Tv, label: 'Equipos vendidos', value: r.total.toLocaleString('es-CO'), sub: plural(r.activos, 'activo', 'activos'),
       queEs: 'Cuántos equipos se han vendido y cuántos siguen activos con clientes.', comoSeCalcula: 'Cada registro de venta cuenta como un equipo. **Activos** son los que tienen Estado = Activo.' },
-    { icon: DollarSign, tone: 'emerald', label: 'Ingresos', value: pesosTarjeta(r.ingresos), completo: formatCurrency(r.ingresos), sub: 'Suma de precios de venta',
+    { icon: DollarSign, label: 'Ingresos', value: pesosTarjeta(r.ingresos), completo: formatCurrency(r.ingresos), sub: 'Suma de precios de venta',
       queEs: 'El dinero vendido en equipos.', comoSeCalcula: 'Suma del **precio de venta**. Incluye lo que aún deben los clientes.' },
-    { icon: Wallet, tone: 'amber', label: 'Costo', value: pesosTarjeta(r.costo), completo: formatCurrency(r.costo), sub: r.sinCosto > 0 ? `${plural(r.sinCosto, 'venta', 'ventas')} sin costo registrado` : 'Todas las ventas tienen costo',
+    { icon: Wallet, label: 'Costo', value: pesosTarjeta(r.costo), completo: formatCurrency(r.costo), sub: r.sinCosto > 0 ? `${plural(r.sinCosto, 'venta', 'ventas')} sin costo registrado` : 'Todas las ventas tienen costo',
       queEs: 'Cuánto costó comprar los equipos vendidos.', comoSeCalcula: 'Suma del campo **costo** de cada venta. Las que no lo tienen suman cero.' },
-    { icon: PiggyBank, tone: r.utilidad >= 0 ? 'teal' : 'red', label: 'Utilidad bruta', value: pesosTarjeta(r.utilidad), completo: formatCurrency(r.utilidad), sub: r.margenPct != null ? `Margen ${fmtPct(r.margenPct, 1)} sobre ingresos` : 'Sin ingresos registrados',
+    { icon: PiggyBank, tono: r.utilidad < 0 ? 'alerta' : undefined, label: 'Utilidad bruta', value: pesosTarjeta(r.utilidad), completo: formatCurrency(r.utilidad), sub: r.margenPct != null ? `Margen ${fmtPct(r.margenPct, 1)} sobre ingresos` : 'Sin ingresos registrados',
       queEs: 'Lo que queda después de pagar los equipos.', comoSeCalcula: `**Ingresos − costo.** No descuenta gastos operativos.${r.sinCosto > 0 ? ` Está por encima de la real: **${equipos(r.sinCosto)}** no tienen costo registrado.` : ''}` },
-    { icon: Receipt, tone: 'sky', label: 'Precio promedio', value: formatCurrency(r.ticket), sub: 'Por equipo vendido',
+    { icon: Receipt, label: 'Precio promedio', value: formatCurrency(r.ticket), sub: 'Por equipo vendido',
       queEs: 'Cuánto se cobra en promedio por equipo.', comoSeCalcula: 'Ingresos ÷ equipos vendidos.' },
-    { icon: TrendingUp, tone: 'orange', label: 'Más vendido', value: lider?.nombre || '—', sub: lider ? `${equipos(lider.unidades)} · ${fmtPct((lider.unidades / r.total) * 100)} del total` : 'Sin ventas',
+    { icon: TrendingUp, label: 'Más vendido', value: lider?.nombre || '—', sub: lider ? `${equipos(lider.unidades)} · ${fmtPct((lider.unidades / r.total) * 100)} del total` : 'Sin ventas',
       queEs: 'La referencia que conviene tener siempre en inventario.', comoSeCalcula: 'El dispositivo con más ventas. Se unen los nombres distintos del mismo equipo, como "Fire TV 4KMAX" y "Fire TV 4K MAX".' },
-    { icon: ShieldCheck, tone: 'purple', label: 'En garantía', value: r.enGarantia.toLocaleString('es-CO'), sub: r.total ? `${fmtPct((r.enGarantia / r.total) * 100)} de lo vendido` : 'Sin ventas',
+    { icon: ShieldCheck, label: 'En garantía', value: r.enGarantia.toLocaleString('es-CO'), sub: r.total ? `${fmtPct((r.enGarantia / r.total) * 100)} de lo vendido` : 'Sin ventas',
       queEs: 'Equipos por los que todavía podrías tener que responder.', comoSeCalcula: 'Ventas con **menos de un año** desde su fecha.' },
-    { icon: AlertTriangle, tone: 'red', label: 'Por cobrar', value: formatCurrency(r.porCobrar), sub: r.conDeuda > 0 ? `${plural(r.conDeuda, 'venta', 'ventas')} con saldo` : 'Sin deudas pendientes',
+    { icon: AlertTriangle, tono: r.porCobrar > 0 ? 'atencion' : undefined, label: 'Por cobrar', value: formatCurrency(r.porCobrar), sub: r.conDeuda > 0 ? `${plural(r.conDeuda, 'venta', 'ventas')} con saldo` : 'Sin deudas pendientes',
       queEs: 'Lo que los clientes aún deben por equipos entregados.', comoSeCalcula: 'Suma del saldo de las ventas marcadas con **Debe = SI**.' },
   ]
 
+  const sinDatos = !loading && filas.length === 0 && (
+    <Panel titulo="Sin ventas para analizar">
+      <Vacio>{hayFiltros ? 'Ninguna venta coincide con los filtros. Quita alguno para ver resultados.' : 'Registra ventas en Venta de Equipos para ver el análisis.'}</Vacio>
+    </Panel>
+  )
+  const listo = !loading && filas.length > 0
+
   return (
-    <div className="space-y-5 pb-12">
-      <style hidden>{CSS}</style>
+    <div className="dash-txt max-w-7xl mx-auto pb-12">
+      <style hidden>{DASH_TIPOS}</style>
       <KpiExplainModal info={explain} onClose={() => setExplain(null)} />
-
-      <div className="disp-a1 relative rounded-3xl overflow-hidden px-6 py-7 sm:px-7 sm:py-8" style={{ background: 'linear-gradient(135deg,#0f172a 0%,#1e1b4b 100%)' }}>
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/15 border border-indigo-500/25 mb-4">
-          <PieChartIcon size={12} className="text-indigo-300" />
-          <span className="text-indigo-300 text-xs font-semibold tracking-widest uppercase">Análisis</span>
-        </div>
-        <h1 className="text-3xl sm:text-4xl font-extrabold text-white leading-tight" style={{ fontFamily: "'Plus Jakarta Sans',sans-serif", letterSpacing: '-0.02em' }}>Análisis de Dispositivos</h1>
-        <p className="text-indigo-100/70 text-sm mt-2">Qué equipos vendes, cuánto dejan, cómo te pagan y cuáles siguen en garantía</p>
-      </div>
-
-      <section aria-label="Filtros" className="bg-ui-surface rounded-xl shadow-card border border-ui-border p-4">
-        <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
+      <EncabezadoPagina titulo="Análisis de Dispositivos"
+        pestanas={<Pestanas etiqueta="Secciones del análisis" opciones={PESTANAS} activa={pestana} onChange={abrirPestana} />}>
+        <FiltrosPagina modulo="analisis-dispositivos" valores={filtros} vacios={SIN_FILTROS} onLimpiar={() => setFiltros(SIN_FILTROS)} columnas={6}
+          estado={loading ? 'Cargando…' : hayFiltros ? <>Analizando <strong>{filas.length}</strong> de <strong>{ventas.length}</strong> ventas. Tarjetas, gráficas y tabla usan este filtro.</> : <>Analizando las <strong>{ventas.length}</strong> ventas de equipos.</>}>
           {FILTROS.map(([campo, label, placeholder]) => (
             <MultiSelect key={campo} label={label} placeholder={placeholder} options={opciones(listas[campo])}
               selected={filtros[campo]} onChange={(valor) => setFiltros(f => ({ ...f, [campo]: valor }))} />
           ))}
-        </div>
-        {!loading && (
-          <p role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-3 text-sm text-slate-600">
-            <span>{hayFiltros
-              ? <>Analizando <strong>{filas.length}</strong> de <strong>{ventas.length}</strong> ventas. Tarjetas, gráficas y tabla usan este filtro.</>
-              : <>Analizando las <strong>{ventas.length}</strong> ventas de equipos.</>}</span>
-            {hayFiltros && <button type="button" onClick={() => setFiltros(SIN_FILTROS)} className="inline-flex items-center gap-1 font-semibold text-indigo-600 hover:underline"><X size={14} /> Limpiar filtros</button>}
-            <GuardarFiltros modulo="analisis-dispositivos" valores={filtros} vacios={SIN_FILTROS} className="ml-auto" />
-          </p>
+        </FiltrosPagina>
+      </EncabezadoPagina>
+
+      <PanelPestana clave="resumen" activa={pestana}>
+        {listo && (
+          <Lectura titulo={`${equipos(r.total)} ${r.total === 1 ? 'vendido' : 'vendidos'} por ${formatCurrency(r.ingresos)}`} alerta={r.utilidad < 0}
+            detalle={`${r.utilidad < 0 ? `Se pierden ${formatCurrency(-r.utilidad)}: costaron más de lo que se cobró.` : `Quedan ${formatCurrency(r.utilidad)} después de pagar los equipos${r.margenPct != null ? `, un margen de ${fmtPct(r.margenPct, 1)}` : ''}.`}${r.sinCosto > 0 ? ` ${plural(r.sinCosto, 'venta no tiene', 'ventas no tienen')} costo registrado, así que la utilidad real es menor.` : ''}`}
+            partes={r.utilidad > 0 && r.costo > 0 ? [{ nombre: 'Costo', color: '#475569', valor: r.costo, texto: fmtPct((r.costo / r.ingresos) * 100, 1) }, { nombre: 'Utilidad', color: '#16a34a', valor: r.utilidad, texto: fmtPct(r.margenPct, 1) }] : []} etiqueta="Reparto de lo vendido" />
         )}
-      </section>
-
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        {tarjetas.map(({ queEs, comoSeCalcula, completo, ...t }) => (
-          <KpiCard key={t.label} {...t} loading={loading}
-            onClick={() => setExplain({ title: t.label, value: completo || t.value, icon: t.icon, queEs, comoSeCalcula, origen: `Ventas del módulo **Venta de Equipos**${hayFiltros ? ', con los filtros actuales' : ''}.`, action: irAVentas })} />
-        ))}
-      </div>
-
-      {!loading && filas.length === 0 && (
-        <Panel titulo="Sin ventas para analizar">
-          <Vacio>{hayFiltros ? 'Ninguna venta coincide con los filtros. Quita alguno para ver resultados.' : 'Registra ventas en Venta de Equipos para ver el análisis.'}</Vacio>
-        </Panel>
-      )}
-
-      {!loading && filas.length > 0 && (
-        <>
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-5">
+          {tarjetas.map(({ queEs, comoSeCalcula, completo, ...t }) => (
+            <TarjetaIndicador key={t.label} titulo={t.label} valor={loading ? '…' : t.value} detalle={t.sub} tono={loading ? undefined : t.tono}
+              onClick={() => setExplain({ title: t.label, value: completo || t.value, icon: t.icon, queEs, comoSeCalcula, origen: `Ventas del módulo **Venta de Equipos**${hayFiltros ? ', con los filtros actuales' : ''}.`, action: irAVentas })} />
+          ))}
+        </div>
+        {sinDatos}
+        {listo && (
+          <div className="grid gap-5 lg:grid-cols-2">
             <Panel titulo="¿Qué marca se vende más?" detalle={medida === 'unidades' ? 'Equipos vendidos por marca' : 'Ingresos COP por marca'}
               accion={<SelectorMedida opciones={[['unidades', 'Unidades'], ['ingresos', 'Ingresos']]} valor={medida} onChange={setMedida} />}>
               <Torta movil={movil} datos={d.marcas.map(m => ({ ...m, valor: m[medida] })).filter(m => m.valor > 0)}
@@ -164,6 +156,14 @@ export default function AnalisisDispositivosPage() {
             <Panel className="lg:col-span-2" titulo="Ingresos y costo por mes" detalle={`Pesos COP, hasta ${nMeses} meses. En los rótulos, M = millones y k = miles`}>
               <IngresosYCosto datos={d.meses} movil={movil} />
             </Panel>
+          </div>
+        )}
+      </PanelPestana>
+
+      <PanelPestana clave="equipos" activa={pestana}>
+        {sinDatos}
+        {listo && (
+          <div className="grid gap-5 lg:grid-cols-2">
             <Panel titulo="Equipos vendidos por dispositivo" detalle={`Unidades.${notaTop}`}>
               <Ranking datos={d.tipos.slice(0, MAX_TIPOS)} campo="nombre" valor="unidades" formato={(v) => v.toLocaleString('es-CO')} color="#2a6fd6" movil={movil}
                 detalle={(t) => [equipos(t.unidades), `Ingresos: ${formatCurrency(t.ingresos)}`]} vacio="Sin ventas." />
@@ -172,6 +172,17 @@ export default function AnalisisDispositivosPage() {
               <Ranking datos={conUtilidad} campo="nombre" valor="utilidad" formato={fmtPesosCorto} color="#16a34a" movil={movil}
                 detalle={(t) => [formatCurrency(t.utilidad), `Margen: ${fmtPct(t.margenPct, 1)}`, `${equipos(t.conCosto)} con costo`]} vacio="Ninguna venta filtrada tiene costo registrado." />
             </Panel>
+            <Panel className="lg:col-span-2" titulo="Detalle por dispositivo" detalle="Utilidad y margen solo con las ventas que tienen costo registrado.">
+              <DataTable columns={COLUMNAS} data={d.tipos.map(t => ({ ...t, id: t.nombre }))} defaultSortKey="unidades" defaultSortDir="desc" />
+            </Panel>
+          </div>
+        )}
+      </PanelPestana>
+
+      <PanelPestana clave="ventas" activa={pestana}>
+        {sinDatos}
+        {listo && (
+          <div className="grid gap-5 lg:grid-cols-2">
             <Panel titulo="Equipos vendidos por mes" detalle={`Unidades, hasta ${nMeses} meses`}>
               <UnidadesPorMes datos={d.meses} />
             </Panel>
@@ -183,12 +194,8 @@ export default function AnalisisDispositivosPage() {
                 detalle={(m) => [formatCurrency(m.ingresos), plural(m.unidades, 'venta', 'ventas')]} vacio="Sin ingresos." />
             </Panel>
           </div>
-
-          <Panel titulo="Detalle por dispositivo" detalle="Utilidad y margen solo con las ventas que tienen costo registrado.">
-            <DataTable columns={COLUMNAS} data={d.tipos.map(t => ({ ...t, id: t.nombre }))} defaultSortKey="unidades" defaultSortDir="desc" />
-          </Panel>
-        </>
-      )}
+        )}
+      </PanelPestana>
     </div>
   )
 }
