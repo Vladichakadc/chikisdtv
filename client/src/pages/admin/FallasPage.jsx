@@ -58,8 +58,10 @@ const BAJAS = [
   { key: 'tipo', label: 'Qué falló', render: (b) => <span className="whitespace-nowrap">{b.tipo} <span className="text-slate-500">· {b.cuentaId}</span></span> },
   { key: 'motivo', label: 'Motivo que dio', render: (b) => b.motivo || 'Sin motivo registrado' },
 ]
-const MAX_TIPOS = 10
-const INICIAL = { hoy: '', gruposTipos: [], causas: [], cuentas: [], pantallas: [], bajas: [], fallas: [] }
+const MAX_BARRAS = 10
+const agrupadas = (grupos, clave) => grupos.flatMap(g => g[clave].map(v => ({ value: v, label: v, grupo: g.grupo })))
+const cuantas = (l, texto) => (l.length > MAX_BARRAS ? `Las ${MAX_BARRAS} más reportadas, de ${l.length}` : texto)
+const INICIAL = { hoy: '', gruposTipos: [], gruposCausas: [], cuentas: [], pantallas: [], bajas: [], fallas: [] }
 
 export default function FallasPage() {
   const { showToast } = useUi()
@@ -126,7 +128,7 @@ export default function FallasPage() {
     { icon: Clock, label: 'Días en arreglarse', value: decimal(d.promedio), tone: 'sky', sub: d.promedio === 0 ? 'Se arreglan el mismo día' : d.promedio == null ? 'Aún sin fallas arregladas' : 'En promedio',
       queEs: 'Cuánto espera un cliente hasta volver a tener servicio.', comoSeCalcula: 'Promedio de días entre el **inicio** y la **solución** de las fallas arregladas. 0 significa el mismo día.' },
     { icon: UserX, label: 'Bajas tras una falla', value: d.bajas.tras.length, tone: 'pink', sub: `De ${plural(d.bajas.total, 'baja', 'bajas')} ${f.periodo ? 'del periodo' : 'en total'}`,
-      queEs: `Clientes que se fueron hasta ${DIAS_BAJA} días después de una falla que los afectó.`, comoSeCalcula: `Se cruza el cliente de cada **baja** con los clientes afectados por cada **falla**. No prueba que se fueran por eso. No se cuentan los cambios de cuenta ni las fallas del internet o del equipo del cliente.`, origen: 'Bajas y Fallas y Soporte.' },
+      queEs: `Clientes que se fueron hasta ${DIAS_BAJA} días después de una falla que los afectó.`, comoSeCalcula: `Se cruza el cliente de cada **baja** con los clientes afectados por cada **falla**. No prueba que se fueran por eso. No se cuentan los cambios de cuenta ni las fallas por el internet, el equipo o el uso del cliente.`, origen: 'Bajas y Fallas y Soporte.' },
   ]
 
   return (
@@ -162,8 +164,8 @@ export default function FallasPage() {
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           <MultiSelect label="Estado" placeholder="Todos" options={opciones(['Sin arreglar', 'Arreglada'])} selected={f.estados} onChange={poner('estados')} />
           <MultiSelect label="Cuenta" placeholder="Todas" options={opciones(data.cuentas)} selected={f.cuentas} onChange={poner('cuentas')} />
-          <MultiSelect label="Qué pasó" placeholder="Todo" options={data.gruposTipos.flatMap(g => g.tipos.map(t => ({ value: t, label: t, grupo: g.grupo })))} selected={f.tipos} onChange={poner('tipos')} />
-          <MultiSelect label="Causa" placeholder="Todas" options={opciones([...data.causas, SIN_CAUSA])} selected={f.causas} onChange={poner('causas')} />
+          <MultiSelect label="Qué pasó" placeholder="Todo" options={agrupadas(data.gruposTipos, 'tipos')} selected={f.tipos} onChange={poner('tipos')} />
+          <MultiSelect label="Causa" placeholder="Todas" options={[...opciones([SIN_CAUSA]), ...agrupadas(data.gruposCausas, 'causas')]} selected={f.causas} onChange={poner('causas')} />
         </div>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 mt-3 text-sm text-slate-600">
           <p role="status">Mostrando <strong>{d.fallas.length}</strong> de <strong>{data.fallas.length}</strong> registros. Todo en la página usa estos filtros.</p>
@@ -188,13 +190,13 @@ export default function FallasPage() {
         {cargando ? <Vacio>Cargando…</Vacio>
           : d.fallas.length === 0 ? <Vacio>{data.fallas.length ? 'Ninguna falla coincide con los filtros.' : 'Aún no hay fallas registradas. Anota cada una cuando un cliente te avise que no tiene servicio.'}</Vacio>
             : vista === 'historial' ? <DataTable key="h" columns={HISTORIAL} data={d.fallas} />
-              : vista === 'cuentas' ? (d.cuentas.length ? <DataTable key="c" columns={POR_CUENTA} data={d.cuentas} /> : <Vacio>Las fallas filtradas fueron del internet o del equipo del cliente, no de la cuenta.</Vacio>)
+              : vista === 'cuentas' ? (d.cuentas.length ? <DataTable key="c" columns={POR_CUENTA} data={d.cuentas} /> : <Vacio>Ninguna de las fallas filtradas fue por la cuenta padre.</Vacio>)
                 : d.clientes.length ? <DataTable key="p" columns={POR_CLIENTE} data={d.clientes} /> : <Vacio>Las fallas filtradas son de cuentas completas. Al registrar, elige &quot;A un cliente&quot; para ver quién reporta más.</Vacio>}
       </Panel>
 
       {d.fallas.length > 0 && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          {[['¿Qué falla más?', d.tipos.length > MAX_TIPOS ? `Las ${MAX_TIPOS} más reportadas, de ${d.tipos.length}` : 'Reportes según lo que pasó', d.tipos.slice(0, MAX_TIPOS), '#dc2626'], ['¿Por qué falla?', 'Reportes según la causa', d.causas, '#ea580c']].map(([titulo, detalle, datos, color]) => (
+          {[['¿Qué falla más?', cuantas(d.tipos, 'Reportes según lo que pasó'), d.tipos.slice(0, MAX_BARRAS), '#dc2626'], ['¿Por qué falla?', cuantas(d.causas, 'Reportes según la causa'), d.causas.slice(0, MAX_BARRAS), '#ea580c']].map(([titulo, detalle, datos, color]) => (
             <Panel key={titulo} titulo={titulo} detalle={detalle}>
               <Ranking datos={datos} campo="nombre" valor="reportes" formato={(v) => String(v)} color={color} movil={movil} nombresLargos
                 detalle={(x) => [plural(x.reportes, 'reporte', 'reportes'), `${Math.round((x.reportes / d.fallas.length) * 100)}% del total`]} />

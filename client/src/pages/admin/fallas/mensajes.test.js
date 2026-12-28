@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { readFileSync } from 'node:fs'
+import catalogo from '../../../../../server/utils/catalogoFallas.js'
 import { QUE_PASA, clientesPorAvisar, mensajeFalla } from './mensajes'
 
 const base = { tipo: 'Se congela', fecha: '2026-03-10', nombre: 'Ana María Paz', nicknames: ['ana1', 'ana2'] }
@@ -17,11 +17,7 @@ describe('mensajeFalla', () => {
     expect(m).toContain('\n\nNota\n\n')
   })
   it('cada opción de "Qué pasó" tiene su frase', () => {
-    const texto = readFileSync(new URL('../../../../../server/services/fallasCuenta.js', import.meta.url), 'utf8')
-    const lista = texto.slice(texto.indexOf('GRUPOS_FALLA = ['), texto.indexOf('const TIPOS_FALLA'))
-    const tipos = [...lista.matchAll(/^    '(.+)',$/gm)].map(m => m[1])
-    expect(tipos.length).toBeGreaterThan(30)
-    expect(tipos.filter(t => !QUE_PASA[t])).toEqual(['Otra'])
+    expect(catalogo.TIPOS_FALLA.filter(t => !QUE_PASA[t])).toEqual(['Otra'])
   })
   it('un tipo desconocido no deja el texto a medias', () => {
     expect(mensajeFalla({ ...base, tipo: 'Otra', etapa: 'aviso' })).toContain('está presentando una falla')

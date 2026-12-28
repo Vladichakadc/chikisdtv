@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { X } from 'lucide-react'
 import api from '../../../config/api'
 import { useUi } from '../../../context/UiContext'
@@ -49,6 +49,11 @@ function BuscarCliente({ pantallas, elegida, onElegir }) {
   )
 }
 
+// Un grupo que solo tiene la opción de su mismo nombre ("Otra") va sin título
+const Opciones = ({ grupo, lista }) => (lista.length === 1 && lista[0] === grupo
+  ? <option>{grupo}</option>
+  : <optgroup label={grupo}>{lista.map(o => <option key={o}>{o}</option>)}</optgroup>)
+
 // `falla` para editar (`arreglar`: propone hoy como fecha de solución);
 // `pantallaInicial` para la de un cliente ya elegido; `cuentaId` para registrar la falla de una cuenta completa
 export function FallaModal({ falla, arreglar, cuentaId, pantallaInicial = null, datos, onClose, onGuardado }) {
@@ -67,6 +72,12 @@ export function FallaModal({ falla, arreglar, cuentaId, pantallaInicial = null, 
   // editar se deja la opción guardada aunque no corresponda.
   const deCuenta = falla ? !falla.idPantalla : alcance === 'cuentas'
   const grupos = datos.gruposTipos.filter(g => !deCuenta || !g.delCliente || g.tipos.includes(falla?.tipo))
+  const causas = useMemo(() => {
+    const visibles = datos.gruposCausas.filter(g => !deCuenta || g.origen !== 'cliente' || g.causas.includes(falla?.causa))
+    const probables = (datos.causasProbables[f.tipo] || []).filter(c => visibles.some(g => g.causas.includes(c)))
+    const resto = visibles.map(g => ({ ...g, causas: g.causas.filter(c => !probables.includes(c)) })).filter(g => g.causas.length)
+    return probables.length ? [{ grupo: 'Más probables en este caso', causas: probables }, ...resto] : resto
+  }, [datos, f.tipo, deCuenta, falla])
   const cambiarAlcance = (v) => {
     setAlcance(v); setError(null)
     if (v === 'cuentas' && datos.gruposTipos.some(g => g.delCliente && g.tipos.includes(f.tipo))) setF(x => ({ ...x, tipo: '' }))
@@ -113,8 +124,7 @@ export function FallaModal({ falla, arreglar, cuentaId, pantallaInicial = null, 
           <>
             <Select label="¿Qué pasó?" aria-label="¿Qué pasó?" value={f.tipo} onChange={poner('tipo')} required>
               <option value="">Elige una opción</option>
-              {grupos.map(g => (g.tipos.length === 1 ? <option key={g.grupo}>{g.tipos[0]}</option>
-                : <optgroup key={g.grupo} label={g.grupo}>{g.tipos.map(t => <option key={t}>{t}</option>)}</optgroup>))}
+              {grupos.map(g => <Opciones key={g.grupo} grupo={g.grupo} lista={g.tipos} />)}
             </Select>
             <Input label="Detalle (opcional)" aria-label="Detalle" value={f.detalle} onChange={poner('detalle')} maxLength={200} placeholder="Ej.: se cayó en el partido" />
           </>
@@ -128,7 +138,7 @@ export function FallaModal({ falla, arreglar, cuentaId, pantallaInicial = null, 
           <>
             <Select label="¿Cuál fue la causa?" aria-label="¿Cuál fue la causa?" value={f.causa} onChange={poner('causa')}>
               <option value="">Aún no se sabe</option>
-              {datos.causas.map(c => <option key={c}>{c}</option>)}
+              {causas.map(g => <Opciones key={g.grupo} grupo={g.grupo} lista={g.causas} />)}
             </Select>
             <Input label="¿Qué se hizo? (opcional)" aria-label="¿Qué se hizo?" value={f.solucion} onChange={poner('solucion')} maxLength={200} placeholder="Ej.: se cambió la clave" />
           </>

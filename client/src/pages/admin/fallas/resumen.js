@@ -3,13 +3,11 @@ export const VENTANA = 90   // días que mide "da problemas"
 export const MUCHAS = 3     // desde cuántas fallas en la ventana conviene cambiar la cuenta
 export const DIAS_BAJA = 30 // una baja hasta tantos días después se relaciona con la falla
 export const SIN_CAUSA = 'Sin definir'
-const DEL_CLIENTE = ['Internet del cliente', 'Equipo del cliente']
 
 export const dias = (a, b) => Math.round((new Date(`${b}T00:00:00`) - new Date(`${a}T00:00:00`)) / 86400000)
 export const estadoDe = (f) => (f.solucionada ? 'Arreglada' : 'Sin arreglar')
-// Manda la causa; mientras no se sepa, lo que pasó (un Fire TV dañado no es
-// culpa de la cuenta padre)
-const deLaCuenta = (f) => (f.causa ? !DEL_CLIENTE.includes(f.causa) : !f.tipoDelCliente)
+// `origen` lo decide el servidor (utils/catalogoFallas.js) según la causa
+const deLaCuenta = (f) => f.origen === 'cuenta'
 const plano = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
 export const contiene = (texto, buscado) => plano(buscado).split(/\s+/).every(p => plano(texto).includes(p))
 
@@ -75,11 +73,11 @@ export function porCliente(fallas) {
 }
 
 // Bajas del periodo y cuáles llegaron hasta DIAS_BAJA días después de una falla
-// que afectó a ese cliente (la más cercana). Las fallas del internet o del
-// equipo del cliente no cuentan: no dependían del servicio.
+// que afectó a ese cliente (la más cercana). Las fallas del
+// cliente (su equipo, su internet o el uso) no cuentan: no dependían del servicio.
 export function bajasTrasFalla(bajas, fallas, periodo, hoy) {
   const enPeriodo = bajas.filter(b => b.fechaBaja <= hoy && (!periodo || dias(b.fechaBaja, hoy) < periodo))
-  const propias = fallas.filter(deLaCuenta)
+  const propias = fallas.filter(f => f.origen !== 'cliente')
   const tras = enPeriodo.flatMap((b) => {
     const f = b.customerId && propias
       .filter(x => x.clientes.includes(b.customerId) && x.fecha <= b.fechaBaja && dias(x.fecha, b.fechaBaja) <= DIAS_BAJA)
