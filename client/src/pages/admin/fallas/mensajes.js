@@ -2,6 +2,7 @@
 // causa y la solución que se anotan son internos: nunca van en el mensaje.
 import { listar, saludoDe } from '../cuentasPadre/avisoCredenciales'
 import { formatDate } from '../../../utils/excelUtils'
+import { pasosNivel1, revisamosNosotros } from './nivel1'
 
 // Sigue a "tu servicio…"
 export const QUE_PASA = {
@@ -51,39 +52,11 @@ export const QUE_PASA = {
   'Solo falla con un operador de internet': 'solo está fallando con tu operador de internet',
 }
 
-const REVISAR_DATOS = [
-  'Escribe de nuevo el usuario y la contraseña, tal como te los enviamos y sin espacios.',
-  'Revisa lo que más se confunde: el número 0 con la letra O, la l minúscula con la I mayúscula y el número 5 con la letra S.',
-]
-// Lo que el cliente puede hacer solo. La guía para quien atiende está en
-// server/utils/catalogoFallas.js (GUIA_FALLA).
-export const PASOS = {
-  'FlujoTV: error 500': [
-    'Comparte internet desde tu celular y conecta el equipo a esa red.',
-    'Abre la aplicación. Si así funciona, tu operador de internet la está bloqueando: cuéntanos cuál tienes y te ayudamos.',
-  ],
-  'FlujoTV: error 506': [
-    'En los ajustes del equipo, revisa que la fecha y la hora estén bien. Si no, corrígelas.',
-    'Si estaban bien, apaga el router, espera 5 minutos y enciéndelo.',
-    'Vuelve a entrar a la aplicación.',
-  ],
-  'FlujoTV: error 508': REVISAR_DATOS,
-  'FlujoTV: error 509': [
-    'Sal de la aplicación por completo y vuelve a abrirla.',
-    'Si sigue igual, puede que tengas una versión anterior: escríbenos y te ayudamos a instalar la última.',
-  ],
-  'FlujoTV: error 513': REVISAR_DATOS,
-  'FlujoTV: Time Out': [
-    'Revisa que el equipo esté conectado a internet: abre otra aplicación, como YouTube.',
-    'Si tampoco funciona, apaga el router, espera un minuto y enciéndelo.',
-    'Vuelve a entrar a la aplicación.',
-  ],
-}
 // Si falló toda la cuenta no depende del cliente, así que solo van a quien reportó
-export const pasosPara = ({ etapa, tipo, reporto }) => (etapa === 'aviso' && reporto && PASOS[tipo]) || null
+export const pasosPara = ({ etapa, tipo, reporto, equipo }) => (etapa === 'aviso' && reporto ? pasosNivel1(tipo, equipo) : null)
 
-export function mensajeFalla({ etapa, tipo, fecha, nombre, nicknames = [], reporto = false, nota, conPasos = true }) {
-  const pasos = conPasos && pasosPara({ etapa, tipo, reporto })
+export function mensajeFalla({ etapa, tipo, fecha, nombre, nicknames = [], reporto = false, nota, conPasos = true, equipo }) {
+  const pasos = conPasos && pasosPara({ etapa, tipo, reporto, equipo })
   const cual = nicknames.length ? ` (${listar(nicknames)})` : ''
   const cuerpo = etapa === 'arreglada'
     ? [
@@ -92,10 +65,11 @@ export function mensajeFalla({ etapa, tipo, fecha, nombre, nicknames = [], repor
         'Cierra la aplicación y vuelve a abrirla. Si algo sigue fallando, respóndenos este mensaje y lo revisamos contigo.',
       ]
     : pasos ? [
-        '🛠️ *Prueba esto para recuperar tu servicio*',
-        `Recibimos tu reporte de que tu servicio${cual} ${QUE_PASA[tipo]}. Sigue estos pasos:`,
-        pasos.map((p, i) => `${i + 1}. ${p}`).join('\n'),
-        'Respóndenos este mensaje y cuéntanos si funcionó. Si sigue igual, lo revisamos contigo.',
+        '🛠️ *Vamos a solucionarlo paso a paso*',
+        `Recibimos tu reporte de que tu servicio${cual} ${QUE_PASA[tipo] || 'está presentando una falla'}.${revisamosNosotros(tipo) ? ' También lo estamos revisando nosotros.' : ''}`,
+        'Haz los pasos en orden, con calma. Si en alguno ya funciona, no sigas con los demás.',
+        ...pasos.map((p, i) => `*Paso ${i + 1}.* ${p}`),
+        'Al terminar, respóndenos con un número:\n*1* si ya funciona\n*2* si sigue igual, y dinos en qué paso quedaste',
       ]
     : [
         '🛠️ *Estamos trabajando en tu servicio*',
