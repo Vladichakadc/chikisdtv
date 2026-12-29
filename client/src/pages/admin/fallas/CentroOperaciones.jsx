@@ -60,7 +60,7 @@ function MapaCuentas({ cuentas, onCuenta }) {
           <li key={c.cuentaId}>
             <button type="button" onClick={() => onCuenta(c.cuentaId)} title="Ver sus registros"
               aria-label={`Cuenta ${c.cuentaId}: ${ESTADOS[c.estado]}, ${plural(c.pantallas, 'pantalla', 'pantallas')}${c.abiertas ? `, ${plural(c.abiertas, 'falla abierta', 'fallas abiertas')}` : ''}. Ver sus registros`}
-              className={cn('flex min-h-[52px] w-full flex-col items-center justify-center rounded-lg border px-1 py-1.5 leading-tight focus-visible:outline focus-visible:outline-2 focus-visible:outline-white', CASILLA[c.estado], c.estado === 'caida' && 'motion-safe:animate-pulse')}>
+              className={cn('flex min-h-[52px] w-full flex-col items-center justify-center rounded-lg border px-1 py-1.5 leading-tight focus-visible:outline focus-visible:outline-2 focus-visible:outline-white', CASILLA[c.estado], c.estado === 'caida' && 'ring-2 ring-red-400/50')}>
               <span className="max-w-full truncate text-[13px] font-bold">{c.cuentaId}</span>
               <span className="text-[11px]">{c.estado === 'caida' ? 'Caída' : c.abiertas ? plural(c.abiertas, 'falla', 'fallas') : c.estado === 'vigilar' ? 'Vigilar' : `${c.pantallas} pant.`}</span>
             </button>
@@ -119,14 +119,14 @@ export function CentroOperaciones({ datos, movil, actualizado, onCuenta, onAvisa
     <div ref={caja} className={cn('space-y-3 bg-[#0b1220] p-3 text-slate-200 sm:p-4', completa ? 'h-full overflow-y-auto' : 'rounded-2xl')}>
       <header className="flex flex-wrap items-center gap-3">
         <p role="status" className={cn('inline-flex min-h-[44px] items-center gap-2 rounded-xl border px-3.5 text-[15px] font-bold', g.clase)}><Icono size={19} aria-hidden /> {g.texto}</p>
-        <p className="text-[13px] text-slate-400">{actualizado ? `Datos de las ${actualizado.toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit', timeZone: 'America/Bogota' })}. ` : ''}Se actualiza cada minuto.</p>
+        <p className="text-[13px] text-slate-400">{actualizado ? `Datos: ${actualizado.toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit', timeZone: 'America/Bogota' })} · ` : ''}Se actualiza cada minuto.</p>
         <div className="ml-auto flex items-center gap-3">
           <Reloj />
           {document.fullscreenEnabled && <button type="button" onClick={alternar} className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-slate-600 px-3 text-[13px] font-semibold text-slate-200 hover:bg-slate-800">{completa ? <><Minimize2 size={15} aria-hidden /> Salir</> : <><Maximize2 size={15} aria-hidden /> Pantalla completa</>}</button>}
         </div>
       </header>
 
-      <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-5">
+      <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-5 [&>:last-child]:col-span-2 lg:[&>:last-child]:col-span-1">
         <Cifra nombre="Disponibilidad" valor={s.pct == null ? '—' : `${decimal(s.pct)}%`} nota={`${DIAS_SERVICIO} días, estimada`} alerta={s.pct != null && s.pct < 95} />
         <Cifra nombre="Fallas abiertas" valor={d.abiertas.length} nota={d.caidas ? plural(d.caidas, 'cuenta caída', 'cuentas caídas') : d.sinFallas != null ? `${plural(d.sinFallas, 'día', 'días')} sin fallas nuevas` : 'Ninguna cuenta caída'} alerta={d.caidas > 0} />
         <Cifra nombre="Pantallas sin servicio" valor={d.afectadas} nota={`De ${s.total.toLocaleString('es-CO')} en uso`} alerta={d.afectadas > 0} />
@@ -138,7 +138,7 @@ export function CentroOperaciones({ datos, movil, actualizado, onCuenta, onAvisa
         <Bloque titulo="Estado de las cuentas" detalle="Toca una para ver sus registros" className="lg:col-span-2"><MapaCuentas cuentas={d.cuentas} onCuenta={salir(onCuenta)} /></Bloque>
         <Bloque titulo="Incidentes abiertos" detalle={d.abiertas.length > MAX ? `Los ${MAX} más graves, de ${d.abiertas.length}` : d.abiertas.length ? 'El más grave primero' : undefined}>
           {!d.abiertas.length ? <p className="flex items-center gap-2 py-6 text-sm text-slate-300"><CheckCircle2 size={18} aria-hidden className="text-emerald-400" /> Nada pendiente.</p> : (
-            <ul className="divide-y divide-slate-700/70">
+            <ul className="divide-y divide-slate-700/70 lg:max-h-[24rem] lg:overflow-y-auto">
               {d.abiertas.slice(0, MAX).map(f => (
                 <li key={f.id} className="flex items-center gap-2 py-2">
                   <span className={cn('w-14 shrink-0 rounded px-1 py-0.5 text-center text-[11px] font-bold', NIVEL[f.nivel])}>{GRAVEDAD[f.nivel]}</span>
@@ -162,7 +162,7 @@ export function CentroOperaciones({ datos, movil, actualizado, onCuenta, onAvisa
                   <XAxis dataKey="fecha" tick={EJE} tickFormatter={corta} axisLine={false} tickLine={false} minTickGap={28} />
                   <YAxis domain={[Math.max(0, Math.floor((bajo - 2) / 5) * 5), 100]} tick={EJE} tickFormatter={v => `${v}%`} axisLine={false} tickLine={false} width={44} />
                   <Tooltip content={<Globo render={x => <><p className="font-bold">{corta(x.fecha)}</p><p>{decimal(x.pct)}% con servicio</p><p>{plural(x.sin, 'pantalla afectada', 'pantallas afectadas')}</p></>} />} />
-                  <Area dataKey="pct" type="stepAfter" stroke={VERDE} strokeWidth={2} fill={VERDE} fillOpacity={0.15} isAnimationActive={false} />
+                  <Area dataKey="pct" type="step" stroke={VERDE} strokeWidth={2} fill={VERDE} fillOpacity={0.15} isAnimationActive={false} />
                 </AreaChart>
               </ResponsiveContainer>
             </div>
