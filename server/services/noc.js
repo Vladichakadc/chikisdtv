@@ -75,14 +75,15 @@ function disponibilidad(fallas, pantallas, hoy, cuantos = DIAS_SERVICIO) {
   return { total, dias: l, pct: Math.round((1 - l.reduce((s, d) => s + d.sin, 0) / (total * cuantos)) * 10000) / 100 }
 }
 
-// ── Mapa de cuentas ── Una casilla por cuenta padre
+// ── Mapa de cuentas ── Una casilla por cuenta padre. Toda falla abierta marca su
+// cuenta, también la del internet o el equipo de un cliente (esa no baja la disponibilidad)
 const ESTADOS = { caida: 'Caída', reportes: 'Con reportes', vigilar: 'En vigilancia', normal: 'Normal' }
 function saludCuentas({ cuentas, fallas, pantallas, hoy }) {
   const resumen = new Map(porCuenta(fallas, pantallas, hoy).map(c => [c.cuentaId, c]))
   return cuentas.map((cuentaId) => {
-    const abiertas = fallas.filter(f => f.cuentaId === cuentaId && !f.solucionada && delServicio(f)), c = resumen.get(cuentaId)
+    const abiertas = fallas.filter(f => f.cuentaId === cuentaId && !f.solucionada), c = resumen.get(cuentaId)
     return {
-      cuentaId, abiertas: abiertas.length, recientes: c?.recientes || 0, pantallas: pantallas.filter(p => p.cuentaId === cuentaId).reduce((s, p) => s + p.pantallas, 0),
+      cuentaId, abiertas: abiertas.length, tipos: contar(abiertas, 'tipo', 'Otra').map(t => ({ nombre: t.nombre, n: t.reportes })), recientes: c?.recientes || 0, pantallas: pantallas.filter(p => p.cuentaId === cuentaId).reduce((s, p) => s + p.pantallas, 0),
       estado: abiertas.some(f => !f.idPantalla) ? 'caida' : abiertas.length ? 'reportes' : c?.problematica ? 'vigilar' : 'normal',
     }
   })
