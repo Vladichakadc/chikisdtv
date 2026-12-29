@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
-  DollarSign, AlertCircle, Clock, TrendingUp, Wallet, PiggyBank, Percent, BarChart3, Lightbulb, Trophy, Hourglass, RefreshCw, Upload, ShieldAlert, Gauge, ListChecks, LayoutDashboard,
+  DollarSign, AlertCircle, Clock, TrendingUp, Wallet, PiggyBank, Percent, BarChart3, Lightbulb, Trophy, Hourglass, LifeBuoy, RefreshCw, Upload, ShieldAlert, Gauge, ListChecks, LayoutDashboard,
 } from 'lucide-react'
 import api from '../../config/api'
 import { useUi } from '../../context/UiContext'
@@ -28,6 +28,8 @@ import { GuiaRenovaciones } from './dashboard/GuiaRenovaciones'
 import { IndicadoresClave } from './dashboard/IndicadoresClave'
 import { PulsoNegocio } from './dashboard/PulsoNegocio'
 import { IngresoPorClientePanel } from './dashboard/IngresoPorClientePanel'
+import { FallasBajas } from './dashboard/FallasBajas'
+import { paraDashboard } from './fallas/resumen'
 import { VentasPorMes } from './dashboard/VentasPorMes'
 import { aServidor, composicionIngreso, hayFiltros, hayPeriodo, LINEAS, SIN_FILTROS, TEXTOS } from './dashboard/filtroResultados'
 import { narrarIngresosCostosAnio, narrarTendenciaMensual, narrarComposicion, FinancialAnalysis } from './dashboard/narrativas'
@@ -128,6 +130,7 @@ function Crece({ c, campo, invertido }) {
 const PESTANAS = [
   { clave: 'resumen', texto: 'Resumen', icon: LayoutDashboard },
   { clave: 'operacion', texto: 'Operación de hoy', icon: ListChecks },
+  { clave: 'fallas', texto: 'Fallas y bajas', icon: LifeBuoy },
   { clave: 'indicadores', texto: 'Indicadores', icon: Gauge },
   { clave: 'resultados', texto: 'Resultados', icon: BarChart3 },
   { clave: 'analisis', texto: 'Análisis', icon: Lightbulb },
@@ -147,6 +150,8 @@ export default function DashboardHome() {
   // Celular: gráficos más bajos, sin etiquetas que se montan
   const esMovil = useEsMovil()
   const [tareas, setTareas] = useState(null)
+  const [soporte, setSoporte] = useState(null) // lo mismo que usa Fallas y Soporte
+  const [bajas, setBajas] = useState(null) // Análisis de Bajas
   const [plan, setPlan] = useState(null) // meta del mes y gastos
   const [actualizado, setActualizado] = useState(null) // hora de las cifras en pantalla
   const [loading, setLoading] = useState(true)
@@ -173,6 +178,8 @@ export default function DashboardHome() {
     api.get('/admin/dashboard-bi', { silent }).then((r) => setBi(r.data)),
     api.get('/admin/dashboard/operacion', { silent }).then((r) => setOperacion(r.data)),
     cargarTareas({ silent }),
+    api.get('/admin/fallas-cuenta', { silent }).then((r) => setSoporte(r.data)).catch(() => {}),
+    api.get('/admin/bajas/analisis', { silent }).then((r) => setBajas(r.data)).catch(() => {}),
     api.get('/admin/plan-financiero', { silent }).then((r) => setPlan(r.data)).catch(() => {}),
     api.get('/admin/dashboard-bi/retencion', { silent }).then((r) => setRetencion(r.data)).catch(() => {}),
   ]).then(() => setActualizado(new Date()))
@@ -234,6 +241,8 @@ export default function DashboardHome() {
       setRestoringBackup(false)
     }
   }
+
+  const fallas = useMemo(() => (soporte ? paraDashboard(soporte) : null), [soporte])
 
   const diasAlerta = operacion?.diasAlerta ?? 8
 
@@ -298,11 +307,11 @@ export default function DashboardHome() {
           <Button onClick={handleSync} disabled={syncing}><RefreshCw size={15} className={cn(syncing && 'animate-spin')} /> {syncing ? 'Sincronizando…' : 'Sincronizar'}</Button>
         </>}
         pestanas={<Pestanas etiqueta="Secciones del Dashboard" activa={pestana} onChange={abrirPestana}
-          opciones={PESTANAS.map(o => (o.clave === 'operacion' ? { ...o, cuenta: tareas?.pendientes.length } : o))} />}
+          opciones={PESTANAS.map(o => (o.clave === 'operacion' ? { ...o, cuenta: tareas?.pendientes.length } : o.clave === 'fallas' ? { ...o, cuenta: fallas?.abiertas.length } : o))} />}
       />
 
       <PanelPestana clave="resumen" activa={pestana}>
-        <ResumenGerencial bi={bi} operacion={operacion} retencion={retencion} stats={stats} plan={plan} movil={esMovil}
+        <ResumenGerencial bi={bi} operacion={operacion} retencion={retencion} stats={stats} plan={plan} fallas={fallas} bajas={bajas} movil={esMovil}
           pulso={calcularPulso({ bi, operacion, retencion, stats })}
           onExplicar={setExplain} onVista={(v) => { abrirPestana(v); subir() }} onIr={(ruta) => { navigate(ruta); subir() }}
           onCategoria={(c) => { navigate('/admin/planificador', { state: { abrirCategoria: c } }); subir() }} />
@@ -478,6 +487,10 @@ export default function DashboardHome() {
             </div>
           </div>}
 
+      </PanelPestana>
+
+      <PanelPestana clave="fallas" activa={pestana}>
+        <FallasBajas fallas={fallas} bajas={bajas} movil={esMovil} onExplicar={setExplain} onIr={(ruta) => { navigate(ruta); subir() }} />
       </PanelPestana>
 
       <PanelPestana clave="indicadores" activa={pestana} className="space-y-6">

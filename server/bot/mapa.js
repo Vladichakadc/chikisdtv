@@ -11,7 +11,7 @@ const leer = (f) => { try { return fs.readFileSync(f, 'utf8'); } catch { return 
 
 // Para qué sirve cada una, en una frase. mapa.test.js exige una por página.
 const PARA_QUE = {
-  '/admin': 'muestra cómo va el negocio y qué atender hoy: tareas, cobros, meta del mes, ingresos y próximas renovaciones',
+  '/admin': 'muestra cómo va el negocio y qué atender hoy: tareas, cobros, meta del mes, ingresos, próximas renovaciones, fallas y bajas',
   '/admin/planificador': 'tiene todas las pantallas: qué cliente ocupa cada una, cuándo vence y cuánto debe. Desde ahí se renueva, se asigna, se cobra y se da de baja',
   '/admin/clients': 'guarda los datos de cada cliente: contacto, ciudad, cómo llegó y quién lo refirió. Al tocar un nombre se abre su ficha completa',
   '/admin/analisis-clientes': 'dice quiénes son tus clientes: de dónde llegan, dónde viven, cómo está su servicio y quiénes pagan más',
