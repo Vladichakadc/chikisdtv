@@ -7,7 +7,7 @@ const RESULTADO = {
   inactiva: 'Cuenta inactiva', bloqueado: 'Bloqueado 15 minutos por muchos intentos',
 }
 const quePaso = (x) => (x.fallo ? `${RESULTADO[x.resultado] || 'No pudo entrar'}${x.accion === 'cambiar_clave' ? ', al cambiar la contraseña' : ''}` : x.accion === 'cambiar_clave' ? 'Cambió la contraseña' : 'Entró')
-const cuando = (f) => new Date(f).toLocaleString('es-CO', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
+const cuando = (f) => new Date(f).toLocaleString('es-CO', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }).replace(/\s(?=[ap]\.|m\.)/g, '\u00a0') // "3:11 p. m." no se parte en dos
 const PRIMEROS = 8
 
 // Va debajo del cambio de contraseña. Con la contraseña vencida el servidor no
