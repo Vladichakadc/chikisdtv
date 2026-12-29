@@ -15,6 +15,8 @@ const verbo = (raices, fin) => `(${raices})(${fin})`;
 const CREAR = `(${verbo('agreg|registr|anot|apunt|carg', 'o|ar|a|amos|ue|arle|arlo')}|creo|crear|crea|ingresar|ingresa|ingreso (?:un|una|a)|meto|meter|pongo|poner|pone|hago|hacer|subo|subir)`;
 const CAMBIAR = `(${verbo('cambi|edit|actualiz|modific', 'o|ar|a|amos|e|arle|arlo')}|corrijo|corregir|corrige|pongo|poner)`;
 const QUITAR = '(borro|borrar|elimino|eliminar|quito|quitar|saco|sacar|cancelo|cancelar)';
+// Traer la agenda del celular; también como orden (“importa mis contactos”)
+const TRAER_CONTACTOS = /\b(import\w*|sincroni\w*|traer|traigo|trae|traeme|pas(?:o|ar|a)|integr\w*|conect\w*)\b.*\b(contactos|agenda)\b/;
 // Van en orden: la primera que encaje. Lo más específico, arriba.
 const PASOS = [
   { es: /\b(deshac\w*|deshag\w*|revert\w*|revierto|me equivoque)\b/, titulo: 'Para deshacer un cambio del Planificador', pasos: ['Abre el Planificador.', 'Si fue lo último que hiciste, toca “Deshacer”.', 'Si fue antes, toca “Historial”, busca el cambio y deshazlo ahí.'], nota: 'Al deshacer una renovación también se borra su venta en Pagos.', en: ['planificador'] },
@@ -36,6 +38,7 @@ const PASOS = [
   { es: /\b(planes|plan|precios?|tarifas?)\b/, titulo: 'Para crear un plan o cambiar un precio', pasos: ['En Planes toca “Nuevo Plan”, o el lápiz del plan que quieras cambiar.', 'Escribe el precio, la duración en días y el número de pantallas.', 'Guarda.'], nota: 'El precio nuevo sale en los mensajes de renovación.', en: ['planes'] },
   { es: /\b(pagos?|ventas?|cobro|pago)\b/, titulo: 'Para registrar un pago', pasos: ['Si es una renovación, usa “Renovar” en el Planificador: guarda el pago y extiende el plan.', 'Para otro pago, en Pagos toca “Nueva Venta”.', 'Elige el nickname y llena la fecha, el precio, el medio, el “Tipo de Pago” y el “Tipo de Plan”.', 'Toca “Crear venta”.'], en: ['planificador', 'pagos'] },
   { es: new RegExp(`\\b${QUITAR}\\b.*\\bclient`), titulo: 'Para sacar a un cliente', pasos: ['Si dejó el servicio, no lo borres: en el Planificador toca “Dar de baja”.', 'Así queda el motivo guardado y la pantalla libre.'], en: ['planificador'] },
+  { es: TRAER_CONTACTOS, titulo: 'Para traer los teléfonos de tu celular', pasos: ['En el iPhone abre la app Contactos y exporta la lista a un archivo.', 'En Clientes toca “Contactos del celular” y elige ese archivo.', 'Revisa la lista, marca los que reconozcas y toca Guardar.'], nota: 'Solo se guardan los teléfonos que marques. Yo no puedo leer tu agenda.', en: ['clientes'] },
   { es: new RegExp(`\\b${CAMBIAR}\\b.*\\b(client\\w*|telefono|celular|nombre|ciudad|datos)\\b`), titulo: 'Para cambiar los datos de un cliente', pasos: ['En Clientes busca al cliente y toca el lápiz.', 'Cambia lo que necesites y toca “Guardar cambios”.'], en: ['clientes'] },
   { es: new RegExp(`\\b${CREAR}\\b.*\\bclient|\\bclientes? nuevos?\\b`), titulo: 'Para agregar un cliente nuevo', pasos: ['En Clientes toca “Nuevo Cliente”.', 'Escribe el nombre, el país y el móvil, y toca “Crear cliente”. El ID se pone solo.', ...ASIGNAR, 'Registra lo que pagó en Pagos, con “Nueva Venta” y tipo de pago “Activación”.'], en: ['clientes', 'planificador', 'pagos'] },
   { es: /\b(export\w*|descarg\w*|excel)\b/, titulo: 'Para descargar una tabla en Excel', pasos: ['Abre la página que necesitas, como Planificador o Cuentas Padre.', 'Toca “Exportar Excel”.'], en: ['planificador', 'padres'] },
@@ -81,7 +84,7 @@ function guia(texto) {
     if (x) return { texto: x[1], enlaces: enlazar([x[2]]), sugerencias: x[3] };
     return /^(y )?que (significa|quiere decir)\b|^(y )?que (es|son) (un|una|unos|unas)\b/.test(t) ? { sinGuia: true } : null;
   }
-  if (!PREGUNTA_COMO.test(t)) return null;
+  if (!PREGUNTA_COMO.test(t) && !TRAER_CONTACTOS.test(t)) return null;
   const g = PASOS.find(x => x.es.test(t));
   return g ? { texto: `${g.titulo}:`, pasos: g.pasos, nota: g.nota, enlaces: enlazar(g.en) } : { sinGuia: true };
 }

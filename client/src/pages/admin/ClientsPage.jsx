@@ -19,7 +19,7 @@ import {
   Search, Users, Globe, Repeat,
   ChevronUp, ChevronDown, ChevronsUpDown,
   Plus, Pencil, Trash2, X, Upload, MapPin, Phone, AlertTriangle, User,
-  Activity, SlidersHorizontal, ClipboardCheck, UserPlus, MessageCircle, Megaphone
+  Activity, SlidersHorizontal, ClipboardCheck, UserPlus, MessageCircle, Megaphone, Contact
 } from 'lucide-react'
 
 import { EnlaceCliente } from '../../components/ui/EnlaceCliente'
@@ -29,6 +29,7 @@ import { formatDate } from '../../utils/excelUtils'
 import { normalizarTelefono, abrirWhatsApp, modoWhatsApp, esDispositivoMovil } from '../../utils/telefono'
 import { DASH_TIPOS } from './dashboard/AlAire'
 import { FiltroMultiple } from './pagos/FiltroMultiple'
+import { ContactosModal } from './clientes/ContactosModal'
 import { TarjetasClientes } from './clientes/TarjetasClientes'
 import { unirConServicio, resumenClientes, faltantes, formatoTelefono, ESTADOS, CAMPOS_CLAVE } from './clientes/resumenClientes'
 import { BotonExcel } from '../../components/ui/BotonExcel'
@@ -398,6 +399,7 @@ export default function ClientsPage() {
   const [form, setForm]         = useState(EMPTY)
 
   const [explain, setExplain] = useState(null)
+  const [verContactos, setVerContactos] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState(null)
 
   // Estado del servicio de cada cliente (pantallas, vencimiento, pagos y bajas)
@@ -625,6 +627,8 @@ export default function ClientsPage() {
       <style>{DASH_TIPOS}</style>
       <KpiExplainModal info={explain} onClose={() => setExplain(null)} />
 
+      {verContactos && <ContactosModal clientes={datos} onCerrar={() => setVerContactos(false)} onGuardado={load} />}
+
       <div className="space-y-6 pb-8">
 
         {/* ── HERO HEADER ── */}
@@ -657,6 +661,11 @@ export default function ClientsPage() {
                 className="cl-btn-ghost shrink-0 px-4 py-2.5 rounded-2xl text-sm font-semibold text-white/80
                            flex items-center gap-2 transition-colors">
                 <Upload size={15} /> Importar Excel
+              </button>
+              <button onClick={() => setVerContactos(true)} disabled={loading || !!error}
+                className="cl-btn-ghost shrink-0 px-4 py-2.5 rounded-2xl text-sm font-semibold text-white/80
+                           flex items-center gap-2 transition-colors disabled:opacity-50">
+                <Contact size={15} /> Contactos del celular
               </button>
               <BotonExcel modulo="clientes" nombre="Clientes" hojas={[filtered.map(r => ({ ...r, referidoNombre: nombrePorId.get(String(r.referido)) }))]} total={rows.length} />
               <button onClick={openNew}

@@ -109,3 +109,9 @@ test('las órdenes sobre el CRM siguen igual', async () => {
   assert.notEqual((await pedir('¿cuánto tengo que pagar de costos este mes?')).intencion, 'mensaje_cliente');
   assert.equal((await pedir('hola, ¿quién me debe?')).intencion, 'deudas');
 });
+
+test('importar los contactos del celular: explica cómo, no lista a quién contactar', () => {
+  const { guia } = require('../bot/guia');
+  for (const q of ['¿Cómo importo los contactos del celular?', 'cómo traigo mis contactos', 'importa mis contactos de WhatsApp', 'como integro la agenda con whatsapp']) assert.match(guia(q)?.texto || '', /teléfonos de tu celular/, q);
+  for (const q of ['¿Qué contactos se hicieron hoy?', '¿A quién contacto hoy?']) assert.equal(guia(q), null, q);
+});
