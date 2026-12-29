@@ -229,6 +229,7 @@ async function seedDevicesFromVentas() {
       console.log(`[CHIKISDTV] Servidor corriendo en http://localhost:${PORT}`);
       programarCopias();
       require('./bot/cerebro').preparar(); // aprende las frases sin demorar el arranque
+      require('./bot/mapa').estudiarPaginas();
       require('./voz').comprobar();
     });
 

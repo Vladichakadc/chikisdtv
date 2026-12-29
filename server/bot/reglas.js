@@ -10,6 +10,7 @@ const { moduloDe } = require('./consultasModulos');
 const { registroDe } = require('./consultasRegistro');
 const { analisisDe } = require('./consultasAnalisis');
 const { medioDicho } = require('./medios');
+const { deLaPagina } = require('./consultasPaginas');
 const { comoDe, pedidoDe } = require('./mensajeCliente');
 const { reconocer } = require('./sintomas');
 const { plano, palabras } = require('./texto');
@@ -52,7 +53,7 @@ async function pideListaDePagos(t, { pantallas }) {
   return null;
 }
 
-async function regla(texto, { esCliente = false } = {}) {
+async function regla(texto, { esCliente = false, ruta } = {}) {
   const t = limpio(texto), dice = (re) => re.test(t);
   const tipo = tipoFallaDe(t);
   if (dice(/\b(redact\w*|escrib\w*|prepar\w*|arm(a|ame|ar)|haz(me)?|dame|necesito|quiero|hacer(me)?|crea(me)?)\b.*\bmensajes?\b|^mensaje (de|para)\b|^(y )?que le (escribo|digo|mando|pongo) a\b/)) return 'mensaje';
@@ -64,6 +65,9 @@ async function regla(texto, { esCliente = false } = {}) {
   if (/^(si|no|ok|okey|okay|vale|dale|listo|bueno|bien|ya|claro|perfecto|entendido|de acuerdo|aja)$/.test(t)) return 'entendido';
   if (!esCliente && /^(chiki )?(puedes |sabes |ponte a |quiero que )?(baila|bailas|bailar|bailes|bailame|salta|saltas|saltar|saltes|brinca|brincar)( chiki| un poco| para mi| por favor)*$/.test(t)) return 'baila';
   if (!esCliente && /\bno (han|ha) (vuelto|regresado) a (comprar|pagar|renovar)\b/.test(t)) return 'vencidas';
+  // Lo que las páginas traen escrito, con las cifras de la misma página
+  const pagina = esCliente ? null : deLaPagina(t, ruta);
+  if (pagina) return pagina;
   const visto = reconocer(t), reporta = !!(visto.tipo || visto.opciones), modulo = analisisDe(t, { esCliente }) || registroDe(t, { esCliente }) || (esCliente ? null : moduloDe(t));
   if (modulo && !(reporta && ['equipos', 'explicar'].includes(modulo))) return modulo;
   if (temaDe(t, { esCliente })) return 'investigar';
