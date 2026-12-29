@@ -128,9 +128,6 @@ function posiblesDe(claves, agenda, f, dueno) {
     .sort((x, y) => !!x.deOtro - !!y.deOtro).slice(0, MAX_POSIBLES)
 }
 
-// De varios números, el único celular colombiano; los fijos no tienen WhatsApp
-const unCelular = (l) => { const c = l.filter(o => /^573\d{9}$/.test(o.numero)); return c.length === 1 && l.every(o => o === c[0] || /^5760\d{8}$/.test(o.numero)) ? c[0] : null }
-
 // clientes: filas de la Tabla Clientes; cuentas: { customerId: phone }.
 // listos y distintos (ya tienen otro número) traen `marcado` cuando coinciden
 // nombre y apellido sin dudas; revisar → hay que mirarlos; posibles → solo pistas; sin → no se
