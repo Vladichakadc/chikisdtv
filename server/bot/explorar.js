@@ -4,7 +4,8 @@
 const { CANALES } = require('../utils/canales');
 const { MOTIVOS_BAJA } = require('../utils/motivosBaja');
 const { datos } = require('./perfiles');
-const { periodoDe, enPeriodo, rangoVence, diasDe, umbralMonto, planDe, cifra, nombreDe, nombreMes } = require('./entidades');
+const { periodoDe, enPeriodo, ventanaVence, umbralMonto, planDe, cifra, nombreDe, nombreMes } = require('./entidades');
+const { columnas, conBarras, mesCorto } = require('./graficos');
 const { plano, cop, dias, deuda, vence, recortar, ruta } = require('./texto');
 
 const n = (k, uno, varios) => `${k} ${k === 1 ? uno : varios}`;
@@ -119,7 +120,7 @@ function leerConsulta(texto, { lugares, medios }) {
       const vencidos = busca(/\bvencid[oa]s?\b/), alDia = busca(/\b(?:estan |esten )?al dia\b/), venc = !vencidos && busca(/\b(?:se )?(?:le |les )?(?:venc(?:e|en)|por vencer|renuevan)\b/);
       if (vencidos) poner('vencido', 'con el plan vencido', c => c.vence != null && c.vence <= 0 && !c.cortesia, vencidos);
       if (alDia) poner('al_dia', 'al día', c => c.activo && !c.debe && (c.vence == null || c.vence > 0), alDia);
-      if (venc) { const r = rangoVence(t) || { min: 0, max: diasDe(t), cuando: `en los próximos ${dias(diasDe(t))}` }; poner('vence', `que vencen ${r.cuando}`, c => !c.cortesia && c.pantallas.some(x => x.dias != null && x.dias >= r.min && x.dias <= r.max), venc); }
+      if (venc) { const r = ventanaVence(t); poner('vence', `que vencen ${r.cuando}`, c => !c.cortesia && c.pantallas.some(x => x.dias != null && x.dias >= r.min && x.dias <= r.max), venc); }
     }
   }
   const sinServicio = tema === 'clientes' && busca(/\b(?:sin servicio|que se fueron|inactivos|ya no (?:estan|siguen))\b/), siguen = busca(/\b(siguen?(?: activos?| conmigo)?|activos?|vigentes?)\b/);
@@ -147,7 +148,7 @@ function hay(q, soloAnalisis) {
   if (q.grupo) {
     if (soloAnalisis || claves.length) return true;
     if (q.tema === 'clientes' && q.pideValor && q.grupo !== 'plan') return true;
-    if (q.tema === 'pagos' && q.grupo === 'mes') return !q.mas; // "mejor mes" ya tiene respuesta
+    if (q.tema === 'pagos' && q.grupo === 'mes') return !q.mas && q.filtros.length > 0; // "mejor mes" y "ventas por mes" ya tienen respuesta
     return !YA_AGRUPA.has(`${q.tema}-${q.grupo}`);
   }
   if (!claves.length) return false;
@@ -167,6 +168,12 @@ async function consultar(texto) {
   return { d, q: leerConsulta(texto, { lugares, medios }) };
 }
 const puedeExplorar = async (texto) => hay((await consultar(texto)).q);
+
+// Los filtros de una frase sobre clientes, para seguir con una lista (lista.js)
+async function separar(texto) {
+  const { d, q } = await consultar(`clientes ${texto}`), sirve = q?.tema === 'clientes';
+  return { clientes: d.clientes, filtros: sirve ? q.filtros : [], sinUsar: sirve ? raras(q.resto) : [] };
+}
 
 const DETALLE = { deuda: c => deuda(c.montoDebe, c.montoDebeUSD) || 'deuda sin monto', monto: c => deuda(c.montoDebe, c.montoDebeUSD), total: c => `${cop(c.total)} en total`, sin_pagar: c => `último pago ${c.ultimoPago}`, antiguedad: c => `desde ${c.desde}`, llego: c => `desde ${c.desde}`, fallas: c => (c.fallas ? n(c.fallas, 'falla', 'fallas') : null), pantallas: c => n(c.nPantallas, 'pantalla', 'pantallas'), refirio: c => `trajo ${c.refirio}` };
 const detalleDe = (c, claves) => [...new Set([...claves.map(k => DETALLE[k]?.(c)), c.activo ? vence(c.vence) : 'sin servicio'].filter(Boolean))].slice(0, 2).join(' · ');
@@ -189,6 +196,7 @@ async function explorar(texto) {
     .map(x => (tema !== 'clientes' && /^(que|sin|con (más|menos|fallas|2))\b/.test(x) ? `de clientes ${x}` : x)).join(', '), sinUsar = raras(q.resto);
   const notas = [];
   if (sinUsar.length) notas.push(`No reconocí "${sinUsar.join('", "')}", así que no filtré por eso.`);
+  if (grupo === 'mes' && tema === 'pagos') notas.push('Son licencias, por la fecha del pago, como en Pagos.');
   if (q.dijoGanancia && tema === 'pagos') notas.push('Son ingresos: la ganancia solo la calculo por mes.');
   if (tema === 'clientes' && q.p.dicho && q.p.tipo !== 'todo' && !claves.some(c => ['llego', 'vence'].includes(c))) notas.push('No separé por la fecha: es la situación de hoy.');
   const cierre = notas.length ? ` ${notas.join(' ')}` : '';
@@ -211,12 +219,13 @@ async function explorar(texto) {
     // Con uno o dos clientes un promedio no dice nada: van al final
     if (porCabeza) g = [...g.filter(x => x.xs.length >= 3), ...g.filter(x => x.xs.length < 3)];
     const [a, b] = g, cifraDe = (x) => (porValor ? `${cop(x.v)} · ${pct(x.v, total)}` : porCabeza ? `${cop(x.v)} por cliente · ${n(x.xs.length, 'cliente', 'clientes')}` : `${n(x.v, ...que)} · ${pct(x.v, total)}`);
-    const empate = b && b.v === a.v, filas = (cronologico ? [...g].sort((x, y) => (x.k < y.k ? 1 : -1)) : g).map(x => ({ titulo: mayus(nombrar(x.k)), detalle: cifraDe(x), a: grupo === 'cliente' ? ruta(x.xs[0].cliente.id) : undefined }));
+    const orden = cronologico ? [...g].sort((x, y) => (x.k < y.k ? 1 : -1)) : g, empate = b && b.v === a.v, filas = orden.map(x => ({ titulo: mayus(nombrar(x.k)), detalle: cifraDe(x), a: grupo === 'cliente' ? ruta(x.xs[0].cliente.id) : undefined }));
     const extra = porValor ? ` en ${n(a.xs.length, 'pago', 'pagos')}` : '';
     return {
       texto: `${empate ? `Hay un empate: ${mayus(nombrar(a.k))} y ${mayus(nombrar(b.k))} tienen` : `${mayus(nombrar(a.k))} es ${GRUPOS[grupo].uno} con ${menos ? 'menos' : 'más'} ${porValor ? 'ingresos' : porCabeza ? 'valor por cliente' : que[1]}:`} ${porValor ? cop(a.v) : porCabeza ? `${cop(a.v)} pagados por cada uno` : `${a.v} de ${total}`}${extra}. Miré ${n(l.length, ...que)}${base}.`
         + `${sin ? ` ${sin} no ${sin === 1 ? 'tiene' : 'tienen'} ese dato.` : ''}${l.length < 10 ? ' Son pocos registros: tómalo como una pista.' : ''}${cierre}`,
-      ...recortar(filas), enlaces,
+      ...(['mes', 'ano'].includes(grupo) && { grafico: columnas([...g].sort((x, y) => (x.k < y.k ? -1 : 1)).map(x => ({ nombre: grupo === 'mes' ? mesCorto(x.k) : x.k, titulo: mayus(nombrar(x.k)), valor: x.v, marcado: x === a, parcial: x.k === d.hoy.slice(0, x.k.length) })), { dinero: porValor || porCabeza }) }),
+      ...recortar(cronologico ? filas : conBarras(filas, orden.map(x => x.v))), enlaces,
     };
   }
 
@@ -242,4 +251,4 @@ async function explorar(texto) {
   };
 }
 
-module.exports = { explorar, puedeExplorar };
+module.exports = { explorar, separar, puedeExplorar };

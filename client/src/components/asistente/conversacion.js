@@ -31,8 +31,14 @@ export const sinLeer = (mensajes) => mensajes.slice(mensajes.findLastIndex(m => 
 export const preguntaDe = (mensajes, i) => mensajes.slice(0, i).findLast(m => m.de === 'yo')?.texto
 
 // Se califica lo que contestó con datos o pasos; un saludo o un "no puedo", no
-const SIN_OPINION = new Set(['saludo', 'gracias', 'entendido', 'baila', 'limite', 'por_confirmar', 'accesos', 'correccion', 'registrar_falla', 'marcar_contacto'])
+const SIN_OPINION = new Set(['saludo', 'gracias', 'grafico', 'entendido', 'baila', 'limite', 'por_confirmar', 'accesos', 'correccion', 'registrar_falla', 'marcar_contacto'])
 export const seOpina = (m) => !!m.intencion && !m.error && !m.accion && !SIN_OPINION.has(m.intencion)
+
+// Lo que oye quien no ve el gráfico: los extremos, no cada columna
+export function resumenGrafico(g) {
+  const l = g.datos, max = l.reduce((a, b) => (b.alto > a.alto ? b : a)), min = l.reduce((a, b) => (b.alto < a.alto ? b : a))
+  return `Gráfico de ${l.length} columnas, de ${l[0].titulo} a ${l.at(-1).titulo}. La más alta es ${max.titulo}, con ${max.texto}, y la más baja ${min.titulo}, con ${min.texto}.`
+}
 
 export function mensajeError(err) {
   if (err.response?.data?.error) return err.response.data.error

@@ -21,5 +21,5 @@ export default function Opinion({ intencion, pregunta }) {
       <Icono size={15} fill={dada === util ? 'currentColor' : 'none'} />
     </button>
   )
-  return <>{boton(true, ThumbsUp, 'Me sirvió')}{boton(false, ThumbsDown, 'No me sirvió')}<span role="status" className="text-[13px] text-slate-600">{aviso}</span></>
+  return <>{boton(true, ThumbsUp, 'Me sirvió')}{boton(false, ThumbsDown, 'No me sirvió')}<span role="status" className="pl-2 text-[13px] text-slate-600">{aviso}</span></>
 }

@@ -7,6 +7,7 @@ const { EJEMPLO_DE } = require('./intenciones');
 const { aprende } = require('./limites');
 const { recortar } = require('./texto');
 
+const TEMA = { comparar_fechas: 'Comparar semanas y días', falta_para: 'Cuánto falta para un valor', precio: 'Cambiar el precio', ventas_mes: 'Ventas por mes', de_esos: 'Seguir con una lista', riesgo: '¿Qué clientes podrían irse?', al_dia: 'Ponme al día', seccion: 'Secciones de los análisis', mapa: '¿Dónde veo…?', como_equipo: 'Pasos en el equipo', mensaje_cliente: 'Mensajes de clientes', como_se_hace: '¿Cómo hago…?', cliente: 'Datos de un cliente', explorar: 'Cruces de datos', investigar: 'Investigaciones' };
 const n = (k, uno, varios) => `${k} ${k === 1 ? uno : varios}`;
 
 async function opinar({ intencion, util, pregunta }) {
@@ -24,7 +25,7 @@ async function opiniones() {
   const flojas = l.filter(x => x.malas).sort((a, b) => b.malas - a.malas || a.buenas - b.buenas);
   return {
     texto: `Has calificado ${n(buenas + malas, 'respuesta', 'respuestas')}: ${n(buenas, 'buena', 'buenas')} y ${n(malas, 'mala', 'malas')}.${flojas.length ? ' Abajo van los temas donde más he fallado.' : ''}`,
-    ...recortar(flojas.map(x => ({ titulo: EJEMPLO_DE[x.intencion] || x.intencion.replace(/_/g, ' '), detalle: `${n(x.malas, 'mala', 'malas')} · ${n(x.buenas, 'buena', 'buenas')}` }))), sugerencias: ['¿Qué preguntas no entendiste?'],
+    ...recortar(flojas.map(x => ({ titulo: TEMA[x.intencion] || EJEMPLO_DE[x.intencion] || x.intencion.replace(/_/g, ' '), detalle: `${n(x.malas, 'mala', 'malas')} · ${n(x.buenas, 'buena', 'buenas')}` }))), sugerencias: ['¿Qué preguntas no entendiste?'],
   };
 }
 

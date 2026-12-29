@@ -21,6 +21,8 @@ const { reconocer } = require('./sintomas');
 const { buscar, donde, abrir } = require('./mapa');
 const { esTitulo, reescribir } = require('./consultasPaginas');
 const { cercanos, comoDe, sinSaludo } = require('./mensajeCliente');
+const { sinGrafica } = require('./graficos');
+const { esLista } = require('./lista');
 const { aspectoDe, leerContexto, seguir } = require('./contexto');
 const { MAX_FILAS, plano, palabras } = require('./texto');
 
@@ -70,7 +72,17 @@ async function dosPreguntas(texto) {
   return a.intencion && b.intencion && a.intencion !== b.intencion ? [m[1], m[2]] : null;
 }
 
-async function contestar(texto, previo, original, ruta) {
+async function contestar(completo, previo, original, ruta) {
+  // "hazme una gráfica de las ventas del año": se contesta "ventas del año"
+  const resto = sinGrafica(completo), texto = resto || completo;
+  if (resto === '' && !(previo.intencion && previo.texto)) return { ...await consultas.grafico(), intencion: 'grafico', motor: 'reglas' };
+  if (resto === '') return conGrafica(await contestarA('ver todos', previo, original, ruta));
+  const r = await contestarA(texto, previo, original, ruta);
+  return resto ? conGrafica(r) : r;
+}
+const conGrafica = (r) => (!r.intencion || r.grafico || r.filas?.some(f => f.barra != null) || r.avance ? r : { ...r, texto: `${r.texto} Para esto no tengo gráfico.` });
+
+async function contestarA(texto, previo, original, ruta) {
   let nombre = nombreDe(texto), letras = nombre.filter(w => /[a-z]/.test(w));
   let esCliente = letras.length > 0 && (await buscarClientes(letras, { completas: true })).length > 0;
   if (!esCliente && letras.length > 2) {
@@ -97,11 +109,13 @@ async function contestar(texto, previo, original, ruta) {
     return { texto: cerca.length ? 'No estoy seguro de haber entendido. ¿Es algo de esto?' : 'Eso no lo sé responder. Puedo ayudarte con esto:', sugerencias: cerca.length ? cerca : EJEMPLOS, intencion: null, motor };
   }
   const pregunta = sigue?.texto || texto, aspecto = elegida === 'cliente' ? sigue?.aspecto || aspectoDe(pregunta) : undefined;
-  const { lista, clienteId, ...r } = await consultas[elegida](pregunta, {
-    ruta,
+  const { lista, clienteId, sinCambio, ...r } = await consultas[elegida](pregunta, {
+    ruta, base: sigue?.base, pasos: sigue?.pasos,
     // "redáctame el mensaje" después de hablar de Ana es para Ana
     clienteId: sigue?.clienteId || (!nombre.length && (elegida === 'mensaje' || elegida === 'mensaje_cliente' || (elegida === 'investigar' && /\b(lo|la|le|este|esta|ese|esa|su)\b( cliente)?$|\binvestigal[oa]\b/.test(plano(texto).replace(/[?¿!.]/g, '')))) ? previo.clienteId : undefined), aspecto, paso: sigue?.paso,
     nombre: sigue || elegida === 'como_equipo' ? undefined : elegida === 'mensaje' ? nombre : letras.length && esCliente ? letras : undefined, quien: esCliente ? letras.map(w => w[0].toUpperCase() + w.slice(1)).join(' ') : undefined });
+  // Si esta respuesta es una lista de clientes, "de esos…" puede seguirla
+  const sigueSiendo = esLista({ lista, filas: r.filas || [] }) || undefined, cadena = elegida === 'de_esos' ? { base: sigue.base, pasos: sinCambio ? sigue.pasos.slice(0, -1) : sigue.pasos } : { lista: sigueSiendo };
   r.texto += avisos(pregunta, elegida);
   if (lista) {
     const max = sigue?.max || MAX_FILAS;
@@ -109,7 +123,7 @@ async function contestar(texto, previo, original, ruta) {
     r.filas = r.filas.slice(0, max);
     if (sigue?.max) r.masFilas = 0;
   }
-  return { ...r, intencion: elegida, motor, contexto: { intencion: elegida, texto: pregunta.slice(0, 300), clienteId: clienteId || undefined, aspecto: aspecto || undefined } };
+  return { ...r, intencion: elegida, motor, contexto: { intencion: elegida, texto: pregunta.slice(0, 300), clienteId: clienteId || undefined, aspecto: aspecto || undefined, ...cadena } };
 }
 
 // Datos concretos del mensaje que pesan más que el parecido de las palabras
