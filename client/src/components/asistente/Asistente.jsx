@@ -23,7 +23,7 @@ const ENLACE = 'font-medium text-brand-dark underline-offset-2 hover:underline'
 
 function Mensaje({ m, ocupado, onPreguntar, onResolver, onNavegar, onEscuchar, sonando, pregunta }) {
   if (m.de === 'yo') {
-    return <p className="ml-10 self-end whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-brand-accent px-3.5 py-2 text-sm text-white">{m.texto}</p>
+    return <p data-pregunta className="ml-10 scroll-mt-4 self-end whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-brand-accent px-3.5 py-2 text-sm text-white">{m.texto}</p>
   }
   return (
     <div className="flex flex-col items-start gap-2 text-sm text-slate-700">
@@ -203,7 +203,15 @@ export default function Asistente({ abierto, pedido, onCerrar }) {
     window.addEventListener('keydown', tecla)
     return () => window.removeEventListener('keydown', tecla)
   }, [abierto, onCerrar])
-  useEffect(() => { if (abierto) final.current?.scrollIntoView({ block: 'end' }) }, [abierto, mensajes, ocupado])
+  // Baja hasta lo último; si la respuesta no cabe, deja la pregunta arriba para
+  // leerla desde el principio y no encontrarse el gráfico cortado
+  useEffect(() => {
+    if (!abierto || !final.current) return
+    const caja = final.current.closest('[aria-live]'), pregunta = [...caja.querySelectorAll('[data-pregunta]')].at(-1)
+    const alto = pregunta ? final.current.getBoundingClientRect().bottom - pregunta.getBoundingClientRect().top : 0
+    if (alto > caja.clientHeight - 32) pregunta.scrollIntoView({ block: 'start' })
+    else final.current.scrollIntoView({ block: 'end' })
+  }, [abierto, mensajes, ocupado])
 
   // `contexto`: de qué se venía hablando, para entender "¿y mañana?" o "¿cuánto debe?"
   const preguntar = async (t, contexto = mensajes.findLast(m => m.contexto)?.contexto, hablada = false) => {
