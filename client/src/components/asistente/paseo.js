@@ -2,7 +2,7 @@
 // Un asistente que interrumpe cansa: habla poco, nunca mientras escriben, no
 // repite lo que ya dijo y, si le cierran el globo, espera el doble.
 const MINUTO = 60000
-export const PRIMERO_MS = 1.2 * MINUTO, CADA_MS = 5 * MINUTO, MAX_ESPERA_MS = 40 * MINUTO
+export const PRIMERO_MS = 0.75 * MINUTO, CADA_MS = 3.5 * MINUTO, MAX_ESPERA_MS = 40 * MINUTO
 export const REINTENTO_MS = 15000, QUIETO_AL_ESCRIBIR_MS = 8000, SUENO_MS = 4 * MINUTO
 const PASO_MINIMO = 110, VELOCIDAD = 62 // píxeles por segundo
 
@@ -15,7 +15,7 @@ export function destino(x, min, max, azar = Math.random) {
   return Math.round(k < Math.max(0, izq) ? min + k : x + PASO_MINIMO + (k - Math.max(0, izq)))
 }
 export const duracion = (a, b) => Math.round((Math.abs(b - a) / VELOCIDAD) * 1000)
-export const descanso = (azar = Math.random) => 9000 + azar() * 16000
+export const descanso = (azar = Math.random) => 2500 + azar() * 5000
 export const acotar = (x, min, max) => Math.min(Math.max(x, min), Math.max(min, max))
 
 // Cada vez que lo cierran sin leer, espera el doble
@@ -33,7 +33,7 @@ export function puedeHablar({ visible, escribiendo, ventana, ultimaTecla, ahora 
   return visible && !escribiendo && !ventana && ahora - (ultimaTecla || 0) > QUIETO_AL_ESCRIBIR_MS
 }
 
-const TIPOS = ['dato', 'clima', 'tip', 'hora']
+const TIPOS = ['dato', 'animo', 'clima', 'tip', 'hora']
 // Lo de la página abierta va primero. Lo demás va alternando de tema, y dentro de
 // cada uno respeta el orden (lo urgente primero). `gustos`: lo que suelen cerrar
 // sin leer solo sale si no queda otra cosa.
@@ -41,6 +41,9 @@ export function siguiente(lista, dichos, ultimoTipo, gustos = {}) {
   const todos = lista.filter(c => !dichos.includes(c.clave)), gusta = todos.filter(c => !aburre(gustos[c.tipo]))
   const libres = gusta.length ? gusta : todos
   if (!libres.length) return null
+  // Hambre, sueño o cansancio no esperan turno; jugar sí
+  const siente = ultimoTipo !== 'animo' && libres.find(c => c.tipo === 'animo' && c.accion !== 'jugar')
+  if (siente) return siente
   const pagina = libres.find(c => c.tipo === 'pagina')
   if (pagina) return pagina
   const desde = TIPOS.indexOf(ultimoTipo) + 1

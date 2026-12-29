@@ -70,6 +70,12 @@ const consultas = {
   gracias: async () => ({ texto: 'Con gusto.' }),
   entendido: async () => ({ texto: '¿Qué más necesitas revisar?', sugerencias: EJEMPLOS.slice(0, 4) }),
   // En la ciudad que nombre; si no dice, la de la hora de su equipo
+  // Su ánimo es actuado (client: asistente/animo.js) y lo dice
+  animo(texto, { zona } = {}) {
+    let h; try { h = Number(new Intl.DateTimeFormat('en-US', { hour: 'numeric', hourCycle: 'h23', timeZone: zona || 'America/Bogota' }).format(new Date())); } catch { h = new Date().getHours(); }
+    const como = h >= 22 || h < 5 ? 'A esta hora ya tengo sueño' : [7, 12, 13, 19].includes(h) ? 'Es hora de comer y tengo hambre' : 'Estoy bien y con ganas de trabajar';
+    return { texto: `${como}. Soy un programa, así que lo actúo según la hora y el rato que llevemos, pero nunca cambia lo que te respondo.`, sugerencias: EJEMPLOS.slice(0, 3) };
+  },
   async clima(texto, { zona } = {}) {
     const t = plano(texto).replace(/[¿?¡!.,]+/g, ' ').trim(), dicha = lugarEn(texto), otra = !dicha && t.match(/\ben ((?!este|el|la|las|los|mi)[a-z][a-z ]+?)(?: (?:hoy|ahora|manana))?$/)?.[1];
     if (otra) return { texto: `No tengo el clima de "${otra}". Sé el de las ciudades principales de Colombia y varias capitales.`, sugerencias: ['¿Cómo está el clima en Bogotá?', '¿Cómo está el clima en Medellín?'] };
