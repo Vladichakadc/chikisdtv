@@ -4,11 +4,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }))
 vi.mock('../../config/api', () => ({ default: api }))
 
-let voz, servidor, sonaron, falla
-const pausa = () => new Promise(r => setTimeout(r, 5))
+let voz, servidor, sonaron, falla, dura
+const pausa = () => new Promise(r => setTimeout(r, 300))
 beforeEach(async () => {
   vi.resetModules()
-  sonaron = []; falla = false
+  sonaron = []; falla = false; dura = 1
   api.get.mockReset().mockResolvedValue({ data: { lista: true } })
   api.post.mockReset().mockImplementation(async (_r, { texto }) => ({ data: { texto } }))
   vi.stubGlobal('navigator', { userAgent: 'iPhone', maxTouchPoints: 5 })
@@ -18,7 +18,7 @@ beforeEach(async () => {
     pause() { this.parado = true }
     play() {
       if (falla) return Promise.reject(new Error('NotAllowedError'))
-      if (!this.src.startsWith('data:')) { sonaron.push(this.src); setTimeout(() => !this.parado && this.onended?.(), 1) }
+      if (!this.src.startsWith('data:')) { sonaron.push(this.src); setTimeout(() => !this.parado && this.onended?.(), dura) }
       return Promise.resolve()
     }
   })
@@ -43,6 +43,7 @@ describe('voz del servidor', () => {
     expect(voz.estadoVoz().estado).toBe('lista')
   })
   it('al callar no sigue ni avisa que terminó', async () => {
+    dura = 200
     const alTerminar = vi.fn()
     await servidor.consultar()
     voz.decir(['Hola.', 'Uno.'], { alTerminar })
