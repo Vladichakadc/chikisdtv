@@ -109,7 +109,7 @@ function afinar(texto, intencion, { nombre, esCliente }) {
   if (intencion === 'cliente' && !esCliente && !/\b(client[ea]s?|ficha|busca\w*|datos|informacion)\b/.test(t)) intencion = null;
   // Un porqué del dinero se contesta con lo que cambió; el de las bajas, con sus motivos
   if (/\bpor que\b/.test(t) && ['finanzas', 'comparar', 'mejor_mes', 'metas'].includes(intencion)) return 'explicar';
-  if (/\bpor que\b/.test(t) && ['bajas', 'retencion', 'regreso'].includes(intencion)) return 'motivos_baja';
+  if (!esCliente && /\bpor que\b/.test(t) && ['bajas', 'retencion', 'regreso'].includes(intencion)) return 'motivos_baja';
   // Dos meses, dos años o "contra" piden comparar, aunque solo diga "ventas"
   if (/\b(compar\w*|contra|versus|vs|frente a|(mejor|peor|mas|menos) que (el|la|en el) (mes|ano|semana|anterior|pasad[oa]))\b/.test(t) || (intencion === 'finanzas' && (mesesDe(texto).length > 1 || aniosDe(texto).length > 1))) return 'comparar';
   // "¿cuándo vence Ana?" o solo "Ana Pérez": si es un cliente, manda el cliente

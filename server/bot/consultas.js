@@ -14,6 +14,7 @@ const { consultasNegocio } = require('./consultasNegocio');
 const { consultasConsejo } = require('./consultasConsejo');
 const { consultasDetalle } = require('./consultasDetalle');
 const { consultasModulos } = require('./consultasModulos');
+const { consultasAnalisis } = require('./consultasAnalisis');
 const { consultasRegistro } = require('./consultasRegistro');
 const { familiaPlan } = require('../services/analisisPagos');
 const { respuestaCliente } = require('./fichaHablada');
@@ -39,6 +40,7 @@ const consultas = {
   ...consultasDetalle,
   ...consultasModulos,
   ...consultasRegistro,
+  ...consultasAnalisis,
   explorar: (texto) => explorar(texto),
   async investigar(texto, { clienteId, nombre } = {}) {
     if (clienteId) return investigar(texto, { clienteId });

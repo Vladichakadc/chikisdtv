@@ -227,18 +227,16 @@ function analizarFilas(todas, { hoy = hoyISO(), filtros = {} } = {}) {
   };
 }
 
-async function analisisBajas(opciones) {
-  // Se guardan las filas ya cruzadas; cada combinación de filtros se calcula al vuelo
-  const filas = await enCache('bajas-filas', async () => {
+// Se guardan las filas ya cruzadas; cada combinación de filtros se calcula al vuelo
+const bajasConVentas = () => enCache('bajas-filas', async () => {
     const [bajas, ventas] = await Promise.all([
       Baja.findAll({ raw: true }),
       Venta.findAll({ attributes: ['customerId', 'fecha', 'tipoPago', 'tipoPlan', 'precioVenta'], raw: true }),
     ]);
     return filasDeBajas(bajas, ventas);
   });
-  return analizarFilas(filas, opciones);
-}
+const analisisBajas = async (opciones) => analizarFilas(await bajasConVentas(), opciones);
 
 const leerFiltros = (texto) => leerFiltrosURL(texto, Object.keys(FILTROS));
 
-module.exports = { analisisBajas, calcularAnalisisBajas, filasDeBajas, ordenRecientes, leerFiltros };
+module.exports = { analisisBajas, bajasConVentas, calcularAnalisisBajas, filasDeBajas, ordenRecientes, leerFiltros };

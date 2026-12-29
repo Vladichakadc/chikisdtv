@@ -3,6 +3,7 @@ const { fichaCliente } = require('../services/fichaCliente');
 const { planDePantalla } = require('../services/filasPlanificador');
 const { medioNormal } = require('../services/analisisPagos');
 const { esPago } = require('../utils/ingresos');
+const { categoriaMotivo } = require('../utils/motivosBaja');
 const { calcDias } = require('../utils/planificadorAlerta');
 const { computeGarantia } = require('../utils/garantia');
 const { periodoDe, enPeriodo } = require('./entidades');
@@ -52,6 +53,14 @@ const RESPUESTAS = {
     for (const x of l) { const k = medioNormal(x.medioPago), c = m.get(k.toLowerCase()) || { k, n: 0 }; c.n += 1; m.set(k.toLowerCase(), c); }
     const g = [...m.values()].sort((a, b) => b.n - a.n);
     return { texto: g.length ? `${nombre} paga ${g.length > 1 ? 'casi siempre ' : ''}por ${g[0].k}. La última vez fue por ${medioNormal(l[0].medioPago)}, el ${l[0].fecha}.` : `${nombre} no tiene medio de pago registrado.`, filas: g.length > 1 ? g.map(x => ({ titulo: x.k, detalle: n(x.n, 'pago', 'pagos') })) : undefined };
+  },
+  baja: (f, nombre) => {
+    const l = f.bajas.filter(b => categoriaMotivo(b.motivo).clave !== 'cambio_cuenta'), b = l[0], hoy = f.pantallas.length ? ' Hoy tiene servicio activo.' : '';
+    if (!b) return { texto: `${nombre} no tiene bajas registradas.${hoy || ' Tampoco tiene servicio activo.'}` };
+    return {
+      texto: `${nombre} se fue ${b.fechaBaja ? `el ${String(b.fechaBaja).slice(0, 10)}` : 'en una fecha sin registrar'}. ${b.motivo ? `Motivo: ${String(b.motivo).trim()}.` : 'No quedó escrito el motivo.'}${b.observaciones ? ` ${String(b.observaciones).trim()}` : ''}${hoy}`,
+      filas: l.length > 1 ? l.slice(0, 5).map(x => ({ titulo: String(x.fechaBaja || 'Sin fecha').slice(0, 10), detalle: x.motivo || 'sin motivo' })) : undefined,
+    };
   },
   id: (f, nombre) => ({ texto: `El ID de ${nombre} es ${f.cliente.customerId}.` }),
   inicio: (f, nombre) => {

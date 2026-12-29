@@ -11,7 +11,7 @@ const { categoriaMotivo } = require('../utils/motivosBaja');
 const { esPago } = require('../utils/ingresos');
 const { calcDias } = require('../utils/planificadorAlerta');
 const { enCache } = require('../utils/cacheDashboard');
-const { diasDe, rangoVence, periodoDe, enPeriodo, nombreMes } = require('./entidades');
+const { diasDe, rangoVence, periodoDe, mesesHastaHoy, enPeriodo, nombreMes } = require('./entidades');
 const { medioDicho } = require('./medios');
 const { plano, dias, cop, deuda, recortar, ruta } = require('./texto');
 
@@ -20,7 +20,7 @@ const n = (k, uno, varios) => `${k} ${k === 1 ? uno : varios}`;
 const fila = (titulo, detalle, a) => ({ titulo, detalle, a });
 const signo = (v) => `${v < 0 ? '-' : ''}${cop(Math.abs(v))}`;
 const pct = (v) => `${String(Math.round(v * 10) / 10).replace('.', ',')}%`;
-const contra = (a, b) => (b > 0 ? `${pct(Math.abs((a - b) / b) * 100)} ${a >= b ? 'más' : 'menos'}` : null);
+const contra = (a, b) => (b > 0 ? a === b ? 'los mismos' : `${pct(Math.abs((a - b) / b) * 100)} ${a >= b ? 'más' : 'menos'}` : null);
 const mayus = (t) => t[0].toUpperCase() + t.slice(1);
 
 const operacion = () => enCache('operacion', () => indicadoresOperacion());
@@ -224,7 +224,7 @@ const consultasConsejo = {
 
   async motivos_baja(texto) {
     // Un mes en curso sí cuenta aquí: se suman bajas, no se comparan meses
-    const d = doce(texto), p = periodoDe(texto).dicho ? d : { ...d, hasta: '9999-12' }, l = (await bajas()).filter(b => enPeriodo(p, b.fechaBaja)), enlaces = enlace('Abrir Análisis Bajas', '/admin/analisis-bajas');
+    const p = periodoDe(texto).dicho ? doce(texto) : mesesHastaHoy(), l = (await bajas()).filter(b => enPeriodo(p, b.fechaBaja)), enlaces = enlace('Abrir Análisis Bajas', '/admin/analisis-bajas');
     if (!l.length) return { texto: `No hay bajas registradas en ${p.nombre}.`, enlaces };
     // "¿cuántos se fueron por precio?": el motivo que nombró
     const dicho = plano(texto).match(/\bpor (?:el |la |los |las |un |una )?(?!que\b|cual\b)([a-z]{4,})/)?.[1];

@@ -12,6 +12,7 @@ const ASPECTOS = [
   ['medio', /\b(con que|por donde|como|que medio|medio de pago)\b.*\b(paga|pago|pagado)\b|\bmedio de pago\b/],
   ['id', /\b(id|codigo) (de|del|tiene)\b|\b(que|cual) (es (el|su) )?(id|codigo)\b/],
   ['inicio', /\b(empezo|empezaron|empieza|comenzo|arranco|fecha de inicio|inicio del plan)\b/],
+  ['baja', /\b(se fue|se retiro|se dio de baja|cancelo el (servicio|plan)|dejo el servicio|motivo de (la |su )?baja|volvio)\b/],
   ['deuda', /\b(debe|deuda|deudas|adeuda|saldo)\b/],
   ['telefono', /\b(telefono|celular|movil|whatsapp|numero)\b/],
   ['pago', /\b(ultimo pago|ultima vez que pago|cuando pago|cuanto pago|pago|renovo)\b/],
