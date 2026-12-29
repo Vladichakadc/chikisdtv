@@ -7,7 +7,6 @@ const { nombreCompleto } = require('../services/fallasCuenta');
 const { categoriaMotivo } = require('../utils/motivosBaja');
 const { enCache } = require('../utils/cacheDashboard');
 const { calcDias, varianteDe } = require('../utils/planificadorAlerta');
-const { CAUSAS_PROBABLES, SOLUCIONES_PROBABLES, GUIA_FALLA } = require('../utils/catalogoFallas');
 const { buscarClientes, porCliente, conPantallas, nPantallas, nClientes } = require('./clientes');
 const { diasDe, rangoVence, umbralDias, umbralMonto, planDe, tipoFallaDe, nombreDe, periodoDe, enPeriodo } = require('./entidades');
 const { consultasNegocio } = require('./consultasNegocio');
@@ -16,6 +15,7 @@ const { consultasDetalle } = require('./consultasDetalle');
 const { familiaPlan } = require('../services/analisisPagos');
 const { respuestaCliente } = require('./fichaHablada');
 const { mensaje } = require('./mensajes');
+const { soporte, sigueIgual, yaFunciona } = require('./soporte');
 const { explorar } = require('./explorar');
 const { investigar, temaDe } = require('./investigar');
 const { aspectoDe } = require('./contexto');
@@ -219,17 +219,8 @@ const consultas = {
     return { texto: l.length ? 'Estos son los planes activos:' : 'No hay planes activos.', ...recortar(l.map(p => ({ titulo: p.nombre, detalle: cop(p.precio) }))), enlaces: [{ texto: 'Abrir Planes', a: '/admin/plans' }] };
   },
 
-  async guia_falla(texto, { quien } = {}) {
-    const tipo = tipoFallaDe(texto);
-    // Si dijo a quién le pasa, el paso siguiente es dejarla registrada
-    const enlaces = [{ texto: 'Abrir Fallas y Soporte', a: '/admin/fallas' }], sugerencias = tipo && quien ? [`Registra falla ${tipo} de ${quien}`] : undefined;
-    if (!tipo) return { texto: 'Dime el código de error o qué le pasa al cliente.', sugerencias: ['Error 508', 'Se congela', 'Sin señal', 'La aplicación no abre'], enlaces };
-    if (GUIA_FALLA[tipo]) return { texto: `${tipo}. ${GUIA_FALLA[tipo].join(' ')}`, enlaces, sugerencias };
-    return {
-      texto: `${tipo}. Revisa primero estas causas:`,
-      filas: (CAUSAS_PROBABLES[tipo] || []).slice(0, 4).map(c => ({ titulo: c, detalle: SOLUCIONES_PROBABLES[c]?.[0] || '' })), enlaces, sugerencias,
-    };
-  },
+  // Soporte de nivel 1. `paso`: lo que contestó después de probar
+  guia_falla: (texto, ctx = {}) => ({ igual: sigueIgual, funciona: yaFunciona }[ctx.paso] || soporte)(texto, ctx),
 
   async fallas_abiertas(texto) {
     const tipo = tipoFallaDe(texto), todas = await FallaCuenta.findAll({ where: { solucionada: null }, attributes: ['cuentaId', 'cliente', 'customerId', 'tipo', 'fecha'], order: [['fecha', 'DESC'], ['id', 'DESC']], raw: true });

@@ -10,11 +10,12 @@ const { cual, preparar } = require('./acciones');
 const { clasificar, clasificarRespaldo } = require('./cerebro');
 const { consultas, EJEMPLOS } = require('./consultas');
 const { EJEMPLO_DE } = require('./intenciones');
-const { tipoFallaDe, nombreDe, mesesDe, aniosDe } = require('./entidades');
+const { nombreDe, mesesDe, aniosDe } = require('./entidades');
 const { buscarClientes } = require('./clientes');
 const { corregir } = require('./lenguaje');
 const { regla, avisos } = require('./reglas');
 const { apuntar } = require('./aprender');
+const { reconocer } = require('./sintomas');
 const { aspectoDe, leerContexto, seguir } = require('./contexto');
 const { MAX_FILAS, plano, palabras } = require('./texto');
 
@@ -67,7 +68,7 @@ async function contestar(texto, previo, original) {
   // Pedir un mensaje o los pasos es claro por sí solo, aunque nombre la deuda
   // del cliente anterior; lo demás primero se mira si sigue la conversación
   const propia = await regla(texto, { esCliente }), clara = ['mensaje', 'como_se_hace', 'investigar'].includes(propia);
-  const sigue = clara ? null : seguir(texto, previo, { nombre, esCliente });
+  const sigue = clara ? null : seguir(texto, previo, { nombre, esCliente, propia });
   const directa = sigue ? null : propia;
   const { intencion, motor, parecidas = [] } = sigue ? { intencion: sigue.intencion, motor: 'contexto' } : directa ? { intencion: directa, motor: 'reglas' } : await clasificar(texto);
   const elegida = sigue || directa ? intencion : afinar(texto, intencion, { nombre, esCliente });
@@ -78,7 +79,7 @@ async function contestar(texto, previo, original) {
   const pregunta = sigue?.texto || texto, aspecto = elegida === 'cliente' ? sigue?.aspecto || aspectoDe(pregunta) : undefined;
   const { lista, clienteId, ...r } = await consultas[elegida](pregunta, {
     // "redáctame el mensaje" después de hablar de Ana es para Ana
-    clienteId: sigue?.clienteId || (!nombre.length && (elegida === 'mensaje' || (elegida === 'investigar' && /\b(lo|la|le|este|esta|ese|esa|su)\b( cliente)?$|\binvestigal[oa]\b/.test(plano(texto).replace(/[?¿!.]/g, '')))) ? previo.clienteId : undefined), aspecto,
+    clienteId: sigue?.clienteId || (!nombre.length && (elegida === 'mensaje' || (elegida === 'investigar' && /\b(lo|la|le|este|esta|ese|esa|su)\b( cliente)?$|\binvestigal[oa]\b/.test(plano(texto).replace(/[?¿!.]/g, '')))) ? previo.clienteId : undefined), aspecto, paso: sigue?.paso,
     nombre: sigue ? undefined : elegida === 'mensaje' ? nombre : letras.length && esCliente ? letras : undefined, quien: esCliente ? letras.map(w => w[0].toUpperCase() + w.slice(1)).join(' ') : undefined });
   r.texto += avisos(pregunta, elegida);
   if (lista) {
@@ -108,7 +109,7 @@ function afinar(texto, intencion, { nombre, esCliente }) {
   if (/\b(compar\w*|contra|versus|vs|frente a|(mejor|peor|mas|menos) que (el|la|en el) (mes|ano|semana|anterior|pasad[oa]))\b/.test(t) || (intencion === 'finanzas' && (mesesDe(texto).length > 1 || aniosDe(texto).length > 1))) return 'comparar';
   // "¿cuándo vence Ana?" o solo "Ana Pérez": si es un cliente, manda el cliente
   if (esCliente && intencion !== 'cliente') return 'cliente';
-  if (!intencion && tipoFallaDe(texto)) return 'guia_falla';
+  if (!intencion && reconocer(texto).tipo && !/\b(traduc\w*|dame|dime|haz\w*)\b/.test(t)) return 'guia_falla';
   // "¿cuánto debe Rogas?": sin otra lectura posible, se busca un nombre parecido
   if (!intencion && nombre.length && nombre.length <= 3 && !/^(quien|que|como|donde|traduce)\b/.test(t) && (aspectoDe(texto) || nombre.length === palabras(texto).length)) return 'cliente';
   return intencion;

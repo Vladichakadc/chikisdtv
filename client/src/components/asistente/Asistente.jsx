@@ -9,6 +9,7 @@ import AvisoVoz from './AvisoVoz'
 import Chiki from './Chiki'
 import { LEYENDA, chikiVisible, estadoChiki, guardarChiki } from './estadoChiki'
 import MensajeListo from './MensajeListo'
+import SoporteNivel1 from './SoporteNivel1'
 import { AVISO_PRIVACIDAD, AVISO_TECLADO, avisoAceptado, escuchar, faltaAvisar, mensajeMicrofono, puedeEscuchar, revisarLocal } from './microfono'
 import { cargarModelo, descargado, escucharLocal, puedeLocal, soltarModelo } from './microfonoLocal'
 import { aceptarInternet, alCambiarVoces, callar, decir, estadoVoz, frasesDe, guardarPreferencia, leerPreferencia, prepararVoz } from './voz'
@@ -46,6 +47,8 @@ function Mensaje({ m, ocupado, onPreguntar, onResolver, onNavegar, onEscuchar, s
           )}
         </div>
       )}
+
+      {m.soporte && <SoporteNivel1 s={m.soporte} />}
 
       {m.accion && (
         <div className="w-full rounded-xl border border-brand-primary/50 bg-orange-50 p-3">

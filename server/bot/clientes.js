@@ -25,6 +25,9 @@ function coincidencias(tokens, { tabla, pantallas }, { completas = false } = {})
     const exacto = [...clientes.values()].find(c => c.customerId.toLowerCase() === tokens[0]);
     if (exacto) return [exacto];
   }
+  // "Luis Gómez 1002": el ID deja claro cuál de los dos es
+  const conId = tokens.length > 1 && [...clientes.values()].find(c => tokens.includes(c.customerId.toLowerCase()) && tokens.every(t => t === c.customerId.toLowerCase() || palabras([c.nombre, ...c.nicknames].join(' ')).includes(t)));
+  if (conId) return [conId];
   const puntos = (c) => {
     const suyas = palabras([c.nombre, ...c.nicknames].join(' '));
     // Todas las palabras pedidas deben estar; completa vale más que empezada

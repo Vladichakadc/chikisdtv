@@ -44,7 +44,7 @@ const soloPeriodo = (texto) => {
 };
 
 // null: no depende de lo anterior
-function seguir(texto, previo, { nombre, esCliente }) {
+function seguir(texto, previo, { nombre, esCliente, propia }) {
   const t = plano(texto).replace(/[¿?¡!.]/g, '').trim();
   if (!previo.intencion) return null;
   if (previo.texto && /^(ver|ve|muestra(me)?|dame|dime|quiero ver)?\s*(mas|los demas|las demas|todos|todas|la lista completa|el resto)$/.test(t)) {
@@ -54,8 +54,16 @@ function seguir(texto, previo, { nombre, esCliente }) {
     if (previo.intencion === 'bajas') return { intencion: 'motivos_baja', texto: previo.texto };
     if (['finanzas', 'comparar', 'explicar', 'mejor_mes'].includes(previo.intencion)) return { intencion: 'explicar', texto: previo.texto };
   }
+  // Soporte: "sigue igual", "ya funciona" y "a él también..." hablan de la misma falla
+  if (previo.intencion === 'guia_falla' && previo.texto) {
+    const paso = /^(ya|si|listo)?,? ?(ya )?(le |me )?(funciono|funciona|sirvio|sirve|quedo|se arreglo|se soluciono|quedo bien|quedo listo|1|uno)( gracias)?$/.test(t) ? 'funciona'
+      : /^(no,? ?)?(todavia |aun )?(le |me )?(sigue|siguio|continua|esta) (igual|mal|fallando|lo mismo)$|^(todavia |aun )?no (le |me )?(funciono|funciona|sirvio|sirve|se arreglo)( nada)?$|^(2|dos)$/.test(t) ? 'igual' : null;
+    if (paso) return { intencion: 'guia_falla', texto: previo.texto, clienteId: previo.clienteId, paso };
+  }
   if (CON_PERIODO.has(previo.intencion) && soloPeriodo(t)) return { intencion: previo.intencion, texto };
   if (!previo.clienteId) return null;
+  // "se le congela" después de hablar de Ana es lo que le pasa a Ana
+  if (propia === 'guia_falla' && !nombre.length && (previo.intencion === 'guia_falla' || /\b(le|lo|la|el|ella)\b/.test(t))) return { intencion: 'guia_falla', texto, clienteId: previo.clienteId };
   // "¿y Luis?" repite lo que se preguntó del anterior
   if (esCliente && /^y\b/.test(t)) return { intencion: 'cliente', texto, aspecto: aspectoDe(texto) || previo.aspecto };
   // "¿cuánto debe?" habla del cliente anterior; "¿quién debe?" y "¿cuánto debo?" no

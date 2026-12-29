@@ -4,7 +4,7 @@ export const MAX_TEXTO = 300 // igual que server/bot/limites.js
 export const INICIO = {
   de: 'bot',
   texto: 'Hola, soy Chiki. Pregúntame como le hablarías a alguien del equipo. Recuerdo de qué venimos hablando: después de preguntar por un cliente, puedes decir solo "¿cuánto debe?".',
-  sugerencias: ['¿Cómo va el negocio?', '¿Qué tengo que hacer hoy?', '¿Quién vence esta semana?', '¿Quién me debe?'],
+  sugerencias: ['¿Cómo va el negocio?', '¿Qué tengo que hacer hoy?', '¿Quién vence esta semana?', 'Un cliente tiene una falla'],
 }
 
 // La conversación no se guarda en el navegador: tiene datos de clientes
