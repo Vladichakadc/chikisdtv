@@ -77,6 +77,10 @@ describe('cruzar', () => {
     expect(r.posibles[0].posibles.map(o => [o.contacto, o.porque])).toEqual([['Fernanda Torres Magistv', 'Coincide el nombre'], ['Pedro Castillo', 'Coincide el apellido'], ['Luis Castro', 'Empieza con las mismas letras'], ['Fernando Gil', 'Empieza con las mismas letras']])
     expect(r.sin).toEqual([])
   })
+  it('una palabra poco común en la agenda sale antes que un apellido muy repetido', () => {
+    const r = c([cl('1', 'Rosaura', 'Mejía')], [...['Ana', 'Beto', 'Caro', 'Dani', 'Eva'].map((n, i) => tarjeta(`${n} Mejía`, `300111000${i}`)), tarjeta('Doña Rosaura tienda', '3002222222')])
+    expect(r.posibles[0].posibles[0].contacto).toBe('Doña Rosaura tienda')
+  })
   it('los posibles que ya son de otro cliente van al final y avisan; quien ya tiene teléfono no los trae', () => {
     const r = c([cl('1', 'Ana', 'Mora'), cl('2', 'Eva', 'Mora', { movil: '3001111111' })], [tarjeta('Eva Mora', '3001111111'), tarjeta('Zoe Mora', '3002222222')])
     expect(r.posibles[0].posibles.map(o => [o.contacto, o.deOtro])).toEqual([['Zoe Mora', ''], ['Eva Mora', 'Eva Mora']])
