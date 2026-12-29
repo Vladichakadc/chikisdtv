@@ -39,13 +39,13 @@ export function ResumenFallasBajas({ fallas: f, bajas: b, onVer }) {
         <Panel titulo="Fallas y reportes" detalle={`Últimos ${VENTANA} días`}
           accion={<span className={cn('dash-num text-2xl font-bold', f.abiertas.length ? 'text-red-700' : 'text-brand-accent')}>{f.abiertas.length} <span className="text-[13px] font-semibold">sin arreglar</span></span>}>
           <Cifras filas={[['Pantallas sin servicio hoy', f.afectadas, f.afectadas > 0], ['Reportes', f.recientes], ['Lo que más falla', f.tipos[0]?.nombre || 'Sin fallas'], ['Días en arreglarse', decimal(f.promedio)]]} />
-          <div className="mt-2"><Ver onClick={onVer}>Ver fallas</Ver></div>
+          <div className="mt-2"><Ver onClick={() => onVer('db-fallas')}>Ver fallas</Ver></div>
         </Panel>
       )}
       {b && (
         <Panel titulo="Bajas de clientes" detalle="Últimos 12 meses" accion={<span className="dash-num text-2xl font-bold text-brand-accent">{r.bajas}</span>}>
           <Cifras filas={[['Este mes', mes?.bajas ?? 0], ['Motivo más repetido', motivo?.nombre || 'Sin motivos registrados'], ['Ingreso mensual que se fue', fmtPesos(r.ingresoPerdido)], ['Volvieron', `${r.recuperados} de ${r.bajas}`]]} />
-          <div className="mt-2"><Ver onClick={onVer}>Ver bajas</Ver></div>
+          <div className="mt-2"><Ver onClick={() => onVer('db-bajas')}>Ver bajas</Ver></div>
         </Panel>
       )}
     </div>
@@ -131,7 +131,7 @@ function Bajas({ b, ultimas, movil, onExplicar, onIr }) {
   return (
     <section aria-labelledby="db-bajas" className="space-y-4">
       <header className="flex flex-wrap items-end justify-between gap-2">
-        <h2 id="db-bajas" className="dash-num text-2xl font-bold text-brand-accent">Bajas de clientes</h2>
+        <h2 id="db-bajas" className="scroll-mt-24 dash-num text-2xl font-bold text-brand-accent">Bajas de clientes</h2>
         <Ver onClick={ver.onClick}>Abrir Análisis de Bajas</Ver>
       </header>
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
