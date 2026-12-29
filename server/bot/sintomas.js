@@ -46,6 +46,18 @@ const DE_FIRE = [
   ['Fire TV: pide cuenta de Amazon', re('\\b(?:cuenta|clave|registr\\w*|codigo)\\b.*\\bamazon\\b|\\bamazon\\b.*\\b(?:cuenta|clave|registr\\w*|codigo)\\b')],
 ];
 
+// Al instalar con Downloader. Los avisos del equipo se reconocen aunque no lo nombre
+const DE_DOWNLOADER = [
+  ['Downloader: error al analizar el paquete', /\banaliz\w* (?:el |del )?paquete|\bpaquete\b.*\b(?:analiz\w*|danad\w*|invalid\w*)|\bparsing\b/],
+  ['Downloader: dice aplicación no instalada', /\b(?:aplicacion|app) no (?:se )?instalad[oa]\b|\bapp not installed\b|\bno se instalo la (?:app|aplicacion)\b/],
+];
+const CON_DOWNLOADER = [
+  ['Downloader: sin permiso para instalar', /\bpermis\w*|\bdesconocid\w*|\bdesarrollador\w*|\bactivar\w*/],
+  ['Downloader: el código no abre o no descarga', /\bcodigo\b|\bno\b.*\b(?:descarg|baj|abre|carg)\w*|\b404\b|\benlace\b|\blink\b/],
+  ['Downloader: no aparece en la tienda', /\bno\b.*\b(?:aparece|sale|esta|encuentr\w*|hay|existe|tiene)\b/],
+  ['Downloader: dice aplicación no instalada', /\bno\b.*\binstal/],
+];
+
 // Una pregunta sobre cifras o listas no describe una falla
 const NO_ES_REPORTE = /\b(cuant[oa]s?|quien(es)?|lista|vend\w*|precio|inventario|bodega|cuesta|vale|negocio|ventas?|promedio|ciudad|deben?)\b/;
 
@@ -56,6 +68,8 @@ function reconocer(texto) {
   const escrito = /\berror\D{0,12}\d{3}\b|\btime ?out\b/.test(t) ? tipoFallaDe(t) : TIPOS_FALLA.filter(x => t.includes(plano(x))).sort((a, b) => b.length - a.length)[0];
   // "sin señal" junto a HDMI es del televisor, no del servicio
   if (escrito && escrito !== 'Otra' && !(escrito === 'Sin señal' && /\bhdmi\b/.test(t))) return { tipo: escrito, equipo };
+  const deInstalar = DE_DOWNLOADER.find(([, r]) => r.test(t)) || (/\bdownloader\b/.test(t) && CON_DOWNLOADER.find(([, r]) => r.test(t)));
+  if (deInstalar) return { tipo: deInstalar[0], equipo };
   if (NO_ES_REPORTE.test(t)) return { tipo: null, equipo };
   const fire = DE_FIRE.find(([, r]) => r.test(t));
   if (fire) return { tipo: fire[0], equipo: 'fire' };

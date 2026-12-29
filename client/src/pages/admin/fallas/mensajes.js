@@ -40,6 +40,11 @@ export const QUE_PASA = {
   'Fire TV: lento o sin espacio': 'tiene una falla: el Fire TV está lento o sin espacio',
   'Fire TV: el control no responde': 'tiene una falla: el control del Fire TV no responde',
   'Fire TV: el televisor no lo detecta': 'tiene una falla: el televisor no detecta el Fire TV',
+  'Downloader: no aparece en la tienda': 'no se puede instalar porque Downloader no aparece en la tienda',
+  'Downloader: sin permiso para instalar': 'no se puede instalar porque al equipo le falta un permiso',
+  'Downloader: el código no abre o no descarga': 'no se puede instalar porque el código de Downloader no descarga',
+  'Downloader: dice aplicación no instalada': 'no se puede instalar: sale el aviso «aplicación no instalada»',
+  'Downloader: error al analizar el paquete': 'no se puede instalar: sale un error al analizar el paquete',
   'TV Box: no enciende o se queda en el logo': 'tiene una falla: el TV Box no termina de encender',
   'TV Box: se reinicia o se calienta': 'tiene una falla: el TV Box se reinicia o se calienta',
   'TV Box: lento o sin espacio': 'tiene una falla: el TV Box está lento o sin espacio',
@@ -83,7 +88,7 @@ export function mensajeFalla({ etapa, tipo, fecha, nombre, nicknames = [], repor
 export function mensajeComo({ tipo, nombre, nicknames = [], equipo }) {
   return [
     saludoDe({ nombre, nickname: nicknames[0] }), `📺 *${tipo}*`, 'Haz los pasos en orden, con calma.',
-    ...pasosNivel1(tipo, equipo).map((p, i) => `*Paso ${i + 1}.* ${p.texto}`),
+    ...pasosNivel1(tipo, equipo).map((p, i) => `${p.inicia ? `*▶ PARTE ${p.seccion.numero}: ${p.seccion.titulo}*\n\n` : ''}*Paso ${i + 1}.* ${p.texto}`),
     'Si algo se ve distinto en tu pantalla, envíanos una foto y te guiamos.',
   ].join('\n\n')
 }

@@ -152,7 +152,71 @@ const controlFire = (_, control) => [
     fireLista('Con el celular entra a *Configuración*, *Controles remotos y dispositivos Bluetooth*, *Controles remotos Amazon Fire TV* y *Agregar nuevo control remoto*. Deja oprimida la casita 🏠 del control 10 segundos y elígelo cuando aparezca.', 'Controles remotos', ['Agregar nuevo control remoto', 'Tu control remoto'], { 'Agregar nuevo control remoto': '1', 'Tu control remoto': '2' })),
 ]
 
+// ── Instalar con Downloader ── Según la guía de su creador (AFTVnews) y los
+// menús del Fire TV. El código lo envía el negocio: aquí nunca va uno escrito.
+// Si Amazon bloqueó la aplicación o el modelo no la acepta, no hay cómo evitarlo.
+const DESARROLLO = 'Opciones para desarrolladores'
+const DESCONOCIDAS = 'Instalar apps desconocidas'
+const MI_FIRE = (marcas, extra = []) => ['Mi Fire TV', ['Acerca de', ...extra, 'Reiniciar'], marcas]
+const pregunta = (texto, datos) => [texto, 'fireConfirmar', datos]
+const BUSCAR_DOWNLOADER = (e) => [`${e === 'fire' ? 'En la pantalla de inicio entra a la lupa 🔍' : 'Abre la *Play Store* y entra a la lupa 🔍'}, escribe *Downloader* y elige la de ícono naranja, de *AFTVnews*. Es gratis: si te pide pagar, no es esa.`, 'tienda', {}]
+const CODIGO = ['Abre *Downloader*, escribe el código que te enviamos y oprime *Ir* (puede decir *Go*). El botón *#* abre un teclado de números. No uses códigos de otras páginas.', 'downloader', {}]
+const INSTALAR = pregunta('Espera a que descargue, sin salir. Después oprime *Instalar* y, cuando termine, *Listo*.', { pregunta: '¿Instalar esta aplicación?', detalle: 'Aplicación de TV', si: 'Instalar' })
+const BORRAR_ARCHIVO = pregunta('Vuelves a Downloader. Oprime *Eliminar* (o *Delete*): borra solo el archivo descargado y te deja más espacio. La aplicación queda instalada.', { pregunta: '¿Eliminar el archivo?', detalle: 'La aplicación queda instalada', no: 'Listo', si: 'Eliminar' })
+const VACIAR = ['En *Downloader* abre el menú ☰, entra a *Archivos* (o *Files*) y elige *Eliminar todos* (o *Delete All Files*). Son archivos viejos: tus aplicaciones no se borran.', 'downloader', { archivos: true }]
+const permisoFire = (oculto) => [
+  ...fireAjustes('Mi Fire TV'),
+  ['Entra a *Acerca de*. Párate en el primer renglón, que es el nombre de tu Fire TV, y oprime 7 veces seguidas el botón del centro. Sale un aviso de que ya eres desarrollador.', 'fireSiete'],
+  fireLista(`Oprime *Atrás* ↩ una vez. Ahora sale *${DESARROLLO}*: entra ahí.`, ...MI_FIRE({ [DESARROLLO]: 'si' }, [DESARROLLO])),
+  fireLista(`Entra a *${DESCONOCIDAS}*, busca *Downloader* y oprime el botón del centro hasta que diga *Activado*. ${oculto ? 'Si Downloader no está en la lista, sigue con el otro paso.' : 'En equipos anteriores es un solo renglón: *Apps de origen desconocido*.'}`, 'Apps desconocidas', ['Downloader: Activado', 'Otra: Desactivado'], { 'Downloader: Activado': 'si' }),
+]
+const permisoBox = [
+  ...boxAjustes('Aplicaciones'),
+  boxLista('Entra a *Seguridad y restricciones* y luego a *Orígenes desconocidos*. Activa *Downloader*. Si no ves ese menú, sigue: el equipo te pide el permiso al instalar.', 'Orígenes desconocidos', ['Downloader', 'Otra aplicación'], { Downloader: 'si' }),
+]
+const permiso = (e, oculto) => (e === 'fire' ? permisoFire(oculto) : permisoBox)
+// Un celular no necesita Downloader: abre el enlace en su navegador
+const instalarCelular = [
+  otroLista('Downloader es para el televisor. En el celular abre el enlace que te enviamos por este chat y descarga el archivo.', 'Enlace que te enviamos', ['Descargar archivo'], { 'Descargar archivo': 'si' }),
+  otroLista('Abre el archivo descargado. Si el celular pide permiso, entra a *Ajustes*, activa *Permitir de esta fuente* y oprime *Atrás* ↩.', 'Apps desconocidas', ['Permitir de esta fuente'], { 'Permitir de esta fuente': 'si' }),
+  otroLista('Oprime *Instalar* y, al terminar, *Abrir*.', '¿Instalar esta aplicación?', ['Cancelar', 'Instalar'], { Instalar: 'si' }),
+]
+const conDownloader = (e) => (e === 'otro' ? instalarCelular : [
+  ...parte('Instala Downloader', BUSCAR_DOWNLOADER(e),
+    ['Oprime *Descargar* u *Obtener* y espera a que termine. No la abras todavía. ¿No te sale? Escríbenos: hay modelos nuevos de Fire TV que no la aceptan.', 'tienda', { boton: true }]),
+  ...parte('Dale permiso para instalar', ...permiso(e)),
+  ...parte('Descarga e instala',
+    pregunta('Abre *Downloader*. Si te pide acceso a tus archivos, elige *Permitir*.', { pregunta: '¿Permitir el acceso?', detalle: 'Downloader quiere guardar archivos', no: 'Rechazar', si: 'Permitir' }),
+    CODIGO, INSTALAR, BORRAR_ARCHIVO),
+])
+const OTRA_VEZ = ['Vuelve a escribir el código en *Downloader*, despacio y número por número. Oprime *Ir* y espera a que la descarga llegue al final.', 'downloader', {}]
+const SIGUE_FOTO = ['Si vuelve a salir el aviso, no lo intentes más. Tómale una foto que se pueda leer y envíanosla.', 'foto']
+const FOTO_MODELO = ['Tómale una foto a esa pantalla, donde se lean el nombre y la versión, y envíanosla. Con eso te decimos si tu equipo acepta la aplicación.', 'foto']
+
 const PASOS = {
+  'Downloader: no aparece en la tienda': (e) => (e === 'fire' ? [
+    BUSCAR_DOWNLOADER(e), ...fireAjustes('Mi Fire TV'),
+    fireLista('Si no te salió, entra a *Acerca de*. Ahí están el nombre de tu Fire TV y la versión.', ...MI_FIRE({ 'Acerca de': 'si' })), FOTO_MODELO,
+  ] : [BUSCAR_DOWNLOADER(e), YOUTUBE, reiniciar(e), ['Búscala otra vez. Si no sale, tómale una foto a la pantalla y envíanosla.', 'foto']]),
+  'Downloader: sin permiso para instalar': (e) => (e === 'fire' ? [
+    ...parte('Activa el permiso', ...permisoFire(true)),
+    ...parte('Si Downloader no sale en la lista', reiniciar(e),
+      fireLista('Vuelve a *Mi Fire TV*, entra a *Acerca de* y luego a *Buscar actualizaciones*. Instala la que aparezca y mira otra vez la lista.', 'Mi Fire TV', ['Acerca de', 'Buscar actualizaciones'], { 'Acerca de': '1', 'Buscar actualizaciones': '2' })),
+    ['Si todavía no sale, tómale una foto a la lista y envíanosla. No instales otros programas para cambiar el permiso.', 'foto'],
+  ] : [...permisoBox, INSTALAR, SIGUE_FOTO]),
+  'Downloader: el código no abre o no descarga': (e) => [
+    ...parte('Revisa el código', ['Compara el código con el que te enviamos en este chat. Son solo números, sin espacios ni letras.', 'chat', { texto: 'Tu código para Downloader', nuestro: true }], OTRA_VEZ),
+    ...parte('Revisa tu internet y el espacio', YOUTUBE, ROUTER, VACIAR),
+    ['Intenta con el código una última vez. Si no descarga, tómale una foto a lo que sale y envíanosla.', 'foto'],
+  ],
+  'Downloader: dice aplicación no instalada': (e) => [
+    ...parte('Libera espacio e intenta otra vez', VACIAR, reiniciar(e), CODIGO, INSTALAR),
+    ...parte('Si sigue igual', FOTO, ['Si tienes una versión anterior y todavía te abre, no la borres. Espera nuestra respuesta: te decimos si hay que quitarla primero.', 'noBorrar', {}]),
+  ],
+  'Downloader: error al analizar el paquete': (e) => [
+    ...parte('Borra el archivo dañado', VACIAR, YOUTUBE), ...parte('Descárgalo completo', OTRA_VEZ, INSTALAR),
+    SIGUE_FOTO,
+  ],
   'Sin señal': imagen,
   'Se congela': (e) => [
     ...parte('Revisa tu internet', YOUTUBE, ROUTER,
@@ -375,6 +439,7 @@ const menuPlay = (lista) => [
   lista('Para quitarlas elige *No actualizar automáticamente*. Para tenerlas elige *Solo por wifi*.', PLAY, ['Solo por wifi', 'No actualizar automáticamente'], {}),
 ]
 const COMO = {
+  'Instalar una aplicación con Downloader': conDownloader,
   'Quitar o activar las actualizaciones automáticas': (e) => ({
     fire: [
       ...fireAjustes('Apps', 'Aplicaciones'),
@@ -415,7 +480,7 @@ export const conGuia = Object.keys(PASOS)
 
 // ¿El paso deja algo a medias? (un menú abierto, el equipo desconectado). Ahí
 // todavía no hay nada que probar.
-const MENUS = new Set(['fireEntrada', 'fireCuadros', 'fireLista', 'fireConfirmar', 'boxInicio', 'boxLista', 'celular'])
+const MENUS = new Set(['fireEntrada', 'fireCuadros', 'fireLista', 'fireConfirmar', 'fireSiete', 'tienda', 'downloader', 'boxInicio', 'boxLista', 'celular'])
 export const quedaAMedias = (paso, siguiente) => !!siguiente && (!!paso.datos.sigue || (MENUS.has(paso.escena) && MENUS.has(siguiente.escena)))
 
 // Reparte los pasos en imágenes de tamaño parecido. WhatsApp achica las muy

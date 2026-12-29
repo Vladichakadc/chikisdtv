@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Activity, AlertTriangle, Check, Clock, ClipboardList, LifeBuoy, MessageCircle, MessageSquareWarning, Pencil, Plus, Search, Trash2, UserX, X } from 'lucide-react'
+import { Activity, AlertTriangle, BookOpen, Check, Clock, ClipboardList, LifeBuoy, MessageCircle, MessageSquareWarning, Pencil, Plus, Search, Trash2, UserX, X } from 'lucide-react'
 import { EnlaceCliente } from '../../components/ui/EnlaceCliente'
 import api from '../../config/api'
 import { useUi } from '../../context/UiContext'
@@ -19,6 +19,7 @@ import { PanelPestana, Pestanas, usePestana } from '../../components/ui/Pestanas
 import { Ranking, Vacio } from './inventario/GraficasInventario'
 import { AvisoFallaModal } from './fallas/AvisoFallaModal'
 import { CentroOperaciones } from './fallas/CentroOperaciones'
+import { GuiasSoporte } from './fallas/GuiasSoporte'
 import { FallaModal } from './fallas/FallaModal'
 import { DIAS_BAJA, MUCHAS, SIN_CAUSA, VENTANA, bajasTrasFalla, contar, diasEnResolver, estadoDe, filtrarFallas, pantallasAfectadas, porCliente, porCuenta } from './fallas/resumen'
 
@@ -66,6 +67,7 @@ const cuantas = (l, texto) => (l.length > MAX_BARRAS ? `Las ${MAX_BARRAS} más r
 const PESTANAS = [
   { clave: 'noc', texto: 'Centro de operaciones', icon: Activity },
   { clave: 'registros', texto: 'Registros y análisis', icon: ClipboardList },
+  { clave: 'guias', texto: 'Guías de soporte', icon: BookOpen },
 ]
 const CADA = 60000 // el centro de operaciones se mantiene al día solo
 const INICIAL = { hoy: '', gruposTipos: [], gruposCausas: [], guias: {}, cuentas: [], pantallas: [], bajas: [], fallas: [] }
@@ -178,6 +180,8 @@ export default function FallasPage() {
         {cargando ? <Vacio>Cargando…</Vacio> : <CentroOperaciones datos={data} movil={movil} actualizado={actualizado} onCuenta={verCuenta}
           onAvisar={(x) => setAvisar({ ids: [x.id], nivel1: !!x.idPantalla })} onArreglar={(x) => setModal({ falla: x, arreglar: true })} />}
       </PanelPestana>
+
+      <PanelPestana clave="guias" activa={pestana}>{cargando ? <Vacio>Cargando…</Vacio> : <GuiasSoporte datos={data} />}</PanelPestana>
 
       <PanelPestana clave="registros" activa={pestana} className="space-y-5">
       <section aria-label="Filtros" className="bg-ui-surface rounded-xl shadow-card border border-ui-border p-4">
