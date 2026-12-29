@@ -29,12 +29,13 @@ const { aspectoDe, leerContexto, seguir } = require('./contexto');
 const { MAX_FILAS, plano, palabras } = require('./texto');
 
 // `ruta`: la página abierta, para "¿para qué sirve esta página?"
-async function responder(original, usuario, contextoRecibido, { ruta } = {}) {
+async function responder(original, usuario, contextoRecibido, { ruta, zona } = {}) {
+  // La hora del equipo viaja con lo que ya se sabía, para el clima
   const nombres = new Set((await buscarClientes(null)).flatMap(c => palabras([c.nombre, ...c.nicknames].join(' '))));
   // Los títulos de las páginas se miran antes de corregir: ya están bien escritos
   const escrito = sinSaludo(plano(original)), texto = esTitulo(escrito) ? plano(reescribir(escrito)) : sinSaludo(conAnio(corregir(original, nombres)));
   // También con lo corregido: "contrazeña" pide lo mismo que "contraseña"
-  const previo = leerContexto(contextoRecibido, consultas), claves = await siPideAccesos(original, texto, previo);
+  const previo = { ...leerContexto(contextoRecibido, consultas), zona }, claves = await siPideAccesos(original, texto, previo);
   if (claves) return claves;
   // "Quitarle los updates al fire" es del equipo del cliente, no un registro del CRM
   // y "envíale la solución a Ana" solo prepara el mensaje
@@ -56,7 +57,7 @@ async function responder(original, usuario, contextoRecibido, { ruta } = {}) {
   }
 
   const dos = await dosPreguntas(texto);
-  if (dos) return { partes: [await contestar(dos[0], previo, original, ruta), await contestar(dos[1], {}, original, ruta)] };
+  if (dos) return { partes: [await contestar(dos[0], previo, original, ruta), await contestar(dos[1], { zona }, original, ruta)] };
   const { sinGuia, ...r } = await contestar(texto, previo, original, ruta);
   // Lo que no supo se guarda sin datos de nadie, para enseñárselo después
   if (!r.intencion) await apuntar(original, 'no_entendida');
@@ -106,7 +107,7 @@ async function contestarA(texto, previo, original, ruta) {
   }
   // Pedir un mensaje o los pasos es claro por sí solo, aunque nombre la deuda
   // del cliente anterior; lo demás primero se mira si sigue la conversación
-  const propia = await regla(texto, { esCliente, ruta }), clara = ['aviso_falla', 'avisados', 'noc', 'seccion', 'mapa', 'mensaje', 'como_se_hace', 'como_equipo', 'mensaje_cliente', 'investigar', 'historial', 'contactos'].includes(propia);
+  const propia = await regla(texto, { esCliente, ruta }), clara = ['clima', 'aviso_falla', 'avisados', 'noc', 'seccion', 'mapa', 'mensaje', 'como_se_hace', 'como_equipo', 'mensaje_cliente', 'investigar', 'historial', 'contactos'].includes(propia);
   const sigue = clara ? null : seguir(texto, previo, { nombre, esCliente, propia });
   const directa = sigue ? null : propia;
   const { intencion, motor, parecidas = [] } = sigue ? { intencion: sigue.intencion, motor: 'contexto' } : directa ? { intencion: directa, motor: 'reglas' } : await clasificar(texto);
@@ -123,7 +124,7 @@ async function contestarA(texto, previo, original, ruta) {
   }
   const pregunta = sigue?.texto || texto, aspecto = elegida === 'cliente' ? sigue?.aspecto || aspectoDe(pregunta) : undefined;
   const { lista, clienteId, sinCambio, ...r } = await consultas[elegida](pregunta, {
-    ruta, previoId: previo.clienteId, base: sigue?.base, pasos: sigue?.pasos,
+    ruta, previoId: previo.clienteId, zona: previo.zona, base: sigue?.base, pasos: sigue?.pasos,
     // "redáctame el mensaje" después de hablar de Ana es para Ana
     clienteId: sigue?.clienteId || (!nombre.length && (elegida === 'mensaje' || elegida === 'mensaje_cliente' || (elegida === 'investigar' && /\b(lo|la|le|este|esta|ese|esa|su)\b( cliente)?$|\binvestigal[oa]\b/.test(plano(texto).replace(/[?¿!.]/g, '')))) ? previo.clienteId : undefined), aspecto, paso: sigue?.paso,
     nombre: sigue || elegida === 'como_equipo' ? undefined : elegida === 'mensaje' ? nombre : letras.length && esCliente ? letras : undefined, quien: esCliente ? letras.map(w => w[0].toUpperCase() + w.slice(1)).join(' ') : undefined });

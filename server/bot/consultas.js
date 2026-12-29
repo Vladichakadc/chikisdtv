@@ -23,6 +23,7 @@ const { consultasRegistro } = require('./consultasRegistro');
 const { familiaPlan } = require('../services/analisisPagos');
 const { respuestaCliente } = require('./fichaHablada');
 const { mensaje } = require('./mensajes');
+const { FUENTE, clima, fraseClima, lugarDeZona, lugarEn } = require('../services/clima');
 const { avisoFalla, avisados } = require('./avisoFalla');
 const { soporte, sigueIgual, yaFunciona } = require('./soporte');
 const { opiniones } = require('./opiniones');
@@ -34,7 +35,7 @@ const { explorar } = require('./explorar');
 const { investigar, temaDe } = require('./investigar');
 const { aspectoDe } = require('./contexto');
 const { parecida } = require('./lenguaje');
-const { dias, cop, deuda, vence, recortar, ruta, palabras } = require('./texto');
+const { dias, cop, deuda, vence, recortar, ruta, palabras, plano } = require('./texto');
 
 const EJEMPLOS = ['¿Cómo va el negocio?', '¿Qué tengo que hacer hoy?', '¿Quién vence esta semana?', '¿Quién me debe?', '¿Hay pantallas libres?', '¿Cómo van las ventas del mes?'];
 
@@ -68,6 +69,14 @@ const consultas = {
   saludo: async (texto) => ({ texto: `${{ dias: 'Buenos días', tardes: 'Buenas tardes', noches: 'Buenas noches' }[texto.match(/\bbuen[oa]s (dias|tardes|noches)\b/)?.[1]] || 'Hola'}. ¿Qué necesitas revisar?`, sugerencias: EJEMPLOS.slice(0, 4) }),
   gracias: async () => ({ texto: 'Con gusto.' }),
   entendido: async () => ({ texto: '¿Qué más necesitas revisar?', sugerencias: EJEMPLOS.slice(0, 4) }),
+  // En la ciudad que nombre; si no dice, la de la hora de su equipo
+  async clima(texto, { zona } = {}) {
+    const t = plano(texto).replace(/[¿?¡!.,]+/g, ' ').trim(), dicha = lugarEn(texto), otra = !dicha && t.match(/\ben ((?!este|el|la|las|los|mi)[a-z][a-z ]+?)(?: (?:hoy|ahora|manana))?$/)?.[1];
+    if (otra) return { texto: `No tengo el clima de "${otra}". Sé el de las ciudades principales de Colombia y varias capitales.`, sugerencias: ['¿Cómo está el clima en Bogotá?', '¿Cómo está el clima en Medellín?'] };
+    if (/\bmanana\b/.test(t)) return { texto: 'Solo miro el clima de ahora y si puede llover en las próximas horas, no el de mañana.', sugerencias: ['¿Cómo está el clima?'] };
+    const c = await clima(dicha || lugarDeZona(zona));
+    return c ? { texto: fraseClima(c), nota: `Fuente: ${FUENTE}.`, cielo: c.tipo } : { texto: 'Ahora no pude consultar el clima. Intenta en unos minutos.' };
+  },
   baila: async () => ({ texto: '¡Claro! Mírame.' }),
   ayuda: async (texto) => ({
     texto: (/\b(eres|llamas)\b/.test(palabras(texto).join(' ')) ? 'Soy Chiki, el asistente de ChikidsTV. Soy un programa, no una persona. ' : '') + 'Te digo cómo va el negocio y qué atender primero. Consulto tareas, vencimientos, deudas, pantallas libres, cuentas padre, clientes, planes, equipos y soporte. '
