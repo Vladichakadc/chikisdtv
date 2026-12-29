@@ -50,12 +50,13 @@ async function enRiesgo() {
 
 async function riesgo(texto) {
   const todos = await enRiesgo(), altos = todos.filter(x => x.nivel === 'alto'), soloAltos = /\b(alto|urgente|mas riesgo)\b/.test(plano(texto)), l = soloAltos ? altos : todos;
-  const nota = 'Es una lista por reglas, no una predicción: vencido, paga tarde, debe, fallas, volvió o es nuevo. No cuenta a quienes vencieron hace más de 30 días ni cortesías.';
+  const nota = 'Es una lista por reglas, no una predicción. Mira si venció, paga tarde, debe, tuvo fallas, ya se había ido o es nuevo. No cuenta cortesías ni a quien venció hace más de 30 días.';
   const enlaces = [{ texto: 'Abrir Planificador', a: '/admin/planificador' }];
   if (!l.length) return { texto: `No veo clientes en riesgo ${soloAltos ? 'alto ' : ''}de irse.`, nota, enlaces };
   const plata = Math.round(l.reduce((s, x) => s + x.alMes, 0));
+  const medios = l.length - altos.length, reparto = soloAltos || !medios ? ', en riesgo alto' : !altos.length ? ', en riesgo medio' : `: ${altos.length} en riesgo alto y ${medios} en riesgo medio`;
   return {
-    texto: `${n(l.length, 'cliente podría irse', 'clientes podrían irse')}${soloAltos ? '' : `: ${altos.length} en riesgo alto y ${l.length - altos.length} en riesgo medio`}.${plata ? ` Entre todos dejan cerca de ${cop(plata)} al mes.` : ''} Yo hablaría primero con ${l[0].c.nombre}.`,
+    texto: `${n(l.length, 'cliente podría irse', 'clientes podrían irse')}${reparto}.${plata ? ` Entre todos dejan cerca de ${cop(plata)} al mes.` : ''} Yo hablaría primero con ${l[0].c.nombre}.`,
     ...recortar(l.map(x => ({ titulo: x.c.nombre, detalle: `${x.nivel === 'alto' ? 'Alto' : 'Medio'}: ${x.s.map(y => y.dice).join(', ')}`, a: x.c.id ? ruta(x.c.id) : undefined }))),
     nota, enlaces, sugerencias: [`Redacta el mensaje para ${l[0].c.nombre}${l[0].c.id ? ` ${l[0].c.id}` : ''}`, '¿Por qué se van los clientes?'],
   };
