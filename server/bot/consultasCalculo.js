@@ -155,6 +155,6 @@ async function ventasMes(texto) {
 const calculoDe = (t) => (pidePrecio(t) ? 'precio' : pideFalta(t) ? 'falta_para' : pideFechas(t) ? 'comparar_fechas' : null);
 const consultasCalculo = {
   comparar_fechas: compararFechas, falta_para: faltaPara, precio: siCambia, ventas_mes: ventasMes,
-  grafico: async () => ({ texto: '¿De qué hago el gráfico?', sugerencias: ['Gráfica de ventas por mes', 'Gráfica de clientes por ciudad', 'Gráfica de medios de pago', 'Gráfica de bajas por mes'] }),
+  grafico: async () => ({ texto: '¿De qué hago el gráfico?', sugerencias: ['Gráfica de ingresos', 'Gráfica de ingresos y costos', 'Gráfica de bajas', 'Gráfica de clientes por plan', 'Gráfica de medios de pago', 'Gráfica de fallas'] }),
 };
 module.exports = { consultasCalculo, calculoDe, notaMes, parDe, valorDicho };

@@ -21,7 +21,7 @@ const { reconocer } = require('./sintomas');
 const { buscar, donde, abrir } = require('./mapa');
 const { esTitulo, reescribir } = require('./consultasPaginas');
 const { cercanos, comoDe, sinSaludo } = require('./mensajeCliente');
-const { sinGrafica } = require('./graficos');
+const { OPCIONES, barrasDe, comoPregunta, conFiltro, sigueDibujo, sinGrafica, temaDe: temaDibujo } = require('./graficar');
 const { esLista } = require('./lista');
 const { aspectoDe, leerContexto, seguir } = require('./contexto');
 const { MAX_FILAS, plano, palabras } = require('./texto');
@@ -73,14 +73,22 @@ async function dosPreguntas(texto) {
 }
 
 async function contestar(completo, previo, original, ruta) {
-  // "hazme una gráfica de las ventas del año": se contesta "ventas del año"
-  const resto = sinGrafica(completo), texto = resto || completo;
-  if (resto === '' && !(previo.intencion && previo.texto)) return { ...await consultas.grafico(), intencion: 'grafico', motor: 'reglas' };
-  if (resto === '') return conGrafica(await contestarA('ver todos', previo, original, ruta));
-  const r = await contestarA(texto, previo, original, ruta);
-  return resto ? conGrafica(r) : r;
+  // Pedir un dibujo no depende del parecido de las palabras (graficar.js)
+  const resto = sinGrafica(completo) ?? sigueDibujo(completo, previo);
+  if (resto === null) return contestarA(completo, previo, original, ruta);
+  if (resto === '') return previo.intencion && previo.intencion !== 'graficar' && previo.texto ? conGrafica(await contestarA('ver todos', previo, original, ruta)) : { ...await consultas.grafico(), intencion: 'grafico', motor: 'reglas' };
+  if (temaDibujo(resto)) return { ...sinLista(await consultas.graficar(resto)), intencion: 'graficar', motor: 'reglas', contexto: { intencion: 'graficar', texto: resto.slice(0, 300) } };
+  if (conFiltro(resto)) {
+    const porMes = await contestarA(`${resto} por mes`, previo, original, ruta);
+    if (porMes.intencion === 'explorar' && dibujada(porMes) && !/No reconocí/.test(porMes.texto)) return porMes;
+  }
+  return conGrafica(await contestarA(comoPregunta(resto), previo, original, ruta));
 }
-const conGrafica = (r) => (!r.intencion || r.grafico || r.filas?.some(f => f.barra != null) || r.avance ? r : { ...r, texto: `${r.texto} Para esto no tengo gráfico.` });
+const dibujada = (r) => !!(r.grafico || r.avance || r.filas?.some(f => f.barra != null));
+// Lo que no se puede dibujar se contesta igual, y se dice qué gráficas hay
+const conGrafica = (r) => { const filas = dibujada(r) ? null : barrasDe(r.filas); return filas ? { ...r, filas } : conAviso(r); };
+const conAviso = (r) => (dibujada(r) || /^(No hay|Ning|Aún no|Este mes no tiene meta)/.test(r.texto) ? r : r.intencion && !/^No encontré/.test(r.texto) ? { ...r, texto: `${r.texto} Para esto no tengo gráfica.`, sugerencias: OPCIONES } : { ...r, texto: 'Esa gráfica no la tengo. Puedo hacer estas:', sugerencias: OPCIONES, enlaces: undefined, intencion: null });
+const sinLista = ({ lista, ...r }) => (lista ? { ...r, masFilas: Math.max(0, r.filas.length - MAX_FILAS), filas: r.filas.slice(0, MAX_FILAS) } : r);
 
 async function contestarA(texto, previo, original, ruta) {
   let nombre = nombreDe(texto), letras = nombre.filter(w => /[a-z]/.test(w));

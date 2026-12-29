@@ -11,7 +11,7 @@ const { computeGarantia } = require('../utils/garantia');
 const { getPeriodoActual } = require('../utils/dateUtils');
 const { mesDe, mesesDe, aniosDe, mencionaMes, nombreMes } = require('./entidades');
 const { notaMes } = require('./consultasCalculo');
-const { avance, columnas, indicador, mesCorto } = require('./graficos');
+const { avance, columnas, conBarras, indicador, mesCorto } = require('./graficos');
 const { plano, dias, cop, recortar, ruta } = require('./texto');
 
 const num = (v) => Number(v) || 0;
@@ -48,7 +48,7 @@ const consultasNegocio = {
     return {
       texto: `De ${plural(r.totalClientes, 'cliente activado', 'clientes activados')}, ${r.siguenHoy} ${r.siguenHoy === 1 ? 'sigue' : 'siguen'} contigo (${pct((r.siguenHoy / r.totalClientes) * 100)}), con corte a ${nombreMes(r.corte)}.`,
       filas: [
-        ...r.hitos.filter(h => h.pct != null && h.medidos).map(h => fila(`Siguen a ${h.mes === 1 ? '1 mes' : `${h.mes} meses`}`, pct(h.pct))),
+        ...r.hitos.filter(h => h.pct != null && h.medidos).map(h => fila(`Siguen a ${h.mes === 1 ? '1 mes' : `${h.mes} meses`}`, pct(h.pct))).map((f, i, todas) => (todas.length > 1 ? { ...f, barra: r.hitos.filter(h => h.pct != null && h.medidos)[i].pct / 100 } : f)),
         fila('Se fueron en 12 meses', `${r.ultimos12.seVan.valor}, antes ${r.ultimos12.seVan.antes}`),
       ],
       enlaces,
@@ -106,7 +106,7 @@ const consultasNegocio = {
     if (!l.length) return { texto: 'No hay gastos fijos vigentes registrados.', enlaces };
     return {
       texto: `Tus gastos fijos suman ${cop(p.gastoMensual)} al mes en promedio.${p.equilibrio ? ` Para cubrirlos necesitas ingresos de ${cop(p.equilibrio)} al mes.` : ''}`,
-      ...recortar(l.map(g => fila(g.nombre, `${cop(g.monto)}${g.cadaMeses === 1 ? ' al mes' : g.cadaMeses === 12 ? ' al año' : ` cada ${g.cadaMeses} meses`}`))),
+      ...recortar(conBarras(l.map(g => fila(g.nombre, `${cop(g.monto)}${g.cadaMeses === 1 ? ' al mes' : g.cadaMeses === 12 ? ' al año' : ` cada ${g.cadaMeses} meses`}`)), l.map(g => g.monto / g.cadaMeses))),
       enlaces,
     };
   },
