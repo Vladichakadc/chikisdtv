@@ -50,6 +50,7 @@ export default defineConfig({
       output: {
         manualChunks(id) {
           if (id.includes('node_modules')) {
+            if (de(id, 'react/', 'react-dom/', 'scheduler/')) return 'vendor-react'
             if (de(id, 'clsx/', 'tailwind-merge/', 'axios/')) return 'vendor-base'
             if (de(id, 'recharts/', 'd3-', 'victory-vendor/', '@reduxjs/', 'react-redux/', 'redux', 'reselect/', 'immer/', 'es-toolkit/', 'decimal.js-light/', 'eventemitter3/', 'internmap/', 'react-is/', 'tiny-invariant/', 'use-sync-external-store/')) return 'vendor-charts'
             if (id.includes('exceljs')) return 'vendor-excel'
