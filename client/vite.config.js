@@ -27,10 +27,17 @@ function comprimir() {
   }
 }
 
-// Qué librería va en cada archivo. Las gráficas van aparte con todo lo que usan,
-// y lo pequeño que usa toda la aplicación también: si comparten archivo, para
-// iniciar sesión habría que descargar las gráficas.
-const de = (id, ...nombres) => nombres.some(n => id.includes(`node_modules/${n}`))
+// Qué librería va en cada archivo. Cada grupo se lleva también lo que usa, así que
+// el orden importa: React y lo pequeño van primero. Si no, quedan en el archivo de
+// las gráficas y habría que descargarlas para iniciar sesión.
+const libreria = (...nombres) => new RegExp(`[\\\\/]node_modules[\\\\/](?:${nombres.join('|')})`)
+const GRUPOS = [
+  { name: 'vendor-react', test: libreria('react[\\\\/]', 'react-dom[\\\\/]', 'scheduler[\\\\/]') },
+  { name: 'vendor-base', test: libreria('clsx[\\\\/]', 'tailwind-merge[\\\\/]', 'axios[\\\\/]') },
+  { name: 'vendor-router', test: libreria('react-router') },
+  { name: 'vendor-iconos', test: libreria('lucide-react[\\\\/]') },
+  { name: 'vendor-charts', test: libreria('recharts[\\\\/]', 'd3-', 'victory-vendor[\\\\/]') },
+].map((g, i, l) => ({ ...g, priority: (l.length - i) * 10 }))
 
 export default defineConfig({
   plugins: [react(), comprimir()],
@@ -48,16 +55,7 @@ export default defineConfig({
     // entre despliegues y la carga inicial en móvil baja drásticamente.
     rollupOptions: {
       output: {
-        manualChunks(id) {
-          if (id.includes('node_modules')) {
-            if (de(id, 'react/', 'react-dom/', 'scheduler/')) return 'vendor-react'
-            if (de(id, 'clsx/', 'tailwind-merge/', 'axios/')) return 'vendor-base'
-            if (de(id, 'recharts/', 'd3-', 'victory-vendor/', '@reduxjs/', 'react-redux/', 'redux', 'reselect/', 'immer/', 'es-toolkit/', 'decimal.js-light/', 'eventemitter3/', 'internmap/', 'react-is/', 'tiny-invariant/', 'use-sync-external-store/')) return 'vendor-charts'
-            if (id.includes('exceljs')) return 'vendor-excel'
-            if (id.includes('react-router')) return 'vendor-router'
-            if (id.includes('react')) return 'vendor-react'
-          }
-        },
+        codeSplitting: { groups: GRUPOS },
       },
     },
   },
