@@ -117,7 +117,7 @@ const PROBAR_RATO = ['Enciéndelo y úsalo unos 15 minutos para ver si vuelve a 
 // Fire TV va desconectado mientras se oprimen los botones: así no recibe órdenes.
 const SIN_CORRIENTE = 'Desconecta el Fire TV de la corriente y también del televisor. Déjalo así 1 minuto y sigue con el otro paso.'
 const SACAR_PILAS = ['Suelta los botones, espera 5 segundos y sácale las pilas al control.', 'sacarPilas', { sigue: true }]
-const juntos = (texto, botones) => [`Con el Fire TV todavía desconectado, oprime al mismo tiempo ${texto}. Sostenlos 12 segundos: cuenta despacio hasta 12 sin soltar ninguno.`, 'combo', { tipo: 'fire', botones, tiempo: '12 segundos', sigue: true }]
+const juntos = (texto, botones, tipo = 'fire') => [`Con el Fire TV todavía desconectado, oprime al mismo tiempo ${texto}. Sostenlos 12 segundos: cuenta despacio hasta 12 sin soltar ninguno.`, 'combo', { tipo, botones, tiempo: '12 segundos', sigue: true }]
 const VINCULAR = ['Ponle las pilas al control y oprime la casita 🏠 una vez. Si no responde, párate a menos de 3 metros y déjala oprimida 10 segundos. Si el control tiene luz, titila en azul cuando queda conectado.', 'sincronizado']
 const ESPERAR_AVISO = ['Conecta el Fire TV al televisor y a la corriente. Espera a que en la pantalla salga el aviso de que no detecta el control. Es normal: todavía no le pongas las pilas.', 'aviso', { texto: 'No se detecta el control', nota: 'Es normal', sigue: true }]
 const REINICIAR_CONTROL = {
@@ -128,8 +128,8 @@ const REINICIAR_CONTROL = {
   ],
   microfono: () => [
     ...parte('Reinicia el control', [SIN_CORRIENTE, 'desenchufar', { equipo: 'fire', tiempo: '1 minuto', sigue: true }],
-      juntos('estos dos botones: la flecha *izquierda* ◀ y las tres rayitas ☰', ['izquierda', 'menu']), SACAR_PILAS),
-    ...parte('Sincroniza el control', ESPERAR_AVISO, VINCULAR),
+      juntos('estos dos botones: la flecha *izquierda* ◀ y las tres rayitas ☰', ['izquierda', 'menu'], 'microfono'), SACAR_PILAS),
+    ...parte('Sincroniza el control', ESPERAR_AVISO, [VINCULAR[0], 'sincronizado', { tipo: 'microfono' }]),
   ],
   basico: () => [
     ...parte('Reinicia el control',
@@ -142,7 +142,7 @@ const REINICIAR_CONTROL = {
 }
 const controlFire = (_, control) => [
   ...parte('Revisa las pilas', PILAS,
-    ['Párate a menos de 3 metros del televisor y deja oprimida la casita 🏠 durante 10 segundos, sin soltarla. Mira si ya responde.', 'control', { tipo: control === 'basico' ? 'basico' : 'fire', boton: 'casa', nota: '10 segundos sin soltar' }]),
+    ['Párate a menos de 3 metros del televisor y deja oprimida la casita 🏠 durante 10 segundos, sin soltarla. Mira si ya responde.', 'control', { tipo: control === 'volumen' ? 'fire' : control, boton: 'casa', nota: '10 segundos sin soltar' }]),
   ...REINICIAR_CONTROL[control](),
   ...parte('Si todavía no responde, usa tu celular',
     ['Descarga la aplicación *Amazon Fire TV* en tu celular, conectado al mismo wifi del Fire TV. Entra con tu cuenta de Amazon, elige tu Fire TV y sigue lo que salga en la pantalla. Ya puedes manejarlo desde el celular.', 'celularControl'],

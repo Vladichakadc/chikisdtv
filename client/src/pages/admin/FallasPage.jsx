@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react'
-import { AlertTriangle, Check, Clock, LifeBuoy, MessageCircle, MessageSquareWarning, Pencil, Plus, Search, Trash2, UserX, X } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { Activity, AlertTriangle, Check, Clock, ClipboardList, LifeBuoy, MessageCircle, MessageSquareWarning, Pencil, Plus, Search, Trash2, UserX, X } from 'lucide-react'
 import { EnlaceCliente } from '../../components/ui/EnlaceCliente'
 import api from '../../config/api'
 import { useUi } from '../../context/UiContext'
@@ -15,8 +15,10 @@ import { KpiCard } from '../../components/ui/KpiCard'
 import { KpiExplainModal } from '../../components/ui/KpiExplainModal'
 import { MultiSelect } from '../../components/ui/MultiSelect'
 import { Panel, SelectorMedida } from '../../components/ui/Panel'
+import { PanelPestana, Pestanas, usePestana } from '../../components/ui/Pestanas'
 import { Ranking, Vacio } from './inventario/GraficasInventario'
 import { AvisoFallaModal } from './fallas/AvisoFallaModal'
+import { CentroOperaciones } from './fallas/CentroOperaciones'
 import { FallaModal } from './fallas/FallaModal'
 import { DIAS_BAJA, MUCHAS, SIN_CAUSA, VENTANA, bajasTrasFalla, contar, diasEnResolver, estadoDe, filtrarFallas, pantallasAfectadas, porCliente, porCuenta } from './fallas/resumen'
 
@@ -61,12 +63,18 @@ const BAJAS = [
 const MAX_BARRAS = 10
 const agrupadas = (grupos, clave) => grupos.flatMap(g => g[clave].map(v => ({ value: v, label: v, grupo: g.grupo })))
 const cuantas = (l, texto) => (l.length > MAX_BARRAS ? `Las ${MAX_BARRAS} más reportadas, de ${l.length}` : texto)
+const PESTANAS = [
+  { clave: 'noc', texto: 'Centro de operaciones', icon: Activity },
+  { clave: 'registros', texto: 'Registros y análisis', icon: ClipboardList },
+]
+const CADA = 60000 // el centro de operaciones se mantiene al día solo
 const INICIAL = { hoy: '', gruposTipos: [], gruposCausas: [], guias: {}, cuentas: [], pantallas: [], bajas: [], fallas: [] }
 
 export default function FallasPage() {
   const { showToast } = useUi()
   const movil = useEsMovil()
-  const { data, loading, error, reload } = useApiResource('/admin/fallas-cuenta', { initialData: INICIAL })
+  const [pestana, abrirPestana] = usePestana(PESTANAS)
+  const { data, setData, loading, error, reload } = useApiResource('/admin/fallas-cuenta', { initialData: INICIAL })
   const [f, setF] = useState(() => filtrosIniciales('fallas', VACIOS))
   const [vista, setVista] = useState('historial')
   const [modal, setModal] = useState(null)   // {} nueva · { falla } editar · { falla, arreglar }
@@ -75,6 +83,18 @@ export default function FallasPage() {
   const poner = (k) => (v) => setF(x => ({ ...x, [k]: v }))
   const hayFiltros = JSON.stringify(f) !== JSON.stringify(VACIOS)
   const cargando = loading && !data.hoy
+
+  // De fondo y en silencio: si la red falla un momento, quedan los datos que había
+  const [actualizado, setActualizado] = useState(null)
+  useEffect(() => { if (data.hoy) setActualizado(new Date()) }, [data])
+  useEffect(() => {
+    if (pestana !== 'noc') return undefined
+    const traer = () => { if (!document.hidden) api.get('/admin/fallas-cuenta', { silent: true }).then(r => setData(r.data)).catch(() => {}) }
+    const t = setInterval(traer, CADA)
+    document.addEventListener('visibilitychange', traer)
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', traer) }
+  }, [pestana, setData])
+  const verCuenta = (cuentaId) => { setF({ ...VACIOS, cuentas: [cuentaId] }); setVista('historial'); abrirPestana('registros') }
 
   const d = useMemo(() => {
     const fallas = filtrarFallas(data.fallas, f, data.hoy)
@@ -152,6 +172,14 @@ export default function FallasPage() {
         </div>
       </div>
 
+      <div className="rounded-xl border border-ui-border bg-ui-surface shadow-card"><Pestanas etiqueta="Secciones de Fallas y Soporte" opciones={PESTANAS} activa={pestana} onChange={abrirPestana} /></div>
+
+      <PanelPestana clave="noc" activa={pestana}>
+        {cargando ? <Vacio>Cargando…</Vacio> : <CentroOperaciones datos={data} movil={movil} actualizado={actualizado} onCuenta={verCuenta}
+          onAvisar={(x) => setAvisar({ ids: [x.id], nivel1: !!x.idPantalla })} onArreglar={(x) => setModal({ falla: x, arreglar: true })} />}
+      </PanelPestana>
+
+      <PanelPestana clave="registros" activa={pestana} className="space-y-5">
       <section aria-label="Filtros" className="bg-ui-surface rounded-xl shadow-card border border-ui-border p-4">
         <div className="flex flex-wrap items-center gap-3 mb-3">
           <div className="relative flex-1 min-w-[14rem]">
@@ -216,6 +244,7 @@ export default function FallasPage() {
           <p className="mt-2 text-xs text-slate-500">Las fallas anotadas antes de esta página no guardaron qué clientes afectaron, así que no entran en este cruce.</p>
         </Panel>
       )}
+      </PanelPestana>
     </div>
   )
 }
