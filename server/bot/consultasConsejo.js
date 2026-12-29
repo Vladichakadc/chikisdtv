@@ -100,7 +100,7 @@ const consultasConsejo = {
       texto: `En ${nombreMes(a.mes)} entraron ${cop(a.ingresos)}, ${cop(Math.abs(dif))} ${dif < 0 ? 'menos' : 'más'} que en ${nombreMes(b.mes)}. `
         + `Lo que más pesó: ${fuerte.k}, con ${cop(Math.abs(fuerte.d))} ${fuerte.d < 0 ? 'menos' : 'más'}${fuerte.c == null ? '' : ` (${n(fuerte.c, 'pago', 'pagos')}, antes ${fuerte.cAntes})`}. Esto muestra dónde está la diferencia, no el motivo de cada cliente.`,
       filas: [...partes.map(x => fila(mayus(x.k), `${cop(x.v)}, antes ${cop(x.antes)}`)), fila('Bajas de clientes', `${na}, antes ${nb}`)],
-      enlaces, sugerencias: ['¿Por qué se van los clientes?', '¿A quién puedo recuperar?'],
+      enlaces, sugerencias: [`Investiga las ventas de ${nombreMes(a.mes)}`, '¿Por qué se van los clientes?', '¿A quién puedo recuperar?'],
     };
   },
 
@@ -224,7 +224,7 @@ const consultasConsejo = {
     const g = agrupar(l, b => b.categoria.nombre).sort((a, b) => b.veces - a.veces), sin = g.find(x => x.nombre === 'Sin motivo registrado'), con = g.filter(x => x !== sin);
     return {
       texto: `${con.length ? `El motivo más repetido en ${p.nombre} es "${con[0].nombre}": ${con[0].veces} de ${n(l.length, 'baja', 'bajas')}.` : `Ninguna de las ${l.length} bajas de ${p.nombre} tiene el motivo escrito.`}${sin && con.length ? ` ${n(sin.veces, 'no tiene', 'no tienen')} motivo escrito.` : ''}`,
-      ...recortar(g.map(x => fila(x.nombre, `${x.veces} · ${pct((x.veces / l.length) * 100)}`))), enlaces, sugerencias: ['¿A quién puedo recuperar?', '¿Cuántas bajas hubo este mes?'],
+      ...recortar(g.map(x => fila(x.nombre, `${x.veces} · ${pct((x.veces / l.length) * 100)}`))), enlaces, sugerencias: ['Investiga las bajas', '¿A quién puedo recuperar?', '¿Cuántas bajas hubo este mes?'],
     };
   },
 };

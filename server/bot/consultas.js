@@ -16,6 +16,8 @@ const { consultasDetalle } = require('./consultasDetalle');
 const { familiaPlan } = require('../services/analisisPagos');
 const { respuestaCliente } = require('./fichaHablada');
 const { mensaje } = require('./mensajes');
+const { explorar } = require('./explorar');
+const { investigar, temaDe } = require('./investigar');
 const { aspectoDe } = require('./contexto');
 const { parecida } = require('./lenguaje');
 const { dias, cop, deuda, vence, recortar, ruta, palabras } = require('./texto');
@@ -32,15 +34,24 @@ const consultas = {
   ...consultasNegocio,
   ...consultasConsejo,
   ...consultasDetalle,
+  explorar: (texto) => explorar(texto),
+  async investigar(texto, { clienteId, nombre } = {}) {
+    if (clienteId) return investigar(texto, { clienteId });
+    if (!nombre?.length) return investigar(texto, { tema: temaDe(texto, {}) });
+    const l = await buscarClientes(nombre);
+    if (l.length > 1) return { texto: `Hay ${l.length} clientes que coinciden. ¿Cuál investigo?`, sugerencias: l.slice(0, 5).map(c => `Investiga a ${c.nombre || c.nicknames[0] || ''} ${c.customerId}`.replace(/ +/g, ' ')) };
+    return l.length ? investigar(texto, { clienteId: l[0].customerId }) : { texto: `No encontré un cliente con "${nombre.join(' ')}".` };
+  },
   mensaje: (texto, opciones) => mensaje(texto, { ...opciones, tareas }),
   saludo: async () => ({ texto: 'Hola. ¿Qué necesitas revisar?', sugerencias: EJEMPLOS.slice(0, 4) }),
   gracias: async () => ({ texto: 'Con gusto.' }),
   ayuda: async () => ({
     texto: 'Te digo cómo va el negocio y qué atender primero. Consulto tareas, vencimientos, deudas, pantallas libres, cuentas padre, clientes, planes, equipos y soporte. '
       + 'También ventas, qué cambió de un mes a otro, mejores clientes, medios de pago, bajas y sus motivos, costos, recargas, metas y caja. '
+      + 'Cruzo datos, como "clientes de Cali con plan anual que deben", e investigo a fondo las ventas, las bajas o un cliente. '
       + 'Explico cómo se hace cada cosa en la aplicación y preparo el mensaje de cobro o de renovación para que lo envíes tú. '
       + 'Registro fallas y marco clientes contactados, siempre con tu confirmación.',
-    sugerencias: [...EJEMPLOS, '¿Cómo renuevo a un cliente?', '¿Qué hago con el error 508?', '¿Qué preguntas no entendiste?'],
+    sugerencias: [...EJEMPLOS, 'Investiga el negocio', '¿Qué ciudad me deja más plata?', '¿Cómo renuevo a un cliente?', '¿Qué hago con el error 508?', '¿Qué preguntas no entendiste?'],
   }),
 
   async tareas() {
