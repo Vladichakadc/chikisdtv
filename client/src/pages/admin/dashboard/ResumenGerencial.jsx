@@ -197,7 +197,7 @@ export function ResumenGerencial({ bi, operacion, retencion, stats, plan, pulso,
         <Renovaciones guia={operacion?.guia} onVer={() => onVista('operacion')} />
         <Capacidad operacion={operacion} />
       </div>
-      <ResumenFallasBajas fallas={fallas} bajas={bajas} onVer={() => onVista('fallas')} />
+      <ResumenFallasBajas fallas={fallas} bajas={bajas} onVer={(id) => { onVista('fallas'); if (id === 'db-bajas') setTimeout(() => document.getElementById(id)?.scrollIntoView({ block: 'start' }), 150) }} />
       {bi && <Direccion bi={bi} retencion={retencion} economia={pulso?.economia} movil={movil} onIr={onIr} />}
     </div>
   )
