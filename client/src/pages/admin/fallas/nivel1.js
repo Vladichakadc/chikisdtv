@@ -361,6 +361,36 @@ const PASOS = {
   Otra: (e) => [...volverAEntrar(e), ['Si sigue fallando, tómale una foto o un video corto a la pantalla y envíanoslo.', 'foto']],
 }
 
+// ── Cómo hacer algo que el cliente pregunta y que no es una falla ──
+// Los títulos son los mismos de COMO en server/bot/mensajeCliente.js.
+const AUTOMATICAS = 'Actualizaciones automáticas'
+const PLAY = 'Actualizar apps automáticamente'
+const menuPlay = (lista) => [
+  lista('Abre la *Play Store* y toca tu foto o tu inicial, arriba a la derecha. Entra a *Ajustes*.', 'Play Store', ['Administrar apps', 'Pagos y suscripciones', 'Ajustes'], { Ajustes: 'si' }),
+  lista(`Busca *${PLAY}*. En algunos equipos está dentro de *Preferencias de red*.`, 'Ajustes', ['Preferencias de red', PLAY], { [PLAY]: 'si' }),
+  lista('Para quitarlas elige *No actualizar automáticamente*. Para tenerlas elige *Solo por wifi*.', PLAY, ['Solo por wifi', 'No actualizar automáticamente'], {}),
+]
+const COMO = {
+  'Quitar o activar las actualizaciones automáticas': (e) => ({
+    fire: [
+      ...fireAjustes('Apps', 'Aplicaciones'),
+      fireLista('Entra a *Appstore* con el botón del centro.', 'Apps', ['Appstore', ADMINISTRAR], { Appstore: 'si' }),
+      fireLista(`Baja hasta *${AUTOMATICAS}*. Con el botón del centro la cambias: *Desactivado* las quita y *Activado* las pone.`, 'Appstore', [AUTOMATICAS, 'Notificaciones'], { [AUTOMATICAS]: 'si' }),
+    ],
+    box: menuPlay(boxLista),
+    otro: menuPlay(otroLista),
+  }[e]),
+  // Los mismos menús de la falla, sin lo que solo sirve cuando algo no abre
+  'Buscar actualizaciones': (e) => PASOS['Android desactualizado o no compatible'](e).slice(0, e === 'otro' ? 2 : 4),
+  'Borrar la caché de la aplicación': (e) => [...limpiar(e), PROBAR],
+  'Desinstalar una aplicación': espacio,
+  'Conectar el equipo al wifi': (e) => PASOS['El equipo no conecta al wifi'](e).slice(3).map(([texto, escena, datos]) => [texto, escena, datos]),
+  'Poner la hora correcta': ponerHora,
+  'Reiniciar el equipo': (e) => [reiniciar(e), PROBAR],
+}
+export const comoHacer = Object.keys(COMO)
+export const esComo = (tipo) => Object.hasOwn(COMO, tipo)
+
 // Las que casi siempre se arreglan de este lado: se le dice que también lo miramos
 const TAMBIEN_NOSOTROS = new Set(['Sin señal', 'Faltan canales', 'Películas o series no abren', 'Guía de programación vacía', 'Cuenta bloqueada', 'Límite de dispositivos', 'Aparece vencida estando al día', 'Fire TV: bloquea la aplicación'])
 export const revisamosNosotros = (tipo) => TAMBIEN_NOSOTROS.has(tipo)
@@ -370,7 +400,7 @@ const equipoFijo = (tipo) => (tipo.startsWith('Fire TV:') ? 'fire' : tipo.starts
 export function pasosNivel1(tipo, equipo = 'fire', control = 'volumen') {
   let numero = 0
   let titulo = ''
-  return (PASOS[tipo] || PASOS.Otra)(equipoFijo(tipo) || equipo, control).map(([texto, escena, datos = {}, inicio]) => {
+  return (PASOS[tipo] || COMO[tipo] || PASOS.Otra)(equipoFijo(tipo) || equipo, control).map(([texto, escena, datos = {}, inicio]) => {
     if (inicio) { numero += 1; titulo = inicio }
     return { texto, escena, datos, inicia: !!inicio, seccion: numero ? { numero, titulo } : null }
   })

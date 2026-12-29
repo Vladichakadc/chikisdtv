@@ -20,6 +20,7 @@ const { familiaPlan } = require('../services/analisisPagos');
 const { respuestaCliente } = require('./fichaHablada');
 const { mensaje } = require('./mensajes');
 const { soporte, sigueIgual, yaFunciona } = require('./soporte');
+const { comoEnEquipo, mensajeCliente } = require('./mensajeCliente');
 const { explorar } = require('./explorar');
 const { investigar, temaDe } = require('./investigar');
 const { aspectoDe } = require('./contexto');
@@ -224,6 +225,10 @@ const consultas = {
 
   // Soporte de nivel 1. `paso`: lo que contestó después de probar
   guia_falla: (texto, ctx = {}) => ({ igual: sigueIgual, funciona: yaFunciona }[ctx.paso] || soporte)(texto, ctx),
+
+  // Un mensaje pegado tal como lo escribió el cliente (mensajeCliente.js)
+  como_equipo: async (texto) => comoEnEquipo(texto),
+  mensaje_cliente: (texto, ctx = {}) => mensajeCliente(texto, ctx, consultas.cliente),
 
   async fallas_abiertas(texto) {
     const tipo = tipoFallaDe(texto), todas = await FallaCuenta.findAll({ where: { solucionada: null }, attributes: ['cuentaId', 'cliente', 'customerId', 'tipo', 'fecha'], order: [['fecha', 'DESC'], ['id', 'DESC']], raw: true });
