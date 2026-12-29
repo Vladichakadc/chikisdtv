@@ -4,3 +4,6 @@
 export const MARCA_CLIENTE = 'FLUJOTV'
 export const PAGO_NEQUI = '3187342097'
 export const PAGO_LLAVE = '@ved227'
+// A quién saluda Chiki en la cuenta principal, que se llama "Administrador".
+// Quien entre con una cuenta a su nombre recibe el saludo con el suyo.
+export const DUENO = 'Vladimir'

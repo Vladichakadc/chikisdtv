@@ -17,6 +17,11 @@ describe('la cara de Chiki', () => {
     expect(estadoChiki({ ultimo: bot({ error: true }) })).toBe('alerta')
     expect(estadoChiki({ ultimo: bot({ intencion: 'bajas', filas: [{}] }) })).toBe('reposo')
   })
+  it('saluda o se duerme solo si no está haciendo otra cosa', () => {
+    expect(estadoChiki({ saludando: true })).toBe('saluda')
+    expect(estadoChiki({ dormido: true, ultimo: bot({}) })).toBe('duerme')
+    expect(estadoChiki({ saludando: true, dormido: true, ocupado: true })).toBe('piensa')
+  })
   it('solo se alegra si algo quedó guardado, no al cancelar', () => {
     const tras = (extra) => reducir([], { tipo: 'resuelta', id: 'a', texto: 'x', ...extra }).at(-1)
     expect(estadoChiki({ ultimo: tras({ hecho: true }) })).toBe('bien')
