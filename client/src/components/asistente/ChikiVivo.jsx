@@ -15,6 +15,10 @@ const CAMPO = 'input:not([type=checkbox]):not([type=radio]):not([type=button]),t
 const escribiendo = () => !!document.activeElement?.matches?.(CAMPO)
 const ventana = () => !!document.querySelector('[aria-modal="true"],dialog[open],[role="dialog"]')
 const quieto = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
+const estorba = (x, el) => {
+  const w = el?.offsetWidth || 90, alto = el?.offsetHeight || 110
+  return [0.25, 0.5, 0.75].some(k => [0.2, 0.7].some(j => document.elementsFromPoint(x + w * k, window.innerHeight - alto * j).some(e => !el?.contains(e) && e.closest('main') && e.closest('a,button,input,select,textarea'))))
+}
 const horaDe = (f) => f.toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit' })
 
 function comentarioHora() {
@@ -72,7 +76,9 @@ export default function ChikiVivo({ onAbrir, onPreguntar }) {
     const salir = () => {
       const dormir = Date.now() - vivo.current.movido > SUENO_MS
       if (dormir || document.visibilityState !== 'visible' || ventana() || !pasea()) { setEstado(dormir ? 'duerme' : 'reposo'); pasos.current = setTimeout(salir, descanso()); return }
-      const a = destino(x.current, ...piso())
+      // Busca un sitio donde no quede parado sobre un botón o un campo
+      let a = null
+      for (let i = 0; i < 6 && (a == null || estorba(a, caja.current)); i++) a = destino(x.current, ...piso())
       if (a == null) { pasos.current = setTimeout(salir, descanso()); return }
       const ms = duracion(x.current, a)
       caja.current?.style.setProperty('--rumbo', a > x.current ? 1 : -1)
