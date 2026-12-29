@@ -9,7 +9,7 @@ describe('la cara de Chiki', () => {
     expect(estadoChiki({ oyendo: 'espera', ultimo })).toBe('oye')
     expect(estadoChiki({ oyendo: 'entendiendo', ultimo })).toBe('piensa')
     expect(estadoChiki({ oyendo: false, ocupado: true, ultimo })).toBe('piensa')
-    expect(estadoChiki({ oyendo: false, sonando: 0, ultimo })).toBe('habla')
+    expect(estadoChiki({ oyendo: false, sonando: 2, ultimo })).toBe('habla')
   })
   it('se pone serio con lo urgente y los errores, y no celebra malas noticias', () => {
     expect(estadoChiki({ ultimo: bot({ intencion: 'vencidas', filas: [{}] }) })).toBe('alerta')
@@ -17,8 +17,10 @@ describe('la cara de Chiki', () => {
     expect(estadoChiki({ ultimo: bot({ error: true }) })).toBe('alerta')
     expect(estadoChiki({ ultimo: bot({ intencion: 'bajas', filas: [{}] }) })).toBe('reposo')
   })
-  it('saluda o se duerme solo si no está haciendo otra cosa', () => {
-    expect(estadoChiki({ saludando: true })).toBe('saluda')
+  it('baila o se duerme solo si no está haciendo otra cosa', () => {
+    expect(estadoChiki({ saludando: true })).toBe('baila')
+    expect(estadoChiki({ sonando: 0 })).toBe('baila')
+    expect(estadoChiki({ sonando: 0, oyendo: 'espera' })).toBe('oye')
     expect(estadoChiki({ dormido: true, ultimo: bot({}) })).toBe('duerme')
     expect(estadoChiki({ saludando: true, dormido: true, ocupado: true })).toBe('piensa')
   })

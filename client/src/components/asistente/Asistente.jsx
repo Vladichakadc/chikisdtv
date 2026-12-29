@@ -4,7 +4,7 @@ import { ArrowRight, Mic, Send, Square, Volume2, VolumeX, X } from 'lucide-react
 import api from '../../config/api'
 import { cn } from '../../utils/cn'
 import { Button } from '../ui/Button'
-import { MAX_TEXTO, inicioCon, mensajeError, reducir, sinLeer } from './conversacion'
+import { INICIO, MAX_TEXTO, mensajeError, presentacion, reducir, sinLeer } from './conversacion'
 import AvisoVoz from './AvisoVoz'
 import Chiki from './Chiki'
 import { LEYENDA, chikiVisible, estadoChiki, guardarChiki } from './estadoChiki'
@@ -23,7 +23,7 @@ function Mensaje({ m, ocupado, onPreguntar, onResolver, onNavegar, onEscuchar, s
   }
   return (
     <div className="flex flex-col items-start gap-2 text-sm text-slate-700">
-      <p className={cn('break-words leading-relaxed', m.error && 'text-red-700')}>{m.texto}</p>
+      {m.texto && <p className={cn('break-words leading-relaxed', m.error && 'text-red-700')}>{m.texto}</p>}
 
       {m.pasos?.length > 0 && (
         <ol className="w-full list-decimal space-y-1.5 pl-5 leading-relaxed marker:font-semibold marker:text-slate-500">{m.pasos.map(p => <li key={p}>{p}</li>)}</ol>
@@ -88,11 +88,11 @@ function Mensaje({ m, ocupado, onPreguntar, onResolver, onNavegar, onEscuchar, s
   )
 }
 
-const SALUDO_MS = 3400, SUENO_MS = 90000
+const SALUDO_MS = 5000, SUENO_MS = 90000
 
 // `pedido`: { texto } con lo que se preguntó desde el saludo
 export default function Asistente({ abierto, pedido, onCerrar }) {
-  const [mensajes, enviar] = useReducer(reducir, null, () => inicioCon(saludoDe(nombreGuardado())))
+  const [mensajes, enviar] = useReducer(reducir, [INICIO])
   const [texto, setTexto] = useState('')
   const [ocupado, setOcupado] = useState(false)
   const [voz, setVoz] = useState(() => estadoVoz().estado) // 'lista' | 'internet' | 'falta'
@@ -146,7 +146,18 @@ export default function Asistente({ abierto, pedido, onCerrar }) {
     if (ultimo > 0 && mensajes[ultimo].de === 'bot' && (vigente.current.leer || (porVoz.current && vigente.current.suena)) && vigente.current.abierto) leerMensaje(ultimo, ...sinLeer(mensajes))
   }, [ultimo]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Se presenta en voz alta la primera vez que se abre: el toque que abrió el
+  // panel dio el permiso (prepararVoz). Con la voz apagada u oculto, solo baila.
+  const presentado = useRef(false)
+  useEffect(() => {
+    if (!abierto || presentado.current || pedido || ultimo > 0) { if (abierto) presentado.current = true; return }
+    if (voz !== 'lista' || !leer || !conChiki) return
+    presentado.current = true
+    leerMensaje(0, { texto: presentacion(saludoDe(nombreGuardado())) })
+  }, [abierto, voz]) // eslint-disable-line react-hooks/exhaustive-deps
+
   const encender = () => {
+    presentado.current = true
     const { estado } = estadoVoz()
     setVoz(estado)
     setAviso(estado === 'lista' ? null : estado)

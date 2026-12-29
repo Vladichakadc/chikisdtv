@@ -8,6 +8,7 @@ const FELIZ = <path d="M52 60q8-12 16 0M92 60q8-12 16 0M67 71q13 14 26 0" {...LI
 const CARAS = {
   reposo: <>{ojos(49, 16)}<path d="M71 74q9 7 18 0" {...LINEA} /></>,
   saluda: FELIZ,
+  baila: <><path d="M52 60q8-12 16 0M92 60q8-12 16 0" {...LINEA} /><ellipse className="chiki-boca" cx="80" cy="75" rx="11" ry="7" /></>,
   oye: <><circle cx="60" cy="57" r="9" /><circle cx="100" cy="57" r="9" /><circle cx="63" cy="54" r="3" className="fill-brand-accent" /><circle cx="103" cy="54" r="3" className="fill-brand-accent" /><circle cx="80" cy="77" r="3.5" /></>,
   piensa: <><rect x="55" y="45" width="9" height="12" rx="4.5" /><rect x="96" y="45" width="9" height="12" rx="4.5" />{[67, 80, 93].map(x => <circle key={x} className="chiki-punto" cx={x} cy="74" r="4" />)}</>,
   habla: <>{ojos(46, 16)}<ellipse className="chiki-boca" cx="80" cy="76" rx="11" ry="7" /></>,
@@ -47,7 +48,10 @@ export default function Chiki({ estado = 'reposo', soloCabeza = false, viva = fa
   useMirada(ref, viva)
   return (
     <svg ref={ref} viewBox={soloCabeza ? '10 0 140 116' : '0 0 160 150'} className={`chiki ${viva ? 'chiki-viva' : ''} ${className || ''}`} data-estado={estado} aria-hidden="true" focusable="false">
+      <g className="chiki-todo">
       {!soloCabeza && <>
+        <path className="stroke-slate-400" d="M66 146v14M94 146v14" strokeWidth="9" />
+        <path className="stroke-brand-primary" d="M60 162h9M91 162h9" strokeWidth="9" strokeLinecap="round" />
         {brazo('M48 132L14 99', 12, 'izq')}{brazo('M112 132L146 99', 148, 'der')}
         <g className="chiki-cuerpo">
           <path d="M44 148q0-36 36-36t36 36z" className="fill-brand-primary" />
@@ -63,6 +67,7 @@ export default function Chiki({ estado = 'reposo', soloCabeza = false, viva = fa
         <rect x="16" y="50" width="18" height="30" rx="8" className="fill-brand-primary" /><rect x="126" y="50" width="18" height="30" rx="8" className="fill-brand-primary" />
         <path d="M26 80Q28 106 56 107" fill="none" className="stroke-slate-400" strokeWidth="4" strokeLinecap="round" /><circle cx="59" cy="107" r="5" className="fill-slate-400" />
         <g className="chiki-mirada fill-orange-300">{CARAS[estado] || CARAS.reposo}</g>
+      </g>
       </g>
     </svg>
   )

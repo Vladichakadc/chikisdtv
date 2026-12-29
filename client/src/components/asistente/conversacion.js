@@ -1,14 +1,14 @@
 // Lógica pura de la conversación con el asistente (sin React, para probarla).
 export const MAX_TEXTO = 300 // igual que server/bot/limites.js
 
+// Al abrir solo se ven las sugerencias: Chiki se presenta hablando
 export const INICIO = {
   de: 'bot',
-  texto: 'Hola, soy Chiki. Pregúntame como le hablarías a alguien del equipo. Recuerdo de qué venimos hablando: después de preguntar por un cliente, puedes decir solo "¿cuánto debe?".',
   sugerencias: ['¿Cómo va el negocio?', '¿Qué tengo que hacer hoy?', '¿Quién vence esta semana?', 'Un cliente tiene una falla'],
 }
 
-// La primera frase, con el saludo de la hora
-export const inicioCon = (saludo) => [{ ...INICIO, texto: INICIO.texto.replace('Hola, soy', `${saludo} Soy`) }]
+// Lo que dice en voz alta, con el saludo de la hora
+export const presentacion = (saludo) => `${saludo} Soy Chiki. Pregúntame como le hablarías a alguien del equipo. Recuerdo de qué venimos hablando: después de preguntar por un cliente, puedes decir solo "¿cuánto debe?"`
 
 // La conversación no se guarda en el navegador: tiene datos de clientes
 export function reducir(mensajes, a) {
