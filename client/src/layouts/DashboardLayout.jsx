@@ -3,7 +3,7 @@ import { Tv, LogOut, Menu, X, ChevronDown, ChevronsLeft, MessageCircle } from 'l
 import { lazy, useState, useEffect, Suspense } from 'react'
 import { cn } from '../utils/cn'
 import { grupoDe, navSections, paginaDe } from './navegacion'
-import { chikiVisible } from '../components/asistente/estadoChiki'
+import { chikiVisible } from '../components/asistente/chikiVisible'
 import { olvidarSaludo } from '../components/asistente/saludo'
 import { leerPreferencia, prepararVoz } from '../components/asistente/voz'
 import ChikiVivo from '../components/asistente/ChikiVivo'

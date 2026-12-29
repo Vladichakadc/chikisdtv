@@ -1,11 +1,13 @@
 import { useEffect, useRef } from 'react'
 import './chiki.css'
+import { CARAS_TRABAJO, EMOCIONES, HERRAMIENTAS } from './herramientasChiki'
 
 const LINEA = { fill: 'none', className: 'stroke-orange-300', strokeWidth: 4, strokeLinecap: 'round', strokeLinejoin: 'round' }
 const ojos = (y, alto) => <g className="chiki-ojos"><rect x="54" y={y} width="9" height={alto} rx="4.5" /><rect x="97" y={y} width="9" height={alto} rx="4.5" /></g>
 const FELIZ = <path d="M52 60q8-12 16 0M92 60q8-12 16 0M67 71q13 14 26 0" {...LINEA} />
 
-const CARAS = {
+export const CARAS = {
+  ...EMOCIONES,
   reposo: <>{ojos(49, 16)}<path d="M71 74q9 7 18 0" {...LINEA} /></>,
   saluda: FELIZ,
   baila: <><path d="M52 60q8-12 16 0M92 60q8-12 16 0" {...LINEA} /><ellipse className="chiki-boca" cx="80" cy="75" rx="11" ry="7" /></>,
@@ -43,7 +45,7 @@ export const EN_LA_MANO = new Set(['paraguas', 'reloj', 'tabla', 'plato'])
 // Sigue con la mirada el puntero o el último toque, y vuelve al frente
 function useMirada(ref, viva) {
   useEffect(() => {
-    if (!viva || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined
+    if (!viva) return undefined
     let cuadro = 0, vuelta = 0
     const poner = (x, y) => { ref.current?.style.setProperty('--mx', `${x}px`); ref.current?.style.setProperty('--my', `${y}px`) }
     const mirar = (e) => {
@@ -67,10 +69,11 @@ function useMirada(ref, viva) {
 // `viva`: se mueve y mira; en el botón se queda quieto para no distraer.
 // `cosa`: lo que tiene en la mano o puesto (COSAS)
 export default function Chiki({ estado = 'reposo', cosa, soloCabeza = false, viva = false, className }) {
-  const ref = useRef(null)
-  useMirada(ref, viva && estado !== 'camina')
+  const ref = useRef(null), h = soloCabeza ? null : HERRAMIENTAS[estado]
+  useMirada(ref, viva && estado !== 'camina' && !h)
   return (
-    <svg ref={ref} viewBox={soloCabeza ? '10 0 140 116' : '0 0 160 200'} className={`chiki ${viva ? 'chiki-viva' : ''} ${className || ''}`} data-estado={estado} data-mano={EN_LA_MANO.has(cosa) || undefined} aria-hidden="true" focusable="false">
+    <svg ref={ref} viewBox={soloCabeza ? '10 0 140 116' : '0 0 160 200'} className={`chiki ${viva ? 'chiki-viva' : ''} ${className || ''}`} data-estado={estado} data-mano={h?.manos || (EN_LA_MANO.has(cosa) ? 'der' : undefined)} aria-hidden="true" focusable="false">
+      {h?.fondo}
       <g className="chiki-todo">
       {!soloCabeza && <>
         {pierna(66, 'izq')}{pierna(94, 'der')}
@@ -90,10 +93,11 @@ export default function Chiki({ estado = 'reposo', cosa, soloCabeza = false, viv
         <path d="M26 58Q26 6 80 6T134 58" fill="none" className="stroke-brand-primary" strokeWidth="6" />
         <rect x="16" y="50" width="18" height="30" rx="8" className="fill-brand-primary" /><rect x="126" y="50" width="18" height="30" rx="8" className="fill-brand-primary" />
         <path d="M26 80Q28 106 56 107" fill="none" className="stroke-slate-400" strokeWidth="4" strokeLinecap="round" /><circle cx="59" cy="107" r="5" className="fill-slate-400" />
-        <g className="chiki-mirada fill-orange-300">{CARAS[estado] || CARAS.reposo}</g>
+        <g className="chiki-mirada fill-orange-300">{(h && (CARAS_TRABAJO[h.cara] || CARAS[h.cara])) || CARAS[estado] || CARAS.reposo}</g>
         {cosa === 'gafas' && COSAS.gafas}
       </g>
-      {!soloCabeza && cosa && cosa !== 'gafas' && <g className="chiki-cosa">{COSAS[cosa]}</g>}
+      {h && <g className="chiki-util">{h.dibujo}</g>}
+      {!soloCabeza && !h && cosa && cosa !== 'gafas' && <g className="chiki-cosa">{COSAS[cosa]}</g>}
       </g>
     </svg>
   )

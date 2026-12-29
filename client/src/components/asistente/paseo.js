@@ -22,7 +22,7 @@ export const acotar = (x, min, max) => Math.min(Math.max(x, min), Math.max(min, 
 export const espera = (cierres, primero) => (primero ? PRIMERO_MS : Math.min(MAX_ESPERA_MS, CADA_MS * 2 ** cierres))
 // Cuánto falta para hablar. En una página que no ha comentado se adelanta, pero
 // nunca apenas se abre ni pegado a lo último que dijo (`hablo`: cuándo fue)
-export const AL_LLEGAR_MS = 9000, ENTRE_PAGINAS_MS = 2.5 * MINUTO
+export const AL_LLEGAR_MS = 9000, ENTRE_PAGINAS_MS = 1 * MINUTO
 export function cuando({ hablo, cierres, paginaNueva, ahora = Date.now() }) {
   const falta = (ms) => (hablo ? hablo + ms - ahora : ms)
   const normal = Math.max(0, hablo ? falta(espera(cierres)) : PRIMERO_MS)
@@ -74,11 +74,9 @@ const CIELO = { sol: 'gafas', lluvia: 'paraguas', tormenta: 'paraguas' }
 export const cosaPara = (c) => ({ clima: CIELO[c?.cielo], hora: 'reloj', tip: 'bombillo', dato: 'tabla', pagina: 'tabla' }[c?.tipo])
 
 // Lo dicho hoy en esta pestaña, y si pidió silencio por hoy
-const DICHOS = 'chikisdtv:chiki-dichos', CALLADO = 'chikisdtv:chiki-callado', PASEA = 'chikisdtv:chiki-pasea'
+const DICHOS = 'chikisdtv:chiki-dichos', CALLADO = 'chikisdtv:chiki-callado'
 const hoy = () => new Date().toLocaleDateString('en-CA')
 export const leerDichos = () => { try { const d = JSON.parse(sessionStorage.getItem(DICHOS)); return d?.dia === hoy() && Array.isArray(d.l) ? d.l : [] } catch { return [] } }
 export const guardarDicho = (clave) => { try { sessionStorage.setItem(DICHOS, JSON.stringify({ dia: hoy(), l: [...leerDichos(), clave] })) } catch { /* sin almacenamiento: puede repetir */ } }
 export const calladoHoy = () => { try { return localStorage.getItem(CALLADO) === hoy() } catch { return false } }
 export const callarHoy = () => { try { localStorage.setItem(CALLADO, hoy()) } catch { /* vale hasta recargar */ } }
-export const pasea = () => { try { return localStorage.getItem(PASEA) !== 'no' } catch { return true } }
-export const guardarPasea = (v) => { try { localStorage.setItem(PASEA, v ? 'si' : 'no') } catch { /* vale hasta recargar */ } }

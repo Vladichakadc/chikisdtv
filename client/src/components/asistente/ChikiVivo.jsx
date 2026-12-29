@@ -4,8 +4,8 @@ import { X } from 'lucide-react'
 import api from '../../config/api'
 import { cn } from '../../utils/cn'
 import Chiki from './Chiki'
-import { actividad, animoDe, cosaDe, cuantoDura, guardarComio, guardarRato, leerComio, leerRato, paso, sentir, sumarRato } from './animo'
-import { REINTENTO_MS, SUENO_MS, acotar, anotarGusto, callarHoy, calladoHoy, cosaPara, cuando, descanso, destino, duracion, guardarDicho, lanzar, leerDichos, leerGustos, pasea, puedeHablar, siguiente } from './paseo'
+import { actividad, alSaludar, animoDe, caraDeDato, cosaDe, cuantoDura, guardarComio, guardarRato, leerComio, leerRato, paso, sentir, sumarRato } from './animo'
+import { REINTENTO_MS, SUENO_MS, acotar, anotarGusto, callarHoy, calladoHoy, cosaPara, cuando, descanso, destino, duracion, guardarDicho, lanzar, leerDichos, leerGustos, puedeHablar, siguiente } from './paseo'
 import { avisoColombia, nombreGuardado, pendientesDe, saludoDe, tocaSaludar, yaSaludo } from './saludo'
 import { callar, comoSeDice, decir, estadoVoz, leerPreferencia, prepararVoz } from './voz'
 
@@ -20,7 +20,6 @@ const esCelular = () => window.innerWidth < 768
 const CAMPO = 'input:not([type=checkbox]):not([type=radio]):not([type=button]),textarea,select,[contenteditable=true]'
 const escribiendo = () => !!document.activeElement?.matches?.(CAMPO)
 const ventana = () => !!document.querySelector('[aria-modal="true"],dialog[open],[role="dialog"]')
-const quieto = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 const estorba = (x, el) => {
   const w = el?.offsetWidth || 90, alto = el?.offsetHeight || 110
   return [0.25, 0.5, 0.75].some(k => [0.2, 0.7].some(j => document.elementsFromPoint(x + w * k, window.innerHeight - alto * j).some(e => !el?.contains(e) && e.closest('main') && e.closest('a,button,input,select,textarea'))))
@@ -54,7 +53,7 @@ export default function ChikiVivo({ onAbrir, onPreguntar }) {
   // El piso va del menú al borde derecho
   const piso = useCallback(() => {
     const m = document.querySelector('main')?.getBoundingClientRect(), w = caja.current?.offsetWidth || 90
-    return [(m?.left || 0) + 6, (m?.right || window.innerWidth) - w - 6]
+    return [(m?.left || 0) + 6, (m?.right || window.innerWidth) - w * 1.36]
   }, [])
   const poner = useCallback((nuevo, ms = 0, y = 0) => {
     x.current = nuevo
@@ -82,10 +81,9 @@ export default function ChikiVivo({ onAbrir, onPreguntar }) {
   // Pasea: camina, descansa y vuelve a salir. Si nadie usa la página se duerme.
   useEffect(() => {
     if (ocupado) { parar(); setEstado(e => (e === 'camina' ? 'reposo' : e)); return undefined }
-    if (quieto()) return undefined
     const salir = () => {
       const dormir = Date.now() - vivo.current.movido > SUENO_MS
-      if (dormir || document.visibilityState !== 'visible' || ventana() || !pasea()) { setEstado(dormir ? 'duerme' : 'reposo'); pasos.current = setTimeout(salir, descanso()); return }
+      if (dormir || document.visibilityState !== 'visible' || ventana()) { setEstado(dormir ? 'duerme' : 'reposo'); pasos.current = setTimeout(salir, descanso()); return }
       // Busca un sitio donde no quede parado sobre un botón o un campo
       let a = null
       for (let i = 0; i < 6 && (a == null || estorba(a, caja.current)); i++) a = destino(x.current, ...piso())
@@ -96,7 +94,7 @@ export default function ChikiVivo({ onAbrir, onPreguntar }) {
       poner(a, ms)
       pasos.current = setTimeout(() => {
         // Al llegar hace algo: juega, piensa, se estira o lo que pida su ánimo
-        const que = actividad(siente, vivo.current.hizo)
+        const que = actividad(siente, vivo.current.hizo, window.location.pathname)
         vivo.current.hizo = que
         setEstado(que)
         pasos.current = setTimeout(() => { setEstado('reposo'); pasos.current = setTimeout(salir, descanso()) }, cuantoDura(que))
@@ -110,7 +108,7 @@ export default function ChikiVivo({ onAbrir, onPreguntar }) {
   useEffect(() => {
     let vuelta = 0
     const agachar = () => { setAgachado(true); clearTimeout(vuelta); vuelta = setTimeout(() => setAgachado(escribiendo()), VUELVE_MS) }
-    const movio = () => { vivo.current.movido = Date.now(); setEstado(e => (e === 'duerme' ? 'saluda' : e)) }
+    const movio = () => { vivo.current.movido = Date.now(); setEstado(e => (e === 'duerme' ? 'sorprendido' : e)) }
     const toco = () => { movio(); if (leerPreferencia()) prepararVoz() }
     const tecla = (e) => { movio(); if (escribiendo() && e.key !== 'Tab') { vivo.current.ultimaTecla = Date.now(); agachar() } }
     const desplazo = (e) => { if (e.target?.tagName === 'MAIN' && window.innerWidth < 768) agachar() }
@@ -148,11 +146,11 @@ export default function ChikiVivo({ onAbrir, onPreguntar }) {
   useEffect(() => {
     let t = 0
     const reaccionar = (e) => {
-      const cara = { success: 'bien', error: 'alerta' }[e.detail]
+      const cara = { success: Math.random() < 0.5 ? 'bien' : 'orgulloso', error: Math.random() < 0.5 ? 'alerta' : 'triste', baila: 'baila' }[e.detail]
       if (!cara) return
       parar(); setEstado(cara)
       clearTimeout(t)
-      t = setTimeout(() => { setEstado(x => (x === cara ? 'reposo' : x)); setTurno(n => n + 1) }, REACCION_MS)
+      t = setTimeout(() => { setEstado(x => (x === cara ? 'reposo' : x)); setTurno(n => n + 1) }, cara === 'baila' ? 3 * REACCION_MS : REACCION_MS)
     }
     window.addEventListener('chikisdtv:aviso', reaccionar)
     return () => { clearTimeout(t); window.removeEventListener('chikisdtv:aviso', reaccionar) }
@@ -204,7 +202,7 @@ export default function ChikiVivo({ onAbrir, onPreguntar }) {
   const comentar = useCallback((c) => {
     vivo.current.tipo = c.tipo
     guardarDicho(c.clave)
-    mostrar({ boton: 'Cuéntame más', ...c })
+    mostrar({ boton: 'Cuéntame más', cara: caraDeDato(c), ...c })
   }, [mostrar])
   // Lo que se le puede dar o pedir según cómo se siente
   const atender = (accion) => {
@@ -285,10 +283,10 @@ export default function ChikiVivo({ onAbrir, onPreguntar }) {
     const a = arrastre.current
     if (!a?.movio) { arrastre.current = null; return }
     // Si lo sueltan en movimiento sigue por el impulso; si cae de alto, se marea
-    const v = e.timeStamp - a.ultimo < 80 ? a.v : 0, fin = quieto() ? x.current : lanzar(x.current, v, ...piso()), cara = a.alto > ALTO_MAREO ? 'mareado' : 'bien'
+    const v = e.timeStamp - a.ultimo < 80 ? a.v : 0, fin = lanzar(x.current, v, ...piso()), cara = a.alto > ALTO_MAREO ? 'mareado' : 'bien'
     const s = caja.current.style
     x.current = fin
-    s.transition = quieto() ? 'none' : `transform ${260 + Math.min(500, Math.abs(v) * 260)}ms cubic-bezier(.2,.8,.3,1)`
+    s.transition = `transform ${260 + Math.min(500, Math.abs(v) * 260)}ms cubic-bezier(.2,.8,.3,1)`
     s.transform = `translate(${fin}px, 0px)`
     setEstado(cara)
     setTimeout(() => { arrastre.current = null }, 300)
@@ -298,7 +296,7 @@ export default function ChikiVivo({ onAbrir, onPreguntar }) {
 
   const cara = globo ? globo.cara || (sonando ? 'habla' : globo.tipo === 'saludo' ? 'saluda' : globo.buena ? 'bien' : 'habla') : estado
   return (
-    <aside aria-label="Chiki" className="print:hidden" onPointerEnter={(e) => { if (e.pointerType === 'mouse') setEncima(true) }} onPointerLeave={() => setEncima(false)}
+    <aside aria-label="Chiki" className="print:hidden" onPointerEnter={(e) => { if (e.pointerType !== 'mouse') return; setEncima(true); if (!globo && estado !== 'cuelga') { parar(); setEstado(alSaludar()) } }} onPointerLeave={() => setEncima(false)}
       // Al cerrar el chat el foco vuelve a él: eso no es que lo estén usando
       onFocus={(e) => { if (e.target.closest('.chiki-globo')) setEncima(true) }} onBlur={() => setEncima(false)}>
       {globo && (
@@ -320,7 +318,7 @@ export default function ChikiVivo({ onAbrir, onPreguntar }) {
       )}
       <div ref={caja} className="fixed bottom-0 left-0 z-30 h-[80px] w-[64px] will-change-transform md:h-[130px] md:w-[104px]">
         <button type="button" data-abrir-chiki aria-label="Hablar con Chiki" title="Hablar con Chiki" onPointerDown={bajar} onPointerMove={mover} onPointerUp={soltar} onPointerCancel={soltar} onClick={tocar}
-          className={cn('block h-full w-full cursor-pointer select-none rounded-2xl transition-transform duration-300 touch-none motion-reduce:transition-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-primary', !globo && (agachado ? 'translate-y-[58%]' : recogido && 'translate-y-[46%] md:translate-y-0'))}>
+          className={cn('block h-full w-full cursor-pointer select-none rounded-2xl transition-transform duration-300 touch-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-primary', !globo && (agachado ? 'translate-y-[58%]' : recogido && 'translate-y-[46%] md:translate-y-0'))}>
           <Chiki viva estado={cara} cosa={cosaPara(globo) || cosaDe(cara)} className="pointer-events-none h-full w-full drop-shadow-md" />
         </button>
       </div>

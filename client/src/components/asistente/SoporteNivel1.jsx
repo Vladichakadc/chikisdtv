@@ -5,6 +5,7 @@ import { todayStr } from '../../utils/dateUtils'
 import { mensajeComo, mensajeFalla } from '../../pages/admin/fallas/mensajes'
 import { CONTROLES, EQUIPOS, dependeDelEquipo, pasosNivel1, preguntaControl } from '../../pages/admin/fallas/nivel1'
 import { Button } from '../ui/Button'
+import { ModoWhatsApp } from '../ui/ModoWhatsApp'
 import { SelectorMedida } from '../ui/Panel'
 import { TextoWhatsApp } from '../../pages/admin/cuentasPadre/AvisoCredencialesModal'
 
@@ -23,7 +24,7 @@ export default function SoporteNivel1({ s }) {
   const tel = normalizarTelefono(c.telefono, c.pais)
   const mensaje = () => (s.como ? mensajeComo({ tipo: s.tipo, nombre: c.nombre, nicknames: c.nicknames, equipo }) : mensajeFalla({ etapa: 'aviso', tipo: s.tipo, fecha: todayStr(), nombre: c.nombre, nicknames: c.nicknames || [], reporto: true, equipo, control }))
 
-  const enviar = () => setEstado(avisoWhatsApp(abrirWhatsApp(tel.numero, mensaje()), { numero: tel.numero }).texto)
+  const enviar = () => setEstado(avisoWhatsApp(abrirWhatsApp(tel.numero, mensaje(), { siempre: true }), { numero: tel.numero }).texto)
   const copiar = async () => {
     try { await navigator.clipboard.writeText(mensaje()); setEstado('Mensaje copiado con todos los pasos.') } catch { setEstado('No se pudo copiar. Usa Abrir WhatsApp.') }
   }
@@ -49,6 +50,7 @@ export default function SoporteNivel1({ s }) {
         <Button size="sm" variant="secondary" onClick={copiar}><Copy size={15} /> Copiar</Button>
         <Button size="sm" variant="secondary" onClick={() => setImagenes(v => !v)} aria-expanded={imagenes}><Image size={15} /> Imágenes</Button>
       </div>
+      <ModoWhatsApp sinCopiar className="mt-2" />
       {estado && <p role="status" className="mt-2 text-[13px] text-slate-700">{estado}</p>}
       {imagenes && <Suspense fallback={<p role="status" className="mt-2 text-[13px] text-slate-500">Preparando…</p>}><GuiaImagenes tipo={s.tipo} equipo={equipo} control={control} /></Suspense>}
     </section>

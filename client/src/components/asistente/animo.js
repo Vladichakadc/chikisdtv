@@ -23,17 +23,32 @@ export function animoDe({ ahora = new Date(), minutos = 0, comio } = {}) {
 
 // Qué hace cuando llega a donde iba. Repite varias veces lo más probable
 const HACE = {
-  normal: ['juega', 'piensa', 'baila', 'juega', 'estira', 'saluda', 'reposo'],
-  hambre: ['hambre', 'piensa', 'hambre', 'juega', 'reposo'],
-  sueno: ['bosteza', 'duerme', 'bosteza', 'cansado', 'reposo'],
-  cansado: ['cansado', 'estira', 'bosteza', 'cansado', 'reposo'],
+  hambre: ['hambre', 'piensa', 'hambre', 'cafe', 'triste'],
+  sueno: ['bosteza', 'duerme', 'bosteza', 'cansado', 'lee'],
+  cansado: ['cansado', 'estira', 'bosteza', 'cafe', 'cansado'],
 }
-export const actividad = (animo, anterior, azar = Math.random) => {
-  const l = (HACE[animo] || HACE.normal).filter(x => x !== anterior)
+// Dibujadas en herramientasChiki.jsx (animo.test.js comprueba que estén todas)
+export const OFICIOS = ['martilla', 'aprieta', 'pinta', 'barre', 'busca', 'llama', 'cuenta', 'calcula', 'cafe', 'riega', 'escribe', 'lee', 'carga', 'toca', 'pesas', 'salta', 'escala']
+export const SIENTE = ['enamorado', 'sorprendido', 'risa', 'orgulloso', 'triste', 'nervioso', 'curioso']
+const RATOS = ['juega', 'piensa', 'baila', 'estira', 'escala', 'salta', 'risa', 'curioso']
+// Según la página trabaja en algo parecido; los análisis se miran con lupa
+const DE_PAGINA = [
+  [/fallas/, ['martilla', 'aprieta']], [/analisis|retencion/, ['busca', 'calcula']], [/payments/, ['cuenta', 'calcula']], [/clients/, ['llama', 'escribe']],
+  [/planificador|subscriptions/, ['escribe', 'llama']], [/devices|ventas-dispositivos/, ['carga', 'aprieta']], [/cuentas-padre/, ['aprieta', 'busca']],
+  [/costo-pantalla|recargas|gastos/, ['calcula', 'cuenta']], [/bajas/, ['llama', 'riega']], [/plans/, ['pinta', 'calcula']],
+]
+export const oficiosDe = (ruta = '') => DE_PAGINA.find(([re]) => re.test(ruta))?.[1] || ['escribe', 'busca']
+// La mitad de las veces trabaja en lo de la página; el resto, cualquier cosa
+export const actividad = (animo, anterior, ruta, azar = Math.random) => {
+  const de = HACE[animo] || (azar() < 0.5 ? [...oficiosDe(ruta), 'martilla'] : [...OFICIOS, ...RATOS]), l = de.filter(x => x !== anterior)
   return l[Math.floor(azar() * l.length)]
 }
-const DURA = { duerme: 14000, juega: 6500, baila: 5200, reposo: 1500 }
-export const cuantoDura = (que) => DURA[que] || 4500
+// Con qué cara recibe el puntero
+export const alSaludar = (azar = Math.random) => ['saluda', 'enamorado', 'risa', 'sorprendido'][Math.floor(azar() * 4)]
+// Cómo cuenta un dato: orgulloso si es bueno, nervioso si es un problema
+export const caraDeDato = (c) => (c?.buena ? 'orgulloso' : /baja|falla|vencid|deud|riesgo/i.test(`${c?.clave} ${c?.texto}`) ? 'nervioso' : undefined)
+const DURA = { duerme: 14000, juega: 6500, baila: 5200, escala: 9000, salta: 6000, reposo: 1500 }
+export const cuantoDura = (que) => DURA[que] || (OFICIOS.includes(que) ? 7000 : 4000)
 // Con sueño, hambre o cansancio camina más despacio
 export const paso = (animo) => ({ sueno: 1.9, cansado: 1.7, hambre: 1.25 }[animo] || 1)
 export const cosaDe = (que) => ({ juega: 'balon', come: 'plato' }[que])

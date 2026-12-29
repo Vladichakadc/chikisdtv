@@ -1,20 +1,18 @@
 import { useEffect, useReducer, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowRight, Mic, Send, Square, Volume2, VolumeX, X } from 'lucide-react'
+import { ArrowRight, Eye, EyeOff, Mic, Send, Square, Volume2, VolumeX, X } from 'lucide-react'
 import api from '../../config/api'
 import { cn } from '../../utils/cn'
 import { Button } from '../ui/Button'
 import { INICIO, MAX_TEXTO, mensajeError, preguntaDe, presentacion, reducir, seOpina, sinLeer } from './conversacion'
 import AvisoVoz from './AvisoVoz'
 import AccesosCuenta from './AccesosCuenta'
-import Chiki from './Chiki'
-import { LEYENDA, chikiVisible, estadoChiki, guardarChiki } from './estadoChiki'
+import { chikiVisible, guardarChiki } from './chikiVisible'
 import Grafico, { Avance, Barra, Indicador } from './Grafico'
 import EnvioFalla from './EnvioFalla'
 import MensajeListo from './MensajeListo'
 import Opinion from './Opinion'
 import ParaHoy from './ParaHoy'
-import { cosaPara, guardarPasea, pasea } from './paseo'
 import { nombreGuardado, saludoDe } from './saludo'
 import SoporteNivel1 from './SoporteNivel1'
 import { AVISO_PRIVACIDAD, AVISO_TECLADO, avisoAceptado, escuchar, faltaAvisar, mensajeMicrofono, puedeEscuchar, revisarLocal } from './microfono'
@@ -106,7 +104,6 @@ function Mensaje({ m, ocupado, onPreguntar, onResolver, onNavegar, onEscuchar, s
 }
 
 const EN_CELULAR = '(max-width: 767px)'
-const SALUDO_MS = 5000, SUENO_MS = 90000
 
 // `pedido`: { texto } con lo que se preguntó desde el saludo
 export default function Asistente({ abierto, pedido, onCerrar }) {
@@ -124,11 +121,7 @@ export default function Asistente({ abierto, pedido, onCerrar }) {
   const [oido, setOido] = useState(() => (puedeEscuchar() ? 'navegador' : puedeLocal() ? 'local' : 'teclado'))
   const [descarga, setDescarga] = useState(null)     // null · 'pedir' · 'bajando' · 'lista'
   const [conChiki, setConChiki] = useState(chikiVisible)
-  const [camina, setCamina] = useState(pasea)
-  const [saludando, setSaludando] = useState(false)
-  const [dormido, setDormido] = useState(false)
   const [dePagina, setDePagina] = useState([]) // lo que se suele preguntar en la página abierta
-  const [toques, setToques] = useState(0) // tocar el panel despierta a Chiki
   const frases = useRef(null)
   const escucha = useRef(null), porVoz = useRef(false) // la última pregunta se hizo hablando
   const panel = useRef(null)
@@ -168,11 +161,11 @@ export default function Asistente({ abierto, pedido, onCerrar }) {
   }, [ultimo]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Se presenta en voz alta la primera vez que se abre: el toque que abrió el
-  // panel dio el permiso (prepararVoz). Con la voz apagada u oculto, solo baila.
+  // panel dio el permiso (prepararVoz). Con la voz apagada no dice nada.
   const presentado = useRef(false)
   useEffect(() => {
     if (!abierto || presentado.current || pedido || ultimo > 0) { if (abierto) presentado.current = true; return }
-    if (voz !== 'lista' || !leer || !conChiki) return
+    if (voz !== 'lista' || !leer) return
     presentado.current = true
     leerMensaje(0, { texto: presentacion(saludoDe(nombreGuardado())) })
   }, [abierto, voz]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -298,55 +291,33 @@ export default function Asistente({ abierto, pedido, onCerrar }) {
   // Lo que se tocó en el saludo de la página, una sola vez
   const atendido = useRef(null)
   useEffect(() => { if (abierto && pedido && atendido.current !== pedido) { atendido.current = pedido; preguntar(pedido.texto) } }, [abierto, pedido]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Baila en la página, que es donde está: apenas cierran el chat
+  const pidioBaile = mensajes[ultimo]?.intencion === 'baila'
   useEffect(() => {
-    if (!abierto) return undefined
-    setSaludando(true)
-    const t = setTimeout(() => setSaludando(false), SALUDO_MS)
+    if (abierto || !pidioBaile) return undefined
+    const t = setTimeout(() => window.dispatchEvent(new CustomEvent('chikisdtv:aviso', { detail: 'baila' })), 400)
     return () => clearTimeout(t)
-  }, [abierto])
-  // Se duerme si nadie lo usa en un rato; cualquier movimiento lo despierta
-  useEffect(() => {
-    setDormido(false)
-    if (!abierto) return undefined
-    const t = setTimeout(() => setDormido(true), SUENO_MS)
-    return () => clearTimeout(t)
-  }, [abierto, texto, oyendo, ocupado, sonando, mensajes, toques])
+  }, [abierto, pidioBaile])
 
   const mostrarChiki = (v) => { setConChiki(v); guardarChiki(v) }
-  const cara = estadoChiki({ oyendo, ocupado, sonando, ultimo: mensajes[ultimo], saludando: saludando && ultimo === 0, dormido })
 
   if (!abierto) return null
   return (
-    <section ref={panel} role="dialog" aria-label="Chiki, asistente" onPointerDown={() => setToques(n => n + 1)}
+    <section ref={panel} role="dialog" aria-label="Chiki, asistente"
       className="fixed inset-0 z-[60] flex flex-col bg-ui-background md:inset-auto md:bottom-5 md:right-5 md:h-[min(620px,calc(100dvh-2.5rem))] md:w-[390px] md:overflow-hidden md:rounded-2xl md:border md:border-ui-border md:shadow-2xl">
       <div className="flex h-14 flex-shrink-0 items-center justify-between bg-brand-accent pl-4 pr-2 text-white">
-        {conChiki ? <h2 className="text-[15px] font-bold">Chiki</h2> : (
-          <button type="button" onClick={() => mostrarChiki(true)} aria-label="Mostrar a Chiki" className="-ml-2 flex h-10 items-center gap-2 rounded-xl px-2 text-[15px] font-bold hover:bg-white/10"><Chiki soloCabeza className="h-7 w-8" /> Chiki</button>
-        )}
+        <h2 className="text-[15px] font-bold">Chiki</h2>
         <div className="flex items-center">
           <button type="button" onClick={cambiarVoz} aria-pressed={leer && voz === 'lista'} title="Leer respuestas en voz alta"
             className="flex h-10 items-center gap-1.5 rounded-xl px-3 text-[13px] font-medium hover:bg-white/10">
             {voz !== 'lista' ? <><VolumeX size={18} className="text-brand-primary" /> Activar voz</>
               : leer ? <><Volume2 size={18} className="text-brand-primary" /> Voz activa</> : <><VolumeX size={18} /> Voz apagada</>}
           </button>
+          <button type="button" onClick={() => mostrarChiki(!conChiki)} aria-label={conChiki ? 'Ocultar a Chiki de la página' : 'Mostrar a Chiki en la página'} title={conChiki ? 'Ocultar a Chiki de la página' : 'Mostrar a Chiki en la página'} className="grid h-10 w-10 place-items-center rounded-xl hover:bg-white/10">{conChiki ? <Eye size={18} /> : <EyeOff size={18} />}</button>
           <button type="button" onClick={onCerrar} aria-label="Cerrar asistente" className="grid h-10 w-10 place-items-center rounded-xl hover:bg-white/10"><X size={20} /></button>
         </div>
       </div>
       {aviso && <AvisoVoz motivo={aviso} onReintentar={encender} onCerrar={() => setAviso(null)} onAceptar={() => { aceptarInternet(); encender() }} />}
-
-      {conChiki && (
-        <div className="flex flex-shrink-0 items-center border-b border-ui-border bg-ui-surface pr-2">
-          <button type="button" onClick={tocarMicrofono} disabled={ocupado || oyendo === 'entendiendo'} aria-label={oyendo ? 'Terminar de hablar' : `Hablar con Chiki. ${LEYENDA[cara]}`}
-            className="flex min-w-0 flex-1 items-center gap-3 px-4 pt-2 text-left touch-manipulation transition-transform duration-150 active:scale-[.97] motion-reduce:transform-none focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-primary">
-            <Chiki viva estado={cara} cosa={cosaPara({ tipo: mensajes[ultimo].cielo && 'clima', cielo: mensajes[ultimo].cielo })} className="my-1 h-[120px] w-[96px] flex-shrink-0" />
-            <span className="text-[13px] font-medium leading-snug text-slate-600">{LEYENDA[cara]}</span>
-          </button>
-          <div className="flex flex-shrink-0 flex-col items-end">
-            <button type="button" onClick={() => { guardarPasea(!camina); setCamina(!camina) }} className="min-h-[40px] rounded-lg px-2.5 text-[13px] text-slate-600 hover:bg-slate-100">{camina ? 'Que no camine' : 'Que camine'}</button>
-            <button type="button" onClick={() => mostrarChiki(false)} className="min-h-[40px] rounded-lg px-2.5 text-[13px] text-slate-600 hover:bg-slate-100">Ocultar</button>
-          </div>
-        </div>
-      )}
 
       <div className="flex-1 overflow-y-auto px-4 py-4" aria-live="polite">
         <div className="flex flex-col gap-5">

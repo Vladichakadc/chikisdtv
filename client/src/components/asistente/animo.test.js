@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { CANSA_MIN, PAUSA_MS, actividad, animoDe, sentir, sumarRato } from './animo'
+import { CANSA_MIN, OFICIOS, PAUSA_MS, SIENTE, actividad, alSaludar, animoDe, caraDeDato, oficiosDe, sentir, sumarRato } from './animo'
+import { CARAS } from './Chiki'
+import { CARAS_TRABAJO, EMOCIONES, HERRAMIENTAS } from './herramientasChiki'
 
 const a = (h, m = 0) => new Date(2026, 11, 29, h, m)
 
@@ -25,9 +27,27 @@ describe('el ánimo de Chiki', () => {
   })
   it('siempre hace algo y no repite lo anterior', () => {
     for (const animo of ['normal', 'hambre', 'sueno', 'cansado']) for (const r of [0, 0.4, 0.999]) {
-      const x = actividad(animo, 'juega', () => r)
+      const x = actividad(animo, 'juega', '/admin', () => r)
       expect(x).toBeTruthy(); expect(x).not.toBe('juega')
     }
+  })
+  it('todo lo que hace está dibujado', () => {
+    expect(Object.keys(HERRAMIENTAS).sort()).toEqual([...OFICIOS].sort())
+    expect(Object.keys(EMOCIONES).sort()).toEqual([...SIENTE].sort())
+    for (const h of Object.values(HERRAMIENTAS)) expect(CARAS[h.cara] || CARAS_TRABAJO[h.cara]).toBeTruthy()
+    const hace = new Set()
+    for (const animo of ['normal', 'hambre', 'sueno', 'cansado']) for (const ruta of ['/admin', '/admin/fallas', '/admin/payments']) for (let i = 0; i < 400; i++) hace.add(actividad(animo, null, ruta))
+    for (let i = 0; i < 40; i++) hace.add(alSaludar())
+    expect([...hace].filter(x => !CARAS[x] && !HERRAMIENTAS[x])).toEqual([])
+    expect(hace.size).toBeGreaterThan(25)
+  })
+  it('trabaja en lo de la página, y no celebra un problema', () => {
+    expect(oficiosDe('/admin/fallas')).toContain('martilla')
+    expect(oficiosDe('/admin/payments')).toContain('cuenta')
+    expect(oficiosDe('/admin/analisis-bajas')).toContain('busca')
+    expect(caraDeDato({ clave: 'hoy_ventas_altas', texto: 'x', buena: true })).toBe('orgulloso')
+    expect(caraDeDato({ clave: 'hoy_fallas', texto: 'Resolver fallas: 7 abiertas.' })).toBe('nervioso')
+    expect(caraDeDato({ clave: 'dato_libres', texto: 'Hay 3 libres.' })).toBeUndefined()
   })
   it('lo cuenta con algo para hacer', () => {
     expect(sentir('hambre', { ahora: a(12, 30) })).toMatchObject({ clave: 'animo_almuerzo', accion: 'comer', texto: 'Me dio hambre. ¿Ya almorzaste?' })
