@@ -15,7 +15,8 @@ const sequelize = require('../config/database');
 const { Planificador, CuentaPadre, TablaCliente, Venta } = require('../models');
 const { responder } = require('../bot');
 const { parDe, valorDicho } = require('../bot/consultasCalculo');
-const { columnas, conBarras, sinGrafica } = require('../bot/graficos');
+const { columnas, conBarras } = require('../bot/graficos');
+const { sinGrafica, temaDe, tramos } = require('../bot/graficar');
 const { leerContexto } = require('../bot/contexto');
 const { consultas } = require('../bot/consultas');
 const { daysFromNow } = require('../utils/dateUtils');
@@ -107,17 +108,44 @@ test('el contexto que llega del navegador se revisa', () => {
   assert.deepEqual(de({ intencion: 'de_esos', base: { intencion: 'deudas', texto: 'x' }, pasos: ['a', 5, {}, 'b'.repeat(400)] }).pasos, ['a']);
 });
 
-test('gráficos: se piden con palabras y nunca cambian la cifra', async () => {
-  assert.equal(sinGrafica('hazme una grafica de las ventas del ano'), 'ventas del ano');
+test('gráficos: se piden de muchas formas y siempre es el mismo tema', () => {
+  for (const t of ['gráfica de ingresos', 'grafico de ingresos', 'Gráfica ingresos', 'dame la gráfica de los ingresos', 'muéstrame los ingresos en una gráfica', 'me puedes mostrar gráficas de ingresos por favor', 'grafícame los ingresos', 'grafca de ingresos', 'diagrama de ingresos', 'ingresos en barras', 'hazme un cuadro de ingresos', 'necesito una gráfica de ventas'])
+    assert.equal(temaDe(sinGrafica(t) || ''), 'ingresos', t);
+  for (const [t, x] of [['costos', 'costos'], ['ingresos y costos', 'ingresos_costos'], ['ganancias de este año', 'ganancias'], ['bajas', 'bajas'], ['fallas del 2025', 'fallas'], ['clientes nuevos', 'clientes_mes'], ['recargas', 'recargas'], ['ingresos por nequi', null], ['ingresos de cali', null], ['unicornios', null], ['ventas por plan', null]]) assert.equal(temaDe(t), x, t);
   assert.equal(sinGrafica('hazme una grafica'), '');
-  assert.equal(sinGrafica('cuanto vendi'), null);
-  const r = await pedir('hazme una gráfica de las ventas por mes');
-  assert.equal(r.grafico.datos.length, 12);
+  for (const t of ['cuánto vendí', 'la imagen se ve en barras', '¿qué significa esa gráfica?', '¿dónde veo la gráfica de ingresos?']) assert.equal(sinGrafica(t), null, t);
+});
+
+test('gráficos: la fecha dice en qué se reparte', () => {
+  const hoy = new Date(2026, 11, 16, 10), f = (t) => tramos(t, '2025-03', hoy).l;
+  assert.equal(f('ingresos').length, 12);
+  assert.equal(f('ingresos').at(-1).clave, '2026-12');
+  assert.deepEqual(f('ingresos del mes').map(x => x.nombre), ['1-7', '8-14', '15-16']);
+  assert.deepEqual(f('ingresos de noviembre').map(x => x.nombre), ['1-7', '8-14', '15-21', '22-28', '29-30']);
+  assert.deepEqual(f('ingresos de la semana').map(x => x.desde), ['2026-12-14', '2026-12-15', '2026-12-16']);
+  assert.equal(f('ingresos de hoy').length, 7);
+  assert.equal(f('ingresos del 2025').length, 12);
+  assert.deepEqual(f('ingresos por ano').map(x => x.nombre), ['2025', '2026']);
+  assert.deepEqual([f('ingresos por semana').length, f('ingresos por semana').at(-1).desde], [8, '2026-12-14']);
+});
+
+test('gráficos: dibujan, siguen la conversación y nunca cambian la cifra', async () => {
+  const r = await pedir('gráfica de ingresos'), sinDibujo = await pedir('ventas por mes');
+  assert.equal(r.intencion, 'graficar');
+  assert.deepEqual(r.filas.slice(1, 4).map(x => x.detalle), sinDibujo.filas.slice(1, 4).map(x => x.detalle)); // la misma serie
   assert.equal(r.grafico.datos.at(-1).texto, r.filas[0].detalle.split(' ·')[0]);
-  const antes = await pedir('ventas por mes');
-  assert.ok((await pedir('muéstramelo en una gráfica', antes.contexto)).grafico);
-  assert.match((await pedir('gráfica de cuentas padre por vencer')).texto, /no tengo gráfico/);
-  assert.ok((await pedir('gráfica de medios de pago')).filas);
+  const costos = await pedir('¿y las renovaciones?', r.contexto);
+  assert.match(costos.texto, /^Renovaciones de los últimos 12 meses/);
+  assert.match((await pedir('¿y por semana?', costos.contexto)).texto, /^Renovaciones de las últimas 8 semanas/);
+  assert.equal((await pedir('gráfica de ingresos y costos')).grafico.series.length, 2);
+  const nequi = await pedir('gráfica de ingresos por nequi');
+  assert.match(nequi.texto, /por Nequi/);
+  assert.ok(nequi.grafico);
+  assert.ok((await pedir('gráfica de deudas')).filas.every(f => f.barra > 0));
+  // Lo que no existe no se cambia por otra cosa: se dicen las que hay
+  for (const t of ['gráfica de unicornios', 'gráfica de Ana Rojas']) { const x = await pedir(t); assert.ok(!x.grafico, t); assert.match(x.texto, /no la tengo|no tengo gráfica/); assert.ok(x.sugerencias.length > 3); }
+  for (const s of (await pedir('gráfica de unicornios')).sugerencias) assert.notEqual((await pedir(s)).intencion, null, s);
+  assert.ok((await pedir('muéstramelo en una gráfica', sinDibujo.contexto)).grafico);
   // Una pérdida o un solo dato no se dibujan
   assert.equal(columnas([{ nombre: 'a', valor: 1 }]), undefined);
   assert.equal(columnas([{ nombre: 'a', valor: 1 }, { nombre: 'b', valor: -1 }]), undefined);

@@ -46,4 +46,7 @@ describe('resumenGrafico', () => {
     expect(resumenGrafico({ datos: [d('octubre', '$10', 0.5), d('noviembre', '$20', 1), d('diciembre', '$5', 0.25)] }))
       .toBe('Gráfico de 3 columnas, de octubre a diciembre. La más alta es noviembre, con $20, y la más baja diciembre, con $5.')
   })
+  it('con dos series dice las dos cifras de cada fecha', () => {
+    expect(resumenGrafico({ series: ['Ingresos', 'Costos'], datos: [{ titulo: 'Mayo', texto: '$10', otro: { texto: '$4' } }] })).toBe('Gráfico de Ingresos y Costos. Mayo: $10 y $4.')
+  })
 })

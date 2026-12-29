@@ -10,6 +10,7 @@ const { CostoPantalla, TablaCliente } = require('../models');
 const { ponderado } = require('./consultasNegocio');
 const { periodoDe, nombreMes } = require('./entidades');
 const { limpio, seccionLlamada, enPantalla, responderMapa, pideMapa } = require('./mapa');
+const { conBarras } = require('./graficos');
 const { cop, plano, recortar } = require('./texto');
 
 const n = (k, uno, varios) => `${k} ${k === 1 ? uno : varios}`;
@@ -108,7 +109,7 @@ async function costoAnual() {
   const g = [...new Set(l.map(f => f.a))].sort().reverse().map((a) => { const x = l.filter(f => f.a === a); return { a, k: x.length, pantalla: ponderado(x, 'costoPantallaCOP', 'itemQuantity'), gasto: suma(x, f => Number(f.costoCOP) + (Number(f.impuesto4x100COP) || 0)) }; });
   if (!g.length) return { texto: 'No hay recargas registradas.', enlaces: COSTO };
   const con = g.filter(x => x.pantalla), v = con.length > 1 ? ((con[0].pantalla - con[1].pantalla) / con[1].pantalla) * 100 : null;
-  return { texto: con.length ? `En ${con[0].a} cada pantalla cuesta en promedio ${cop(con[0].pantalla)} al mes${v == null ? '' : `, ${v >= 0 ? 'más' : 'menos'} que en ${con[1].a} (${v >= 0 ? '+' : ''}${pct(v)})`}.` : 'Las recargas no tienen costo por pantalla registrado.', filas: g.map(x => fila(x.a, `${x.pantalla ? `${cop(x.pantalla)} por pantalla` : 'sin costo por pantalla'} · ${cop(x.gasto)} en ${n(x.k, 'recarga', 'recargas')}`)), enlaces: COSTO };
+  return { texto: con.length ? `En ${con[0].a} cada pantalla cuesta en promedio ${cop(con[0].pantalla)} al mes${v == null ? '' : `, ${v >= 0 ? 'más' : 'menos'} que en ${con[1].a} (${v >= 0 ? '+' : ''}${pct(v)})`}.` : 'Las recargas no tienen costo por pantalla registrado.', filas: conBarras(g.map(x => fila(x.a, `${x.pantalla ? `${cop(x.pantalla)} por pantalla` : 'sin costo por pantalla'} · ${cop(x.gasto)} en ${n(x.k, 'recarga', 'recargas')}`)), g.map(x => x.pantalla || 0)), enlaces: COSTO };
 }
 
 // ── Vista para inversionistas: 12 meses cerrados contra los 12 anteriores ──
