@@ -130,13 +130,52 @@ const FireFila = () => (
     <Flecha x={26} y={224} largo={120} /><T x={162} y={230} t={16} c="#fff" b a="start">2. Ve a la derecha, hasta el final</T>
   </g>
 )
-// La pregunta que sale antes de borrar la caché
-const FireConfirmar = ({ pregunta }) => (
+// Las preguntas que salen antes de borrar, permitir o instalar
+const FireConfirmar = ({ pregunta, detalle = 'Esto libera espacio. ¿Quieres continuar?', no = 'Cancelar', si = 'Confirmar' }) => (
   <g>
     <rect width={W} height={H} rx="10" fill="#1c1e21" /><path d={ICONOS.apps} transform="translate(80 118) scale(2.2)" fill="none" stroke="#fff" strokeWidth="2" opacity=".14" /><rect x="200" y="40" width="200" height="16" rx="4" fill="#fff" opacity=".05" /><rect x="200" y="190" width="160" height="14" rx="4" fill="#fff" opacity=".05" />
-    <T x={270} y={78} t={23} c="#fff">{pregunta}</T><T x={270} y={110} t={15} c="#cbd5e1">Esto libera espacio. ¿Quieres continuar?</T>
-    <rect x="104" y="138" width="162" height="42" rx="3" fill="#5b5e63" /><T x={185} y={165} t={17} c="#fff">Cancelar</T>
-    <rect x="274" y="138" width="162" height="42" rx="3" fill="#fff" stroke={NARANJA} strokeWidth="5" /><T x={355} y={165} t={18} b>Confirmar</T><Flecha x={355} y={236} largo={46} giro={-90} />
+    <T x={270} y={78} t={23} c="#fff">{pregunta}</T><T x={270} y={110} t={15} c="#cbd5e1">{detalle}</T>
+    <rect x="104" y="138" width="162" height="42" rx="3" fill="#5b5e63" /><T x={185} y={165} t={17} c="#fff">{no}</T>
+    <rect x="274" y="138" width="162" height="42" rx="3" fill="#fff" stroke={NARANJA} strokeWidth="5" /><T x={355} y={165} t={18} b>{si}</T><Flecha x={355} y={236} largo={46} giro={-90} />
+  </g>
+)
+// El primer renglón de «Acerca de», que se oprime 7 veces
+const FireSiete = () => (
+  <g>
+    <rect width={W} height={H} rx="10" fill="#26282b" /><rect x="168" width="232" height={H} fill="#191a1d" /><path d={ICONOS.equipo} transform="translate(84 104) scale(2)" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" /><T x={84} y={162} t={15} c="#fff">Mi Fire TV</T><T x={186} y={32} t={13} c="#cbd5e1" a="start">ACERCA DE</T>
+    <rect x="168" y="46" width="232" height="50" fill="#fff" /><T x={186} y={67} t={16} b a="start">Fire TV Stick</T><T x={186} y={86} t={12} c="#475569" a="start">El nombre de tu equipo</T>
+    {['Almacenamiento', 'Buscar actualizaciones', 'Red'].map((t, i) => <T key={t} x={186} y={126 + i * 42} t={15.5} c="#e2e8f0" a="start">{t}</T>)}
+    <circle cx="470" cy="70" r="34" fill="#111827" stroke={NARANJA} strokeWidth="5" /><circle cx="470" cy="70" r="14" fill={NARANJA} /><T x={470} y={138} t={34} c="#fff" b>7</T><T x={470} y={160} t={16} c="#fff" b>veces</T>
+    <rect x="410" y="186" width="122" height="46" rx="8" fill="#fff" /><T x={471} y={206} t={13} b>Ya eres</T><T x={471} y={223} t={13} b>desarrollador</T>
+  </g>
+)
+// Downloader en la tienda. `boton`: ya está abierta y falta descargarla
+const Tienda = ({ boton }) => (
+  <g>
+    <rect width={W} height={H} rx="10" fill="#0f1214" /><rect x="24" y="16" width="492" height="38" rx="10" fill="#2b2d30" /><Lupa x={48} y={34} /><T x={72} y={41} t={17} c="#fff" b a="start">Downloader</T>
+    <rect x="40" y="76" width="150" height="104" rx="12" fill={NARANJA} stroke="#fff" strokeWidth={boton ? 0 : 5} /><T x={115} y={134} t={20} c="#fff" b>Downloader</T><T x={115} y={206} t={15} c="#e2e8f0">de AFTVnews</T>
+    {boton ? <g><T x={226} y={100} t={21} c="#fff" b a="start">Downloader</T><T x={226} y={124} t={15} c="#cbd5e1" a="start">Gratis</T><rect x="224" y="140" width="190" height="42" rx="8" fill="#fff" stroke={NARANJA} strokeWidth="5" /><T x={319} y={167} t={18} b>Descargar</T><Flecha x={478} y={161} largo={52} giro={180} /></g>
+      : <g>{[222, 382].map(x => <g key={x}><rect x={x} y="76" width="134" height="104" rx="12" fill="#334155" /><T x={x + 67} y={134} t={15} c="#94a3b8">Otra</T></g>)}<Flecha x={115} y={244} largo={30} giro={-90} /><T x={222} y={222} t={16} c="#fff" b a="start">La naranja y gratis</T><Bien x={398} y={217} r={12} /></g>}
+  </g>
+)
+// Dentro de Downloader: la barra del código, o sus archivos descargados
+const Downloader = ({ archivos }) => (
+  <g>
+    <rect width={W} height={H} rx="10" fill="#2f3237" />
+    {archivos ? (
+      <g>
+        <rect width="150" height={H} rx="10" fill={NARANJA} />{['Inicio', 'Archivos', 'Favoritos', 'Ajustes'].map((t, i) => <g key={t}>{i === 1 && <rect y={64} width="150" height="42" fill="#fff" />}<T x={22} y={49 + i * 42} t={16} c={i === 1 ? TINTA : '#fff'} b={i === 1} a="start">{t}</T></g>)}<Numero x={134} y={85} n={1} />
+        {['archivo-viejo-1', 'archivo-viejo-2'].map((t, i) => <g key={t}><rect x="172" y={24 + i * 48} width="344" height="38" rx="6" fill="#4b5057" /><T x={190} y={48 + i * 48} t={15} c="#e2e8f0" a="start">{t}</T></g>)}
+        <rect x="200" y="152" width="250" height="46" rx="8" fill="#fff" stroke={NARANJA} strokeWidth="5" /><T x={318} y={181} t={18} b>Eliminar todos</T><Numero x={480} y={175} n={2} />
+      </g>
+    ) : (
+      <g>
+        <Rayas x={34} y={44} /><rect x="60" y="20" width="318" height="48" rx="8" fill="#fff" stroke={NARANJA} strokeWidth="5" /><T x={78} y={51} t={19} b a="start">El código que te enviamos</T>
+        <rect x="390" y="20" width="50" height="48" rx="8" fill="#4b5057" /><T x={415} y={52} t={22} c="#fff" b>#</T><rect x="450" y="20" width="70" height="48" rx="8" fill={OSCURO} /><T x={485} y={51} t={19} c="#fff" b>Ir</T>
+        <Flecha x={220} y={132} largo={50} giro={-90} /><T x={220} y={158} t={17} c="#fff" b>1. Escribe el código</T><Flecha x={485} y={132} largo={50} giro={-90} /><T x={474} y={158} t={17} c="#fff" b>2. Oprime Ir</T>
+        <rect x="60" y="190" width="420" height="14" rx="7" fill="#4b5057" /><rect x="60" y="190" width="260" height="14" rx="7" fill={NARANJA} /><T x={270} y={232} t={16} c="#e2e8f0">3. Espera a que descargue</T>
+      </g>
+    )}
   </g>
 )
 // Mismo orden de la pantalla real
@@ -168,7 +207,7 @@ function FireCuadros({ opcion }) {
     </g>
   )
 }
-const ICONO_LISTA = { 'Mi Fire TV': 'equipo', Red: 'red', Preferencias: 'preferencias', 'Zona horaria': 'preferencias', Audio: 'pantalla' }
+const ICONO_LISTA = { 'Mi Fire TV': 'equipo', Red: 'red', Preferencias: 'preferencias', 'Zona horaria': 'preferencias', 'Apps desconocidas': 'apps', Audio: 'pantalla' }
 function FireLista({ titulo, opciones, marcas = {} }) {
   const alto = Math.min(44, 192 / opciones.length)
   return (
@@ -374,7 +413,7 @@ const ClaveWifi = () => <g><rect x="24" y="54" width="230" height="136" rx="14" 
 const Llamar = () => <g><Celular x={205}><circle cx="270" cy="88" r="30" fill="#e2e8f0" /><T x={270} y={96} t={24}>📞</T><T x={270} y={148} t={15} b>Operador</T><T x={270} y={168} t={15} b>de internet</T><circle cx="270" cy="204" r="17" fill={VERDE} /></Celular></g>
 
 export const ESCENAS = {
-  fireEntrada: FireEntrada, fireListo: FireListo, fireFila: FireFila, fireCuadros: FireCuadros, fireLista: FireLista, fireConfirmar: FireConfirmar, boxInicio: BoxInicio, boxLista: BoxLista, celular: Ajustes,
+  fireEntrada: FireEntrada, fireListo: FireListo, fireFila: FireFila, fireCuadros: FireCuadros, fireLista: FireLista, fireConfirmar: FireConfirmar, fireSiete: FireSiete, tienda: Tienda, downloader: Downloader, boxInicio: BoxInicio, boxLista: BoxLista, celular: Ajustes,
   desenchufar: Desenchufar, reloj: RelojGrande, video: Video, canal: Canal, foto: Foto, fotoControl: FotoControl, cerrar: Cerrar, chat: Chat,
   datos: Datos, confusos: Confusos, compartir: Compartir, pilas: Pilas, control: Control, pared: Pared, fuente: Fuente, puertos: Puertos,
   logo: Logo, cable: Cable, enfriar: Enfriar, aire: LugarAire, luz: Luz, apuntar: Apuntar, mouse: Mouse, cerca: Cerca, volumen: Volumen,

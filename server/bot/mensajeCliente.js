@@ -29,11 +29,12 @@ const COMO = [
   ['Buscar actualizaciones', /\bactuali(?:za(?:r|cion|ciones|d[oa]s?|n)?|cen?)\b/, /./],
   ['Borrar la caché de la aplicación', /\b(?:cache|memoria|basura|temporales)\b/, /\b(?:borr|limpi|quit|elimin|vaci|liber)\w*/],
   ['Desinstalar una aplicación', /\b(?:aplicacion(?:es)?|app|apps|programas?|youtube|netflix)\b/, /\b(?:desinstal|borr|elimin)\w*|\bquit(?:o|a|ar|arle)\b/],
+  ['Instalar una aplicación con Downloader', /\b(?:downloader|daunlo\w*|aplicacion(?:es)?|app|apps|programas?|flujo\w*|apk)\b/, /\b(?:re)?instal\w*|\bdescarg\w*|\bbaj(?:o|ar|arla|arlo)\b|\b(?:us|abr|funcion)\w*.*\bdownloader\b/],
   ['Conectar el equipo al wifi', /\b(?:wi-?fi|internet|red)\b/, /\b(?:cambi|conect|pon|configur)\w*/],
   ['Poner la hora correcta', /\b(?:hora|fecha|zona horaria)\b/, /\b(?:cambi|pon|arregl|correg|corrij|configur|ajust)\w*/],
   ['Reiniciar el equipo', /\b(?:fire|stick|box|equipo|aparato|router|modem)\w*/, /\b(?:reinici|resete)\w*/],
 ];
-const APARATO = /\b(?:fire\w*|stick|box|tv|tele\w*|equipo|aparato|aplicacion|app|cache|wi-?fi|control)\b/;
+const APARATO = /\b(?:downloader|fire\w*|stick|box|tv|tele\w*|equipo|aparato|aplicacion|app|cache|wi-?fi|control)\b/;
 // Lo que se hace en el CRM también se pregunta con "cómo": eso lo explica guia.js
 const DEL_CRM = /\b(?:client[ea]s?|planes?|precios?|pagos?|cuentas?|pantallas?|ventas?|gastos?|metas?|inventario|bajas?|deudas?|contrasena|clave|usuario|excel|pagina|crm|fallas?)\b/;
 
@@ -55,6 +56,7 @@ const DE_COMO = {
   'Buscar actualizaciones': () => 'Se buscan a mano en los ajustes del equipo. Que no lo apague mientras se actualiza.',
   'Borrar la caché de la aplicación': () => 'No borra su cuenta. Que no toque Borrar datos, porque lo saca de la aplicación.',
   'Desinstalar una aplicación': () => 'Antes confirma cuál quiere quitar: si borra la de TV, hay que instalarla otra vez.',
+  'Instalar una aplicación con Downloader': ({ equipo }) => `${equipo === 'otro' ? 'En un celular no hace falta Downloader: le envías el enlace.' : 'Envíale también el código: yo no lo tengo.'}${equipo === 'box' || equipo === 'otro' ? '' : ' Antes confirma el modelo: el Fire TV Stick 4K Select, el HD de 2026 y el 4K de 2026 no aceptan Downloader.'}`,
   'Conectar el equipo al wifi': () => 'Si cambió de internet o de clave del wifi, tiene que elegir la red nueva y escribir su clave.',
   'Poner la hora correcta': () => 'Con la hora mal, la guía sale vacía y FlujoTV puede dar el error 506.',
   'Reiniciar el equipo': () => 'Se hace quitándole la corriente un minuto. No borra nada.',
@@ -106,7 +108,8 @@ const PISTAS = [
   [/\bvoz\b|\baudio\b|\bsonido\b|\bvolumen\b|\bsuena\b/, ['Sin sonido', 'Sonido desfasado de la imagen']],
   [/\bimagen\b|\bpantalla\b|\bse ve\b/, ['Imagen borrosa o pixelada', 'Pantalla negra', 'Se congela']],
   [/\bclave\b|\bcontrasena\b|\bentrar\b|\bingresar\b|\bcodigo\b/, ['Clave o acceso', 'Fire TV: pide cuenta de Amazon']],
-  [/\binstal\w*|\bdescarg\w*/, ['Error al instalar o actualizar la aplicación', 'Fire TV: no deja instalar aplicaciones']],
+  [/\bdownloader\b/, ['¿Cómo instalo una aplicación con Downloader?', 'Downloader: el código no abre o no descarga', 'Downloader: dice aplicación no instalada', 'Downloader: sin permiso para instalar']],
+  [/\binstal\w*|\bdescarg\w*/, ['¿Cómo instalo una aplicación con Downloader?', 'Error al instalar o actualizar la aplicación', 'Fire TV: no deja instalar aplicaciones']],
   [/\baplicacion\b|\bprograma\b|\bflujo\w*/, ['La aplicación no abre', 'La aplicación se cierra sola']],
   [/\bfire\w*|\bstick\b/, ['Fire TV: no enciende o se queda en el logo', 'Fire TV: lento o sin espacio', 'Fire TV: el televisor no lo detecta']],
   [/\bbox\b/, ['TV Box: no enciende o se queda en el logo', 'TV Box: lento o sin espacio']],

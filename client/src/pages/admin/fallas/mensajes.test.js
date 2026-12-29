@@ -134,6 +134,19 @@ describe('nivel 1', () => {
     expect(texto).toMatch(/decisión de Amazon/)
     expect(texto).not.toMatch(/conéctalo|reinstal|instala /i)
   })
+  it('Downloader: por partes, sin código ni enlace escritos y sin vueltas para lo que Amazon no permite', () => {
+    const guias = [comoHacer[0], ...conGuia.filter(t => t.startsWith('Downloader:'))]
+    expect(guias.length).toBe(6)
+    for (const t of guias) for (const [e] of EQUIPOS) {
+      const todo = pasosNivel1(t, e).map(p => p.texto).join(' ')
+      expect(todo).not.toMatch(/\d{5,}|https?:|\.apk|\bADB\b|Total Commander|VPN/i)
+      expect(encodeURIComponent(mensajeComo({ tipo: t, nombre: 'Ana', equipo: e })).length).toBeLessThan(6000)
+    }
+    const fire = pasosNivel1(guias[0], 'fire')
+    expect(fire.filter(p => p.inicia).map(p => p.seccion.titulo)).toEqual(['Instala Downloader', 'Dale permiso para instalar', 'Descarga e instala'])
+    expect(fire.map(p => p.texto).join(' ')).toMatch(/7 veces.*Instalar apps desconocidas.*código que te enviamos/)
+    expect(pasosNivel1('Downloader: dice aplicación no instalada', 'fire').at(-1).texto).toMatch(/no la borres/)
+  })
   it('no pregunta por el equipo cuando la falla ya lo dice o da lo mismo', () => {
     expect(['Fire TV: el control no responde', 'TV Box: fecha y hora mal', 'Clave o acceso'].some(dependeDelEquipo)).toBe(false)
     expect(['La aplicación no abre', 'El equipo no conecta al wifi', 'Otra'].every(dependeDelEquipo)).toBe(true)

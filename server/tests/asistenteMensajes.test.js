@@ -86,11 +86,21 @@ test('algo de su servicio: dice qué pide y no guarda ni cobra nada', async () =
 });
 
 test('sin estar seguro ofrece los temas parecidos y no inventa', async () => {
-  const r = await pedir('como instalo la app en otro televisor');
+  const r = await pedir('como instalo eso en la tele');
   assert.equal(r.intencion, null);
   assert.match(r.texto, /No me quedó claro/);
   assert.ok(r.sugerencias.length > 1 && r.sugerencias.length <= 4);
   for (const s of r.sugerencias) assert.ok(['guia_falla', 'como_equipo'].includes((await pedir(s)).intencion), s);
+});
+
+test('instalar con Downloader: envía la guía y no inventa el código', async () => {
+  for (const t of ['¿cómo instalo una aplicación con Downloader?', 'Buenas tardes, como hago para instalar la app en mi fire stick', '¿cómo instalar flujo tv en el tv box?']) {
+    const r = await pedir(t);
+    assert.equal(r.soporte?.tipo, 'Instalar una aplicación con Downloader', t);
+    assert.match(r.texto, /código: yo no lo tengo/);
+    assert.ok(!/\d{5,}/.test(r.texto), r.texto);
+  }
+  assert.equal((await pedir('¿cómo desinstalo una aplicación?')).soporte.tipo, 'Desinstalar una aplicación');
 });
 
 test('las órdenes sobre el CRM siguen igual', async () => {
