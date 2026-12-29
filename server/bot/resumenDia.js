@@ -4,6 +4,7 @@ const { Baja, CuentaPadre, FallaCuenta, Venta } = require('../models');
 const { indicadoresOperacion } = require('../services/dashboardOperacion');
 const { planFinanciero } = require('../services/planFinanciero');
 const { tareasDiarias } = require('../services/tareasDiarias');
+const { MUCHOS, fallidosDelDia } = require('../services/ingresosSesion');
 const { enCache } = require('../utils/cacheDashboard');
 const { daysFromNow, todayStr } = require('../utils/dateUtils');
 const { esPago } = require('../utils/ingresos');
@@ -52,13 +53,14 @@ async function rarezas() {
 }
 
 async function leer() {
-  const [o, t, p, riesgo, fallas, padres, raras] = await Promise.all([
+  const [o, t, p, riesgo, fallas, padres, raras, intentos] = await Promise.all([
     enCache('operacion', indicadoresOperacion), enCache('tareas', tareasDiarias), enCache('plan-financiero', () => planFinanciero()), enRiesgo(),
-    FallaCuenta.count({ where: { solucionada: null } }), CuentaPadre.findAll({ attributes: ['fechaFin'], raw: true }), rarezas(),
+    FallaCuenta.count({ where: { solucionada: null } }), CuentaPadre.findAll({ attributes: ['fechaFin'], raw: true }), rarezas(), fallidosDelDia(),
   ]);
   const l = [...raras], poner = (clave, peso, titulo, detalle, pregunta) => l.push({ clave, peso, titulo, detalle, pregunta });
   const d = padres.map(c => calcDias(c.fechaFin)).filter(x => x != null), vencidas = d.filter(x => x < 0).length, pronto = d.filter(x => x >= 0 && x <= 3).length;
   if (vencidas + pronto) poner('padres', 100, 'Recargar cuentas padre', [vencidas && n(vencidas, 'vencida', 'vencidas'), pronto && `${pronto} ${pronto === 1 ? 'vence' : 'vencen'} en 3 días`].filter(Boolean).join(' y '), '¿Qué cuentas padre vencen?');
+  if (intentos >= MUCHOS) poner('ingresos', 95, 'Revisar intentos de entrar', `${intentos} fallidos en 24 horas`, '¿Hubo intentos fallidos de entrar?');
   if (fallas) poner('fallas', 90, 'Resolver fallas', n(fallas, 'abierta', 'abiertas'), '¿Qué fallas hay abiertas?');
   const x = t.totales, r = x.llamar + x.recordar;
   if (r) poner('renovar', 75, 'Cobrar renovaciones', `${n(r, 'cliente', 'clientes')}${x.renovacion ? `, ${cop(x.renovacion)} en juego` : ''}`, '¿Qué tengo que hacer hoy?');

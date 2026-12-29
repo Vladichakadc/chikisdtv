@@ -13,6 +13,8 @@ import EnvioFalla from './EnvioFalla'
 import MensajeListo from './MensajeListo'
 import Opinion from './Opinion'
 import ParaHoy from './ParaHoy'
+import { ListaRecordatorios } from './AvisoRecordatorios'
+import { avisarCambio } from './recordatorios'
 import { nombreGuardado, saludoDe } from './saludo'
 import SoporteNivel1 from './SoporteNivel1'
 import { AVISO_PRIVACIDAD, AVISO_TECLADO, avisoAceptado, escuchar, faltaAvisar, mensajeMicrofono, puedeEscuchar, revisarLocal } from './microfono'
@@ -60,6 +62,7 @@ function Mensaje({ m, ocupado, onPreguntar, onResolver, onNavegar, onEscuchar, s
         </div>
       )}
 
+      {m.recordatorios?.length > 0 && <ListaRecordatorios lista={m.recordatorios} onNavegar={onNavegar} />}
       {m.envioFalla && <EnvioFalla e={m.envioFalla} />}
       {m.soporte && <SoporteNivel1 s={m.soporte} />}
 
@@ -278,6 +281,7 @@ export default function Asistente({ abierto, pedido, onCerrar }) {
     try {
       const { data } = await api.post(`/admin/asistente/acciones/${id}`, { confirmar })
       enviar({ tipo: 'resuelta', id, texto: data.texto, hecho: confirmar })
+      if (confirmar) avisarCambio() // por si fue un recordatorio
     } catch (err) {
       // Sin respuesta no se sabe si se guardó: no se ofrece repetir a ciegas
       const texto = err.response ? mensajeError(err) : 'Se perdió la conexión y no sé si quedó guardado. Revísalo en su página antes de repetirlo.'

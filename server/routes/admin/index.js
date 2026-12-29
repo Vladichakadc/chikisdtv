@@ -9,6 +9,7 @@ router.use(requireRole('admin'));
 router.use(requireFreshPassword);
 router.use(require('./excel'));
 router.use(require('./asistente'));
+router.use(require('./ingresos'));
 // Cualquier escritura exitosa invalida la caché de indicadores del Dashboard
 router.use(require('../../utils/cacheDashboard').invalidarTrasEscritura);
 

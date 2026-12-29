@@ -1,10 +1,11 @@
-// Lo único que el asistente puede ESCRIBIR: registrar una falla y marcar un
-// cliente como contactado. Primero propone y muestra qué va a guardar; solo se
+// Lo único que el asistente puede ESCRIBIR: registrar una falla, marcar un
+// cliente como contactado y poner un recordatorio propio (recordar.js). Primero propone y muestra qué va a guardar; solo se
 // guarda si la misma persona lo confirma, una vez y antes de 2 minutos.
 const { randomUUID } = require('crypto');
 const { CuentaPadre, BotAccion } = require('../models');
 const { pantallasEnUso, registrarFalla } = require('../services/fallasCuenta');
 const { registrarRecordatorio } = require('../services/recordatorios');
+const { crearRecordatorio } = require('../services/recordatoriosPersonales');
 const { todayStr } = require('../utils/dateUtils');
 const { GRUPOS_SOLUCION } = require('../utils/catalogoFallas');
 const { invalidarCache } = require('../utils/cacheDashboard');
@@ -28,6 +29,7 @@ const HERRAMIENTAS = {
     }
     return { ok: true };
   },
+  recordar: (d, _email, usuarioId) => crearRecordatorio(d, usuarioId),
 };
 
 function cual(texto) {
@@ -111,7 +113,7 @@ async function resolver(id, usuario, confirmar) {
   if (p.vence < Date.now()) return { status: 410, error: 'Pasaron más de 2 minutos. Vuelve a pedirla.' };
   if (!confirmar) { await anotar(usuario, p, 'cancelada'); return { texto: 'Cancelado. No se guardó nada.' }; }
   let r;
-  try { r = await HERRAMIENTAS[p.herramienta](p.datos, usuario.email); } catch (e) { await anotar(usuario, p, 'fallida', e.message); throw e; }
+  try { r = await HERRAMIENTAS[p.herramienta](p.datos, usuario.email, usuario.id); } catch (e) { await anotar(usuario, p, 'fallida', e.message); throw e; }
   // Un contacto con varias pantallas pudo guardar una parte antes de fallar
   invalidarCache();
   if (r.error) { await anotar(usuario, p, 'fallida', r.error); return r; }
@@ -119,4 +121,4 @@ async function resolver(id, usuario, confirmar) {
   return { texto: p.hecho };
 }
 
-module.exports = { cual, preparar, porConfirmar, resolver, propuestas, VIGENCIA_MS };
+module.exports = { cual, preparar, proponer, porConfirmar, resolver, propuestas, VIGENCIA_MS };

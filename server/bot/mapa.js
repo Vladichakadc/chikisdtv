@@ -33,7 +33,7 @@ const PARA_QUE = {
   '/admin/proyeccion-recargas': 'calcula cuántos créditos y packs vas a necesitar en los próximos 12 meses según las cuentas padre que vencen',
   '/admin/analisis-financiero': 'reúne ingresos, costos y ganancia, el ingreso recurrente, el valor de un cliente y la vista para inversionistas',
   '/admin/gastos-y-metas': 'lleva los gastos fijos, la meta del mes, el dinero en caja y lo que te queda después de pagar',
-  '/admin/change-password': 'es donde cambias tu contraseña para entrar',
+  '/admin/change-password': 'es donde cambias tu contraseña para entrar y ves quién ha entrado y los intentos fallidos',
 };
 
 const TITULO = /\btitulo(?:=|: ?)(["'])((?:(?!\1).){3,90})\1/g;

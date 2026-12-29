@@ -7,12 +7,17 @@ const { verifyToken } = require('../middleware/authMiddleware');
 
 const JWT_SECRET = require('../config/jwt');
 const { rateLimit } = require('express-rate-limit');
+const { registrarBloqueo, registrarIngreso } = require('../services/ingresosSesion');
 
 // Rate limiter para prevención de fuerza bruta (VibeSec / OWASP)
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutos
   max: 5, // 5 intentos por IP
   message: { error: 'Demasiados intentos fallidos. Por favor, inténtalo de nuevo en 15 minutos.' },
+  handler: async (req, res, _next, opciones) => {
+    await registrarBloqueo(req, req.path === '/login' ? 'entrar' : 'cambiar_clave');
+    res.status(opciones.statusCode).json(opciones.message);
+  },
   standardHeaders: true,
   legacyHeaders: false,
 });
@@ -53,17 +58,29 @@ router.post('/login', authLimiter, async (req, res) => {
     if (!email || !password) return res.status(400).json({ error: 'Email y contraseña requeridos' });
 
     const client = await Client.findOne({ where: { email } });
-    if (!client) return res.status(401).json({ error: 'Credenciales incorrectas' });
+    if (!client) {
+      await registrarIngreso(req, { resultado: 'desconocida' });
+      return res.status(401).json({ error: 'Credenciales incorrectas' });
+    }
 
     const valid = await bcrypt.compare(password, client.password);
-    if (!valid) return res.status(401).json({ error: 'Credenciales incorrectas' });
+    if (!valid) {
+      await registrarIngreso(req, { cliente: client, resultado: 'clave' });
+      return res.status(401).json({ error: 'Credenciales incorrectas' });
+    }
 
     // ChikisdTV es una herramienta interna de administración — no existe portal
     // de cliente final. Las cuentas role='user' (importadas históricamente) no
     // tienen acceso al panel.
-    if (client.role !== 'admin') return res.status(403).json({ error: 'Acceso restringido al equipo administrador' });
+    if (client.role !== 'admin') {
+      await registrarIngreso(req, { cliente: client, resultado: 'sin_permiso' });
+      return res.status(403).json({ error: 'Acceso restringido al equipo administrador' });
+    }
 
-    if (client.estatus === 'Inactivo') return res.status(403).json({ error: 'Cuenta inactiva' });
+    if (client.estatus === 'Inactivo') {
+      await registrarIngreso(req, { cliente: client, resultado: 'inactiva' });
+      return res.status(403).json({ error: 'Cuenta inactiva' });
+    }
 
 
     let mustChangePassword = client.mustChangePassword;
@@ -76,6 +93,7 @@ router.post('/login', authLimiter, async (req, res) => {
 
     const token = firmarToken(client, mustChangePassword);
 
+    await registrarIngreso(req, { cliente: client, resultado: 'ok' });
     res.json({ token, role: client.role, name: client.name, mustChangePassword });
   } catch (err) {
     console.error(err);
@@ -94,6 +112,8 @@ router.post('/change-password', sesionLimiter, verifyToken, async (req, res) => 
 
     const hashed = await bcrypt.hash(newPassword, 10);
     await client.update({ password: hashed, mustChangePassword: false, passwordLastChanged: new Date() });
+
+    await registrarIngreso(req, { cliente: client, accion: 'cambiar_clave', resultado: 'ok' });
 
     // El token anterior sigue marcado con mustChangePassword y /api/admin lo
     // rechazaría: se entrega uno nuevo para continuar sin volver a iniciar sesión.
@@ -114,10 +134,16 @@ router.post('/public-change-password', authLimiter, async (req, res) => {
     }
 
     const client = await Client.findOne({ where: { email } });
-    if (!client) return res.status(401).json({ error: 'Credenciales incorrectas' });
+    if (!client) {
+      await registrarIngreso(req, { accion: 'cambiar_clave', resultado: 'desconocida' });
+      return res.status(401).json({ error: 'Credenciales incorrectas' });
+    }
 
     const valid = await bcrypt.compare(currentPassword, client.password);
-    if (!valid) return res.status(401).json({ error: 'Credenciales incorrectas' });
+    if (!valid) {
+      await registrarIngreso(req, { cliente: client, accion: 'cambiar_clave', resultado: 'clave' });
+      return res.status(401).json({ error: 'Credenciales incorrectas' });
+    }
 
     if (String(newPassword).length < 8) {
       return res.status(400).json({ error: 'La nueva contraseña debe tener al menos 8 caracteres' });
@@ -126,6 +152,7 @@ router.post('/public-change-password', authLimiter, async (req, res) => {
     const hashed = await bcrypt.hash(newPassword, 10);
     await Client.update({ password: hashed, mustChangePassword: false, passwordLastChanged: new Date() }, { where: { id: client.id } });
 
+    await registrarIngreso(req, { cliente: client, accion: 'cambiar_clave', resultado: 'ok' });
     res.json({ message: 'Contraseña actualizada correctamente' });
   } catch (err) {
     console.error(err);
