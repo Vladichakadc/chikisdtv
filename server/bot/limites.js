@@ -37,7 +37,7 @@ const BLOQUEOS = [
   },
   {
     es: (t) => /^(por favor )?(envia|enviale|manda|mandale|escribe|escribele)\b/.test(t),
-    texto: 'No envío mensajes a clientes. Pídeme "redacta el mensaje para Ana" y lo mandas tú por WhatsApp.',
+    texto: 'No envío mensajes a clientes. Pídeme "redacta el mensaje para Ana" o "envíale la solución a Ana" y lo mandas tú por WhatsApp.',
     enlaces: [{ texto: 'Abrir Dashboard', a: '/admin' }],
   },
 ];
