@@ -52,3 +52,12 @@ test('reconoce cuándo una frase nombra a alguien', () => {
   for (const t of ['Quien más debe es Abel.', 'Vence Ramírez mañana.', 'Le toca a nickabel.']) assert.ok(nombra(t, n), t);
   for (const t of ['Vencen 2 clientes esta semana.', 'El plan que más vendes es el mensual.']) assert.ok(!nombra(t, n), t);
 });
+
+test('cuenta cómo está sin fingir que es una persona, y no se confunde con el negocio', async () => {
+  for (const q of ['¿cómo estás?', '¿tienes hambre?', 'Chiki estás cansado', '¿te dio sueño?', '¿tienes sentimientos?']) {
+    const r = await responder(q, { id: 1 });
+    assert.equal(r.intencion, 'animo', q);
+    assert.match(r.texto, /Soy un programa/);
+  }
+  for (const q of ['¿cómo está el negocio?', '¿cómo estamos este mes?', '¿cómo va Abel?']) assert.notEqual((await responder(q, { id: 1 })).intencion, 'animo', q);
+});

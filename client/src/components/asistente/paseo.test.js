@@ -44,6 +44,12 @@ describe('cuándo habla', () => {
     expect(siguiente(l, ['a', 'b'], null, gustos).clave).toBe('p')
     expect([aburre(), aburre({ cerro: 2 }), aburre({ cerro: 3 }), aburre({ cerro: 4, abrio: 1 })]).toEqual([false, false, true, false])
   })
+  it('si siente algo lo dice primero, pero no dos veces seguidas', () => {
+    const l = [{ clave: 'p', tipo: 'pagina' }, { clave: 'h', tipo: 'animo', accion: 'comer' }], juego = { clave: 'j', tipo: 'animo', accion: 'jugar' }
+    expect(siguiente(l, [], 'dato').clave).toBe('h')
+    expect(siguiente(l, [], 'animo').clave).toBe('p')
+    expect(siguiente([l[0], juego], [], 'dato').clave).toBe('p')
+  })
   it('en una página nueva habla antes, pero nunca de seguido', () => {
     const ahora = 1e9, base = { cierres: 0, ahora }
     expect(cuando({ ...base, hablo: 0, paginaNueva: true })).toBe(AL_LLEGAR_MS)

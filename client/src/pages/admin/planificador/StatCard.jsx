@@ -102,7 +102,7 @@ export function StatCard({ icon: Icon, label, value, sub, variant = 'light', ton
           </Valor>
           {sub && (
             <p style={{
-              fontSize: '11px', color: 'rgba(255,255,255,0.38)',
+              fontSize: '11px', color: 'rgba(255,255,255,0.62)',
               marginTop: '6px', fontWeight: 500,
             }}>
               {sub}

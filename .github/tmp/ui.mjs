@@ -24,15 +24,20 @@ return {des:Math.max(m.scrollWidth-m.clientWidth,document.documentElement.scroll
 console.log(w,'RESP',r,vistas[i]||'',JSON.stringify(d))
 if(w===390&&i===0)console.log('FOTO','m'+r.replace(/\W+/g,'_'),(await p.screenshot({type:'jpeg',quality:55})).toString('base64'))}}
 await c.close()}
-{const [c,p]=await abrir(390,844);const caja=()=>p.evaluate(()=>{const r=document.querySelector('[data-abrir-chiki]').getBoundingClientRect();return [r.left,r.top,r.width,r.height].map(Math.round)});const g=p.locator('.chiki-globo'),est=()=>p.locator('aside[aria-label=Chiki] svg').getAttribute('data-estado')
-const foto=async q=>console.log('FOTO','c'+q,(await p.screenshot({type:'jpeg',quality:60})).toString('base64')),pasa=async ms=>{await p.clock.runFor(ms);await p.waitForTimeout(450)}
-await p.clock.install();await p.goto(B+'/admin/planificador');await p.waitForTimeout(2000);await pasa(2500);console.log('RESP saludo',(await g.innerText().catch(()=>'-')).replace(/\n+/g,' | '));await pasa(15000);await pasa(6500);console.log('RESP recogido',await caja(),await est());await foto('1recogido')
-for(let i=0;i<14&&!(await g.count());i++){await p.touchscreen.tap(200,300);await pasa(15000)}
-console.log('RESP pagina',(await g.innerText().catch(()=>'-')).replace(/\n+/g,' | '));await foto('2pagina')
-await p.getByRole('button',{name:'Otra cosa'}).click().catch(e=>console.log('ERR otra',e.message.slice(0,200)));await p.waitForTimeout(1200);console.log('RESP otra',(await g.innerText().catch(()=>'-')).replace(/\n+/g,' | '));await foto('3otra')
-await p.getByRole('button',{name:'Cerrar lo que dice Chiki'}).click().catch(()=>{});await p.waitForTimeout(300)
-await p.evaluate(()=>window.dispatchEvent(new CustomEvent('chikisdtv:aviso',{detail:'success'})));await p.waitForTimeout(200);console.log('RESP exito',await est());await pasa(2600);await p.evaluate(()=>window.dispatchEvent(new CustomEvent('chikisdtv:aviso',{detail:'error'})));await p.waitForTimeout(200);console.log('RESP error',await est());await pasa(2600)
-const r=await caja();await p.mouse.move(r[0]+30,r[1]+20);await p.mouse.down();await p.mouse.move(r[0]-20,r[1]-120,{steps:4});await p.mouse.move(r[0]-60,r[1]-260,{steps:4});await foto('4cuelga');await p.mouse.up();await p.waitForTimeout(500);console.log('RESP solto',await est(),await caja());await foto('5mareado');await pasa(2500)
-await p.locator('[data-abrir-chiki]').first().click();await p.getByRole('dialog',{name:'Chiki, asistente'}).waitFor();await p.waitForTimeout(1500);await foto('6chat');console.log('RESP chips',(await p.getByRole('dialog').getByRole('button').allInnerTexts()).join(' | ').replace(/\n/g,' '))
+
+const viva=async(n,w,h,hora,movil)=>{const c=await b.newContext({viewport:{width:w,height:h},isMobile:movil,hasTouch:movil,locale:'es-CO',timezoneId:'America/Tegucigalpa'});const p=await c.newPage();p.on('pageerror',e=>console.log('ERR',e.message))
+await p.addInitScript(t=>{localStorage.setItem('token',t);localStorage.setItem('name','Administrador');localStorage.setItem('chikisdtv:asistente-voz','no')},token)
+await p.clock.install({time:new Date(hora)});await p.goto(B+'/admin/clients');await p.waitForTimeout(1500)
+const g=p.locator('.chiki-globo'),est=()=>p.locator('aside[aria-label=Chiki] svg').getAttribute('data-estado'),x=()=>p.evaluate(()=>Math.round(document.querySelector('[data-abrir-chiki]').getBoundingClientRect().left))
+const foto=async q=>console.log('FOTO',n+'-'+q,(await p.screenshot({type:'jpeg',quality:60,clip:{x:0,y:h-330,width:w,height:330}})).toString('base64')),pasa=async ms=>{await p.clock.runFor(ms);await p.waitForTimeout(250)}
+await pasa(20000)
+// abrir y cerrar el chat: el foco vuelve a él y antes se quedaba quieto
+await p.locator('[data-abrir-chiki]').first().click();await p.getByRole('dialog',{name:'Chiki, asistente'}).waitFor();await p.getByRole('button',{name:'Cerrar asistente'}).click();await p.mouse.move(w/2,200)
+const vistos=new Set(),xs=new Set(),fotos=new Set();for(let i=0;i<70;i++){await p.mouse.move(w/2+i%5,200);await pasa(1500);const e=await est();vistos.add(e);xs.add(await x());if(['juega','hambre','bosteza','cansado','estira','duerme','piensa'].includes(e)&&!fotos.has(e)&&!(await g.count())){fotos.add(e);await foto(e)}
+if(await g.count()){const t=(await g.innerText()).replace(/\n+/g,' | ');if(!vistos.has(t)){vistos.add(t);console.log(n,'RESP dice',t);if(fotos.size<9&&/hambre|sue|balón|seguido/.test(t)&&!fotos.has('g')){fotos.add('g');await foto('globo');const bt=g.getByRole('button',{name:/Darle|duerma|Patear|descanse/});if(await bt.count()){await bt.click();await p.waitForTimeout(400);console.log(n,'RESP atendido',await est());await foto('atendido');await pasa(6000);await pasa(4000);console.log(n,'RESP luego',(await g.innerText().catch(()=>'-')).replace(/\n+/g,' | '),await est())}}}}}
+console.log(n,'RESP estados',[...vistos].filter(v=>v.length<12).join(','),'| lugares',xs.size,'| desborde',await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth))
+await p.evaluate(()=>window.dispatchEvent(new Event('resize')));const x0=await x();let ok=false;for(let i=0;i<30&&!ok;i++){await p.mouse.move(w/2+i%5,200);await pasa(1500);ok=(await est())==='camina'}console.log(n,'RESP camina tras cambiar tamaño',ok)
+if(!movil){const r=await p.locator('[data-abrir-chiki]').first().boundingBox();await p.mouse.move(r.x+50,r.y+50);await p.mouse.down();await p.mouse.move(r.x-60,r.y-130,{steps:4});await p.mouse.move(r.x-160,r.y-300,{steps:4});console.log(n,'RESP cuelga',await est());await p.mouse.up();await p.waitForTimeout(300);console.log(n,'RESP solto',await est());await foto('mareado')}
 await c.close()}
+await viva('almuerzo',1280,800,'2026-12-29T12:30:00-06:00',false);await viva('tarde',390,844,'2026-12-29T15:30:00-06:00',true);await viva('noche',390,844,'2026-12-29T23:10:00-06:00',true)
 await b.close()
