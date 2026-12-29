@@ -4,6 +4,7 @@ require('dotenv').config({ quiet: true });
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
+const { archivosComprimidos, comprimirRespuestas } = require('./middleware/comprimir');
 const bcrypt = require('bcryptjs');
 const path = require('path');
 const fs = require('fs');
@@ -32,6 +33,7 @@ app.set('trust proxy', 1);
 
 app.use(helmet({ contentSecurityPolicy: false }));
 app.use(cors());
+app.use(comprimirRespuestas);
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 // Express 5 deja req.body sin definir cuando la petición no trae cuerpo, y las
@@ -56,7 +58,7 @@ if (serveStatic) {
   // Los archivos de assets llevan una huella en el nombre: si cambian, cambia el
   // nombre, así que el navegador los guarda. Uno que ya no existe (quedó de la
   // versión anterior) responde 404: con la página en su lugar, la pantalla quedaba en blanco.
-  app.use('/assets', express.static(path.join(distPath, 'assets'), { immutable: true, maxAge: '1y' }), (_req, res) => res.set('Cache-Control', 'no-store').status(404).end());
+  app.use('/assets', archivosComprimidos(path.join(distPath, 'assets')), express.static(path.join(distPath, 'assets'), { immutable: true, maxAge: '1y' }), (_req, res) => res.set('Cache-Control', 'no-store').status(404).end());
   // La página siempre se confirma con el servidor: una guardada pediría archivos viejos
   app.use(express.static(distPath, { setHeaders: (res, f) => { if (f === indice) res.set('Cache-Control', 'no-cache'); } }));
   // Se lee una sola vez al arrancar (cada despliegue reinicia el servidor), en

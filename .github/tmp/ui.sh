@@ -1,5 +1,6 @@
-npm install --prefix server --no-audit --no-fund 2>&1 | tail -1; npm install --prefix client --no-audit --no-fund 2>&1 | tail -1
-(cd client && npx vite build 2>&1 | tail -2)
-mkdir -p /tmp/e && cp .github/tmp/ui.mjs /tmp/e; (cd server; TZ=America/Bogota JWT_SECRET=prueba-ci DATABASE_PATH=/tmp/e/db.sqlite PORT=4000 node server.js > /tmp/e/srv.log 2>&1 &) ; sleep 8
-(cp .github/tmp/datos.js /tmp/e/; cd server; TZ=America/Bogota DATABASE_PATH=/tmp/e/db.sqlite node /tmp/e/datos.js)
-cd /tmp/e; npm init -y >/dev/null; npm i playwright >/dev/null 2>&1; echo LISTO; timeout 200 node ui.mjs; grep -iE "error|ASISTENTE|VOZ" /tmp/e/srv.log | head; echo FIN
+mkdir -p /tmp/base && tar xzf .github/tmp/base.tgz -C /tmp/base
+for d in . /tmp/base; do (cd $d; npm install --prefix server --no-audit --no-fund 2>&1 | tail -1; npm install --prefix client --no-audit --no-fund 2>&1 | tail -1; cd client; npx vite build 2>&1 | grep -E "vendor|index-|Dashboard|error|built"; echo "RESP build $d modulepreload: $(grep -oE 'assets/[a-zA-Z-]+' dist/index.html | tr '\n' ' ')"); done
+mkdir -p /tmp/e && cp .github/tmp/ui.mjs .github/tmp/datos.js /tmp/e
+i=0; for d in $PWD /tmp/base; do P=$((4000+i)); (cd $d/server; TZ=America/Bogota JWT_SECRET=prueba-ci DATABASE_PATH=/tmp/e/db$i.sqlite PORT=$P node server.js > /tmp/e/srv$i.log 2>&1 &); sleep 9; (cd $d/server; cp /tmp/e/datos.js /tmp/e/d$i.js; TZ=America/Bogota DATABASE_PATH=/tmp/e/db$i.sqlite node /tmp/e/d$i.js); i=$((i+1)); done
+for a in "" "-H Accept-Encoding:br,gzip"; do curl -s -o /dev/null -D - -w "RESP prod $a %{size_download} bytes\n" $a https://chikidstv.up.railway.app$(curl -s https://chikidstv.up.railway.app/ | grep -oE '/assets/index-[^"]+\.js' | head -1) | grep -iE "RESP|encoding" | sed 's/^content/RESP content/I'; done
+cd /tmp/e; npm init -y >/dev/null; npm i playwright >/dev/null 2>&1; timeout 280 node ui.mjs; grep -iE "error" /tmp/e/srv0.log | head -5; echo FIN

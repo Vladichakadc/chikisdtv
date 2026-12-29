@@ -1,17 +1,17 @@
 import {chromium} from 'playwright'
-const B='http://localhost:4000'
-const {token}=await (await fetch(B+'/api/auth/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:'admin@chikisdtv.com',password:'admin123'})})).json()
 const b=await chromium.launch({channel:'chrome'})
-const abre=async(extra)=>{const c=await b.newContext({locale:'es-CO',timezoneId:'America/Tegucigalpa',...extra});const p=await c.newPage();p.on('pageerror',e=>console.log('ERR',e.message));await p.addInitScript(t=>{localStorage.setItem('token',t);localStorage.setItem('name','Administrador');localStorage.setItem('chikisdtv:asistente-voz','no')},token);return [c,p]}
-const PC={viewport:{width:1288,height:669}},CEL={viewport:{width:390,height:844},isMobile:true,hasTouch:true}
-const foto=async(p,n,clip)=>console.log('FOTO',n,(await p.screenshot({type:'jpeg',quality:65,...(clip&&{clip})})).toString('base64'))
-
-const ver=async p=>({texto:(await p.locator('body').innerText()).replace(/\n+/g,' | ').slice(0,90),arranque:await p.locator('#arranque').count()})
-const cabeza=async r=>{const x=await fetch(B+r);return x.status+' '+x.headers.get('content-type')+' '+x.headers.get('cache-control')}
-console.log('RESP cabeceras',await cabeza('/'),'|',await cabeza('/admin'),'|',await cabeza('/inicio/1206x2622.png'))
-for(const viejo of [true,false]){const [c,p]=await abre(CEL);await p.route(/fonts\.googleapis/,()=>{}) // Google no contesta
-if(viejo)await p.route(u=>u.pathname==='/admin',async r=>{if(r.request().resourceType()!=='document')return r.continue();const x=await r.fetch();let h=await x.text();h=h.replace(` media="print" onload="this.media='all'"`,'').replace(/<div id="root">[\s\S]*?<\/script>/,'<div id="root"></div>');r.fulfill({response:x,body:h})})
-p.goto(B+'/admin',{waitUntil:'commit'}).catch(()=>{});await p.waitForTimeout(5000);console.log('RESP Google no contesta |',viejo?'ANTES':'AHORA','|',JSON.stringify(await ver(p).catch(e=>e.message.slice(0,60))));await foto(p,viejo?'antes':'ahora').catch(()=>console.log('RESP sin foto: la página no dibuja'));await c.close()}
-{const [c,p]=await abre(CEL);await p.route(/assets\/index-.*\.js/,()=>{});p.goto(B+'/admin',{waitUntil:'commit'}).catch(()=>{});await p.waitForTimeout(2500);console.log('RESP mientras carga',JSON.stringify(await ver(p)));await foto(p,'arranque');await p.waitForTimeout(9500);console.log('RESP a los 12 s',JSON.stringify(await ver(p)));await foto(p,'tarda');await c.close()}
-{const [c,p]=await abre(CEL);await p.goto(B+'/admin');await p.waitForTimeout(4000);console.log('RESP normal',JSON.stringify(await ver(p)),'letras',await p.evaluate(()=>document.querySelector('link[href*="css2"]').media),'desborde',await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth));await c.close()}
+const CEL={viewport:{width:390,height:844},isMobile:true,hasTouch:true,locale:'es-CO',timezoneId:'America/Tegucigalpa'}
+const med=l=>l.sort((a,b)=>a-b)[Math.floor(l.length/2)]
+const red=async p=>{const c=await p.context().newCDPSession(p);await c.send('Network.enable');await c.send('Network.emulateNetworkConditions',{offline:false,latency:150,downloadThroughput:1.6e6/8,uploadThroughput:75e4/8});await c.send('Emulation.setCPUThrottlingRate',{rate:4});let bytes=0;c.on('Network.loadingFinished',e=>bytes+=e.encodedDataLength);return ()=>bytes}
+const visible=(p,fn)=>p.waitForFunction(fn,null,{timeout:60000,polling:50})
+for(const [n,P] of [['ANTES',4001],['AHORA',4000]]){const B='http://localhost:'+P,r={formulario:[],entrar:[],volver:[],frio:[],kb:[]}
+for(let i=0;i<3;i++){const c=await b.newContext(CEL),p=await c.newPage();p.on('pageerror',e=>console.log('ERR',n,e.message));await p.route(/fonts\.g/,x=>x.abort());const bytes=await red(p)
+let t=Date.now();p.goto(B+'/admin',{waitUntil:'commit'});await visible(p,()=>{const i=document.querySelector('input[type=password]');if(!i)return false;for(let e=i;e;e=e.parentElement)if(Number(getComputedStyle(e).opacity)<.95)return false;return true});r.formulario.push(Date.now()-t);r.kb.push(bytes()/1024)
+await p.fill('input[type=email]','admin@chikisdtv.com');await p.fill('input[type=password]','admin123');await p.waitForTimeout(6000)
+if(i===0&&n==='AHORA'&&false)0
+const tok=await p.evaluate(()=>1);t=Date.now();await p.keyboard.press('Enter');await visible(p,()=>/Cierre proyectado/.test(document.body.innerText));r.entrar.push(Date.now()-t)
+const token=await p.evaluate(()=>localStorage.getItem('token'))
+const q=await c.newPage();await q.route(/fonts\.g/,x=>x.abort());await red(q);t=Date.now();q.goto(B+'/admin',{waitUntil:'commit'});await visible(q,()=>/Cierre proyectado/.test(document.body.innerText));r.volver.push(Date.now()-t);await c.close()
+const d=await b.newContext(CEL),f=await d.newPage();await f.addInitScript(x=>localStorage.setItem('token',x),token);await f.route(/fonts\.g/,x=>x.abort());const by=await red(f);t=Date.now();f.goto(B+'/admin',{waitUntil:'commit'});await visible(f,()=>/Cierre proyectado/.test(document.body.innerText));r.frio.push(Date.now()-t);if(i===2){await f.waitForTimeout(2500);console.log('RESP',n,'total Dashboard primera vez KB',Math.round(by()/1024));if(P===4000)console.log('FOTO dash',(await f.screenshot({type:'jpeg',quality:60})).toString('base64'))}await d.close()}
+console.log('RESP',n,Object.entries(r).map(([k,l])=>k+' '+Math.round(med(l))).join(' | '))}
 await b.close()
