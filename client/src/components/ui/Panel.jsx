@@ -18,10 +18,10 @@ export function Panel({ titulo, detalle, accion, className, children }) {
 
 export function SelectorMedida({ opciones, valor, onChange, etiqueta = 'Medida' }) {
   return (
-    <div role="group" aria-label={etiqueta} className="flex rounded-lg bg-slate-100 p-1 text-xs font-semibold">
+    <div role="group" aria-label={etiqueta} className="flex max-w-full overflow-x-auto rounded-lg bg-slate-100 p-1 text-[13px] font-semibold md:text-xs">
       {opciones.map(([k, t]) => (
         <button key={k} type="button" aria-pressed={valor === k} onClick={() => onChange(k)}
-          className={cn('px-3 py-1.5 rounded-md', valor === k ? 'bg-white text-brand-accent shadow-sm' : 'text-slate-500 hover:text-slate-700')}>{t}</button>
+          className={cn('flex-shrink-0 whitespace-nowrap px-3 py-1.5 rounded-md', valor === k ? 'bg-white text-brand-accent shadow-sm' : 'text-slate-500 hover:text-slate-700')}>{t}</button>
       ))}
     </div>
   )

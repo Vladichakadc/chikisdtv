@@ -650,7 +650,7 @@ export default function CuentasPadrePage() {
       <div className="space-y-6 pb-8">
 
         {/* ── HERO HEADER ── */}
-        <div className="cp-a1 relative rounded-3xl overflow-hidden" style={{ background: 'linear-gradient(135deg,#0f172a 0%,#1e1b4b 100%)' }}>
+        <div className="encabezado cp-a1 relative rounded-3xl overflow-hidden" style={{ background: 'linear-gradient(135deg,#0f172a 0%,#1e1b4b 100%)' }}>
           <div className="cp-orb-1 absolute -top-12 -left-12 w-64 h-64 rounded-full opacity-[.15] pointer-events-none" style={{ background: 'radial-gradient(circle,#4f46e5,transparent 70%)' }} />
           <div className="cp-orb-2 absolute -bottom-16 right-0 w-72 h-72 rounded-full opacity-[.10] pointer-events-none" style={{ background: 'radial-gradient(circle,#3b82f6,transparent 70%)' }} />
           <div className="absolute inset-0 opacity-[.03] pointer-events-none" style={{ backgroundImage: 'linear-gradient(#fff 1px,transparent 1px),linear-gradient(90deg,#fff 1px,transparent 1px)', backgroundSize: '32px 32px' }} />

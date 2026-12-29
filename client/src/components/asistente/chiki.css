@@ -56,6 +56,9 @@
 .chiki[data-estado="bien"] .chiki-cabeza { animation: chiki-salta .5s cubic-bezier(.34, 1.4, .64, 1) 2; }
 .chiki[data-estado="alerta"] .chiki-cabeza { animation: chiki-niega .16s ease-in-out 4 alternate; }
 .chiki-viva[data-estado="duerme"] .chiki-cabeza { animation: chiki-cabecea 4s ease-in-out infinite alternate; }
+/* Lo que pasa al soltarlo desde arriba */
+.chiki-viva[data-estado="mareado"] .chiki-todo { animation: chiki-mareo .5s ease-in-out 3 alternate; }
+.chiki-viva[data-estado="mareado"] .chiki-giro { animation: chiki-giro .9s linear infinite; }
 .chiki-zeta { animation: chiki-zeta 3s ease-in-out infinite; }
 .chiki-saludo { animation: chiki-asoma .45s cubic-bezier(.22, 1, .36, 1) both; }
 
@@ -94,6 +97,8 @@
 @keyframes chiki-onda { from { opacity: .9; } to { opacity: 0; } }
 @keyframes chiki-niega { to { transform: rotate(3deg); } }
 @keyframes chiki-zeta { 0%, 100% { opacity: .2; transform: translateY(3px); } 50% { opacity: 1; transform: none; } }
+@keyframes chiki-mareo { from { transform: rotate(-7deg); } to { transform: rotate(7deg); } }
+@keyframes chiki-giro { to { transform: rotate(360deg); } }
 @keyframes chiki-asoma { from { opacity: 0; transform: translateY(12px) scale(.96); } }
 
 @media (prefers-reduced-motion: reduce) {
@@ -102,6 +107,6 @@
 }
 
 /* Lo que comenta mientras anda por la página: el globo queda sobre su cabeza */
-.chiki-globo { bottom: 6.75rem; animation: chiki-asoma .3s cubic-bezier(.22, 1, .36, 1) both; }
+.chiki-globo { bottom: 5.75rem; animation: chiki-asoma .3s cubic-bezier(.22, 1, .36, 1) both; }
 @media (min-width: 768px) { .chiki-globo { bottom: 9.25rem; } }
 @media (prefers-reduced-motion: reduce) { .chiki-globo { animation: none; } }

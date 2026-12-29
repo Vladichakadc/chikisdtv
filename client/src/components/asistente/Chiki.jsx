@@ -16,6 +16,7 @@ const CARAS = {
   alerta: <><path d="M52 46l14 5M108 46l-14 5M71 78h18" {...LINEA} /><circle cx="61" cy="61" r="5.5" /><circle cx="99" cy="61" r="5.5" /></>,
   camina: <>{ojos(49, 16)}<path d="M71 74q9 7 18 0" {...LINEA} /></>,
   cuelga: <><circle cx="60" cy="56" r="8" /><circle cx="100" cy="56" r="8" /><ellipse cx="80" cy="77" rx="6" ry="7" /></>,
+  mareado: <><g className="chiki-giro"><path d="M52 57a8 8 0 1 1 8 8a5 5 0 1 1 0-8" {...LINEA} strokeWidth={3} /></g><g className="chiki-giro"><path d="M92 57a8 8 0 1 1 8 8a5 5 0 1 1 0-8" {...LINEA} strokeWidth={3} /></g><path d="M69 77q5-5 11 0t11 0" {...LINEA} /></>,
   duerme: <path d="M52 58q8 8 16 0M92 58q8 8 16 0M74 77h12" {...LINEA} />,
 }
 const brazo = (d, x, lado) => <g className={`chiki-brazo chiki-brazo-${lado}`}><path d={d} fill="none" className="stroke-slate-400" strokeWidth="8" strokeLinecap="round" /><circle cx={x} cy="97" r="9" className="fill-brand-primary" /></g>

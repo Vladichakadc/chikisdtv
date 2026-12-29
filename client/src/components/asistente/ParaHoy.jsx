@@ -5,14 +5,15 @@ import { cn } from '../../utils/cn'
 
 // Lo más importante de hoy, sin preguntarlo (server/bot/resumenDia.js). Se
 // vuelve a pedir cada vez que se abre el panel. Si no carga, no estorba.
-export default function ParaHoy({ abierto, ocupado, onPreguntar }) {
+// `onPreguntas`: qué se suele preguntar en la página abierta
+export default function ParaHoy({ abierto, ocupado, onPreguntar, onPreguntas }) {
   const [puntos, setPuntos] = useState(null)
   useEffect(() => {
     if (!abierto) return undefined
     let vivo = true
-    api.get('/admin/asistente/resumen', { silent: true }).then(r => { if (vivo) setPuntos(r.data.puntos) }).catch(() => {})
+    api.get('/admin/asistente/resumen', { silent: true, params: { ruta: window.location.pathname } }).then(r => { if (vivo) { setPuntos(r.data.puntos); onPreguntas(r.data.preguntas || []) } }).catch(() => {})
     return () => { vivo = false }
-  }, [abierto])
+  }, [abierto, onPreguntas])
 
   if (!puntos) return null
   if (!puntos.length) return <p className="text-sm text-slate-600">Todo tranquilo por hoy: nada urgente ni fuera de lo normal.</p>

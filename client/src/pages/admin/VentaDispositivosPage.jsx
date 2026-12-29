@@ -876,7 +876,7 @@ export default function VentaDispositivosPage() {
       <div className="space-y-6 pb-8">
 
         {/* ── HERO HEADER ── */}
-        <div className="iv-a1 relative rounded-3xl overflow-hidden"
+        <div className="encabezado iv-a1 relative rounded-3xl overflow-hidden"
              style={{ background: 'linear-gradient(135deg,#1e1b4b 0%,#1e293b 100%)' }}>
           <div className="iv-orb-1 absolute -top-12 -left-12 w-64 h-64 rounded-full opacity-[.18] pointer-events-none"
                style={{ background: 'radial-gradient(circle,#6366f1,transparent 70%)' }} />

@@ -62,7 +62,7 @@ function diasHasta(fecha) {
 function SmartTagCP({ tone = 'info', children }) {
   const s = { good: 'bg-emerald-100 text-emerald-700', warn: 'bg-amber-100 text-amber-700', bad: 'bg-red-100 text-red-700', info: 'bg-sky-100 text-sky-700' }
   return (
-    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold whitespace-nowrap ${s[tone]}`}>
+    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold sm:whitespace-nowrap ${s[tone]}`}>
       <Sparkles size={10} />{children}
     </span>
   )
@@ -72,7 +72,7 @@ function BiCardCP({ icon: Icon, label, value, sub, variant = 'light', tag }) {
   const styles = { solid: 'bg-gradient-to-br from-sky-500 to-sky-700 text-white', light: 'bg-white border-2 border-sky-200 text-sky-700', outline: 'bg-sky-50 border border-sky-300 text-sky-800' }
   const iconBg  = { solid: 'bg-white/20', light: 'bg-sky-100', outline: 'bg-sky-200/60' }
   return (
-    <div className={`${styles[variant]} rounded-xl p-5 shadow-md hover:shadow-lg transition-all hover:-translate-y-0.5`}>
+    <div className={`${styles[variant]} min-w-0 rounded-xl p-3.5 sm:p-5 shadow-md hover:shadow-lg transition-all hover:-translate-y-0.5`}>
       <div>
         <div>
           <div className={`${iconBg[variant]} float-right ml-2 rounded-lg p-2`}><Icon size={18} /></div>
@@ -418,7 +418,7 @@ export default function ProyeccionRecargasPage() {
       <style>{CSS}</style>
 
       {/* ── HERO HEADER ── */}
-      <div className="pr-a1 relative rounded-3xl overflow-hidden mb-6" style={{ background: 'linear-gradient(135deg,#312e81 0%,#1e1b4b 100%)' }}>
+      <div className="encabezado pr-a1 relative rounded-3xl overflow-hidden mb-6" style={{ background: 'linear-gradient(135deg,#312e81 0%,#1e1b4b 100%)' }}>
         <div className="pr-orb-1 absolute -top-12 -left-12 w-64 h-64 rounded-full opacity-[.20] pointer-events-none" style={{ background: 'radial-gradient(circle,#6366f1,transparent 70%)' }} />
         <div className="pr-orb-2 absolute -bottom-16 right-0 w-72 h-72 rounded-full opacity-[.15] pointer-events-none" style={{ background: 'radial-gradient(circle,#818cf8,transparent 70%)' }} />
         <div className="absolute inset-0 opacity-[.03] pointer-events-none" style={{ backgroundImage: 'linear-gradient(#fff 1px,transparent 1px),linear-gradient(90deg,#fff 1px,transparent 1px)', backgroundSize: '32px 32px' }} />
@@ -522,7 +522,7 @@ export default function ProyeccionRecargasPage() {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 xl:grid-cols-4 gap-4 mb-4">
+          <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4 mb-4">
             <BiCardCP icon={CalendarClock} variant="solid"   label={`CPs a renovar (${textoAnios})`} value={totalCuentas}
               sub="cuentas padre con vencimiento en el período elegido"
               tag={{ tone: totalCuentas > 20 ? 'warn' : 'info', text: `${totalCuentas} renovaciones proyectadas` }} />
