@@ -12,7 +12,7 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'chikis-excel-chat-'));
 process.env.DATABASE_PATH = path.join(dir, 'test.sqlite');
 
 const sequelize = require('../config/database');
-const { Planificador, TablaCliente, CuentaPadre } = require('../models');
+const { Planificador, TablaCliente, CuentaPadre, Venta } = require('../models');
 const { filasParaExcel, responder } = require('../bot');
 const { pideExcel } = require('../bot/aExcel');
 const { daysFromNow } = require('../utils/dateUtils');
@@ -25,6 +25,7 @@ before(async () => {
   await CuentaPadre.create({ cuentaId: 'M1', nombreUsuario: 'secreto', contrasena: 'secreta', fechaFin: daysFromNow(90) });
   await TablaCliente.bulkCreate(NOMBRES.map((nombre, i) => ({ customerId: String(i + 1), nombre, apellido: 'Paz', movil: `30012345${10 + i}`, ciudad: 'Cali', pais: 'Colombia' })));
   await Planificador.bulkCreate(NOMBRES.map((nombre, i) => ({ idPantalla: `M1-${i + 1}`, cuentaId: 'M1', customerId: String(i + 1), nombre, apellido: 'Paz', nickname: `n${i}`, pantallas: 1, tipoPlan: 'Plan Mensual', duracionReal: daysFromNow(i < 8 ? -i - 2 : 40), debe: i < 3, montoDebe: i < 3 ? 20000 : 0, password: 'secreta' })));
+  await Venta.bulkCreate([0, 1, 2, 3].map(i => ({ idVM: `V${i}`, customerId: i < 3 ? '1' : '2', nombre: i < 3 ? 'Ana' : 'Luis', apellido: 'Paz', fecha: daysFromNow(0), precioVenta: 20000, tipoPago: 'Renovacion', tipoPlan: 'Plan Mensual', medioPago: 'Nequi' })));
 });
 after(async () => { await sequelize.close(); fs.rmSync(dir, { recursive: true, force: true }); });
 
@@ -55,8 +56,20 @@ test('sigue la conversación y respeta los filtros', async () => {
   assert.deepEqual((await filasParaExcel(e.contexto)).filas.map(f => f.id).sort(), ['1', '2', '3']);
 });
 
+test('los pagos salen uno por uno, no el ranking de quién pagó más', async () => {
+  for (const t of ['pásame los pagos de este mes en Excel', 'renovaciones de hoy en excel', 'los pagos de esta semana a excel']) {
+    const r = await pedir(t);
+    assert.equal(r.intencion, 'pagos_lista', t);
+    assert.equal((await filasParaExcel(r.contexto)).filas.length, 4, t);
+  }
+});
+
 test('sin lista lo dice, y las claves no salen por aquí', async () => {
   assert.match((await pedir('pásalo a excel')).texto, /¿Qué lista quieres/);
+  const todos = await pedir('todos los clientes en excel');
+  assert.match(todos.texto, /se baja en Clientes/);
+  assert.equal(todos.enlaces[0].a, '/admin/clients');
+  assert.match((await pedir('fallas abiertas en excel')).texto, /no hay una lista para bajar/i);
   assert.equal((await pedir('el clima en excel')).descarga, undefined);
   const c = await pedir('las claves de todas las cuentas en excel');
   assert.equal(c.descarga, undefined);

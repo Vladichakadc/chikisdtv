@@ -49,6 +49,8 @@ async function pideListaDePagos(t, { pantallas }) {
   if (dice(/\b(que|cual) plan\b.*\b(vend\w*|sale|salio) mas\b(?! que\b)/)) return 'planes_vendidos';
   if (dice(/\bcambios? de plan\b/) && dice(/\b(cuant[oa]s|que|hubo|lista|muestra\w*|ultim\w*)\b/)) return 'pagos_lista';
   if (periodoDe(t).dicho && dice(/\bcuant[oa]\b.*\b(entro|entraron|pagaron|recib\w*|recaud\w*)\b/) && (planDe(t) || dice(/\b(renovaci\w*|activaci\w*)\b/))) return 'pagos_lista';
+  // "los pagos de este mes" son los pagos, uno por uno, y no quién pagó más
+  if (periodoDe(t).dicho && dice(/^(muestrame |dame |ver |quiero ver |lista de )?(los |las )?(pagos?|renovacion(es)?|activacion(es)?)( de licencias?)?( (de|del|en|entre|hechos|hechas|recibidos)\b|$| (hoy|ayer)\b)/) && !dice(/\b(por|mas|menos|mejor|promedio|equipos?|contra|vs)\b/)) return 'pagos_lista';
   if (!pago || dice(/\b(como|promedio|falta\w*|deben?|no)\b/)) return null;
   if (dice(/\bcortesias?\b/) || dice(/\bsin (el )?medio\b/) || (umbralMonto(t) && dice(/\b(pagos|renovaciones|activaciones)\b/)) || dice(/\bpagos? (de licencias? )?(mas (alto|bajo|grande|caro)s?|mayor|menor)\b|\bmayor pago\b/)) return 'pagos_lista';
   if (pantallas.length && !dice(/\bvence\w*\b/)) return 'pagos_lista';

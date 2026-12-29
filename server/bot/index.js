@@ -15,7 +15,7 @@ const { EJEMPLO_DE } = require('./intenciones');
 const { conAnio, nombreDe, mesesDe, aniosDe } = require('./entidades');
 const { buscarClientes } = require('./clientes');
 const { corregir } = require('./lenguaje');
-const { pideExcel, tablaDe } = require('./aExcel');
+const { pideExcel, tablaDe, tablaEntera } = require('./aExcel');
 const { recordar } = require('./recordar');
 const { regla, avisos } = require('./reglas');
 const { siPideAccesos } = require('./accesos');
@@ -79,13 +79,17 @@ const conDescarga = (r) => ({ ...r, descarga: r.descarga || { filas: r.filas.len
 async function listaExcel(resto, previo, original, ruta) {
   const ayuda = { sugerencias: ['Los vencidos en Excel', 'Los clientes que deben en Excel', 'Los que vencen esta semana en Excel'], intencion: 'excel' };
   if (!resto && !previo.intencion) return { texto: '¿Qué lista quieres en Excel? Por ejemplo, "los vencidos en Excel".', ...ayuda };
+  const entera = resto && !await regla(resto) && tablaEntera(resto);
+  if (entera) return { texto: `La tabla completa se baja en ${entera.nombre}, con “Exportar Excel”: ahí la puedes filtrar antes.`, enlaces: [{ texto: `Abrir ${entera.nombre}`, a: entera.a }], intencion: 'excel' };
   // "los que deben" no es una pregunta completa: se intenta también como una
   for (const t of resto ? [resto, `quienes son ${resto}`, `muestrame ${resto}`] : ['ver todos']) {
     const { sinGuia, ...r } = await contestar(t, previo, original, ruta);
     if (bajable(r)) return { ...conDescarga(r), texto: `${r.texto} Toca “Descargar en Excel” para bajar la lista completa.` };
-    if (r.intencion && !resto) break;
+    // La entendió, pero no es una lista o no hay nadie: vale esa respuesta
+    if (r.intencion && resto) return { ...r, texto: `${r.texto} De esto no hay una lista para bajar en Excel.` };
+    if (r.intencion) break;
   }
-  return { texto: resto ? 'De eso no tengo una lista para bajar. Puedo darte en Excel una de clientes, pagos, cuentas, fallas o bajas. La tabla completa se baja con “Exportar Excel” en su página.' : 'La respuesta anterior no es una lista que se pueda bajar.', ...ayuda };
+  return { texto: resto ? 'De eso no tengo una lista para bajar. Puedo darte en Excel una de clientes, pagos, cuentas, fallas o bajas.' : 'La respuesta anterior no es una lista que se pueda bajar.', ...ayuda };
 }
 // Las filas completas de una respuesta anterior, según su contexto ya revisado
 async function filasParaExcel(contexto) {

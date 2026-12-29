@@ -21,6 +21,15 @@ function pideExcel(texto) {
   return { resto: ANTERIOR.test(resto) ? '' : resto };
 }
 
+// Una tabla entera ya se baja en su página, con todas sus columnas
+const COMPLETAS = [
+  [/^clientes( activos| registrados)?$/, 'Clientes', '/admin/clients'], [/^(ventas?|ingresos|pagos)( .*)?$/, 'Pagos', '/admin/payments'],
+  [/^(equipos( vendidos)?|ventas? de equipos|equipos vendidos .*)$/, 'Venta de Equipos', '/admin/ventas-dispositivos'], [/^inventario( .*)?$/, 'Inventario Equipos', '/admin/devices'],
+  [/^(recargas|costos?)( .*)?$/, 'Costo Pantalla', '/admin/costo-pantalla'], [/^gastos( .*)?$/, 'Gastos y Metas', '/admin/gastos-y-metas'], [/^(planificador|pantallas)$/, 'Planificador', '/admin/planificador'],
+];
+const sinArticulo = (t) => t.replace(/^(?:(?:todos|todas|los|las|el|la|mis|mi) )+/, '');
+const tablaEntera = (resto) => { const x = COMPLETAS.find(([re]) => re.test(sinArticulo(resto))); return x && { nombre: x[1], a: x[2] }; };
+
 const idDe = (f) => (f.a?.startsWith('/admin/clients/') ? decodeURIComponent(f.a.slice('/admin/clients/'.length)) : null);
 
 // Si la lista es de clientes, cada fila lleva además lo que sirve para llamarlos
@@ -40,4 +49,4 @@ async function tablaDe(filas) {
   };
 }
 
-module.exports = { pideExcel, tablaDe };
+module.exports = { pideExcel, tablaDe, tablaEntera };
