@@ -65,6 +65,8 @@ if (serveStatic) {
 }
 
 app.use((err, req, res, next) => {
+  // Datos mal formados o demasiado grandes: es la petición, no una falla del servidor
+  if (err.status >= 400 && err.status < 500) return res.status(err.status).json({ error: 'La solicitud no se pudo leer.' });
   console.error('[ERROR]', err);
   res.status(500).json({ error: 'Error interno del servidor' });
 });

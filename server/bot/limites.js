@@ -7,25 +7,31 @@ const MAX_TEXTO = 300;
 const POR_MINUTO = 20;
 const ACCIONES_POR_MINUTO = 6;
 
+// "el usuario de M1", "con qué correo entra la cuenta 5", "los accesos de M2".
+// "¿cuántos usuarios...?" son clientes, y "el usuario no sirve" es una falla.
+const pideAcceso = (t) => /\b(usuario|correo|login|accesos?|pass|pin|claves?)\b.*\b(cuentas?|[a-z]{1,3}-?\d{1,4}(-\d+)?)\b|\b(cuentas?|[a-z]{1,3}-?\d{1,4})\b.*\b(usuario|correo|login|pass|pin)\b/.test(t)
+  && !/\b(quien|quienes|cuant[oa]s|registra\w*|reporta\w*|fallas?|mal|incorrect\w*|invalid\w*|no (le |les |me |la |lo )?\w+)\b/.test(t);
+
 const BLOQUEOS = [
   {
-    es: (t) => /\b(contrasenas?|passwords?|credencial(es)?)\b/.test(t)
+    es: (t) => pideAcceso(t) || /\b(contrasenas?|passwords?|credencial(es)?)\b/.test(t)
       || (/\bclaves?\b/.test(t) && /\b(dame|dime|cual|ver|muestra\w*|pasa\w*|envia\w*|necesito|clave de|clave del)\b/.test(t)),
     texto: 'No muestro usuarios ni contraseñas. Consúltalas en el Planificador o en Cuentas Padre: ahí queda registro de quién las vio.',
     enlaces: [{ texto: 'Abrir Cuentas Padre', a: '/admin/cuentas-padre' }],
   },
   {
-    es: (t) => /\b(borra|borrar|borres|elimina|eliminar|elimines|dar de baja|da de baja|dale de baja|suspende|suspender)\b/.test(t),
+    es: (t) => /\b(borra|borrar|borres|elimina|eliminar|elimines|dar de baja|da de baja|dale de baja|suspende|suspender)\b/.test(t)
+      || /^(por favor )?(borr|elimin|quit|cancel|suspend)(a|e|ar)(me|le|les)?(lo|la|los|las)?\b/.test(t),
     texto: 'No borro registros ni doy de baja clientes. Hazlo en su página, donde ves todo lo que cambia antes de guardar.',
     enlaces: [{ texto: 'Abrir Planificador', a: '/admin/planificador' }, { texto: 'Abrir Bajas', a: '/admin/bajas' }],
   },
   {
-    es: (t) => /\b(renueva|renuevale|renovar a|registra\w* (un |el |la |una )?(pago|venta|renovacion|gasto|meta)|anota\w* (un |el |la |una )?(pago|venta|renovacion|gasto))\b|\b(registra|registrar|registrale|registrame|registres|anota|anotar|anotale|anotame|anotes)\b.*\bpag(o|os|ue|aron|ado)\b/.test(t),
+    es: (t) => /\b(renueva|renuevale|renovar a|registra\w* (un |el |la |una )?(pago|venta|renovacion|gasto|meta)|anota\w* (un |el |la |una )?(pago|venta|renovacion|gasto))\b|\b(registra|registrar|registrale|registrame|registres|anota|anotar|anotale|anotame|anotes)\b.*\bpag(o|os|ue|aron|ado)\b|\bno (le |les )?cobres\b|\bpag(o|ado)\b.*\bmarcal[oa]\b|\bmarcal[oa]\b.*\bpag(o|ado|ada)\b/.test(t),
     texto: 'No muevo dinero: los pagos y las renovaciones se registran en su página para que revises el valor y la fecha.',
     enlaces: [{ texto: 'Renovar en el Planificador', a: '/admin/planificador' }, { texto: 'Abrir Pagos', a: '/admin/payments' }],
   },
   {
-    es: (t) => /^(por favor )?(cambia|cambiale|edita|modifica|actualiza|corrige)\b/.test(t),
+    es: (t) => /^(por favor )?(cambia|cambiale|edita|modifica|actualiza|corrige)\b/.test(t) || (/^(por favor )?(pasa|sube|baja|pon|agrega|asigna|aumenta|mueve|cambia)(le|les|lo|la)\b/.test(t) && !/\bmensajes?\b/.test(t)),
     texto: 'No edito datos de clientes, planes ni precios. Ábrelos en su página para cambiarlos.',
     enlaces: [{ texto: 'Abrir Clientes', a: '/admin/clients' }, { texto: 'Abrir Planes', a: '/admin/plans' }],
   },

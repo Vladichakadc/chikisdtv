@@ -56,6 +56,9 @@ async function regla(texto, { esCliente = false } = {}) {
   if (dice(/\b(redact\w*|escrib\w*|prepar\w*|arm(a|ame|ar)|haz(me)?|dame|necesito|quiero|hacer(me)?|crea(me)?)\b.*\bmensajes?\b|^mensaje (de|para)\b|^(y )?que le (escribo|digo|mando|pongo) a\b/)) return 'mensaje';
   if (!/\berror\b/.test(t) && guia(t)) return 'como_se_hace';
   // "el fire se queda en el logo" es una falla, no una pregunta por el inventario
+  if (/^(si|no|ok|okey|okay|vale|dale|listo|bueno|bien|ya|claro|perfecto|entendido|de acuerdo|aja)$/.test(t)) return 'entendido';
+  if (!esCliente && /^(chiki )?(puedes |sabes |ponte a |quiero que )?(baila|bailas|bailar|bailes|bailame|salta|saltas|saltar|saltes|brinca|brincar)( chiki| un poco| para mi| por favor)*$/.test(t)) return 'baila';
+  if (!esCliente && /\bno (han|ha) (vuelto|regresado) a (comprar|pagar|renovar)\b/.test(t)) return 'vencidas';
   const visto = reconocer(t), reporta = !!(visto.tipo || visto.opciones), modulo = registroDe(t, { esCliente }) || (esCliente ? null : moduloDe(t));
   if (modulo && !(reporta && modulo === 'equipos')) return modulo;
   if (temaDe(t, { esCliente })) return 'investigar';

@@ -47,12 +47,12 @@ export default function SaludoChiki({ onPreguntar, onAbrir }) {
   if (!saludo) return null
   const cerrar = () => setSaludo(null)
   return (
-    <aside role="status" aria-label="Saludo de Chiki" onPointerEnter={() => setQuieto(true)} onPointerLeave={() => setQuieto(false)} onFocus={() => setQuieto(true)} onBlur={() => setQuieto(false)}
+    <aside aria-label="Saludo de Chiki" onPointerEnter={() => setQuieto(true)} onPointerLeave={() => setQuieto(false)} onFocus={() => setQuieto(true)} onBlur={() => setQuieto(false)}
       className="chiki-saludo fixed right-3 top-[3.75rem] z-30 flex w-[min(21rem,calc(100vw-1.5rem))] items-end gap-2 rounded-2xl border border-ui-border bg-ui-surface pl-2 pr-3 shadow-xl md:bottom-20 md:right-5 md:top-auto">
       <button type="button" onClick={() => { cerrar(); onAbrir() }} aria-label="Hablar con Chiki" className="flex-shrink-0 self-end rounded-xl touch-manipulation focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-primary">
         <Chiki viva estado={baila ? 'baila' : 'saluda'} className="block h-[92px] w-[98px]" />
       </button>
-      <div className="min-w-0 flex-1 py-3">
+      <div role="status" className="min-w-0 flex-1 py-3">
         <p className="pr-7 text-[15px] font-bold leading-snug text-slate-900">{saludo.texto}</p>
         {saludo.pendientes && <p className="mt-0.5 text-[13px] leading-snug text-slate-700">{saludo.pendientes}</p>}
         {saludo.colombia && <p className="mt-0.5 text-[13px] leading-snug text-slate-600">{saludo.colombia}</p>}

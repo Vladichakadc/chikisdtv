@@ -97,6 +97,7 @@ async function prepararContacto(texto, usuarioId) {
     { titulo: 'Marcar como contactado', detalle: `${t.nombre} sale de Tareas de hoy`, hecho: `${t.nombre} quedó como contactado. Puedes deshacerlo en Tareas de hoy.` });
 }
 
+const porConfirmar = (usuarioId) => [...propuestas.values()].some(p => p.usuarioId === usuarioId && p.vence >= Date.now());
 const preparar = (herramienta, texto, usuarioId) => (herramienta === 'registrar_falla' ? prepararFalla : prepararContacto)(texto, usuarioId);
 
 const anotar = (usuario, p, estado, error = null) => BotAccion.create({
@@ -118,4 +119,4 @@ async function resolver(id, usuario, confirmar) {
   return { texto: p.hecho };
 }
 
-module.exports = { cual, preparar, resolver, propuestas, VIGENCIA_MS };
+module.exports = { cual, preparar, porConfirmar, resolver, propuestas, VIGENCIA_MS };

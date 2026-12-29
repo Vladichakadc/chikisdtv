@@ -48,8 +48,10 @@ const consultas = {
     return l.length ? investigar(texto, { clienteId: l[0].customerId }) : { texto: `No encontré un cliente con "${nombre.join(' ')}".` };
   },
   mensaje: (texto, opciones) => mensaje(texto, { ...opciones, tareas }),
-  saludo: async () => ({ texto: 'Hola. ¿Qué necesitas revisar?', sugerencias: EJEMPLOS.slice(0, 4) }),
+  saludo: async (texto) => ({ texto: `${{ dias: 'Buenos días', tardes: 'Buenas tardes', noches: 'Buenas noches' }[texto.match(/\bbuen[oa]s (dias|tardes|noches)\b/)?.[1]] || 'Hola'}. ¿Qué necesitas revisar?`, sugerencias: EJEMPLOS.slice(0, 4) }),
   gracias: async () => ({ texto: 'Con gusto.' }),
+  entendido: async () => ({ texto: '¿Qué más necesitas revisar?', sugerencias: EJEMPLOS.slice(0, 4) }),
+  baila: async () => ({ texto: '¡Claro! Mírame.' }),
   ayuda: async (texto) => ({
     texto: (/\b(eres|llamas)\b/.test(palabras(texto).join(' ')) ? 'Soy Chiki, el asistente de ChikidsTV. Soy un programa, no una persona. ' : '') + 'Te digo cómo va el negocio y qué atender primero. Consulto tareas, vencimientos, deudas, pantallas libres, cuentas padre, clientes, planes, equipos y soporte. '
       + 'También ventas, qué cambió de un mes a otro, mejores clientes, medios de pago, bajas y sus motivos, costos, recargas, metas y caja. '

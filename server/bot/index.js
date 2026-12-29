@@ -6,11 +6,11 @@
 //   5. motor (cerebro.js)        → entiende la pregunta, ya corregida (lenguaje.js)
 //   6. consulta (consultas.js)   → lee y responde con datos del CRM
 const { bloqueo, permiteAcciones } = require('./limites');
-const { cual, preparar } = require('./acciones');
+const { cual, preparar, porConfirmar } = require('./acciones');
 const { clasificar, clasificarRespaldo } = require('./cerebro');
 const { consultas, EJEMPLOS } = require('./consultas');
 const { EJEMPLO_DE } = require('./intenciones');
-const { nombreDe, mesesDe, aniosDe } = require('./entidades');
+const { conAnio, nombreDe, mesesDe, aniosDe } = require('./entidades');
 const { buscarClientes } = require('./clientes');
 const { corregir } = require('./lenguaje');
 const { regla, avisos } = require('./reglas');
@@ -21,10 +21,15 @@ const { MAX_FILAS, plano, palabras } = require('./texto');
 
 async function responder(original, usuario, contextoRecibido) {
   const nombres = new Set((await buscarClientes(null)).flatMap(c => palabras([c.nombre, ...c.nicknames].join(' '))));
-  const texto = corregir(original, nombres);
+  const texto = conAnio(corregir(original, nombres));
   // También con lo corregido: "contrazeña" pide lo mismo que "contraseña"
   const limite = bloqueo(original) || bloqueo(texto);
   if (limite) return { texto: limite.texto, enlaces: limite.enlaces, intencion: 'limite' };
+
+  // Un "sí" escrito o hablado no guarda nada: que no crea que ya quedó
+  if (porConfirmar(usuario.id) && /^(si|ok|okey|dale|listo|claro|bueno|hazlo|guardal[oa]|confirm\w*|acepto|si,? (confirm\w*|guardal[oa]|hazlo|dale))$/.test(plano(original).replace(/[.!¡]/g, '').trim())) {
+    return { texto: 'Todavía no he guardado nada. Toca Confirmar en la pantalla para guardarlo, o Cancelar.', intencion: 'por_confirmar' };
+  }
 
   const previo = leerContexto(contextoRecibido, consultas);
   // Para guardar algo se exige el verbo tal como lo escribió la persona
