@@ -45,8 +45,8 @@ const consultas = {
   mensaje: (texto, opciones) => mensaje(texto, { ...opciones, tareas }),
   saludo: async () => ({ texto: 'Hola. ¿Qué necesitas revisar?', sugerencias: EJEMPLOS.slice(0, 4) }),
   gracias: async () => ({ texto: 'Con gusto.' }),
-  ayuda: async () => ({
-    texto: 'Te digo cómo va el negocio y qué atender primero. Consulto tareas, vencimientos, deudas, pantallas libres, cuentas padre, clientes, planes, equipos y soporte. '
+  ayuda: async (texto) => ({
+    texto: (/\b(eres|llamas)\b/.test(palabras(texto).join(' ')) ? 'Soy Chiki, el asistente de ChikidsTV. Soy un programa, no una persona. ' : '') + 'Te digo cómo va el negocio y qué atender primero. Consulto tareas, vencimientos, deudas, pantallas libres, cuentas padre, clientes, planes, equipos y soporte. '
       + 'También ventas, qué cambió de un mes a otro, mejores clientes, medios de pago, bajas y sus motivos, costos, recargas, metas y caja. '
       + 'Cruzo datos, como "clientes de Cali con plan anual que deben", e investigo a fondo las ventas, las bajas o un cliente. '
       + 'Explico cómo se hace cada cosa en la aplicación y preparo el mensaje de cobro o de renovación para que lo envíes tú. '

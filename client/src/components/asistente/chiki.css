@@ -1,0 +1,21 @@
+/* Movimientos de Chiki. Cada uno va atado a su estado: en reposo solo parpadea. */
+.chiki * { transform-box: fill-box; transform-origin: center; }
+.chiki-ojos { animation: chiki-parpadeo 5s infinite; }
+.chiki[data-estado="habla"] .chiki-boca { animation: chiki-boca .3s ease-in-out infinite alternate; }
+.chiki[data-estado="piensa"] .chiki-punto { animation: chiki-punto 1s infinite; }
+.chiki[data-estado="piensa"] .chiki-punto:nth-of-type(2) { animation-delay: .2s; }
+.chiki[data-estado="piensa"] .chiki-punto:nth-of-type(3) { animation-delay: .4s; }
+.chiki[data-estado="oye"] .chiki-onda { animation: chiki-onda 1.4s ease-out infinite; }
+.chiki[data-estado="bien"] .chiki-cabeza { animation: chiki-asiente .35s ease-in-out 4 alternate; }
+.chiki[data-estado="alerta"] .chiki-cabeza { animation: chiki-niega .16s ease-in-out 4 alternate; }
+.chiki-onda { opacity: 0; }
+@keyframes chiki-parpadeo { 0%, 95%, 100% { transform: scaleY(1); } 97.5% { transform: scaleY(.1); } }
+@keyframes chiki-boca { from { transform: scaleY(.3); } to { transform: scaleY(1.15); } }
+@keyframes chiki-punto { 50% { opacity: .2; } }
+@keyframes chiki-onda { from { opacity: .9; } to { opacity: 0; } }
+@keyframes chiki-asiente { to { transform: translateY(5px); } }
+@keyframes chiki-niega { to { transform: rotate(3deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .chiki * { animation: none !important; }
+  .chiki[data-estado="oye"] .chiki-onda { opacity: .8; }
+}

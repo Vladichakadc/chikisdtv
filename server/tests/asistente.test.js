@@ -184,6 +184,7 @@ describe('por la API', () => {
     assert.match((await t('¿cuántos clientes tienen plan anual?')).texto, /Ningún cliente tiene plan anual/);
     assert.match((await t('¿cuánto me ha pagado Ana Rojas este año?')).texto, /pagó \$15\.000 en licencias en 20\d\d/);
     assert.match((await t('¿Ana Rojas está al día?')).texto, /No está al día/);
+    assert.match((await t('¿cómo te llamas?')).texto, /Soy Chiki.*programa/);
     assert.match((await t('háblame de Luis Gómez')).texto, /^Luis Gómez/);
     assert.deepEqual((await t('a Luis Gómez se le congela la imagen')).sugerencias, ['Registra falla Se congela de Luis Gomez']);
     assert.match((await t('¿qué clientes viven en Medellín?')).texto, /1 cliente con servicio activo en Medellín/);
