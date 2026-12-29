@@ -1,6 +1,11 @@
-// Dibujos de los pasos de nivel 1. Las pantallas imitan cómo se ven los menús
-// del Fire TV y de Android TV; son dibujos propios, no fotos. Todos miden
-// 540 × 250 para que las imágenes que se envían salgan parejas.
+// Imágenes de los pasos de nivel 1. Las pantallas imitan cómo se ven los menús
+// del Fire TV y de Android TV: son dibujos propios. El Fire TV Stick y su control
+// con volumen son una foto real de JulianVilla26 en Wikimedia Commons, recortada,
+// con licencia CC BY-SA 4.0: por eso cada imagen que la usa lleva el crédito
+// (GuiaImagenes.jsx). Todas miden 540 × 250 para que salgan parejas.
+import CONTROL_FIRE from './fotos/control-fire.webp?inline'
+import FIRE_STICK from './fotos/fire-tv-stick.webp?inline'
+
 const W = 540
 const H = 250
 const NARANJA = '#f97316'
@@ -44,7 +49,7 @@ const Equipo = ({ x, y, tipo }) => (tipo === 'router' ? (
 ) : tipo === 'box' ? (
   <g><rect x={x - 54} y={y - 20} width="108" height="40" rx="10" fill={TINTA} /><circle cx={x + 36} cy={y} r="5" fill="#38bdf8" /><T x={x - 10} y={y + 5} t={14} c="#fff" b>TV Box</T></g>
 ) : (
-  <g><rect x={x - 52} y={y - 16} width="92" height="32" rx="7" fill={TINTA} /><rect x={x + 40} y={y - 8} width="20" height="16" rx="2" fill={GRIS} /><T x={x - 6} y={y + 5} t={14} c="#fff" b>Fire TV</T></g>
+  <image href={FIRE_STICK} x={x - 57} y={y - 19} width="117" height="38" />
 ))
 const Router = Equipo
 const Ondas = ({ x, y, giro = 0, c = NARANJA }) => <g transform={`translate(${x} ${y}) rotate(${giro})`} fill="none" stroke={c} strokeWidth="5" strokeLinecap="round">{[14, 28, 42].map(r => <path key={r} d={`M${r * 0.7} ${-r * 0.7}A${r} ${r} 0 0 1 ${r * 0.7} ${r * 0.7}`} />)}</g>
@@ -54,8 +59,17 @@ const Casa = ({ x, y, c = '#fff' }) => <path d={`M${x - 9} ${y + 1}l9 -9l9 9M${x
 
 // Control remoto. `boton` queda resaltado
 // `basico`: el del Fire TV que no trae micrófono
+// `microfono`: el que trae micrófono y no volumen. El de volumen es la foto
+const EN_FOTO = { atras: [-22, 154], casa: [6, 154], menu: [34, 154], izquierda: [-25, 98], ok: [5, 98] }
+const MandoFoto = ({ x, botones }) => (
+  <g>
+    <image href={CONTROL_FIRE} x={x - 47} y="3" width="94" height="244" />
+    {botones.filter(b => EN_FOTO[b]).map(b => <circle key={b} cx={x + EN_FOTO[b][0]} cy={EN_FOTO[b][1]} r={b === 'ok' ? 24 : 13} fill="none" stroke={NARANJA} strokeWidth="4.5" />)}
+  </g>
+)
 function Mando({ x, tipo: modelo, boton, botones = [boton] }) {
-  const tipo = modelo === 'basico' ? 'fire' : modelo
+  if (modelo === 'fire') return <MandoFoto x={x} botones={botones} />
+  const tipo = modelo === 'basico' || modelo === 'microfono' ? 'fire' : modelo
   const resaltar = (b, cx, cy, r) => botones.includes(b) && <circle cx={cx} cy={cy} r={r} fill="none" stroke={NARANJA} strokeWidth="4" />
   const fila = tipo === 'tv' ? 40 : 152
   return (
@@ -283,9 +297,9 @@ const SacarPilas = () => (
     {[424, 470].map((x, i) => <g key={x}><rect x={x} y="78" width="34" height="126" rx="6" fill={OSCURO} /><rect x={x} y={i ? 166 : 78} width="34" height="38" rx="6" fill={TINTA} /><T x={x + 17} y={i ? 194 : 106} t={26} c="#fff" b>+</T></g>)}
   </g>
 )
-const Sincronizado = () => (
+const Sincronizado = ({ tipo = 'fire' }) => (
   <g>
-    <Mando x={80} tipo="fire" boton="casa" /><circle cx="80" cy="33" r="17" fill="none" stroke="#38bdf8" strokeWidth="5" />
+    <Mando x={80} tipo={tipo} boton="casa" />{tipo !== 'fire' && <circle cx="80" cy="33" r="17" fill="none" stroke="#38bdf8" strokeWidth="5" />}
     <Ondas x={140} y={70} c="#0284c7" /><T x={196} y={150} t={15} b a="start">Oprime</T><T x={196} y={170} t={15} b a="start">la casita</T><Flecha x={188} y={158} largo={58} giro={180} />
     <Tv x={290} w={226} h={140} y={26}><Bien x={403} y={78} r={24} /><T x={403} y={128} t={16} c="#fff" b>Control conectado</T></Tv><T x={403} y={226} t={16} b>Luz azul: quedó listo</T>
   </g>
@@ -345,6 +359,10 @@ export const ESCENAS = {
   reproductor: Reproductor, otros: Otros, aviso: Aviso, apps: Apps, noBorrar: NoBorrar, codigo: Codigo, celularControl: CelularControl,
   combo: Combo, sacarPilas: SacarPilas, sincronizado: Sincronizado, camara: Camara, celularWifi: CelularWifi, claveWifi: ClaveWifi, llamar: Llamar,
 }
+
+// ¿El paso muestra la foto? Entonces la imagen lleva el crédito del autor
+export const usaFoto = ({ escena, datos }) => datos?.equipo === 'fire' || datos?.tipo === 'fire' || escena === 'cable' || (escena === 'pared' && !datos?.equipo) || (escena === 'sincronizado' && !datos?.tipo)
+export const CREDITO_FOTO = 'Foto del Fire TV: JulianVilla26, Wikimedia Commons, CC BY-SA 4.0, recortada y con marcas'
 
 export function Dibujo({ escena, datos }) {
   const Escena = ESCENAS[escena]

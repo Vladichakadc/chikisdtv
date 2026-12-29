@@ -36,8 +36,8 @@ export const contar = (fallas, clave, vacio) => agrupar(fallas.map(f => ({ ...f,
   .map(([nombre, l]) => ({ nombre, reportes: l.length })).sort((a, b) => b.reportes - a.reportes)
 
 // Pantallas sin servicio hoy, sin sumar dos veces la del cliente si cayó toda la cuenta
-export function pantallasAfectadas(fallas) {
-  const abiertas = fallas.filter(f => !f.solucionada)
+export const pantallasAfectadas = (fallas) => pantallasDe(fallas.filter(f => !f.solucionada))
+export function pantallasDe(abiertas) {
   const total = new Map(), sueltas = new Map()
   for (const f of abiertas) {
     if (!f.idPantalla) total.set(f.cuentaId, Math.max(total.get(f.cuentaId) || 0, f.pantallas))

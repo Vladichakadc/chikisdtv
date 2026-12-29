@@ -154,6 +154,7 @@ const PROPIAS = [
 ];
 // Títulos que otra consulta contesta bien si se le pregunta con sus palabras
 const OTRAS = {
+  'Estado de las cuentas': '¿qué cuentas están fallando?', 'Incidentes abiertos': '¿qué fallas hay abiertas?', 'Disponibilidad del servicio': null, 'Entran y se arreglan': null, 'Mapa de calor de reportes': null, 'Últimos movimientos': null, 'Lo que más falla': '¿qué falla más?', 'Cuentas con más fallas': '¿qué cuentas fallan más?',
   'Fallas sin arreglar': '¿qué fallas hay abiertas?', 'Reportes por mes': null, 'Bajas en 12 meses': '¿por qué se van los clientes?', 'Bajas de clientes': '¿por qué se van los clientes?', 'Pantallas sin servicio hoy': '¿qué fallas hay abiertas?',
   '¿Renovaciones o clientes nuevos?': '¿renovaciones o clientes nuevos, qué entra más?', 'Tipo de pago': '¿renovaciones o clientes nuevos, qué entra más?',
   '¿Cuánto cuesta cada motivo?': '¿cuánto ingreso mensual perdí por cada motivo de baja?', 'Ingreso mensual perdido por mes': null, '¿Cuánto tiempo alcanzaron a estar?': '¿cuánto duraron los que se fueron?',
