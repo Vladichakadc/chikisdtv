@@ -3,7 +3,7 @@ export const MAX_TEXTO = 300 // igual que server/bot/limites.js
 
 export const INICIO = {
   de: 'bot',
-  texto: 'Pregúntame como le hablarías a alguien del equipo. Recuerdo de qué venimos hablando: después de preguntar por un cliente, puedes decir solo "¿cuánto debe?".',
+  texto: 'Hola, soy Chiki. Pregúntame como le hablarías a alguien del equipo. Recuerdo de qué venimos hablando: después de preguntar por un cliente, puedes decir solo "¿cuánto debe?".',
   sugerencias: ['¿Cómo va el negocio?', '¿Qué tengo que hacer hoy?', '¿Quién vence esta semana?', '¿Quién me debe?'],
 }
 
@@ -14,7 +14,7 @@ export function reducir(mensajes, a) {
     // Dos preguntas en una llegan como dos respuestas
     case 'respuesta': return [...(a.datos.accion ? mensajes.map(cerrarPropuesta) : mensajes), ...(a.datos.partes || [a.datos]).map(p => ({ de: 'bot', ...p }))]
     case 'error': return [...mensajes, { de: 'bot', error: true, texto: a.texto }]
-    case 'resuelta': return [...mensajes.map(m => (m.accion?.id === a.id ? { ...m, resuelta: true } : m)), { de: 'bot', texto: a.texto, error: a.error }]
+    case 'resuelta': return [...mensajes.map(m => (m.accion?.id === a.id ? { ...m, resuelta: true } : m)), { de: 'bot', texto: a.texto, error: a.error, hecho: a.hecho }]
     default: return mensajes
   }
 }

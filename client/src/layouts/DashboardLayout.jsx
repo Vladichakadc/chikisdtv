@@ -3,6 +3,8 @@ import { Tv, LogOut, Menu, X, ChevronDown, ChevronsLeft, MessageCircle } from 'l
 import { lazy, useState, useEffect, Suspense } from 'react'
 import { cn } from '../utils/cn'
 import { grupoDe, navSections, paginaDe } from './navegacion'
+import Chiki from '../components/asistente/Chiki'
+import { chikiVisible } from '../components/asistente/estadoChiki'
 
 /* ─── Estilos propios del shell: scrollbar fino, revelado del drawer,
        Motion se apaga con reduced-motion. ───── */
@@ -332,7 +334,7 @@ export default function DashboardLayout() {
             className="flex h-10 items-center gap-1.5 rounded-xl px-3 text-[13px] font-semibold transition-colors
                        hover:bg-white/10 active:bg-white/15 touch-manipulation"
           >
-            <MessageCircle size={18} className="text-brand-primary" /> Preguntar
+            {chikiVisible() ? <Chiki soloCabeza className="h-7 w-8" /> : <MessageCircle size={18} className="text-brand-primary" />} Preguntar
           </button>
         </header>
 
@@ -360,7 +362,7 @@ export default function DashboardLayout() {
                      text-sm font-semibold text-white shadow-lg transition-colors hover:bg-slate-700
                      focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary"
         >
-          <MessageCircle size={18} className="text-brand-primary" /> Preguntar
+          {chikiVisible() ? <Chiki soloCabeza className="h-7 w-8" /> : <MessageCircle size={18} className="text-brand-primary" />} Preguntar
         </button>
       )}
       {asistente.usado && (

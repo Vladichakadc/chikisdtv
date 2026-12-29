@@ -6,6 +6,8 @@ import { cn } from '../../utils/cn'
 import { Button } from '../ui/Button'
 import { INICIO, MAX_TEXTO, mensajeError, reducir, sinLeer } from './conversacion'
 import AvisoVoz from './AvisoVoz'
+import Chiki from './Chiki'
+import { LEYENDA, chikiVisible, estadoChiki, guardarChiki } from './estadoChiki'
 import MensajeListo from './MensajeListo'
 import { AVISO_PRIVACIDAD, AVISO_TECLADO, avisoAceptado, escuchar, faltaAvisar, mensajeMicrofono, puedeEscuchar, revisarLocal } from './microfono'
 import { cargarModelo, descargado, escucharLocal, puedeLocal, soltarModelo } from './microfonoLocal'
@@ -96,6 +98,7 @@ export default function Asistente({ abierto, onCerrar }) {
   // Quién convierte la voz en texto: el navegador, el modelo local o el teclado
   const [oido, setOido] = useState(() => (puedeEscuchar() ? 'navegador' : puedeLocal() ? 'local' : 'teclado'))
   const [descarga, setDescarga] = useState(null)     // null · 'pedir' · 'bajando' · 'lista'
+  const [conChiki, setConChiki] = useState(chikiVisible)
   const frases = useRef(null)
   const escucha = useRef(null), porVoz = useRef(false) // la última pregunta se hizo hablando
   const campo = useRef(null), final = useRef(null)
@@ -224,7 +227,7 @@ export default function Asistente({ abierto, onCerrar }) {
     setOcupado(true)
     try {
       const { data } = await api.post(`/admin/asistente/acciones/${id}`, { confirmar })
-      enviar({ tipo: 'resuelta', id, texto: data.texto })
+      enviar({ tipo: 'resuelta', id, texto: data.texto, hecho: confirmar })
     } catch (err) {
       // Sin respuesta no se sabe si se guardó: no se ofrece repetir a ciegas
       const texto = err.response ? mensajeError(err) : 'Se perdió la conexión y no sé si quedó guardado. Revísalo en su página antes de repetirlo.'
@@ -235,12 +238,17 @@ export default function Asistente({ abierto, onCerrar }) {
   // En el celular tapa toda la pantalla: al abrir un enlace hay que cerrarlo
   const alNavegar = () => { if (window.matchMedia('(max-width: 767px)').matches) onCerrar() }
 
+  const mostrarChiki = (v) => { setConChiki(v); guardarChiki(v) }
+  const cara = estadoChiki({ oyendo, ocupado, sonando, ultimo: mensajes[ultimo] })
+
   if (!abierto) return null
   return (
-    <section role="dialog" aria-label="Asistente"
+    <section role="dialog" aria-label="Chiki, asistente"
       className="fixed inset-0 z-[60] flex flex-col bg-ui-background md:inset-auto md:bottom-5 md:right-5 md:h-[min(620px,calc(100dvh-2.5rem))] md:w-[390px] md:overflow-hidden md:rounded-2xl md:border md:border-ui-border md:shadow-2xl">
       <header className="flex h-14 flex-shrink-0 items-center justify-between bg-brand-accent pl-4 pr-2 text-white">
-        <h2 className="text-[15px] font-bold">Asistente</h2>
+        {conChiki ? <h2 className="text-[15px] font-bold">Chiki</h2> : (
+          <button type="button" onClick={() => mostrarChiki(true)} aria-label="Mostrar a Chiki" className="-ml-2 flex h-10 items-center gap-2 rounded-xl px-2 text-[15px] font-bold hover:bg-white/10"><Chiki soloCabeza className="h-7 w-8" /> Chiki</button>
+        )}
         <div className="flex items-center">
           <button type="button" onClick={cambiarVoz} aria-pressed={leer && voz === 'lista'} aria-label="Leer respuestas en voz alta"
             className="flex h-10 items-center gap-1.5 rounded-xl px-3 text-[13px] font-medium hover:bg-white/10">
@@ -251,6 +259,17 @@ export default function Asistente({ abierto, onCerrar }) {
         </div>
       </header>
       {aviso && <AvisoVoz motivo={aviso} onReintentar={encender} onCerrar={() => setAviso(null)} onAceptar={() => { aceptarInternet(); encender() }} />}
+
+      {conChiki && (
+        <div className="flex flex-shrink-0 items-center border-b border-ui-border bg-ui-surface pr-2">
+          <button type="button" onClick={tocarMicrofono} disabled={ocupado || oyendo === 'entendiendo'} aria-label={oyendo ? 'Terminar de hablar' : 'Hablar con Chiki'}
+            className="flex min-w-0 flex-1 items-center gap-3 px-4 pt-2 text-left touch-manipulation focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-primary">
+            <Chiki estado={cara} className="h-[92px] w-[98px] flex-shrink-0" />
+            <span className="text-[13px] font-medium leading-snug text-slate-600">{LEYENDA[cara]}</span>
+          </button>
+          <button type="button" onClick={() => mostrarChiki(false)} className="min-h-[40px] flex-shrink-0 rounded-lg px-2.5 text-[13px] text-slate-600 hover:bg-slate-100">Ocultar</button>
+        </div>
+      )}
 
       <div className="flex-1 overflow-y-auto px-4 py-4" aria-live="polite">
         <div className="flex flex-col gap-5">
