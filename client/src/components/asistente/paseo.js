@@ -22,7 +22,7 @@ export const acotar = (x, min, max) => Math.min(Math.max(x, min), Math.max(min, 
 export const espera = (cierres, primero) => (primero ? PRIMERO_MS : Math.min(MAX_ESPERA_MS, CADA_MS * 2 ** cierres))
 // Cuánto falta para hablar. En una página que no ha comentado se adelanta, pero
 // nunca apenas se abre ni pegado a lo último que dijo (`hablo`: cuándo fue)
-export const AL_LLEGAR_MS = 9000, ENTRE_PAGINAS_MS = 2.5 * MINUTO
+export const AL_LLEGAR_MS = 9000, ENTRE_PAGINAS_MS = 1 * MINUTO
 export function cuando({ hablo, cierres, paginaNueva, ahora = Date.now() }) {
   const falta = (ms) => (hablo ? hablo + ms - ahora : ms)
   const normal = Math.max(0, hablo ? falta(espera(cierres)) : PRIMERO_MS)
@@ -80,5 +80,17 @@ export const leerDichos = () => { try { const d = JSON.parse(sessionStorage.getI
 export const guardarDicho = (clave) => { try { sessionStorage.setItem(DICHOS, JSON.stringify({ dia: hoy(), l: [...leerDichos(), clave] })) } catch { /* sin almacenamiento: puede repetir */ } }
 export const calladoHoy = () => { try { return localStorage.getItem(CALLADO) === hoy() } catch { return false } }
 export const callarHoy = () => { try { localStorage.setItem(CALLADO, hoy()) } catch { /* vale hasta recargar */ } }
+// El equipo puede pedir menos movimiento ("Reducir movimiento"). Se respeta, pero
+// así parece dañado: lo dice y pregunta, y solo se mueve si la persona acepta.
+const MUEVE = 'chikisdtv:chiki-mueve'
+export const leerMueve = () => { try { return localStorage.getItem(MUEVE) } catch { return null } }
+export const pideMenos = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
+export const quieto = () => pideMenos() && leerMueve() !== 'si'
+// chiki.css mira la marca en <html>
+export const marcarMueve = () => { if (typeof document !== 'undefined') document.documentElement.toggleAttribute('data-chiki-mueve', leerMueve() === 'si') }
+export const guardarMueve = (v) => { try { localStorage.setItem(MUEVE, v ? 'si' : 'no') } catch { /* vuelve a preguntar */ } marcarMueve() }
+// Por qué está quieto, si no se lo han contestado: 'equipo', 'pedido' o null
+export const porQueQuieto = ({ reduce, mueve, camina }) => (mueve === 'no' ? null : reduce && mueve !== 'si' ? 'equipo' : !camina && mueve !== 'si' ? 'pedido' : null)
+
 export const pasea = () => { try { return localStorage.getItem(PASEA) !== 'no' } catch { return true } }
 export const guardarPasea = (v) => { try { localStorage.setItem(PASEA, v ? 'si' : 'no') } catch { /* vale hasta recargar */ } }

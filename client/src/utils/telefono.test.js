@@ -67,8 +67,19 @@ describe('modos de WhatsApp en el computador', () => {
   })
   afterEach(() => vi.unstubAllGlobals())
 
-  it('por defecto usa la pestaña ya abierta: copia y no abre ventanas', () => {
-    expect(modoWhatsApp()).toBe('abierta')
+  it('por defecto abre WhatsApp Web en el chat, con el mensaje', () => {
+    expect(modoWhatsApp()).toBe('web')
+    const r = abrirWhatsApp('573001112233', 'Hola')
+    expect(open.mock.calls[0][0]).toBe('https://web.whatsapp.com/send?phone=573001112233&text=Hola')
+    expect(r).toMatchObject({ modo: 'web', copiado: false, abierta: true })
+    expect(avisoWhatsApp(r, { numero: '573001112233' }).texto).toMatch(/dale enviar/)
+  })
+
+  it('si eligió solo copiar no abre ventanas, salvo que el botón siempre abra', () => {
+    guardarModoWhatsApp('abierta')
+    abrirWhatsApp('573001112233', 'Hola', { siempre: true })
+    expect(open).toHaveBeenCalledTimes(1)
+    open.mockClear()
     const r = abrirWhatsApp('573001112233', 'Hola')
     expect(open).not.toHaveBeenCalled()
     expect(writeText).toHaveBeenCalledWith('Hola')

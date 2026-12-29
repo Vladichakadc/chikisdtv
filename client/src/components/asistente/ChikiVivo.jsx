@@ -4,8 +4,8 @@ import { X } from 'lucide-react'
 import api from '../../config/api'
 import { cn } from '../../utils/cn'
 import Chiki from './Chiki'
-import { actividad, animoDe, cosaDe, cuantoDura, guardarComio, guardarRato, leerComio, leerRato, paso, sentir, sumarRato } from './animo'
-import { REINTENTO_MS, SUENO_MS, acotar, anotarGusto, callarHoy, calladoHoy, cosaPara, cuando, descanso, destino, duracion, guardarDicho, lanzar, leerDichos, leerGustos, pasea, puedeHablar, siguiente } from './paseo'
+import { actividad, alSaludar, animoDe, caraDeDato, cosaDe, cuantoDura, guardarComio, guardarRato, leerComio, leerRato, paso, sentir, sumarRato } from './animo'
+import { REINTENTO_MS, SUENO_MS, acotar, anotarGusto, callarHoy, calladoHoy, cosaPara, cuando, descanso, destino, duracion, guardarDicho, guardarMueve, guardarPasea, lanzar, leerDichos, leerGustos, leerMueve, pasea, pideMenos, porQueQuieto, puedeHablar, quieto, siguiente } from './paseo'
 import { avisoColombia, nombreGuardado, pendientesDe, saludoDe, tocaSaludar, yaSaludo } from './saludo'
 import { callar, comoSeDice, decir, estadoVoz, leerPreferencia, prepararVoz } from './voz'
 
@@ -15,12 +15,12 @@ const VUELVE_MS = 1800    // al dejar de desplazar o escribir se vuelve a asomar
 const ARRASTRE = 6        // menos que esto es un toque
 const SE_RECOGE_MS = 6000 // en el celular, quieto un rato, solo asoma la cabeza
 const REACCION_MS = 2400
+const PREGUNTA_MS = 3000
 const ALTO_MAREO = 150    // soltarlo desde más arriba lo marea
 const esCelular = () => window.innerWidth < 768
 const CAMPO = 'input:not([type=checkbox]):not([type=radio]):not([type=button]),textarea,select,[contenteditable=true]'
 const escribiendo = () => !!document.activeElement?.matches?.(CAMPO)
 const ventana = () => !!document.querySelector('[aria-modal="true"],dialog[open],[role="dialog"]')
-const quieto = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 const estorba = (x, el) => {
   const w = el?.offsetWidth || 90, alto = el?.offsetHeight || 110
   return [0.25, 0.5, 0.75].some(k => [0.2, 0.7].some(j => document.elementsFromPoint(x + w * k, window.innerHeight - alto * j).some(e => !el?.contains(e) && e.closest('main') && e.closest('a,button,input,select,textarea'))))
@@ -54,7 +54,7 @@ export default function ChikiVivo({ onAbrir, onPreguntar }) {
   // El piso va del menú al borde derecho
   const piso = useCallback(() => {
     const m = document.querySelector('main')?.getBoundingClientRect(), w = caja.current?.offsetWidth || 90
-    return [(m?.left || 0) + 6, (m?.right || window.innerWidth) - w - 6]
+    return [(m?.left || 0) + 6, (m?.right || window.innerWidth) - w * 1.36]
   }, [])
   const poner = useCallback((nuevo, ms = 0, y = 0) => {
     x.current = nuevo
@@ -96,7 +96,7 @@ export default function ChikiVivo({ onAbrir, onPreguntar }) {
       poner(a, ms)
       pasos.current = setTimeout(() => {
         // Al llegar hace algo: juega, piensa, se estira o lo que pida su ánimo
-        const que = actividad(siente, vivo.current.hizo)
+        const que = actividad(siente, vivo.current.hizo, window.location.pathname)
         vivo.current.hizo = que
         setEstado(que)
         pasos.current = setTimeout(() => { setEstado('reposo'); pasos.current = setTimeout(salir, descanso()) }, cuantoDura(que))
@@ -110,7 +110,7 @@ export default function ChikiVivo({ onAbrir, onPreguntar }) {
   useEffect(() => {
     let vuelta = 0
     const agachar = () => { setAgachado(true); clearTimeout(vuelta); vuelta = setTimeout(() => setAgachado(escribiendo()), VUELVE_MS) }
-    const movio = () => { vivo.current.movido = Date.now(); setEstado(e => (e === 'duerme' ? 'saluda' : e)) }
+    const movio = () => { vivo.current.movido = Date.now(); setEstado(e => (e === 'duerme' ? 'sorprendido' : e)) }
     const toco = () => { movio(); if (leerPreferencia()) prepararVoz() }
     const tecla = (e) => { movio(); if (escribiendo() && e.key !== 'Tab') { vivo.current.ultimaTecla = Date.now(); agachar() } }
     const desplazo = (e) => { if (e.target?.tagName === 'MAIN' && window.innerWidth < 768) agachar() }
@@ -148,7 +148,7 @@ export default function ChikiVivo({ onAbrir, onPreguntar }) {
   useEffect(() => {
     let t = 0
     const reaccionar = (e) => {
-      const cara = { success: 'bien', error: 'alerta' }[e.detail]
+      const cara = { success: Math.random() < 0.5 ? 'bien' : 'orgulloso', error: Math.random() < 0.5 ? 'alerta' : 'triste' }[e.detail]
       if (!cara) return
       parar(); setEstado(cara)
       clearTimeout(t)
@@ -171,9 +171,10 @@ export default function ChikiVivo({ onAbrir, onPreguntar }) {
     }
   }, [parar])
   const cerrar = useCallback((sinLeer) => {
-    if (sinLeer === true) { vivo.current.cierres += 1; anotarGusto(vivo.current.tipo, 'cerro') }
+    if (sinLeer === true && globo?.tipo === 'permiso') guardarMueve(false)
+    else if (sinLeer === true) { vivo.current.cierres += 1; anotarGusto(vivo.current.tipo, 'cerro') }
     callar(); setSonando(false); setGlobo(null); setEstado('reposo')
-  }, [])
+  }, [globo])
   useEffect(() => () => callar(), [])
 
   // Saluda al abrir la aplicación y al volver en otra parte del día
@@ -204,11 +205,12 @@ export default function ChikiVivo({ onAbrir, onPreguntar }) {
   const comentar = useCallback((c) => {
     vivo.current.tipo = c.tipo
     guardarDicho(c.clave)
-    mostrar({ boton: 'Cuéntame más', ...c })
+    mostrar({ boton: 'Cuéntame más', cara: caraDeDato(c), ...c })
   }, [mostrar])
   // Lo que se le puede dar o pedir según cómo se siente
   const atender = (accion) => {
     anotarGusto('animo', 'abrio')
+    if (accion === 'mover') { guardarMueve(true); guardarPasea(true); cerrar(); setTimeout(() => { setEstado('baila'); setTurno(t => t + 1) }, 50); return }
     cerrar()
     const rato = (cara, ms, luego) => { setEstado(cara); clearTimeout(pasos.current); pasos.current = setTimeout(() => { if (luego) mostrar(luego); else { setEstado('reposo'); setTurno(t => t + 1) } }, ms) }
     // Después de cerrar el globo, para que el paseo no lo interrumpa
@@ -228,6 +230,17 @@ export default function ChikiVivo({ onAbrir, onPreguntar }) {
     if (c) comentar(c)
     else mostrar({ tipo: 'fin', texto: 'Por ahora no tengo nada más. Tócame y pregúntame lo que quieras.' })
   }
+
+  // Si no se mueve, dice por qué y pregunta. No se quita solo: espera respuesta
+  useEffect(() => {
+    if (globo) return undefined
+    const t = setTimeout(() => {
+      const causa = porQueQuieto({ reduce: pideMenos(), mueve: leerMueve(), camina: pasea() })
+      if (!causa || ventana() || escribiendo() || document.visibilityState !== 'visible') return
+      mostrar({ tipo: 'permiso', accion: 'mover', boton: 'Sí, muévete', texto: causa === 'equipo' ? 'Me quedo quieto porque tu equipo tiene activado “Reducir movimiento”. ¿Me dejas moverme aquí?' : 'Estoy quieto porque me pidieron no caminar. ¿Vuelvo a moverme?' })
+    }, PREGUNTA_MS)
+    return () => clearTimeout(t)
+  }, [globo, ruta, mostrar])
 
   // De vez en cuando comenta la página abierta, un dato, el clima, la hora o un consejo
   useEffect(() => {
@@ -252,7 +265,7 @@ export default function ChikiVivo({ onAbrir, onPreguntar }) {
   // Al quitar el globo el navegador no avisa que se fueron el foco ni el puntero
   useEffect(() => { if (!globo) setEncima(false) }, [globo])
   useEffect(() => {
-    if (!globo || encima || sonando) return undefined
+    if (!globo || encima || sonando || globo.tipo === 'permiso') return undefined
     const t = setTimeout(cerrar, GLOBO_MS)
     return () => clearTimeout(t)
   }, [globo, encima, sonando, cerrar])
@@ -298,7 +311,7 @@ export default function ChikiVivo({ onAbrir, onPreguntar }) {
 
   const cara = globo ? globo.cara || (sonando ? 'habla' : globo.tipo === 'saludo' ? 'saluda' : globo.buena ? 'bien' : 'habla') : estado
   return (
-    <aside aria-label="Chiki" className="print:hidden" onPointerEnter={(e) => { if (e.pointerType === 'mouse') setEncima(true) }} onPointerLeave={() => setEncima(false)}
+    <aside aria-label="Chiki" className="print:hidden" onPointerEnter={(e) => { if (e.pointerType !== 'mouse') return; setEncima(true); if (!globo && estado !== 'cuelga') { parar(); setEstado(alSaludar()) } }} onPointerLeave={() => setEncima(false)}
       // Al cerrar el chat el foco vuelve a él: eso no es que lo estén usando
       onFocus={(e) => { if (e.target.closest('.chiki-globo')) setEncima(true) }} onBlur={() => setEncima(false)}>
       {globo && (
@@ -312,8 +325,9 @@ export default function ChikiVivo({ onAbrir, onPreguntar }) {
           <div className="-mb-2 -ml-2 mt-0.5 flex flex-wrap justify-between">
             {globo.pregunta && <button type="button" onClick={() => { anotarGusto(globo.tipo, 'abrio'); cerrar(); onPreguntar(globo.pregunta) }} className="min-h-[40px] rounded-lg px-1.5 text-[13px] font-semibold text-brand-dark hover:underline">{globo.boton}</button>}
             {globo.accion && <button type="button" onClick={() => atender(globo.accion)} className="min-h-[40px] rounded-lg px-1.5 text-[13px] font-semibold text-brand-dark hover:underline">{globo.boton}</button>}
-            {!['saludo', 'fin'].includes(globo.tipo) && <button type="button" disabled={buscando} onClick={otra} className="min-h-[40px] rounded-lg px-1.5 text-[13px] font-semibold text-slate-800 hover:underline disabled:opacity-50">Otra cosa</button>}
-            {!['saludo', 'fin'].includes(globo.tipo) && <button type="button" onClick={() => { callarHoy(); cerrar() }} className="min-h-[40px] rounded-lg px-1.5 text-[13px] text-slate-600 hover:underline">No más por hoy</button>}
+            {globo.tipo === 'permiso' && <button type="button" onClick={() => cerrar(true)} className="min-h-[40px] rounded-lg px-1.5 text-[13px] text-slate-600 hover:underline">No, quédate quieto</button>}
+            {!['saludo', 'fin', 'permiso'].includes(globo.tipo) && <button type="button" disabled={buscando} onClick={otra} className="min-h-[40px] rounded-lg px-1.5 text-[13px] font-semibold text-slate-800 hover:underline disabled:opacity-50">Otra cosa</button>}
+            {!['saludo', 'fin', 'permiso'].includes(globo.tipo) && <button type="button" onClick={() => { callarHoy(); cerrar() }} className="min-h-[40px] rounded-lg px-1.5 text-[13px] text-slate-600 hover:underline">No más por hoy</button>}
           </div>
           <button type="button" onClick={() => cerrar(true)} aria-label="Cerrar lo que dice Chiki" className="absolute right-1 top-1 grid h-10 w-10 place-items-center rounded-lg text-slate-500 hover:bg-slate-100"><X size={16} /></button>
         </div>
