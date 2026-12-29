@@ -18,11 +18,6 @@ const STYLES = `
     0% { background-position: -1000px 0; }
     100% { background-position: 1000px 0; }
   }
-  .fade-in { animation: fadeInUp 0.6s ease-out forwards; }
-  .fade-in-1 { animation-delay: 0.1s; opacity: 0; }
-  .fade-in-2 { animation-delay: 0.2s; opacity: 0; }
-  .fade-in-3 { animation-delay: 0.3s; opacity: 0; }
-  .fade-in-4 { animation-delay: 0.4s; opacity: 0; }
   .floating { animation: float 3s ease-in-out infinite; }
   .loading-shimmer { animation: shimmer 2s infinite; }
   .input-focus:focus-within {
@@ -46,6 +41,9 @@ export default function Login() {
   const [focusedField, setFocusedField] = useState(null)
   const [sessionNotice, setSessionNotice] = useState('')
   const navigate = useNavigate()
+
+  // Mientras escribe la contraseña se va descargando el Dashboard: al entrar ya está
+  useEffect(() => { const t = setTimeout(() => { import('./admin/DashboardHome').catch(() => {}) }, 300); return () => clearTimeout(t) }, [])
 
   // Si el interceptor de api.js redirigió aquí por un 401 (sesión expirada o
   // token inválido), muestra el motivo en vez de dejar al usuario "aparecer"
@@ -96,7 +94,7 @@ export default function Login() {
 
           <div className="p-8 sm:p-10">
             {/* Logo Section */}
-            <div className="text-center mb-8 fade-in fade-in-1">
+            <div className="text-center mb-8">
               <div className="inline-flex items-center justify-center w-20 h-20 bg-gradient-to-br from-brand-primary to-blue-600 rounded-2xl text-white mb-4 shadow-lg hover:shadow-xl transition-shadow">
                 <Tv size={40} className="floating" />
               </div>
@@ -109,14 +107,14 @@ export default function Login() {
             </div>
 
             {/* Subtitle */}
-            <p className="text-center text-gray-600 text-sm mb-8 fade-in fade-in-2">
+            <p className="text-center text-gray-600 text-sm mb-8">
               Accede a tu panel de control para gestionar suscripciones y clientes
             </p>
 
             {/* Form */}
             <form onSubmit={handleSubmit} className="space-y-5">
               {/* Email Input */}
-              <div className="fade-in fade-in-3">
+              <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1">Correo Electrónico</label>
                 <div className="relative input-focus">
                   <Mail className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 z-10 pointer-events-none" size={18} />
@@ -138,7 +136,7 @@ export default function Login() {
               </div>
 
               {/* Password Input */}
-              <div className="fade-in fade-in-4">
+              <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1">Contraseña</label>
                 <div className="relative input-focus">
                   <Lock className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 z-10 pointer-events-none" size={18} />
@@ -206,14 +204,14 @@ export default function Login() {
             </form>
 
             {/* Change Password Link */}
-            <div className="mt-6 text-center fade-in fade-in-4">
+            <div className="mt-6 text-center">
               <Link to="/public-change-password" className="text-sm text-brand-primary hover:text-orange-500 font-medium transition-colors">
                 ¿Deseas cambiar tu contraseña?
               </Link>
             </div>
 
             {/* Footer */}
-            <div className="mt-8 pt-6 border-t border-gray-100 flex flex-col items-center justify-center fade-in fade-in-4">
+            <div className="mt-8 pt-6 border-t border-gray-100 flex flex-col items-center justify-center">
               <p className="text-center text-xs text-gray-400 font-medium tracking-wide">
                 ChikidsTV © {new Date().getFullYear()} • Todos los derechos reservados.
               </p>
