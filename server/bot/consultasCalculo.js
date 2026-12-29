@@ -79,7 +79,7 @@ async function compararFechas(texto) {
   }
   const detalle = (l, v) => (m.dinero ? `${cop(v)} en ${n(l.length, 'pago', 'pagos')}` : ver(v));
   return {
-    texto: `${texto1}${p.cortada ? ` Comparé ${p.cortada} en las dos, porque ${p.a.nombre} no ha terminado.` : ''}${p.enCurso ? ' El día de hoy no ha terminado.' : ''}`,
+    texto: `${texto1}${p.cortada && (a || b) ? ` Comparé ${p.cortada} en las dos, porque ${p.a.nombre} no ha terminado.` : ''}${p.enCurso ? ' El día de hoy no ha terminado.' : ''}`,
     ...((a || b) && { indicador: indicador(mayus(p.a.nombre), a, b, p.b.nombre, { dinero: !!m.dinero, subirEsBueno: !m.mal }) }), grafico,
     filas: [[p.a, la, a], [p.b, lb, b]].map(([r, l, v]) => fila(`${mayus(r.nombre)}${r.desde === r.hasta ? '' : `, ${Number(r.desde.slice(8))} al ${Number(r.hasta.slice(8))} de ${mesCorto(r.hasta)}`}`, detalle(l, v))),
     enlaces: [m.enlace],
