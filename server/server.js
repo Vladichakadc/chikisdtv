@@ -57,12 +57,13 @@ if (serveStatic) {
   // nombre, así que el navegador los guarda. Uno que ya no existe (quedó de la
   // versión anterior) responde 404: con la página en su lugar, la pantalla quedaba en blanco.
   app.use('/assets', express.static(path.join(distPath, 'assets'), { immutable: true, maxAge: '1y' }), (_req, res) => res.set('Cache-Control', 'no-store').status(404).end());
-  app.use(express.static(distPath));
+  // La página siempre se confirma con el servidor: una guardada pediría archivos viejos
+  app.use(express.static(distPath, { setHeaders: (res, f) => { if (f === indice) res.set('Cache-Control', 'no-cache'); } }));
   // Se lee una sola vez al arrancar (cada despliegue reinicia el servidor), en
   // vez de ir al disco en cada visita.
   if (fs.existsSync(indice)) {
     const html = fs.readFileSync(indice, 'utf8');
-    app.get('/{*ruta}', (req, res) => res.set('Cache-Control', 'public, max-age=0').type('html').send(html));
+    app.get('/{*ruta}', (req, res) => res.set('Cache-Control', 'no-cache').type('html').send(html));
   } else {
     console.error('[ERROR] Falta client/dist/index.html: la pantalla no está compilada.');
   }
