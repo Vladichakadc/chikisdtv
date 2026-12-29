@@ -6,6 +6,7 @@ import { cn } from '../../utils/cn'
 import { Button } from '../ui/Button'
 import { INICIO, MAX_TEXTO, mensajeError, presentacion, reducir, sinLeer } from './conversacion'
 import AvisoVoz from './AvisoVoz'
+import AccesosCuenta from './AccesosCuenta'
 import Chiki from './Chiki'
 import { LEYENDA, chikiVisible, estadoChiki, guardarChiki } from './estadoChiki'
 import MensajeListo from './MensajeListo'
@@ -29,6 +30,7 @@ function Mensaje({ m, ocupado, onPreguntar, onResolver, onNavegar, onEscuchar, s
         <ol className="w-full list-decimal space-y-1.5 pl-5 leading-relaxed marker:font-semibold marker:text-slate-500">{m.pasos.map(p => <li key={p}>{p}</li>)}</ol>
       )}
       {m.nota && <p className="leading-relaxed text-slate-600">{m.nota}</p>}
+      {m.accesos?.map(a => <AccesosCuenta key={`${a.cuentaId}|${a.customerId}`} a={a} />)}
       {m.mensajes?.map((x, i) => <MensajeListo key={i} m={x} />)}
 
       {m.filas?.length > 0 && (

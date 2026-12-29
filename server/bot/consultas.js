@@ -59,7 +59,7 @@ const consultas = {
       + 'También ventas, qué cambió de un mes a otro, mejores clientes, medios de pago, bajas y sus motivos, costos, recargas, metas y caja. '
       + 'Cruzo datos, como "clientes de Cali con plan anual que deben", e investigo a fondo las ventas, las bajas o un cliente. '
       + 'Explico cómo se hace cada cosa en la aplicación y preparo el mensaje de cobro o de renovación para que lo envíes tú. '
-      + 'Registro fallas y marco clientes contactados, siempre con tu confirmación.',
+      + 'Registro fallas y marco clientes contactados, siempre con tu confirmación. También te muestro el usuario y la contraseña de una cuenta padre, listos para copiar o enviar.',
     sugerencias: [...EJEMPLOS, 'Investiga el negocio', '¿Qué ciudad me deja más plata?', '¿Cómo renuevo a un cliente?', '¿Qué hago con el error 508?', '¿Qué preguntas no entendiste?'],
   }),
 

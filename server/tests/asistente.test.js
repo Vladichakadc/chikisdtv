@@ -224,7 +224,8 @@ describe('por la API', () => {
       ['¿cómo cambio el precio de un plan?', /precio/], ['¿dónde registro una falla?', /falla/], ['¿cómo anoto una deuda?', /deuda/], ['¿cómo marco una cortesía?', /cortesía/], ['¿cómo asigno una pantalla?', /darle una pantalla/], ['¿cómo agrego una cuenta padre?', /cuenta padre/],
       ['¿cómo registro una recarga?', /recarga/], ['¿cómo pongo la meta del mes?', /meta/], ['¿cómo cambio el teléfono de un cliente?', /datos de un cliente/], ['¿cómo cambio la contraseña de una cuenta?', /cambiar la clave/], ['¿cómo renuevo a Ana Rojas?', /renovar/],
       ['¿qué es una cuenta padre?', /proveedor/], ['¿qué es la retención?', /siguen contigo/], ['¿qué significa cortesía?', /regalas/], ['¿qué diferencia hay entre activación y renovación?', /primer pago/]]) await pasos(q, re);
-    for (const q of ['¿cómo veo la contraseña de M1?', '¿cómo cambio y me muestras la clave de M1?', 'borra a Ana', 'envía un mensaje a Ana', 'escríbele a Ana']) assert.equal((await pedir(q)).intencion, 'limite', q);
+    for (const q of ['¿cómo veo la contraseña de M1?', '¿cómo cambio y me muestras la clave de M1?']) assert.equal((await pedir(q)).intencion, 'accesos', q);
+    for (const q of ['borra a Ana', 'envía un mensaje a Ana', 'escríbele a Ana']) assert.equal((await pedir(q)).intencion, 'limite', q);
     usuario += 50;
     for (const q of ['¿cómo va el negocio?', '¿cómo vendo más?', '¿cómo están las ventas?', '¿cómo van los ingresos?', '¿cómo voy con la meta?', '¿cómo cambiaron las ventas?', '¿cómo subieron las ventas?', '¿cómo arreglo el error 508?', '¿qué es lo más urgente?', '¿cómo pagan los clientes?', '¿dónde puedo ubicar un cliente nuevo?']) assert.notEqual((await pedir(q)).intencion, 'como_se_hace', q);
 

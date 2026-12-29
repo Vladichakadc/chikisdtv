@@ -148,7 +148,7 @@ test('ya funciona: guarda con qué se arregló, solo si se confirma', async () =
   assert.deepEqual([f.tipo, f.solucion, f.solucionada], ['La aplicación pide actualizar', 'Se actualizó la aplicación', todayStr()]);
   // Una solución que nombra la clave o el pago no se toma como un pedido de verla o de cobrar
   for (const s of ['Se cambió la clave de la cuenta', 'Se reactivó al recibir el pago']) assert.ok((await pedir(`Registra falla Clave o acceso de Rosa Vega 6, solucionada: ${s}`)).accion, s);
-  assert.equal((await pedir('dame la clave de la cuenta M1')).intencion, 'limite');
+  assert.equal((await pedir('dame la clave de la cuenta M1')).intencion, 'accesos');
 });
 
 test('sigue la conversación: "se le congela" es del cliente anterior', async () => {

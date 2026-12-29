@@ -1,5 +1,6 @@
 // Asistente interno. Orden fijo de cada mensaje:
-//   1. límites (limites.js)      → lo que no hace, sin preguntarle al motor
+//   1. accesos (accesos.js)      → de qué cuenta piden la clave; nunca la lee
+//      límites (limites.js)      → lo que no hace, sin preguntarle al motor
 //   2. acciones (acciones.js)    → solo con verbo explícito; propone, no guarda
 //   3. contexto (contexto.js)    → "¿y mañana?" se entiende por lo anterior
 //   4. reglas (reglas.js)        → datos concretos: un código, una fecha, un valor
@@ -14,6 +15,7 @@ const { conAnio, nombreDe, mesesDe, aniosDe } = require('./entidades');
 const { buscarClientes } = require('./clientes');
 const { corregir } = require('./lenguaje');
 const { regla, avisos } = require('./reglas');
+const { siPideAccesos } = require('./accesos');
 const { apuntar } = require('./aprender');
 const { reconocer } = require('./sintomas');
 const { aspectoDe, leerContexto, seguir } = require('./contexto');
@@ -23,6 +25,8 @@ async function responder(original, usuario, contextoRecibido) {
   const nombres = new Set((await buscarClientes(null)).flatMap(c => palabras([c.nombre, ...c.nicknames].join(' '))));
   const texto = conAnio(corregir(original, nombres));
   // También con lo corregido: "contrazeña" pide lo mismo que "contraseña"
+  const previo = leerContexto(contextoRecibido, consultas), claves = await siPideAccesos(original, texto, previo);
+  if (claves) return claves;
   const limite = bloqueo(original) || bloqueo(texto);
   if (limite) return { texto: limite.texto, enlaces: limite.enlaces, intencion: 'limite' };
 
@@ -31,7 +35,6 @@ async function responder(original, usuario, contextoRecibido) {
     return { texto: 'Todavía no he guardado nada. Toca Confirmar en la pantalla para guardarlo, o Cancelar.', intencion: 'por_confirmar' };
   }
 
-  const previo = leerContexto(contextoRecibido, consultas);
   // Para guardar algo se exige el verbo tal como lo escribió la persona
   const accion = cual(original);
   if (accion) {

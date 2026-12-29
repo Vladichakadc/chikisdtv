@@ -87,7 +87,7 @@ async function contactos(texto, ctx = {}) {
   return { texto: `${mayus(cuandoEs(p))} se contactó a ${nClientes(g.length)}.${nota}`, ...recortar(g.map(([k, rs]) => fila(nombres.get(k) || rs[0].nickname || k, detalle(rs[0]), ruta(rs[0].customerId)))), enlaces };
 }
 
-const MOTIVO = { ver: 'ver la clave', copiar: 'copiarla', exportar_excel: 'exportar el Planificador', exportar_cuentas_padre: 'exportar Cuentas Padre', aviso_mantenimiento: 'avisar a clientes' };
+const MOTIVO = { asistente: 'verla con Chiki', ver: 'ver la clave', copiar: 'copiarla', exportar_excel: 'exportar el Planificador', exportar_cuentas_padre: 'exportar Cuentas Padre', aviso_mantenimiento: 'avisar a clientes' };
 async function accesosClaves(texto) {
   const p = periodo(texto, 'ultimos 7 dias'), l = (await AccesoCredencial.findAll({ attributes: ['usuarioEmail', 'motivo', 'cantidad', 'createdAt'], order: [['id', 'DESC']], raw: true })).filter(a => enPeriodo(p, diaDe(a.createdAt)));
   if (!l.length) return { texto: `Nadie vio claves ${cuandoEs(p)}, según el registro de la aplicación.` };

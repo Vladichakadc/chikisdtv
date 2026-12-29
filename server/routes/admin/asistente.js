@@ -8,7 +8,9 @@ const asyncHandler = require('../../middleware/asyncHandler');
 const { responder } = require('../../bot');
 const { vocabulario } = require('../../bot/vocabulario');
 const { resolver } = require('../../bot/acciones');
-const { MAX_TEXTO, POR_MINUTO, ACCIONES_POR_MINUTO, activo, permiteAcciones } = require('../../bot/limites');
+const { datosAvisoCredenciales } = require('../../services/avisoCredenciales');
+const { registrarAccesoCredencial } = require('../../services/bitacoraCredenciales');
+const { MAX_TEXTO, POR_MINUTO, ACCIONES_POR_MINUTO, activo, permiteAcciones, permiteClaves } = require('../../bot/limites');
 
 // Por persona, no por IP: el equipo puede compartir la misma conexión
 const limitar = (max) => rateLimit({
@@ -29,6 +31,18 @@ router.post('/asistente/mensaje', limitar(POR_MINUTO), asyncHandler(async (req, 
 // Lo que el micrófono local necesita para reconocer nombres y códigos
 router.get('/asistente/vocabulario', limitar(POR_MINUTO), asyncHandler(async (_req, res) => {
   res.set('Cache-Control', 'no-store').json({ frases: await vocabulario() });
+}));
+
+// Usuario y contraseña de una cuenta padre, para la tarjeta del chat. Es una
+// petición aparte: la clave no pasa por el motor, las respuestas ni sus registros.
+// Entra quien ya puede verla en Cuentas Padre, y queda anotado igual que allá.
+router.post('/asistente/accesos', limitar(POR_MINUTO), asyncHandler(async (req, res) => {
+  if (!permiteClaves()) return res.status(403).json({ error: 'El asistente no muestra claves. Consúltala en Cuentas Padre.' });
+  const cuentaId = typeof req.body?.cuentaId === 'string' ? req.body.cuentaId.trim() : '';
+  const datos = cuentaId && await datosAvisoCredenciales(cuentaId);
+  if (!datos) return res.status(404).json({ error: 'Esa cuenta padre ya no existe.' });
+  await registrarAccesoCredencial(req, 'asistente', [datos.cuentaId]);
+  res.set('Cache-Control', 'no-store').json({ cuentaId: datos.cuentaId, usuario: datos.usuario, contrasena: datos.contrasena, fechaFin: datos.fechaFin, clientes: datos.clientes });
 }));
 
 router.post('/asistente/acciones/:id', limitar(ACCIONES_POR_MINUTO), asyncHandler(async (req, res) => {
