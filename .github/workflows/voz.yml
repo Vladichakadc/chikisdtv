@@ -1,0 +1,25 @@
+# Prueba real de la voz de Chiki: descarga el modelo (60 MB) y genera audio.
+# Solo corre cuando cambia algo de la voz o de las dependencias del servidor.
+name: Voz de Chiki
+on:
+  pull_request:
+    branches: [ "main" ]
+    paths: [ "server/voz/**", "server/tests/voz.test.js", "server/package.json", ".github/workflows/voz.yml" ]
+permissions:
+  contents: read
+jobs:
+  voz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm ci --no-audit
+        working-directory: server
+      - run: node server/voz/descargar.js
+      - run: node --test tests/voz.test.js
+        working-directory: server
+        env:
+          VOZ_REAL: si

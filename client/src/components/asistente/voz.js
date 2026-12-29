@@ -1,5 +1,8 @@
-// Voz del asistente: usa la que trae el dispositivo (Web Speech API). Sin costo.
-// Primero las instaladas en el equipo (`localService`). Las que funcionan por
+import { callarServidor, consultando, consultar, decirServidor, disponible, prepararAudio } from './vozServidor'
+
+// Voz del asistente. Primero la mexicana de nuestro servidor (vozServidor.js) y,
+// si no está, la que trae el dispositivo (Web Speech API). Sin costo.
+// Del dispositivo, primero las instaladas en el equipo (`localService`). Las que funcionan por
 // internet envían lo leído (nombres, deudas) a la empresa del navegador: solo
 // se usan si la persona lo acepta en pantalla (AvisoVoz.jsx).
 const CLAVE = 'chikisdtv:asistente-voz'
@@ -55,7 +58,8 @@ const guardar = (clave, v) => { try { localStorage.setItem(clave, v ? 'si' : 'no
 
 // El iPad se presenta como Mac, pero con pantalla táctil
 export const esApple = (n = navigator) => /iPhone|iPad|iPod/.test(n.userAgent) || (/Macintosh/.test(n.userAgent) && n.maxTouchPoints > 1)
-export const estadoVoz = () => elegirVoz(motor()?.getVoices() || [], { aceptaInternet: guardado(CLAVE_INTERNET) === 'si', apple: esApple() })
+const vozEquipo = () => elegirVoz(motor()?.getVoices() || [], { aceptaInternet: guardado(CLAVE_INTERNET) === 'si', apple: esApple() })
+export const estadoVoz = () => (disponible() ? { voz: null, estado: 'lista' } : vozEquipo())
 export const aceptarInternet = () => guardar(CLAVE_INTERNET, true)
 // Encendida mientras la persona no la apague
 export const leerPreferencia = () => guardado(CLAVE) !== 'no'
@@ -64,12 +68,14 @@ export const guardarPreferencia = (v) => guardar(CLAVE, v)
 // La lista de voces llega después de abrir la página y no todos los navegadores
 // avisan: además del aviso se revisa unas veces.
 export function alCambiarVoces(fn) {
+  let vivo = true
+  consultar().then(() => { if (vivo) fn() })
   const m = motor()
-  if (!m) return () => {}
+  if (!m) return () => { vivo = false }
   m.addEventListener?.('voiceschanged', fn)
   let veces = 0
   const reloj = setInterval(() => { fn(); if (++veces >= 10 || estadoVoz().estado === 'lista') clearInterval(reloj) }, 400)
-  return () => { clearInterval(reloj); m.removeEventListener?.('voiceschanged', fn) }
+  return () => { vivo = false; clearInterval(reloj); m.removeEventListener?.('voiceschanged', fn) }
 }
 
 const PAUSA_MS = 250      // Chrome no dice nada si se le habla justo después de callarlo
@@ -85,12 +91,31 @@ const cancelar = (m) => { if (m?.speaking || m?.pending) { m.cancel(); callado =
 export function callar() {
   turno += 1
   soltar()
+  callarServidor()
   cancelar(motor())
 }
 
 // alFallar: no se pudo reproducir (para decirlo en pantalla en vez de quedar mudo)
-export function decir(frases, { alTerminar, alFallar } = {}) {
-  const m = motor(), { voz, estado } = estadoVoz()
+export function decir(frases, avisos = {}) {
+  // Al abrir, todavía no se sabe si hay voz del servidor: se espera la respuesta
+  const espera = frases.length ? consultando() : null
+  if (!espera && !disponible()) { decirEquipo(frases, avisos); return }
+  callar()
+  const mio = turno
+  const leer = () => {
+    if (mio !== turno) return
+    if (!disponible()) { decirEquipo(frases, avisos); return }
+    decirServidor(frases, {
+      alTerminar: () => { if (mio === turno) avisos.alTerminar?.() },
+      alFallar: (resto) => { if (mio === turno) decirEquipo(resto, avisos) },
+    })
+  }
+  if (espera) espera.then(leer)
+  else leer()
+}
+
+function decirEquipo(frases, { alTerminar, alFallar } = {}) {
+  const m = motor(), { voz, estado } = vozEquipo()
   if (!m || estado !== 'lista' || !frases.length) { alTerminar?.(); if (frases.length) alFallar?.(); return }
   callar()
   const espera = Math.max(0, callado + PAUSA_MS - Date.now())
@@ -140,6 +165,8 @@ export function decir(frases, { alTerminar, alFallar } = {}) {
 // respuesta llega después: se abre el permiso con una frase muda al preguntar.
 let abierto = false
 export function prepararVoz() {
+  consultar()
+  prepararAudio()
   const m = motor()
   if (!m || abierto) return
   abierto = true

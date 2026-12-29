@@ -3,6 +3,7 @@
 // no cambia datos; al confirmar una acción la limpia bot/acciones.js.
 const express = require('express');
 const router = express.Router();
+const VOZ_POR_MINUTO = 60; // va frase por frase
 const { rateLimit } = require('express-rate-limit');
 const asyncHandler = require('../../middleware/asyncHandler');
 const { responder } = require('../../bot');
@@ -10,6 +11,7 @@ const { vocabulario } = require('../../bot/vocabulario');
 const { resolver } = require('../../bot/acciones');
 const { datosAvisoCredenciales } = require('../../services/avisoCredenciales');
 const { registrarAccesoCredencial } = require('../../services/bitacoraCredenciales');
+const { MAX_VOZ, hayVoz, hablar, calentar } = require('../../voz');
 const { MAX_TEXTO, POR_MINUTO, ACCIONES_POR_MINUTO, activo, permiteAcciones, permiteClaves } = require('../../bot/limites');
 
 // Por persona, no por IP: el equipo puede compartir la misma conexión
@@ -31,6 +33,20 @@ router.post('/asistente/mensaje', limitar(POR_MINUTO), asyncHandler(async (req, 
 // Lo que el micrófono local necesita para reconocer nombres y códigos
 router.get('/asistente/vocabulario', limitar(POR_MINUTO), asyncHandler(async (_req, res) => {
   res.set('Cache-Control', 'no-store').json({ frases: await vocabulario() });
+}));
+
+// La voz de Chiki. Preguntar si está la va alistando, para que hable sin demora
+router.get('/asistente/voz', limitar(POR_MINUTO), (_req, res) => {
+  const lista = hayVoz();
+  if (lista) calentar();
+  res.set('Cache-Control', 'no-store').json({ lista });
+});
+router.post('/asistente/voz', limitar(VOZ_POR_MINUTO), asyncHandler(async (req, res) => {
+  const texto = typeof req.body?.texto === 'string' ? req.body.texto.trim() : '';
+  if (!texto || texto.length > MAX_VOZ) return res.status(400).json({ error: `Manda entre 1 y ${MAX_VOZ} letras` });
+  let wav;
+  try { wav = await hablar(texto); } catch { return res.status(503).json({ error: 'La voz no está disponible.' }); }
+  res.set({ 'Content-Type': 'audio/wav', 'Cache-Control': 'no-store' }).send(wav);
 }));
 
 // Usuario y contraseña de una cuenta padre, para la tarjeta del chat. Es una
