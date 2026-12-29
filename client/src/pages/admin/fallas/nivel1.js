@@ -52,11 +52,14 @@ const fireAplicaciones = [
 ]
 const BORRAR = 'Oprime primero *Forzar detención* y después *Borrar caché*. Así no pierdes nada. No oprimas *Borrar datos*, porque te sacaría de tu cuenta.'
 const marcasBorrar = { 'Forzar detención': '1', 'Borrar caché': '2', 'Borrar datos': 'no' }
+// El Fire TV pregunta antes de borrar; en algunas versiones no
+const fireConfirmar = (pregunta) => ['Si sale una pregunta para confirmar, elige *Confirmar* y oprime el botón del centro. Si no sale nada, ya quedó.', 'fireConfirmar', { pregunta }]
 const limpiar = (e) => ({
   fire: [
     ...fireAplicaciones,
     fireLista('Sale la lista de tus aplicaciones. Baja hasta la aplicación de TV y oprime el botón del centro.', 'Apps instaladas', ['Borrar todas las memorias caché…', APP, 'YouTube', 'Otra aplicación'], { [APP]: 'si' }),
     fireLista(BORRAR, APP, ['Abrir', 'Forzar detención', 'Desinstalar', 'Borrar datos', 'Borrar caché'], marcasBorrar),
+    fireConfirmar('¿Borrar la caché?'),
   ],
   box: [
     ...boxAjustes('Aplicaciones'),
@@ -213,7 +216,7 @@ const PASOS = {
   'La aplicación ya no aparece': (e) => [
     ...({
       fire: [
-        ['Oprime la casita 🏠 del control. Busca la fila donde están tus aplicaciones (YouTube, Netflix) y con la flecha ve hacia la derecha hasta el final. Fíjate si está la aplicación de TV.', 'fireFila'],
+        ['Oprime la casita 🏠 del control. Baja con la flecha hasta la fila donde están tus aplicaciones (YouTube, Netflix); en equipos anteriores ya quedas en ella. Después ve hacia la derecha hasta el final y fíjate si está la aplicación de TV.', 'fireFila'],
         ['Si al final de la fila hay un ícono de cuadritos, entra con el botón del centro: ahí salen todas. Si no lo hay, sigue con el otro paso.', 'apps'],
       ],
       box: [['En la pantalla de inicio busca *Aplicaciones* o *Mis aplicaciones*. Revisa toda la lista hasta el final.', 'apps']],
@@ -270,8 +273,9 @@ const PASOS = {
   ],
   'Fire TV: lento o sin espacio': () => [
     ...parte('Reinicia el Fire TV', reiniciar('fire')), ...parte('Libera espacio', ...fireAplicaciones),
-    fireLista('Oprime *Borrar todas las memorias caché de las apps* y luego *Confirmar*. Así no pierdes tus cuentas ni tus datos. Si no te sale esa opción, sigue con el otro paso.', 'Apps instaladas', ['Borrar todas las memorias caché…', APP, 'YouTube', 'Otra aplicación'], { 'Borrar todas las memorias caché…': 'si' }),
-    fireLista(sinUsarla('En esa misma lista entra a'), 'Aplicación que no usas', OPCIONES_APP, { Desinstalar: 'si' }), ...parte('Comprueba', PROBAR),
+    fireLista('Oprime *Borrar todas las memorias caché de las apps*. Así no pierdes tus cuentas ni tus datos. ¿No está aquí? Oprime *Atrás* ↩ una vez: en algunos equipos sale en la lista anterior. Si tampoco está, sáltate este paso y el que sigue.', 'Apps instaladas', ['Borrar todas las memorias caché…', APP, 'YouTube', 'Otra aplicación'], { 'Borrar todas las memorias caché…': 'si' }),
+    fireConfirmar('¿Borrar todas las cachés?'),
+    fireLista(sinUsarla('En la lista de *Administrar las apps instaladas* entra a'), 'Aplicación que no usas', OPCIONES_APP, { Desinstalar: 'si' }), ...parte('Comprueba', PROBAR),
   ],
   [CONTROL_FIRE]: controlFire,
   'Fire TV: el televisor no lo detecta': () => [
@@ -411,7 +415,7 @@ export const conGuia = Object.keys(PASOS)
 
 // ¿El paso deja algo a medias? (un menú abierto, el equipo desconectado). Ahí
 // todavía no hay nada que probar.
-const MENUS = new Set(['fireEntrada', 'fireCuadros', 'fireLista', 'boxInicio', 'boxLista', 'celular'])
+const MENUS = new Set(['fireEntrada', 'fireCuadros', 'fireLista', 'fireConfirmar', 'boxInicio', 'boxLista', 'celular'])
 export const quedaAMedias = (paso, siguiente) => !!siguiente && (!!paso.datos.sigue || (MENUS.has(paso.escena) && MENUS.has(siguiente.escena)))
 
 // Reparte los pasos en imágenes de tamaño parecido. WhatsApp achica las muy

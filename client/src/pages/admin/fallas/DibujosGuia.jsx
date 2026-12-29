@@ -1,5 +1,6 @@
 // Imágenes de los pasos de nivel 1. Las pantallas imitan cómo se ven los menús
-// del Fire TV y de Android TV: son dibujos propios. El Fire TV Stick y su control
+// del Fire TV (la de 2026 y la anterior) y de Android TV: son dibujos propios,
+// no capturas, porque las pantallas de Amazon tienen derechos de autor. El Fire TV Stick y su control
 // con volumen son una foto real de JulianVilla26 en Wikimedia Commons, recortada,
 // con licencia CC BY-SA 4.0: por eso cada imagen que la usa lleva el crédito
 // (GuiaImagenes.jsx). Todas miden 540 × 250 para que salgan parejas.
@@ -99,25 +100,43 @@ const Marca = ({ x, y, m }) => (m === 'no' ? <Mal x={x} y={y} r={12} /> : m === 
 
 const APPS = ['#dc2626', '#2563eb', '#7c3aed', '#0d9488', '#ea580c']
 const Rayas = ({ x, y, c = '#fff' }) => <path d={`M${x - 9} ${y - 7}h18M${x - 9} ${y}h18M${x - 9} ${y + 7}h18`} stroke={c} strokeWidth="3.4" strokeLinecap="round" />
+const Lupa = ({ x, y }) => <path d={`M${x - 6} ${y - 1}a6 6 0 1 0 12 0a6 6 0 1 0 -12 0M${x + 5} ${y + 4}l5 5`} fill="none" stroke="#cbd5e1" strokeWidth="2.4" strokeLinecap="round" />
+// Inicio de 2026: la barra de íconos va arriba, sigue el anuncio y las
+// aplicaciones quedan más abajo, en su propia fila
+const BarraInicio = ({ x, y }) => <g><Rayas x={x} y={y} c="#cbd5e1" /><Lupa x={x + 32} y={y} /><rect x={x + 50} y={y - 13} width="28" height="26" rx="6" fill="#fff" /><g transform={`translate(${x + 64} ${y}) scale(.8)`}><Casa x={0} y={0} c={TINTA} /></g>{[0, 1, 2].map(i => <rect key={i} x={x + 92 + i * 26} y={y - 7} width="15" height="13" rx="3" fill="none" stroke="#cbd5e1" strokeWidth="2" />)}</g>
 // Las dos pantallas de inicio del Fire TV, una al lado de la otra
 const FireEntrada = () => (
   <g>
     <T x={130} y={18} t={16} b>Si ves la tuerca</T><rect y="28" width="260" height="222" rx="10" fill="#111418" /><path d="M0 38a10 10 0 0 1 10 -10H250a10 10 0 0 1 10 10V108H0z" fill="#1e3a5f" />
     <Casa x={24} y={136} c="#cbd5e1" />{APPS.map((c, i) => <rect key={c} x={46 + i * 33} y="124" width="28" height="22" rx="3" fill={c} />)}<Tuerca x={234} y={135} r={13} />
     <rect x="212" y="113" width="44" height="44" rx="8" fill="none" stroke={NARANJA} strokeWidth="5" /><Flecha x={234} y={222} largo={60} giro={-90} /><T x={118} y={206} t={16} c="#fff" b>Oprime la tuerca</T>
-    <T x={410} y={18} t={16} b>Si no la ves</T><rect x="280" y="28" width="260" height="222" rx="10" fill="#111418" />
-    {[0, 1].map(f => APPS.slice(0, 3).map((c, i) => <rect key={`${f}${c}`} x={438 + i * 34} y={176 + f * 34} width="30" height="26" rx="4" fill={c} opacity=".35" />))}
-    <rect x="288" y="36" width="140" height="206" rx="10" fill="#2b2f36" />{['Juegos', 'Appstore', 'Mi espacio'].map((t, i) => <T key={t} x={302} y={66 + i * 38} t={15} c="#cbd5e1" a="start">{t}</T>)}
-    <rect x="292" y="186" width="132" height="38" rx="8" fill="#fff" stroke={NARANJA} strokeWidth="4" /><Tuerca x={308} y={205} r={9} c={TINTA} /><T x={372} y={210} t={14} b>Configuración</T>
+    <T x={410} y={18} t={16} b>Si no la ves</T><rect x="280" y="28" width="260" height="222" rx="10" fill="#0f1214" />
+    {[0, 1].map(f => APPS.slice(0, 3).map((c, i) => <rect key={`${f}${c}`} x={438 + i * 34} y={176 + f * 34} width="30" height="26" rx="6" fill={c} opacity=".35" />))}
+    <rect x="286" y="34" width="144" height="210" rx="14" fill="#2b2d30" /><circle cx="304" cy="52" r="8" fill="#60a5fa" /><rect x="318" y="48" width="42" height="8" rx="4" fill="#94a3b8" />
+    {[['Juegos', 84], ['Arte y fotos', 109], ['Appstore', 134]].map(([t, y]) => <g key={t}><rect x="297" y={y - 11} width="13" height="12" rx="3" fill="none" stroke="#cbd5e1" strokeWidth="2" /><T x={318} y={y} t={14} c="#e2e8f0" a="start">{t}</T></g>)}
+    <path d="M298 150H418" stroke="#52565c" strokeWidth="2" />{[164, 184].map(y => <g key={y}><rect x="297" y={y - 6} width="13" height="12" rx="3" fill="none" stroke="#94a3b8" strokeWidth="2" /><rect x="318" y={y - 4} width="66" height="8" rx="4" fill="#64748b" /></g>)}
+    <rect x="291" y="201" width="134" height="36" rx="10" fill="#fff" stroke={NARANJA} strokeWidth="4" /><Tuerca x={307} y={219} r={9} c={TINTA} /><T x={371} y={224} t={14} b>Configuración</T>
     <circle cx="484" cy="78" r="25" fill="#374151" stroke={NARANJA} strokeWidth="5" /><Rayas x={484} y={78} /><T x={484} y={126} t={15} c="#fff" b>1. Oprime ☰</T><T x={484} y={148} t={15} c="#fff" b>2. Baja</T>
   </g>
 )
-const FireListo = () => <g><rect width={W} height={H} rx="10" fill="#111418" /><rect width={W} height="120" rx="10" fill="#1e3a5f" /><rect x="30" y="30" width="170" height="17" rx="4" fill="#fff" opacity=".85" /><rect x="30" y="58" width="110" height="11" rx="4" fill="#fff" opacity=".45" />{APPS.map((c, i) => <rect key={c} x={30 + i * 98} y="140" width="90" height="40" rx="6" fill={c} />)}{APPS.map((c, i) => <rect key={c} x={30 + i * 98} y="194" width="90" height="42" rx="6" fill="#334155" />)}<Bien x={490} y={46} r={24} /></g>
+const FireListo = () => <g><rect width={W} height={H} rx="10" fill="#0f1214" /><path d="M0 10a10 10 0 0 1 10 -10H530a10 10 0 0 1 10 10V122H0z" fill="#1e3a5f" /><BarraInicio x={34} y={26} /><rect x="30" y="60" width="170" height="15" rx="5" fill="#fff" opacity=".85" /><rect x="30" y="86" width="110" height="11" rx="5" fill="#fff" opacity=".45" />{[0, 1, 2, 3].map(i => <rect key={i} x={24 + i * 126} y="132" width="116" height="48" rx="9" fill="#334155" />)}{APPS.map((c, i) => <rect key={c} x={24 + i * 100} y="190" width="90" height="44" rx="10" fill={c} />)}<Bien x={490} y={46} r={24} /></g>
 const FireFila = () => (
   <g>
-    <rect width={W} height={H} rx="10" fill="#111418" /><rect width={W} height="84" rx="10" fill="#1e3a5f" /><rect x="30" y="26" width="170" height="15" rx="4" fill="#fff" opacity=".7" />
-    {['YouTube', 'Netflix', 'Prime', 'Disney', '¿TV?'].map((t, i) => <g key={t}><rect x={24 + i * 100} y="108" width="92" height="50" rx="7" fill={i === 4 ? '#fff' : '#334155'} stroke={i === 4 ? NARANJA : 'none'} strokeWidth="5" /><T x={70 + i * 100} y={139} t={i === 4 ? 19 : 15} c={i === 4 ? TINTA : '#fff'} b={i === 4}>{t}</T></g>)}
-    <Flecha x={40} y={194} largo={450} /><T x={264} y={228} t={18} c="#fff" b>Hasta el final de la fila</T>
+    <rect width={W} height={H} rx="10" fill="#0f1214" /><path d="M0 10a10 10 0 0 1 10 -10H530a10 10 0 0 1 10 10V66H0z" fill="#1e3a5f" /><BarraInicio x={34} y={24} /><rect x="300" y="18" width="120" height="12" rx="5" fill="#fff" opacity=".6" />
+    {[0, 1, 2, 3].map(i => <rect key={i} x={86 + i * 114} y="76" width="104" height="36" rx="8" fill="#334155" opacity=".7" />)}
+    <Flecha x={44} y={56} largo={92} giro={90} />
+    {['YouTube', 'Netflix', 'Prime', 'Otra', '¿TV?'].map((t, i) => <g key={t}><rect x={14 + i * 104} y="154" width="96" height="46" rx="10" fill={i === 4 ? '#fff' : '#334155'} stroke={i === 4 ? NARANJA : 'none'} strokeWidth="5" /><T x={62 + i * 104} y={183} t={i === 4 ? 19 : 15} c={i === 4 ? TINTA : '#fff'} b={i === 4}>{t}</T></g>)}
+    <T x={74} y={138} t={16} c="#fff" b a="start">1. Baja hasta tus aplicaciones</T>
+    <Flecha x={26} y={224} largo={120} /><T x={162} y={230} t={16} c="#fff" b a="start">2. Ve a la derecha, hasta el final</T>
+  </g>
+)
+// La pregunta que sale antes de borrar la caché
+const FireConfirmar = ({ pregunta }) => (
+  <g>
+    <rect width={W} height={H} rx="10" fill="#1c1e21" /><path d={ICONOS.apps} transform="translate(80 118) scale(2.2)" fill="none" stroke="#fff" strokeWidth="2" opacity=".14" /><rect x="200" y="40" width="200" height="16" rx="4" fill="#fff" opacity=".05" /><rect x="200" y="190" width="160" height="14" rx="4" fill="#fff" opacity=".05" />
+    <T x={270} y={78} t={23} c="#fff">{pregunta}</T><T x={270} y={110} t={15} c="#cbd5e1">Esto libera espacio. ¿Quieres continuar?</T>
+    <rect x="104" y="138" width="162" height="42" rx="3" fill="#5b5e63" /><T x={185} y={165} t={17} c="#fff">Cancelar</T>
+    <rect x="274" y="138" width="162" height="42" rx="3" fill="#fff" stroke={NARANJA} strokeWidth="5" /><T x={355} y={165} t={18} b>Confirmar</T><Flecha x={355} y={236} largo={46} giro={-90} />
   </g>
 )
 // Mismo orden de la pantalla real
@@ -135,13 +154,14 @@ function FireCuadros({ opcion }) {
   return (
     <g>
       <rect width={W} height={H} rx="10" fill="#0b0d10" />
+      <T x={14} y={19} t={14} c="#fff" b a="start">Configuración</T>
       {CUADROS.map(([c, icono], i) => {
-        const x = 12 + (i % 5) * 104; const y = 10 + Math.floor(i / 5) * 78; const si = c === opcion; const l = partir(c)
+        const x = 12 + (i % 5) * 104; const y = 28 + Math.floor(i / 5) * 73; const si = c === opcion; const l = partir(c)
         return (
           <g key={c} opacity={si ? 1 : 0.75}>
-            <rect x={x} y={y} width="98" height="72" rx="7" fill={si ? '#fff' : '#33373d'} stroke={si ? NARANJA : 'none'} strokeWidth="6" />
-            <path d={ICONOS[icono]} transform={`translate(${x + 49} ${y + 22})`} fill="none" stroke={si ? TINTA : '#fff'} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-            {l.map((s, j) => <T key={s} x={x + 49} y={y + (l.length > 1 ? 51 : 57) + j * 14} t={si ? (l.length > 1 || c.length > 10 ? 14 : 17) : 12} c={si ? TINTA : '#fff'} b={si}>{s}</T>)}
+            <rect x={x} y={y} width="98" height="67" rx="10" fill={si ? '#fff' : '#3a3c40'} stroke={si ? NARANJA : 'none'} strokeWidth="6" />
+            <path d={ICONOS[icono]} transform={`translate(${x + 49} ${y + 20})`} fill="none" stroke={si ? TINTA : '#fff'} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+            {l.map((s, j) => <T key={s} x={x + 49} y={y + (l.length > 1 ? 47 : 53) + j * 14} t={si ? (l.length > 1 || c.length > 10 ? 14 : 17) : 12} c={si ? TINTA : '#fff'} b={si}>{s}</T>)}
           </g>
         )
       })}
@@ -153,7 +173,7 @@ function FireLista({ titulo, opciones, marcas = {} }) {
   const alto = Math.min(44, 192 / opciones.length)
   return (
     <g>
-      <rect width={W} height={H} rx="10" fill="#111418" /><rect x="168" width="290" height={H} fill="#23272e" />
+      <rect width={W} height={H} rx="10" fill="#26282b" /><rect x="168" width="290" height={H} fill="#191a1d" /><rect x="458" width="82" height={H} rx="10" fill="#202225" />
       <path d={ICONOS[ICONO_LISTA[titulo] || 'apps']} transform="translate(84 104) scale(2)" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
       {partir(titulo).map((s, i) => <T key={s} x={84} y={162 + i * 19} t={15} c="#fff">{s}</T>)}
       <T x={186} y={32} t={13} c="#cbd5e1" a="start">{titulo.toUpperCase()}</T>
@@ -162,7 +182,9 @@ function FireLista({ titulo, opciones, marcas = {} }) {
         return (
           <g key={o}>
             {si && <rect x="168" y={y} width="290" height={alto - 3} fill="#fff" />}
-            <T x={186} y={y + alto / 2 + 4} t={15.5} c={si ? '#111418' : m === 'no' ? '#fca5a5' : '#e2e8f0'} b={!!si} a="start">{o}</T>
+            {titulo === 'Apps instaladas' && !/^Borrar/.test(o)
+              ? <g><rect x="184" y={y + alto / 2 - 15} width="28" height="28" rx="4" fill={APPS[i % APPS.length]} /><T x={222} y={y + alto / 2} t={15.5} c={si ? '#111418' : '#e2e8f0'} b={!!si} a="start">{o}</T><T x={222} y={y + alto / 2 + 14} t={11.5} c={si ? '#475569' : '#94a3b8'} a="start">{[0, 48, 112, 65][i] || 30} MB</T></g>
+              : <T x={186} y={y + alto / 2 + 4} t={15.5} c={si ? '#111418' : m === 'no' ? '#fca5a5' : '#e2e8f0'} b={!!si} a="start">{o}</T>}
             <Marca x={m === 'si' ? 470 : 482} y={y + alto / 2 - 1} m={m} />
           </g>
         )
@@ -352,7 +374,7 @@ const ClaveWifi = () => <g><rect x="24" y="54" width="230" height="136" rx="14" 
 const Llamar = () => <g><Celular x={205}><circle cx="270" cy="88" r="30" fill="#e2e8f0" /><T x={270} y={96} t={24}>📞</T><T x={270} y={148} t={15} b>Operador</T><T x={270} y={168} t={15} b>de internet</T><circle cx="270" cy="204" r="17" fill={VERDE} /></Celular></g>
 
 export const ESCENAS = {
-  fireEntrada: FireEntrada, fireListo: FireListo, fireFila: FireFila, fireCuadros: FireCuadros, fireLista: FireLista, boxInicio: BoxInicio, boxLista: BoxLista, celular: Ajustes,
+  fireEntrada: FireEntrada, fireListo: FireListo, fireFila: FireFila, fireCuadros: FireCuadros, fireLista: FireLista, fireConfirmar: FireConfirmar, boxInicio: BoxInicio, boxLista: BoxLista, celular: Ajustes,
   desenchufar: Desenchufar, reloj: RelojGrande, video: Video, canal: Canal, foto: Foto, fotoControl: FotoControl, cerrar: Cerrar, chat: Chat,
   datos: Datos, confusos: Confusos, compartir: Compartir, pilas: Pilas, control: Control, pared: Pared, fuente: Fuente, puertos: Puertos,
   logo: Logo, cable: Cable, enfriar: Enfriar, aire: LugarAire, luz: Luz, apuntar: Apuntar, mouse: Mouse, cerca: Cerca, volumen: Volumen,
