@@ -22,6 +22,7 @@ const { buscar, donde, abrir } = require('./mapa');
 const { esTitulo, reescribir } = require('./consultasPaginas');
 const { cercanos, comoDe, sinSaludo } = require('./mensajeCliente');
 const { OPCIONES, barrasDe, comoPregunta, conFiltro, sigueDibujo, sinGrafica, temaDe: temaDibujo } = require('./graficar');
+const { FRASE, temaNoc } = require('./consultasNoc');
 const { esLista } = require('./lista');
 const { aspectoDe, leerContexto, seguir } = require('./contexto');
 const { MAX_FILAS, plano, palabras } = require('./texto');
@@ -77,6 +78,8 @@ async function contestar(completo, previo, original, ruta) {
   const resto = sinGrafica(completo) ?? sigueDibujo(completo, previo);
   if (resto === null) return contestarA(completo, previo, original, ruta);
   if (resto === '') return previo.intencion && previo.intencion !== 'graficar' && previo.texto ? conGrafica(await contestarA('ver todos', previo, original, ruta)) : { ...await consultas.grafico(), intencion: 'grafico', motor: 'reglas' };
+  const noc = temaNoc(resto, true);
+  if (noc) return contestarA(temaNoc(resto) ? resto : FRASE[noc], previo, original, ruta);
   if (temaDibujo(resto)) return { ...sinLista(await consultas.graficar(resto)), intencion: 'graficar', motor: 'reglas', contexto: { intencion: 'graficar', texto: resto.slice(0, 300) } };
   if (conFiltro(resto)) {
     const porMes = await contestarA(`${resto} por mes`, previo, original, ruta);
@@ -101,7 +104,7 @@ async function contestarA(texto, previo, original, ruta) {
   }
   // Pedir un mensaje o los pasos es claro por sí solo, aunque nombre la deuda
   // del cliente anterior; lo demás primero se mira si sigue la conversación
-  const propia = await regla(texto, { esCliente, ruta }), clara = ['seccion', 'mapa', 'mensaje', 'como_se_hace', 'como_equipo', 'mensaje_cliente', 'investigar', 'historial', 'contactos'].includes(propia);
+  const propia = await regla(texto, { esCliente, ruta }), clara = ['noc', 'seccion', 'mapa', 'mensaje', 'como_se_hace', 'como_equipo', 'mensaje_cliente', 'investigar', 'historial', 'contactos'].includes(propia);
   const sigue = clara ? null : seguir(texto, previo, { nombre, esCliente, propia });
   const directa = sigue ? null : propia;
   const { intencion, motor, parecidas = [] } = sigue ? { intencion: sigue.intencion, motor: 'contexto' } : directa ? { intencion: directa, motor: 'reglas' } : await clasificar(texto);

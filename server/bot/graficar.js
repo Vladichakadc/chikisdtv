@@ -26,7 +26,7 @@ const DIBUJO = /\b(graf[a-z]*|histogramas?)\b/;
 const QUIZAS = /\b(diagramas?|estadisticas?|cuadros?|en (barras|columnas))\b/;
 const NO_PIDE = /\b(donde|para que|significa\w*|explic\w*|entiend\w*|no (veo|sale|aparece|carga|abre))\b/;
 const RELLENO = new Set('hola chiki oye por favor porfa porfavor gracias me te haz hazme haga hagame haces hacer hacerme puedes podrias puede podria quiero quisiera necesito dame damelo muestra muestrame muestramelo muestrala mostrar mostrarme mostrame ensename ver verlo crea creame crear arma armame arma genera generame generar pon ponme ponlo ponmelo dibuja dibujame saca sacame trae traeme regalame un una unos unas el la los las lo mi mis de del con en sobre para y e eso esto ahora tambien asi barras columnas lineas torta pastel circular tipo comparar comparando comparado compara comparame evolucion'.split(' '));
-const orillas = (t) => { const w = t.split(' ').filter(Boolean); while (w.length && RELLENO.has(w[0])) w.shift(); while (w.length && RELLENO.has(w.at(-1))) w.pop(); return w.join(' '); };
+const orillas = (t) => { const w = t.split(' ').filter(Boolean); while (w.length && RELLENO.has(w[0])) w.shift(); while (w.length && RELLENO.has(w.at(-1)) && !/\b(por|segun) tipos?$/.test(w.join(' '))) w.pop(); return w.join(' '); };
 // null: no pide un dibujo. '': lo pide sin decir de qué
 function sinGrafica(texto) {
   const t = plano(texto).replace(/[¿?¡!.,;:]+(?= |$)|[¿¡]/g, '').trim();
@@ -53,7 +53,8 @@ const TEMAS = [
 const FECHA = new Set([...MESES, ...'hoy ayer pasado pasada anterior semana semanas semanal semanales quincena mes meses mensual mensuales ano anos anual anuales dia dias diario diarios diarias ultimo ultima ultimos ultimas este esta total historico historial siempre todo todos por cada a al hace dos tres seis hasta'.split(' ')]);
 function temaDe(texto) {
   const t = plano(texto), x = TEMAS.find(([, re]) => re.test(t));
-  if (!x) return null;
+  // "fallas por tipo" no es una serie de fechas (comoPregunta)
+  if (!x || (x[0] === 'fallas' && /\btipos?\b/.test(t))) return null;
   // Si sobra algo ("por nequi", "de Cali", "plan anual"), no es solo el tema
   const sobra = palabras(t.replace(x[1], ' ')).filter(w => !RELLENO.has(w) && !FECHA.has(w) && !/^\d{1,4}$/.test(w));
   return sobra.length || /\bplan(es)?\b/.test(t) ? null : x[0];
@@ -61,7 +62,7 @@ function temaDe(texto) {
 const soloTema = (texto) => plano(texto).match(TEMAS.find(([, re]) => re.test(plano(texto)))?.[1])?.[0] || '';
 // Una palabra sola que otra consulta ya sabe dibujar
 const ASI = [[/^planes?( mas vendidos)?$/, '¿qué plan se vende más?'], [/^(mis )?clientes?( activos)?$/, '¿cuántos clientes hay en cada plan?'], [/^(ciudad(es)?|pais(es)?)$/, null], [/^motivos?( de (las )?bajas?)?$/, '¿por qué se van los clientes?'], [/^(medios?|formas) de pago$|^bancos$/, '¿por qué medio me pagan más?'], [/^tipos? de fallas?$/, '¿cuál es la falla más común?'], [/^costos? (por|de cada|de la) pantallas?$/, 'costo por pantalla por año']];
-const comoPregunta = (t) => ASI.find(([re]) => re.test(t))?.[1] || t;
+const comoPregunta = (t) => (/\bfallas?\b/.test(t) && /\btipos?\b/.test(t) ? `cual es la falla mas comun ${t.replace(/\b(fallas?|tipos?|por|de|segun|cada)\b/g, ' ').replace(/\s+/g, ' ')}`.trim() : null) || ASI.find(([re]) => re.test(t))?.[1] || t;
 
 // ── Fechas del dibujo ──
 function tramos(t, desdeCuando, hoy = new Date()) {
@@ -111,7 +112,7 @@ const QUE = {
 };
 // Lo que se registra por mes en Análisis Financiero, y no por día
 const CAMPO = { ingresos: 'ingresos', ganancias: 'ganancia', costos: 'costos', recargas: 'recargas' };
-const SIGUE = { ingresos: ['Gráfica de ingresos y costos', 'Gráfica de ingresos por semana', 'Gráfica de medios de pago'], bajas: ['Gráfica de motivos de baja', 'Gráfica de clientes nuevos'], fallas: ['Gráfica de tipos de falla', 'Gráfica de bajas'], clientes_mes: ['Gráfica de bajas', 'Gráfica de clientes por plan'] };
+const SIGUE = { ingresos: ['Gráfica de ingresos y costos', 'Gráfica de ingresos por semana', 'Gráfica de medios de pago'], bajas: ['Gráfica de motivos de baja', 'Gráfica de clientes nuevos'], fallas: ['Gráfica de fallas por tipo', 'Gráfica de disponibilidad del servicio', 'Muéstrame el centro de operaciones'], clientes_mes: ['Gráfica de bajas', 'Gráfica de clientes por plan'] };
 
 async function porFechas(tema, t) {
   const [titulo, unidad, enlaces] = QUE[tema], campo = CAMPO[tema], serie = campo && (await analisisFinanciero({})).serie, dinero = !unidad;
@@ -197,5 +198,5 @@ function barrasDe(filas = []) {
   return x === filas ? null : x;
 }
 
-const OPCIONES = ['Gráfica de ingresos', 'Gráfica de ingresos y costos', 'Gráfica de bajas', 'Gráfica de clientes por plan', 'Gráfica de medios de pago', 'Gráfica de fallas'];
+const OPCIONES = ['Gráfica de ingresos', 'Gráfica de ingresos y costos', 'Gráfica de bajas', 'Gráfica de clientes por plan', 'Gráfica de medios de pago', 'Gráfica de fallas', 'Gráfica de disponibilidad del servicio'];
 module.exports = { OPCIONES, barrasDe, comoPregunta, conFiltro, graficar, sigueDibujo, sinGrafica, temaDe, tramos };

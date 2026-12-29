@@ -17,7 +17,7 @@ function columnas(l, { dinero = true, series } = {}) {
   return {
     ...(series && { series }),
     nota: [nota, ver.length < l.length && `los últimos ${ver.length}`, ver.at(-1).parcial && 'el último va en curso'].filter(Boolean).join(', ') || undefined,
-    datos: ver.map(x => ({ nombre: x.nombre, titulo: x.titulo || x.nombre, texto: dinero ? cop(x.valor) : String(x.valor), corto: corto(x.valor), alto: alto(x.valor), ...(series && { otro: { corto: corto(x.otro), alto: alto(x.otro), texto: cop(x.otro) } }), marcado: !!x.marcado, parcial: !!x.parcial })),
+    datos: ver.map(x => ({ nombre: x.nombre, titulo: x.titulo || x.nombre, texto: dinero ? cop(x.valor) : String(x.valor), corto: corto(x.valor), alto: alto(x.valor), ...(series && { otro: { corto: corto(x.otro), alto: alto(x.otro), texto: dinero ? cop(x.otro) : String(x.otro) } }), marcado: !!x.marcado, parcial: !!x.parcial })),
   };
 }
 
