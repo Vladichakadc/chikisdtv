@@ -1,9 +1,10 @@
 // Prepara el mensaje de cobro o de renovación de un cliente. No lo envía: manda
 // los datos y el navegador arma el texto con las mismas plantillas de Tareas de
 // hoy y del Planificador, para que el cliente reciba siempre lo mismo.
-const { Planificador, Client, TablaCliente, Plan } = require('../models');
+const { Client, TablaCliente, Plan } = require('../models');
 const { calcDias, varianteDe } = require('../utils/planificadorAlerta');
 const { nombreCompleto } = require('../services/fallasCuenta');
+const { filasPlanificador } = require('../services/filasPlanificador');
 const { esLibre } = require('../services/servicioClientes');
 const { buscarClientes } = require('./clientes');
 const { plano, vence, ruta } = require('./texto');
@@ -24,9 +25,7 @@ async function mensaje(texto, { nombre, clienteId, tareas }) {
   if (l.length > 1) return { texto: `Hay ${l.length} clientes que coinciden. ¿Cuál es?`, sugerencias: l.slice(0, 5).map(pedir) };
 
   const id = l[0].customerId;
-  const filas = (await Planificador.findAll({
-    attributes: ['idPantalla', 'customerId', 'nombre', 'apellido', 'nickname', 'pantallas', 'duracionReal', 'finalizacion', 'cortesia', 'alertaReal', 'debe', 'montoDebe', 'montoDebeUSD', 'debeDesde'], raw: true,
-  })).filter(p => txt(p.customerId) === id && !esLibre(p.nickname)).map(p => ({ ...p, dias: calcDias(p.duracionReal || p.finalizacion) }));
+  const filas = (await filasPlanificador(['idPantalla', 'customerId', 'nombre', 'apellido', 'nickname', 'pantallas', 'duracionReal', 'cortesia', 'alertaReal', 'debe', 'montoDebe', 'montoDebeUSD', 'debeDesde'])).filter(p => txt(p.customerId) === id && !esLibre(p.nickname)).map(p => ({ ...p, dias: calcDias(p.duracionReal || p.finalizacion) }));
   const quien = nombreCompleto(filas[0] || {}) || l[0].nombre || filas[0]?.nickname || `El cliente ${id}`, enlaces = [{ texto: 'Abrir ficha completa', a: ruta(id) }];
   if (!filas.length) return { texto: `${quien} no tiene servicio activo, así que no hay nada que cobrar.`, enlaces, clienteId: id };
 

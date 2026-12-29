@@ -20,7 +20,7 @@ const BLOQUEOS = [
     enlaces: [{ texto: 'Abrir Planificador', a: '/admin/planificador' }, { texto: 'Abrir Bajas', a: '/admin/bajas' }],
   },
   {
-    es: (t) => /\b(renueva|renuevale|renovar a|registra\w* (un |el |la |una )?(pago|venta|renovacion|gasto|meta)|anota\w* (un |el |la |una )?(pago|venta|renovacion|gasto))\b|\b(registra|anota)\w*\b.*\bpag(o|os|ue|aron|ado)\b/.test(t),
+    es: (t) => /\b(renueva|renuevale|renovar a|registra\w* (un |el |la |una )?(pago|venta|renovacion|gasto|meta)|anota\w* (un |el |la |una )?(pago|venta|renovacion|gasto))\b|\b(registra|registrar|registrale|registrame|registres|anota|anotar|anotale|anotame|anotes)\b.*\bpag(o|os|ue|aron|ado)\b/.test(t),
     texto: 'No muevo dinero: los pagos y las renovaciones se registran en su página para que revises el valor y la fecha.',
     enlaces: [{ texto: 'Renovar en el Planificador', a: '/admin/planificador' }, { texto: 'Abrir Pagos', a: '/admin/payments' }],
   },

@@ -4,7 +4,8 @@
 // falla de toda la cuenta). Los pasos para el cliente los pone el navegador
 // (client: pages/admin/fallas/nivel1.js), que ya tiene los textos y dibujos.
 const { Op } = require('sequelize');
-const { Planificador, CuentaPadre, FallaCuenta, VentaEquipo, Client, TablaCliente } = require('../models');
+const { filasPlanificador } = require('../services/filasPlanificador');
+const { CuentaPadre, FallaCuenta, VentaEquipo, Client, TablaCliente } = require('../models');
 const { GUIA_FALLA, CAUSAS_PROBABLES, GRUPOS_SOLUCION, SOLUCIONES_PROBABLES } = require('../utils/catalogoFallas');
 const { nombreCompleto, pantallasEnUso } = require('../services/fallasCuenta');
 const { esLibre } = require('../services/servicioClientes');
@@ -25,7 +26,7 @@ const delAparato = (tipo) => /^(Fire TV|TV Box):/.test(tipo) || ['El equipo no c
 
 async function datosCliente(id) {
   const [todas, cliente, ficha, equipos] = await Promise.all([
-    Planificador.findAll({ attributes: ['idPantalla', 'cuentaId', 'customerId', 'nombre', 'apellido', 'nickname', 'duracionReal', 'finalizacion'], raw: true }),
+    filasPlanificador(['idPantalla', 'customerId', 'nombre', 'apellido', 'nickname', 'duracionReal']),
     Client.findOne({ where: { customerId: id }, attributes: ['phone'], raw: true }), TablaCliente.findOne({ where: { customerId: id }, attributes: ['nombre', 'apellido', 'movil', 'pais'], raw: true }),
     VentaEquipo.findAll({ where: { customerId: id }, attributes: ['tipoFire', 'sku', 'fecha'], raw: true }),
   ]);

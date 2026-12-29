@@ -1,12 +1,13 @@
 // Todo lo que se sabe de cada cliente en una sola fila, para cruzar datos de
 // módulos distintos. Solo lee, y no toca usuario ni contraseña de las cuentas.
-const { TablaCliente, Client, Planificador, Venta, VentaEquipo, Baja, FallaCuenta } = require('../models');
+const { TablaCliente, Client, Venta, VentaEquipo, Baja, FallaCuenta } = require('../models');
 const { familiaPlan, medioNormal } = require('../services/analisisPagos');
 const { nombreCompleto } = require('../services/fallasCuenta');
 const { claveMes } = require('../services/finanzas');
 const { mesesDePlan } = require('../services/retencion');
 const { esPago } = require('../utils/ingresos');
 const { categoriaMotivo } = require('../utils/motivosBaja');
+const { filasPlanificador } = require('../services/filasPlanificador');
 const { calcDias, varianteDe } = require('../utils/planificadorAlerta');
 const { enCache } = require('../utils/cacheDashboard');
 const { plano } = require('./texto');
@@ -23,7 +24,7 @@ async function leer() {
   const de = (M, attributes) => M.findAll({ attributes, raw: true });
   const [tabla, cuentas, pantallas, ventas, equipos, bajas, fallas] = await Promise.all([
     de(TablaCliente, ['customerId', 'nombre', 'apellido', 'ciudad', 'pais', 'canal', 'tipoCliente', 'referido', 'movil']), de(Client, ['customerId', 'phone']),
-    de(Planificador, ['idPantalla', 'cuentaId', 'customerId', 'nombre', 'apellido', 'nickname', 'pantallas', 'tipoPlan', 'duracionReal', 'finalizacion', 'cortesia', 'alertaReal', 'debe', 'montoDebe', 'montoDebeUSD', 'debeDesde']),
+    filasPlanificador(['idPantalla', 'cuentaId', 'customerId', 'nombre', 'apellido', 'nickname', 'pantallas', 'tipoPlan', 'duracionReal', 'finalizacion', 'cortesia', 'alertaReal', 'debe', 'montoDebe', 'montoDebeUSD', 'debeDesde']),
     de(Venta, ['customerId', 'nickname', 'nombre', 'apellido', 'fecha', 'anio', 'mes', 'precioVenta', 'tipoPago', 'tipoPlan', 'medioPago', 'cuentaId']),
     de(VentaEquipo, ['customerId', 'nickname', 'fecha', 'precioVenta']), de(Baja, ['customerId', 'nickname', 'nombre', 'apellido', 'fechaBaja', 'motivo', 'tipoPlan']),
     de(FallaCuenta, ['cuentaId', 'customerId', 'idPantalla', 'clientes', 'fecha', 'tipo', 'solucionada']),
@@ -52,7 +53,8 @@ async function leer() {
     if (p.debe) { c.debe = true; c.montoDebe += num(p.montoDebe); c.montoDebeUSD += num(p.montoDebeUSD); if (p.debeDesde && (!c.debeDesde || p.debeDesde < c.debeDesde)) c.debeDesde = p.debeDesde; }
   }
   const pagos = ventas.filter(v => esPago(v) && num(v.precioVenta) > 0 && (!dia(v.fecha) || dia(v.fecha) <= hoy)).map((v) => {
-    const c = cliente(v), x = { cliente: c, fecha: dia(v.fecha) || null, mes: claveMes(v), monto: num(v.precioVenta), plan: familiaPlan(v.tipoPlan), meses: mesesDePlan(v.tipoPlan) || null, medio: txt(v.medioPago) ? medioNormal(v.medioPago) : null, cuenta: v.cuentaId || null, tipo: /^renov/i.test(v.tipoPago || '') ? 'renovacion' : /^activ/i.test(v.tipoPago || '') ? 'activacion' : 'otro' };
+    const c = cliente(v), x = { cliente: c, fecha: dia(v.fecha) || null, // el mes en que pagó, como en Pagos
+      mes: dia(v.fecha).slice(0, 7) || claveMes(v), monto: num(v.precioVenta), plan: familiaPlan(v.tipoPlan), meses: mesesDePlan(v.tipoPlan) || null, medio: txt(v.medioPago) ? medioNormal(v.medioPago) : null, cuenta: v.cuentaId || null, tipo: /^renov/i.test(v.tipoPago || '') ? 'renovacion' : /^activ/i.test(v.tipoPago || '') ? 'activacion' : 'otro' };
     c?.pagos.push(x);
     return x;
   });

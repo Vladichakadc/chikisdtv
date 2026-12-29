@@ -6,7 +6,8 @@ const { tareasDiarias } = require('../services/tareasDiarias');
 const { nombreCompleto } = require('../services/fallasCuenta');
 const { categoriaMotivo } = require('../utils/motivosBaja');
 const { enCache } = require('../utils/cacheDashboard');
-const { calcDias, varianteDe } = require('../utils/planificadorAlerta');
+const { calcDias, varianteDe, esCortesia } = require('../utils/planificadorAlerta');
+const { filasPlanificador, unidades } = require('../services/filasPlanificador');
 const { buscarClientes, porCliente, conPantallas, nPantallas, nClientes } = require('./clientes');
 const { diasDe, rangoVence, umbralDias, umbralMonto, planDe, tipoFallaDe, nombreDe, periodoDe, enPeriodo } = require('./entidades');
 const { consultasNegocio } = require('./consultasNegocio');
@@ -74,17 +75,16 @@ const consultas = {
     const puntual = /\b(manana|lunes|martes|miercoles|jueves|viernes|sabado|domingo)\b/.test(palabras(texto).join(' ')) && !/\b(hasta|aqui al?|antes del?)\b/.test(palabras(texto).join(' ')), plan = planDe(texto);
     const r = rangoVence(texto) || { min: puntual ? n : 0, max: n, cuando: n === 0 ? 'hoy' : n === 1 && puntual ? 'mañana' : puntual ? `el ${hoyMas(n)}` : `en los próximos ${dias(n)}` };
     if (r.max < 0) return { texto: `Esa fecha ya pasó. Los que siguen sin renovar están en los vencidos.`, sugerencias: ['¿Quiénes están vencidos?'] };
-    const filas = (await Planificador.findAll({
-      attributes: ['idPantalla', 'customerId', 'nombre', 'apellido', 'nickname', 'duracionReal', 'finalizacion', 'cortesia', 'alertaReal', 'tipoPlan'], raw: true,
-    }))
-      .filter(p => !['libre', 'cortesia'].includes(varianteDe(p)) && !p.cortesia)
+    const todas = (await filasPlanificador(['idPantalla', 'customerId', 'nombre', 'apellido', 'nickname', 'pantallas', 'duracionReal', 'cortesia', 'alertaReal']))
+      .filter(p => varianteDe(p) !== 'libre')
       .map(p => ({ ...p, dias: calcDias(p.duracionReal || p.finalizacion) }))
       .filter(p => p.dias != null && p.dias >= r.min && p.dias <= r.max && (!plan || familiaPlan(p.tipoPlan) === plan))
       .sort((a, b) => a.dias - b.dias);
+    const cortesia = (p) => esCortesia(p.cortesia) || esCortesia(p.alertaReal), filas = todas.filter(p => !cortesia(p)), regaladas = nClientes(porCliente(todas.filter(cortesia), () => '').length);
     const cuando = `${r.cuando}${plan ? `, con plan ${plan.toLowerCase()}` : ''}`;
     const clientes = porCliente(filas, ps => conPantallas(vence(ps[0].dias), ps));
     return {
-      texto: clientes.length ? `${clientes.length === 1 ? 'Vence 1 cliente' : `Vencen ${clientes.length} clientes`} ${cuando}.` : `Nadie vence ${cuando}.`,
+      texto: `${clientes.length ? `${clientes.length === 1 ? 'Vence 1 cliente' : `Vencen ${clientes.length} clientes`} ${cuando}.` : `Nadie vence ${cuando}.`}${todas.length > filas.length ? ` Aparte ${regaladas.startsWith('1 ') ? 'vence' : 'vencen'} ${regaladas} de cortesía, que no se cobra${regaladas.startsWith('1 ') ? '' : 'n'}.` : ''}`,
       ...recortar(clientes), enlaces: [{ texto: 'Abrir Planificador', a: '/admin/planificador' }],
     };
   },
@@ -92,17 +92,17 @@ const consultas = {
   async vencidas(texto) {
     const { vencidas, listas } = await operacion();
     // Primero lo reciente: es lo que más se recupera
-    const filas = [...listas.vencidas].filter(p => !p.cortesia).sort((a, b) => b.diasRestantes - a.diasRestantes);
+    const filas = [...listas.vencidas].sort((a, b) => b.diasRestantes - a.diasRestantes), hace = (ps) => conPantallas(`${vence(ps[0].diasRestantes)}${ps.every(p => p.cortesia) ? ' · cortesía' : ''}`, ps);
     const u = umbralDias(texto), p = periodoDe(texto), plan = planDe(texto), t = palabras(texto).join(' ');
     const porFecha = p.dicho && !p.enCurso && /\bvenci(o|eron|d)/.test(t);
     if (u || porFecha || plan) {
       const l = filas.filter(x => (!u || (u.mas ? -x.diasRestantes > u.n : -x.diasRestantes < u.n)) && (!porFecha || enPeriodo(p, x.duracionReal || x.finalizacion)) && (!plan || familiaPlan(x.tipoPlan) === plan));
-      const de = [u && `con ${u.nombre} de vencido`, porFecha && `con vencimiento ${p.tipo === 'dias' ? p.nombre : `en ${p.nombre}`}`, plan && `con plan ${plan.toLowerCase()}`].filter(Boolean).join(', '), c = porCliente(l, ps => conPantallas(vence(ps[0].diasRestantes), ps));
+      const de = [u && `con ${u.nombre} de vencido`, porFecha && `con vencimiento ${p.tipo === 'dias' ? p.nombre : `en ${p.nombre}`}`, plan && `con plan ${plan.toLowerCase()}`].filter(Boolean).join(', '), c = porCliente(l, hace);
       return { texto: c.length ? `${nClientes(c.length)} sin renovar ${de}.` : `No hay clientes sin renovar ${de}.`, ...recortar(c), enlaces: [{ texto: 'Abrir Planificador', a: '/admin/planificador' }], sugerencias: ['¿Quiénes están vencidos?'] };
     }
     return {
       texto: vencidas.pantallas ? `Hay ${nPantallas(vencidas.pantallas)} con el plan vencido, de ${nClientes(vencidas.clientes)}. ${vencidas.venceHoy} vence${vencidas.venceHoy === 1 ? '' : 'n'} hoy.` : 'No hay pantallas vencidas.',
-      ...recortar(porCliente(filas, ps => conPantallas(vence(ps[0].diasRestantes), ps))),
+      ...recortar(porCliente(filas, hace)),
       enlaces: [{ texto: 'Abrir Planificador', a: '/admin/planificador' }],
     };
   },
@@ -133,9 +133,9 @@ const consultas = {
 
   async libres() {
     const { capacidad: c } = await operacion();
-    const filas = (await Planificador.findAll({ attributes: ['idPantalla', 'cuentaId', 'nombre', 'apellido', 'nickname', 'pantallas'], raw: true })).filter(p => varianteDe(p) === 'libre');
+    const filas = (await filasPlanificador(['idPantalla', 'nombre', 'apellido', 'nickname', 'pantallas'])).filter(p => varianteDe(p) === 'libre');
     const cuentas = new Map();
-    for (const p of filas) cuentas.set(p.cuentaId, (cuentas.get(p.cuentaId) || 0) + (Number(p.pantallas) || 0));
+    for (const p of filas) cuentas.set(p.cuentaId, (cuentas.get(p.cuentaId) || 0) + unidades(p));
     return {
       texto: c.libres ? `Hay ${nPantallas(c.libres)} libre${c.libres === 1 ? '' : 's'} de ${c.total} (${c.pctOcupacion}% de ocupación).` : 'No hay pantallas libres.',
       ...recortar([...cuentas].filter(([, n]) => n).sort((a, b) => b[1] - a[1]).map(([id, n]) => ({ titulo: `Cuenta ${id}`, detalle: `${n} libre${n === 1 ? '' : 's'}`, a: null }))),

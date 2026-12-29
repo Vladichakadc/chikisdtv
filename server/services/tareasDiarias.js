@@ -4,7 +4,8 @@
 // valor en juego. Una tarea sale de la lista cuando se contacta al cliente y
 // vuelve sola cuando toca el siguiente paso.
 const { Op } = require('sequelize');
-const { Planificador, Recordatorio } = require('../models');
+const { Recordatorio } = require('../models');
+const { filasPlanificador } = require('./filasPlanificador');
 const { buscarUltimosPagos } = require('../utils/ultimosPagos');
 const { DIAS_ALERTA, calcDias, varianteDe } = require('../utils/planificadorAlerta');
 const { claveCliente } = require('./dashboardOperacion');
@@ -151,7 +152,7 @@ function tarjeta(clave, motivos, pagos) {
 }
 
 async function tareasDiarias() {
-  const filas = await Planificador.findAll({ attributes: ATR, raw: true });
+  const filas = await filasPlanificador(ATR);
   // Un ciclo de aviso va de 8 días antes de vencer en adelante; un año sobra
   const desde = new Date(); desde.setFullYear(desde.getFullYear() - 1);
   const [pagos, recordatorios] = await Promise.all([
