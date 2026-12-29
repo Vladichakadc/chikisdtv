@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { centro, delServicio, disponibilidad, eventos, flujo, gravedad, mapaDeCalor, saludCuentas } from './noc'
+import { COLORES_FALLA, COLOR_OTRAS, centro, coloresDeFallas, delServicio, disponibilidad, eventos, flujo, gravedad, mapaDeCalor, saludCuentas } from './noc'
 
 const HOY = '2026-03-11' // miércoles
 let n = 0
@@ -29,8 +29,17 @@ describe('centro de operaciones', () => {
   })
   it('mapa de cuentas: cada estado, y la que no tiene fallas sale normal', () => {
     const fallas = [toda('M1', HOY), f('M2', HOY), ...['2026-01-05', '2026-02-05', '2026-03-05'].map(d => f('M3', d, d)), f('M4', HOY, null, { origen: 'cliente' })]
-    expect(saludCuentas({ cuentas: ['M1', 'M2', 'M3', 'M4', 'M5'], fallas, pantallas: P, hoy: HOY }).map(c => c.estado)).toEqual(['caida', 'reportes', 'vigilar', 'normal', 'normal'])
+    expect(saludCuentas({ cuentas: ['M1', 'M2', 'M3', 'M4', 'M5'], fallas, pantallas: P, hoy: HOY }).map(c => c.estado)).toEqual(['caida', 'reportes', 'vigilar', 'reportes', 'normal'])
     expect(delServicio(f('M4', HOY, null, { origen: 'cliente', idPantalla: null }))).toBe(true)
+  })
+  it('cada tipo de falla abierta tiene su color, también lo del cliente, y no lo arreglado', () => {
+    const fallas = [f('M1', HOY), f('M1', HOY, null, { tipo: 'Se congela' }), f('M1', HOY), f('M2', HOY, null, { origen: 'cliente', tipo: 'Se congela' }), f('M2', HOY, HOY, { tipo: 'Sin sonido' })]
+    const l = saludCuentas({ cuentas: ['M1', 'M2'], fallas, pantallas: P, hoy: HOY }), tipos = ['Sin señal', 'Se congela', 'Sin sonido']
+    expect(l.map(c => [c.abiertas, c.tipos])).toEqual([[3, [{ nombre: 'Sin señal', n: 2 }, { nombre: 'Se congela', n: 1 }]], [1, [{ nombre: 'Se congela', n: 1 }]]])
+    expect(coloresDeFallas(l, tipos)).toEqual([{ nombre: 'Sin señal', n: 2, color: COLORES_FALLA[0] }, { nombre: 'Se congela', n: 2, color: COLORES_FALLA[1] }])
+    expect(coloresDeFallas([l[1]], tipos)[0].color).toBe(COLORES_FALLA[1]) // el mismo aunque cambien las demás
+    const muchos = coloresDeFallas([{ tipos: Array.from({ length: 10 }, (_, i) => ({ nombre: `t${i}`, n: 1 })) }], [])
+    expect([new Set(muchos.slice(0, 8).map(t => t.color)).size, muchos[8].color, muchos[9].color]).toEqual([8, COLOR_OTRAS, COLOR_OTRAS])
   })
   it('mapa de calor: semanas de lunes a domingo y sin inventar días que no han llegado', () => {
     const m = mapaDeCalor([f('M1', HOY), f('M2', HOY), f('M1', '2026-03-02')], HOY, 2)

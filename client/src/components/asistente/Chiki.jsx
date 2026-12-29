@@ -14,22 +14,9 @@ const CARAS = {
   habla: <>{ojos(46, 16)}<ellipse className="chiki-boca" cx="80" cy="76" rx="11" ry="7" /></>,
   bien: FELIZ,
   alerta: <><path d="M52 46l14 5M108 46l-14 5M71 78h18" {...LINEA} /><circle cx="61" cy="61" r="5.5" /><circle cx="99" cy="61" r="5.5" /></>,
-  camina: <>{ojos(49, 16)}<path d="M71 74q9 7 18 0" {...LINEA} /></>,
-  cuelga: <><circle cx="60" cy="56" r="8" /><circle cx="100" cy="56" r="8" /><ellipse cx="80" cy="77" rx="6" ry="7" /></>,
   duerme: <path d="M52 58q8 8 16 0M92 58q8 8 16 0M74 77h12" {...LINEA} />,
 }
 const brazo = (d, x, lado) => <g className={`chiki-brazo chiki-brazo-${lado}`}><path d={d} fill="none" className="stroke-slate-400" strokeWidth="8" strokeLinecap="round" /><circle cx={x} cy="97" r="9" className="fill-brand-primary" /></g>
-const pierna = (x, lado) => <g className={`chiki-pierna chiki-pierna-${lado}`}><path d={`M${x} 160v24`} fill="none" className="stroke-slate-400" strokeWidth="10" strokeLinecap="round" /><rect x={x - 13} y="181" width="26" height="13" rx="6.5" className="fill-brand-primary" /></g>
-
-// Lo que saca según de qué habla. Va encima del cuerpo, sin tapar la cara
-const COSAS = {
-  gafas: <g><path d="M48 49h64" className="stroke-slate-700" strokeWidth="5" strokeLinecap="round" /><path d="M48 49h27v8q0 11-13.5 11T48 57zM85 49h27v8q0 11-13.5 11T85 57z" className="fill-slate-700" /><path d="M54 53l5 9M91 53l5 9" className="stroke-slate-400" strokeWidth="2.5" strokeLinecap="round" /></g>,
-  paraguas: <g><path d="M148 98V-10" className="stroke-slate-500" strokeWidth="4" strokeLinecap="round" /><path d="M92-2q4-34 56-36t56 36q-9-9-18 0-10-9-19 0-9-9-19 0-10-9-19 0-9-9-18 0-10-9-19 0z" className="fill-brand-primary" /></g>,
-  bombillo: <g className="chiki-idea"><circle cx="146" cy="8" r="15" className="fill-amber-300" /><path d="M140 24h12M142 30h8" className="stroke-slate-500" strokeWidth="4" strokeLinecap="round" /><path d="M122 8h-7M177 8h-7M129-9l-5-5M163-9l5-5" className="stroke-amber-400" strokeWidth="3.5" strokeLinecap="round" /></g>,
-  reloj: <g><circle cx="148" cy="92" r="19" className="fill-white stroke-slate-500" strokeWidth="4" /><path d="M148 81v11l8 5" fill="none" className="stroke-slate-700" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" /></g>,
-  tabla: <g><rect x="126" y="72" width="40" height="50" rx="5" className="fill-white stroke-slate-500" strokeWidth="3.5" /><rect x="138" y="66" width="16" height="10" rx="3" className="fill-slate-500" /><path d="M134 112V101M146 112V92M158 112V84" className="stroke-brand-primary" strokeWidth="6" strokeLinecap="round" /></g>,
-}
-export const EN_LA_MANO = new Set(['paraguas', 'reloj', 'tabla'])
 
 // Sigue con la mirada el puntero o el último toque, y vuelve al frente
 function useMirada(ref, viva) {
@@ -54,22 +41,21 @@ function useMirada(ref, viva) {
   }, [ref, viva])
 }
 
-// Robot del asistente, de cuerpo completo. `soloCabeza`: para un botón pequeño.
+// Robot del asistente. `soloCabeza`: para el botón, donde el cuerpo no se ve.
 // `viva`: se mueve y mira; en el botón se queda quieto para no distraer.
-// `cosa`: lo que tiene en la mano o puesto (COSAS)
-export default function Chiki({ estado = 'reposo', cosa, soloCabeza = false, viva = false, className }) {
+export default function Chiki({ estado = 'reposo', soloCabeza = false, viva = false, className }) {
   const ref = useRef(null)
-  useMirada(ref, viva && estado !== 'camina')
+  useMirada(ref, viva)
   return (
-    <svg ref={ref} viewBox={soloCabeza ? '10 0 140 116' : '0 0 160 200'} className={`chiki ${viva ? 'chiki-viva' : ''} ${className || ''}`} data-estado={estado} data-mano={EN_LA_MANO.has(cosa) || undefined} aria-hidden="true" focusable="false">
+    <svg ref={ref} viewBox={soloCabeza ? '10 0 140 116' : '0 0 160 150'} className={`chiki ${viva ? 'chiki-viva' : ''} ${className || ''}`} data-estado={estado} aria-hidden="true" focusable="false">
       <g className="chiki-todo">
       {!soloCabeza && <>
-        {pierna(66, 'izq')}{pierna(94, 'der')}
+        <path className="stroke-slate-400" d="M66 146v14M94 146v14" strokeWidth="9" />
+        <path className="stroke-brand-primary" d="M60 162h9M91 162h9" strokeWidth="9" strokeLinecap="round" />
         {brazo('M48 132L14 99', 12, 'izq')}{brazo('M112 132L146 99', 148, 'der')}
         <g className="chiki-cuerpo">
+          <path d="M44 148q0-36 36-36t36 36z" className="fill-brand-primary" />
           <rect x="70" y="98" width="20" height="18" className="fill-slate-500" />
-          <path d="M44 158q-3-46 36-46t36 46q0 8-9 8H53q-9 0-9-8z" className="fill-brand-primary" />
-          <rect x="62" y="127" width="36" height="25" rx="7" className="fill-brand-accent" /><path d="M75 133.5v12l10-6z" className="fill-orange-300" />
         </g>
         <path className="chiki-onda stroke-brand-primary" d="M8 48q-8 17 0 34M152 48q8 17 0 34" fill="none" strokeWidth="4" strokeLinecap="round" />
         {estado === 'duerme' && <path className="chiki-zeta stroke-slate-400" d="M138 26h12l-12 13h12M126 8h8l-8 9h8" fill="none" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />}
@@ -81,9 +67,7 @@ export default function Chiki({ estado = 'reposo', cosa, soloCabeza = false, viv
         <rect x="16" y="50" width="18" height="30" rx="8" className="fill-brand-primary" /><rect x="126" y="50" width="18" height="30" rx="8" className="fill-brand-primary" />
         <path d="M26 80Q28 106 56 107" fill="none" className="stroke-slate-400" strokeWidth="4" strokeLinecap="round" /><circle cx="59" cy="107" r="5" className="fill-slate-400" />
         <g className="chiki-mirada fill-orange-300">{CARAS[estado] || CARAS.reposo}</g>
-        {cosa === 'gafas' && COSAS.gafas}
       </g>
-      {!soloCabeza && cosa && cosa !== 'gafas' && <g className="chiki-cosa">{COSAS[cosa]}</g>}
       </g>
     </svg>
   )

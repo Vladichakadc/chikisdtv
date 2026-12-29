@@ -13,7 +13,6 @@ const { datosAvisoCredenciales } = require('../../services/avisoCredenciales');
 const { registrarAccesoCredencial } = require('../../services/bitacoraCredenciales');
 const { consultas } = require('../../bot/consultas');
 const { opinar } = require('../../bot/opiniones');
-const { comentarios } = require('../../bot/comentarios');
 const { puntosDeHoy } = require('../../bot/resumenDia');
 const { MAX_VOZ, hayVoz, hablar, calentar } = require('../../voz');
 const { MAX_TEXTO, POR_MINUTO, ACCIONES_POR_MINUTO, activo, permiteAcciones, permiteClaves } = require('../../bot/limites');
@@ -31,7 +30,7 @@ router.post('/asistente/mensaje', limitar(POR_MINUTO), asyncHandler(async (req, 
   const { texto, contexto } = req.body || {}, ruta = typeof req.body?.ruta === 'string' ? req.body.ruta.slice(0, 80).replace(/\/+$/, '') : undefined;
   if (typeof texto !== 'string' || !texto.trim()) return res.status(400).json({ error: 'Escribe una pregunta' });
   if (texto.length > MAX_TEXTO) return res.status(400).json({ error: `Escribe máximo ${MAX_TEXTO} letras` });
-  res.json(await responder(texto.trim(), req.user, contexto, { ruta, zona: typeof req.body?.zona === 'string' ? req.body.zona.slice(0, 60) : undefined }));
+  res.json(await responder(texto.trim(), req.user, contexto, { ruta }));
 }));
 
 // Lo que el micrófono local necesita para reconocer nombres y códigos
@@ -42,12 +41,6 @@ router.get('/asistente/vocabulario', limitar(POR_MINUTO), asyncHandler(async (_r
 // Lo más importante de hoy, para verlo al abrir sin preguntar
 router.get('/asistente/resumen', limitar(POR_MINUTO), asyncHandler(async (_req, res) => {
   res.set('Cache-Control', 'no-store').json({ puntos: await puntosDeHoy() });
-}));
-
-// Lo que Chiki va comentando mientras anda por la página
-router.get('/asistente/comentarios', limitar(POR_MINUTO), asyncHandler(async (req, res) => {
-  const zona = typeof req.query.zona === 'string' ? req.query.zona.slice(0, 60) : undefined;
-  res.set('Cache-Control', 'no-store').json({ comentarios: await comentarios({ zona }) });
 }));
 
 // Pulgar arriba o abajo. Solo se guarda el tema y, si estuvo mal, la pregunta sin datos
