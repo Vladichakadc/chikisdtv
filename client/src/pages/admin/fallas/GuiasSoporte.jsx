@@ -19,8 +19,9 @@ export function GuiasSoporte({ datos }) {
 
   return (
     <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
-      <div className="space-y-5">
-        <Panel titulo="Guías paso a paso" detalle="Para consultarlas o enviarlas sin registrar una falla">
+      {/* En el celular los pasos van enseguida de elegir la guía */}
+      <div className="contents lg:block lg:space-y-5">
+        <Panel className="order-1" titulo="Guías paso a paso" detalle="Para consultarlas o enviarlas sin registrar una falla">
           <label htmlFor="guia-elegida" className="mb-1 block text-sm font-medium text-slate-700">¿Qué necesita el cliente?</label>
           <select id="guia-elegida" value={tipo} onChange={e => setTipo(e.target.value)} className="min-h-[44px] w-full rounded-lg border border-ui-border bg-ui-surface px-3 text-base text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-primary md:text-sm">
             <optgroup label="Cómo se hace">{comoHacer.map(t => <option key={t} value={t}>{t}</option>)}</optgroup>
@@ -35,7 +36,7 @@ export function GuiasSoporte({ datos }) {
           )}
         </Panel>
         {fallas.length > 0 && (
-          <Panel titulo="Qué puede fallar" detalle="Toca una para ver sus causas y qué hacer">
+          <Panel className="order-3" titulo="Qué puede fallar" detalle="Toca una para ver sus causas y qué hacer">
             <ul className="divide-y divide-ui-border">
               {fallas.map(t => (
                 <li key={t}>
@@ -48,10 +49,10 @@ export function GuiasSoporte({ datos }) {
             </ul>
           </Panel>
         )}
-        {causas.length > 0 && <Panel titulo="Causas más comunes" detalle="Las que se ofrecen primero al registrar la falla"><Lista>{causas.map(c => <li key={c}>{c}</li>)}</Lista></Panel>}
-        {notas.length > 0 && <Panel titulo="Para quien atiende" detalle="No se le envía al cliente"><Lista>{notas.map(n => <li key={n}>{n}</li>)}</Lista></Panel>}
+        {causas.length > 0 && <Panel className="order-3" titulo="Causas más comunes" detalle="Las que se ofrecen primero al registrar la falla"><Lista>{causas.map(c => <li key={c}>{c}</li>)}</Lista></Panel>}
+        {notas.length > 0 && <Panel className="order-3" titulo="Para quien atiende" detalle="No se le envía al cliente"><Lista>{notas.map(n => <li key={n}>{n}</li>)}</Lista></Panel>}
       </div>
-      <SoporteNivel1 key={tipo} s={{ tipo, como, equipo: 'fire', deCuenta: false, cliente: null }} />
+      <div className="order-2 min-w-0"><SoporteNivel1 key={tipo} s={{ tipo, como, equipo: 'fire', deCuenta: false, cliente: null }} /></div>
     </div>
   )
 }
