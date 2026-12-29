@@ -43,9 +43,8 @@ export const actividad = (animo, anterior, ruta, azar = Math.random) => {
   const de = HACE[animo] || (azar() < 0.5 ? [...oficiosDe(ruta), 'martilla'] : [...OFICIOS, ...RATOS]), l = de.filter(x => x !== anterior)
   return l[Math.floor(azar() * l.length)]
 }
-// Con qué cara recibe el puntero, y con cuál trabaja mientras busca una respuesta
+// Con qué cara recibe el puntero
 export const alSaludar = (azar = Math.random) => ['saluda', 'enamorado', 'risa', 'sorprendido'][Math.floor(azar() * 4)]
-export const alTrabajar = (azar = Math.random) => ['martilla', 'busca', 'escribe', 'calcula', 'lee'][Math.floor(azar() * 5)]
 // Cómo cuenta un dato: orgulloso si es bueno, nervioso si es un problema
 export const caraDeDato = (c) => (c?.buena ? 'orgulloso' : /baja|falla|vencid|deud|riesgo/i.test(`${c?.clave} ${c?.texto}`) ? 'nervioso' : undefined)
 const DURA = { duerme: 14000, juega: 6500, baila: 5200, escala: 9000, salta: 6000, reposo: 1500 }
