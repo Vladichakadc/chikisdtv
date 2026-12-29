@@ -1,6 +1,6 @@
 import { NavLink, Outlet, useNavigate, useLocation } from 'react-router-dom'
 import { Tv, LogOut, Menu, X, ChevronDown, ChevronsLeft, MessageCircle } from 'lucide-react'
-import { lazy, useState, useEffect, Suspense } from 'react'
+import { lazy, useState, useEffect, useRef, Suspense } from 'react'
 import { cn } from '../utils/cn'
 import { grupoDe, navSections, paginaDe } from './navegacion'
 import { chikiVisible } from '../components/asistente/chikiVisible'
@@ -8,6 +8,7 @@ import { olvidarSaludo } from '../components/asistente/saludo'
 import { leerPreferencia, prepararVoz } from '../components/asistente/voz'
 import ChikiVivo from '../components/asistente/ChikiVivo'
 import Protegido from '../components/ui/Protegido'
+import BajarParaActualizar from '../components/ui/BajarParaActualizar'
 import AvisoRecordatorios from '../components/asistente/AvisoRecordatorios'
 
 /* ─── Estilos propios del shell: scrollbar fino, revelado del drawer,
@@ -58,6 +59,9 @@ export default function DashboardLayout() {
     if (!asistente.usado || asistente.abierto || document.activeElement !== document.body) return
     ;[...document.querySelectorAll('[data-abrir-chiki]')].find(b => b.getClientRects().length)?.focus({ preventScroll: true })
   }, [asistente])
+  // Bajar con el dedo vuelve a montar la página abierta: pide sus datos otra vez
+  const area = useRef(null), caja = useRef(null)
+  const [vez, setVez] = useState(0)
   const [expanded, setExpanded] = useState({})    // submenús abiertos, por ruta del padre
 
   const pagina = paginaDe(location.pathname)
@@ -323,7 +327,8 @@ export default function DashboardLayout() {
       </aside>
 
       {/* ─── Área de contenido ───────────────────────────────────────────── */}
-      <div className="flex-1 flex flex-col overflow-hidden min-w-0">
+      <div ref={area} className="flex-1 flex flex-col overflow-hidden min-w-0">
+        <BajarParaActualizar area={area} caja={caja} onActualizar={() => setVez(v => v + 1)} />
 
         {/* Header sticky — solo mobile */}
         <header className="md:hidden flex h-14 flex-shrink-0 items-center gap-2 border-b border-slate-800
@@ -354,12 +359,12 @@ export default function DashboardLayout() {
           )}
         </header>
 
-        <main className="flex-1 overflow-y-auto">
+        <main ref={caja} className="flex-1 overflow-y-auto overscroll-y-contain">
           {/* Espacio al final para que Chiki no tape lo último de la página */}
           <div className={cn('p-3 md:p-6', chikiVisible() && 'pb-24 md:pb-36')}>
             {/* Suspense local: al navegar entre páginas el shell (sidebar/header)
                 permanece visible y solo el contenido muestra el loader */}
-            <Protegido key={location.pathname}>
+            <Protegido key={`${location.pathname}|${vez}`}>
             <Suspense fallback={
               <div className="flex flex-col items-center justify-center py-24 gap-3">
                 <div className="w-9 h-9 rounded-full border-[3px] border-orange-200 border-t-brand-primary animate-spin" />
