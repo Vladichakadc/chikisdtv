@@ -1,6 +1,6 @@
 // Qué cara pone Chiki. Sale de lo que de verdad pasa y de lo que respondió:
 // nunca celebra una mala noticia ni finge que hace algo.
-const URGENTES = new Set(['vencidas', 'deudas', 'fallas_abiertas'])
+const URGENTES = new Set(['vencidas', 'deudas', 'fallas_abiertas', 'riesgo'])
 const AMABLES = new Set(['saludo', 'gracias'])
 
 // `saludando` (recién abierto) y `dormido` solo cuentan si no pasa nada más

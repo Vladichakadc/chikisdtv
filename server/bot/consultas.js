@@ -20,6 +20,9 @@ const { familiaPlan } = require('../services/analisisPagos');
 const { respuestaCliente } = require('./fichaHablada');
 const { mensaje } = require('./mensajes');
 const { soporte, sigueIgual, yaFunciona } = require('./soporte');
+const { opiniones } = require('./opiniones');
+const { resumenDia } = require('./resumenDia');
+const { riesgo } = require('./riesgo');
 const { consultasPaginas } = require('./consultasPaginas');
 const { comoEnEquipo, mensajeCliente } = require('./mensajeCliente');
 const { explorar } = require('./explorar');
@@ -228,6 +231,9 @@ const consultas = {
   // Soporte de nivel 1. `paso`: lo que contestó después de probar
   guia_falla: (texto, ctx = {}) => ({ igual: sigueIgual, funciona: yaFunciona }[ctx.paso] || soporte)(texto, ctx),
 
+  riesgo: async (texto) => riesgo(texto),
+  al_dia: async () => resumenDia(),
+  opiniones: async () => opiniones(),
   // Un mensaje pegado tal como lo escribió el cliente (mensajeCliente.js)
   como_equipo: async (texto) => comoEnEquipo(texto),
   mensaje_cliente: (texto, ctx = {}) => mensajeCliente(texto, ctx, consultas.cliente),

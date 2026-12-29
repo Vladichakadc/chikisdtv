@@ -29,12 +29,12 @@ async function leer() {
     de(VentaEquipo, ['customerId', 'nickname', 'fecha', 'precioVenta']), de(Baja, ['customerId', 'nickname', 'nombre', 'apellido', 'fechaBaja', 'motivo', 'tipoPlan']),
     de(FallaCuenta, ['cuentaId', 'customerId', 'idPantalla', 'clientes', 'fecha', 'tipo', 'solucionada']),
   ]);
-  const hoy = hoyISO(), hace12 = (() => { const d = new Date(); d.setFullYear(d.getFullYear() - 1); return d.toLocaleDateString('en-CA'); })();
+  const hoy = hoyISO(), hace12 = (() => { const d = new Date(); d.setFullYear(d.getFullYear() - 1); return d.toLocaleDateString('en-CA'); })(), hace90 = (() => { const d = new Date(); d.setDate(d.getDate() - 90); return d.toLocaleDateString('en-CA'); })();
   const m = new Map();
   const cliente = (r) => {
     const clave = claveDe(r);
     if (!clave) return null;
-    if (!m.has(clave)) m.set(clave, { clave, id: txt(r.customerId) || null, nombre: '', ciudad: null, pais: null, canal: null, tipo: null, telefono: false, referidoPor: null, refirio: 0, pantallas: [], pagos: [], equipos: 0, bajas: [], fallas: 0, debe: false, montoDebe: 0, montoDebeUSD: 0, debeDesde: null });
+    if (!m.has(clave)) m.set(clave, { clave, id: txt(r.customerId) || null, nombre: '', ciudad: null, pais: null, canal: null, tipo: null, telefono: false, referidoPor: null, refirio: 0, pantallas: [], pagos: [], equipos: 0, bajas: [], fallas: 0, fallas90: 0, debe: false, montoDebe: 0, montoDebeUSD: 0, debeDesde: null });
     const c = m.get(clave);
     c.nombre ||= nombreCompleto(r) || '';
     return c;
@@ -68,7 +68,7 @@ async function leer() {
     if (dia(f.fecha) < hace12) continue;
     let ids = [];
     try { ids = JSON.parse(f.clientes || '[]').map(txt); } catch { /* registro antiguo sin afectados */ }
-    for (const id of new Set([txt(f.customerId), ...ids].filter(Boolean))) if (m.has(id)) m.get(id).fallas += 1;
+    for (const id of new Set([txt(f.customerId), ...ids].filter(Boolean))) if (m.has(id)) { m.get(id).fallas += 1; if (dia(f.fecha) >= hace90) m.get(id).fallas90 += 1; }
   }
   for (const c of m.values()) {
     c.pagos.sort((a, b) => ((a.fecha || '') < (b.fecha || '') ? -1 : 1));
