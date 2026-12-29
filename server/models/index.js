@@ -22,6 +22,7 @@ const FallaCuenta = require('./FallaCuenta');
 const AvisoFalla = require('./AvisoFalla');
 const BotAccion = require('./BotAccion');
 const BotPregunta = require('./BotPregunta');
+const BotOpinion = require('./BotOpinion');
 
 // Client associations
 Client.hasMany(Subscription, { foreignKey: 'clientId', as: 'subscriptions' });
@@ -65,7 +66,7 @@ VentaEquipo.hasOne(InventarioEquipo, { foreignKey: 'serie', sourceKey: 'serial',
 
 const { getRLSContext } = require('../middleware/rlsContext');
 
-const models = { Client, Plan, Subscription, Payment, Device, Planificador, Baja, TablaCliente, Venta, VentaEquipo, CuentaPadre, CostoPantalla, InventarioEquipo, Setting, Recordatorio, AccesoCredencial, PlanificadorCambio, GastoFijo, MetaMes, OfertaRegreso, FallaCuenta, AvisoFalla, BotAccion, BotPregunta };
+const models = { Client, Plan, Subscription, Payment, Device, Planificador, Baja, TablaCliente, Venta, VentaEquipo, CuentaPadre, CostoPantalla, InventarioEquipo, Setting, Recordatorio, AccesoCredencial, PlanificadorCambio, GastoFijo, MetaMes, OfertaRegreso, FallaCuenta, AvisoFalla, BotAccion, BotPregunta, BotOpinion };
 
 // Activar Row Level Security (RLS) a nivel de Aplicación
 function applyRLS(options, modelName) {

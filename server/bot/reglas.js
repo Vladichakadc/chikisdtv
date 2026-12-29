@@ -53,10 +53,14 @@ async function pideListaDePagos(t, { pantallas }) {
   return null;
 }
 
+const PODRIAN_IRSE = /\b(quien(es)?|que clientes|cuales clientes|clientes que) (se )?(me )?(pueden?|podrian?|van?|vayan) (a )?(ir|irse|cancelar|retirar\w*)\b|\bclientes? (en|con( mas)?) riesgo\b|\briesgo (alto )?de (irse|perder\w*|cancelar)\b/;
 async function regla(texto, { esCliente = false, ruta } = {}) {
   const t = limpio(texto), dice = (re) => re.test(t);
   const tipo = tipoFallaDe(t);
   if (dice(/\b(redact\w*|escrib\w*|prepar\w*|arm(a|ame|ar)|haz(me)?|dame|necesito|quiero|hacer(me)?|crea(me)?)\b.*\bmensajes?\b|^mensaje (de|para)\b|^(y )?que le (escribo|digo|mando|pongo) a\b/)) return 'mensaje';
+  if (!esCliente && dice(PODRIAN_IRSE)) return 'riesgo';
+  if (!esCliente && dice(/^(y |chiki )?(ponme al dia|que hay de nuevo|que novedades (hay|tienes)|novedades|alertas|que alertas (hay|tienes)|(que es )?lo mas importante( de)? hoy|resumen de hoy|que paso (hoy|esta semana)|hay algo (raro|urgente|importante|fuera de lo normal)( hoy)?)$/)) return 'al_dia';
+  if (!esCliente && dice(/\b(mis calificaciones|como he calificado|(has|he) (acertado|fallado)|que tal (tus|han sido tus) respuestas|en que (temas )?(fallas|te equivocas) mas)\b/)) return 'opiniones';
   // Lo que pregunta un cliente sobre su equipo o su servicio, no sobre el CRM
   if (comoDe(t)) return 'como_equipo';
   if (pedidoDe(t)) return 'mensaje_cliente';

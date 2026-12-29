@@ -27,6 +27,13 @@ const cerrarPropuesta = (m) => (m.accion ? { ...m, resuelta: true } : m)
 // Lo que falta por leer: todas las respuestas desde la última pregunta
 export const sinLeer = (mensajes) => mensajes.slice(mensajes.findLastIndex(m => m.de === 'yo') + 1)
 
+// Con qué pregunta salió la respuesta `i`
+export const preguntaDe = (mensajes, i) => mensajes.slice(0, i).findLast(m => m.de === 'yo')?.texto
+
+// Se califica lo que contestó con datos o pasos; un saludo o un "no puedo", no
+const SIN_OPINION = new Set(['saludo', 'gracias', 'entendido', 'baila', 'limite', 'por_confirmar', 'accesos', 'correccion', 'registrar_falla', 'marcar_contacto'])
+export const seOpina = (m) => !!m.intencion && !m.error && !m.accion && !SIN_OPINION.has(m.intencion)
+
 export function mensajeError(err) {
   if (err.response?.data?.error) return err.response.data.error
   return 'No hay conexión con el servidor. Revisa tu internet y vuelve a intentar.'

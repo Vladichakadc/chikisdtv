@@ -4,12 +4,14 @@ import { ArrowRight, Mic, Send, Square, Volume2, VolumeX, X } from 'lucide-react
 import api from '../../config/api'
 import { cn } from '../../utils/cn'
 import { Button } from '../ui/Button'
-import { INICIO, MAX_TEXTO, mensajeError, presentacion, reducir, sinLeer } from './conversacion'
+import { INICIO, MAX_TEXTO, mensajeError, preguntaDe, presentacion, reducir, seOpina, sinLeer } from './conversacion'
 import AvisoVoz from './AvisoVoz'
 import AccesosCuenta from './AccesosCuenta'
 import Chiki from './Chiki'
 import { LEYENDA, chikiVisible, estadoChiki, guardarChiki } from './estadoChiki'
 import MensajeListo from './MensajeListo'
+import Opinion from './Opinion'
+import ParaHoy from './ParaHoy'
 import { nombreGuardado, saludoDe } from './saludo'
 import SoporteNivel1 from './SoporteNivel1'
 import { AVISO_PRIVACIDAD, AVISO_TECLADO, avisoAceptado, escuchar, faltaAvisar, mensajeMicrofono, puedeEscuchar, revisarLocal } from './microfono'
@@ -18,7 +20,7 @@ import { aceptarInternet, alCambiarVoces, callar, decir, estadoVoz, frasesDe, gu
 
 const ENLACE = 'font-medium text-brand-dark underline-offset-2 hover:underline'
 
-function Mensaje({ m, ocupado, onPreguntar, onResolver, onNavegar, onEscuchar, sonando }) {
+function Mensaje({ m, ocupado, onPreguntar, onResolver, onNavegar, onEscuchar, sonando, pregunta }) {
   if (m.de === 'yo') {
     return <p className="ml-10 self-end whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-brand-accent px-3.5 py-2 text-sm text-white">{m.texto}</p>
   }
@@ -71,9 +73,12 @@ function Mensaje({ m, ocupado, onPreguntar, onResolver, onNavegar, onEscuchar, s
       ))}
 
       {onEscuchar && (
-        <button type="button" onClick={onEscuchar} className="-ml-2 inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-2 text-[13px] text-slate-600 hover:bg-slate-200/60">
+        <div className="-ml-2 flex flex-wrap items-center gap-0.5">
+        <button type="button" onClick={onEscuchar} className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-2 text-[13px] text-slate-600 hover:bg-slate-200/60">
           {sonando ? <><Square size={14} /> Detener</> : <><Volume2 size={15} /> Escuchar</>}
         </button>
+        {seOpina(m) && <Opinion intencion={m.intencion} pregunta={pregunta} />}
+        </div>
       )}
 
       {m.sugerencias?.length > 0 && (
@@ -322,7 +327,8 @@ export default function Asistente({ abierto, pedido, onCerrar }) {
 
       <div className="flex-1 overflow-y-auto px-4 py-4" aria-live="polite">
         <div className="flex flex-col gap-5">
-          {mensajes.map((m, i) => <Mensaje key={i} m={m} ocupado={ocupado} onPreguntar={preguntar} onResolver={resolver} onNavegar={alNavegar}
+          <ParaHoy abierto={abierto} ocupado={ocupado} onPreguntar={preguntar} />
+          {mensajes.map((m, i) => <Mensaje key={i} m={m} pregunta={preguntaDe(mensajes, i)} ocupado={ocupado} onPreguntar={preguntar} onResolver={resolver} onNavegar={alNavegar}
             sonando={sonando === i} onEscuchar={i > 0 && m.de === 'bot' ? () => (sonando === i ? silencio() : leerMensaje(i, m)) : null} />)}
           {ocupado && <p className="text-sm text-slate-500">Consultando…</p>}
           <div ref={final} />

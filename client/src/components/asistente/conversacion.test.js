@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, it, expect } from 'vitest'
-import { INICIO, MAX_TEXTO, mensajeError, presentacion, reducir, sinLeer } from './conversacion'
+import { INICIO, MAX_TEXTO, mensajeError, preguntaDe, presentacion, reducir, seOpina, sinLeer } from './conversacion'
 import { frasesDe } from './voz'
 
 describe('conversación del asistente', () => {
@@ -29,6 +29,11 @@ describe('conversación del asistente', () => {
   it('muestra el error del servidor o avisa que no hay conexión', () => {
     expect(mensajeError({ response: { data: { error: 'Vas muy rápido' } } })).toBe('Vas muy rápido')
     expect(mensajeError({})).toMatch(/conexión/)
+  })
+  it('se califica una respuesta con datos, junto a su pregunta', () => {
+    const l = [INICIO, { de: 'yo', texto: '¿quién debe?' }, { de: 'bot', intencion: 'deudas' }, { de: 'yo', texto: 'hola' }, { de: 'bot', intencion: 'saludo' }]
+    expect([preguntaDe(l, 2), preguntaDe(l, 4), preguntaDe(l, 0)]).toEqual(['¿quién debe?', 'hola', undefined])
+    expect([l[2], l[4], INICIO, { intencion: 'deudas', accion: {} }, { intencion: null }].map(seOpina)).toEqual([true, false, false, false, false])
   })
   it('usa el mismo máximo de letras que el servidor', () => {
     expect(readFileSync('../server/bot/limites.js', 'utf8')).toContain(`MAX_TEXTO = ${MAX_TEXTO};`)

@@ -11,6 +11,9 @@ const { vocabulario } = require('../../bot/vocabulario');
 const { resolver } = require('../../bot/acciones');
 const { datosAvisoCredenciales } = require('../../services/avisoCredenciales');
 const { registrarAccesoCredencial } = require('../../services/bitacoraCredenciales');
+const { consultas } = require('../../bot/consultas');
+const { opinar } = require('../../bot/opiniones');
+const { puntosDeHoy } = require('../../bot/resumenDia');
 const { MAX_VOZ, hayVoz, hablar, calentar } = require('../../voz');
 const { MAX_TEXTO, POR_MINUTO, ACCIONES_POR_MINUTO, activo, permiteAcciones, permiteClaves } = require('../../bot/limites');
 
@@ -33,6 +36,18 @@ router.post('/asistente/mensaje', limitar(POR_MINUTO), asyncHandler(async (req, 
 // Lo que el micrófono local necesita para reconocer nombres y códigos
 router.get('/asistente/vocabulario', limitar(POR_MINUTO), asyncHandler(async (_req, res) => {
   res.set('Cache-Control', 'no-store').json({ frases: await vocabulario() });
+}));
+
+// Lo más importante de hoy, para verlo al abrir sin preguntar
+router.get('/asistente/resumen', limitar(POR_MINUTO), asyncHandler(async (_req, res) => {
+  res.set('Cache-Control', 'no-store').json({ puntos: await puntosDeHoy() });
+}));
+
+// Pulgar arriba o abajo. Solo se guarda el tema y, si estuvo mal, la pregunta sin datos
+router.post('/asistente/opinion', limitar(POR_MINUTO), asyncHandler(async (req, res) => {
+  const { intencion, util, pregunta } = req.body || {};
+  if (typeof util !== 'boolean' || typeof intencion !== 'string' || !Object.hasOwn(consultas, intencion)) return res.status(400).json({ error: 'Falta la opinión' });
+  res.json({ guardada: await opinar({ intencion, util, pregunta: typeof pregunta === 'string' ? pregunta.slice(0, MAX_TEXTO) : null }) });
 }));
 
 // La voz de Chiki. Preguntar si está la va alistando, para que hable sin demora
