@@ -1,11 +1,19 @@
-// Imágenes de los pasos de nivel 1. Las pantallas imitan cómo se ven los menús
-// del Fire TV (la de 2026 y la anterior) y de Android TV: son dibujos propios,
-// no capturas, porque las pantallas de Amazon tienen derechos de autor. El Fire TV Stick y su control
-// con volumen son una foto real de JulianVilla26 en Wikimedia Commons, recortada,
-// con licencia CC BY-SA 4.0: por eso cada imagen que la usa lleva el crédito
-// (GuiaImagenes.jsx). Todas miden 540 × 250 para que salgan parejas.
+// Imágenes de los pasos de nivel 1. Los aparatos son fotos reales de Wikimedia
+// Commons con licencia libre, recortadas: el Fire TV Stick, sus tres controles, el
+// cable corto, las entradas HDMI, el router, el TV Box y las pilas. Cada imagen
+// lleva el crédito de las fotos que muestra (AUTORES y fotosDe, abajo). Las
+// pantallas imitan los menús del Fire TV (el de 2026 y el anterior) y de Android TV:
+// son dibujos propios y no capturas, porque las pantallas de Amazon tienen
+// derechos de autor. Todas miden 540 × 250 para que salgan parejas.
+import CABLE_HDMI from './fotos/cable-hdmi.webp?inline'
+import CONTROL_BASICO from './fotos/control-basico.webp?inline'
 import CONTROL_FIRE from './fotos/control-fire.webp?inline'
+import CONTROL_MICROFONO from './fotos/control-microfono.webp?inline'
 import FIRE_STICK from './fotos/fire-tv-stick.webp?inline'
+import PILA from './fotos/pila-aaa.webp?inline'
+import PUERTOS_HDMI from './fotos/puertos-hdmi.webp?inline'
+import ROUTER from './fotos/router.webp?inline'
+import TV_BOX from './fotos/tv-box.webp?inline'
 
 const W = 540
 const H = 250
@@ -40,15 +48,10 @@ const Reloj = ({ x, y, r = 34, texto }) => (
 )
 const Enchufe = ({ x, y }) => <g><rect x={x - 28} y={y - 36} width="56" height="72" rx="9" fill="#fff" stroke={GRIS} strokeWidth="3" /><rect x={x - 12} y={y - 13} width="6" height="22" rx="2" fill={TINTA} /><rect x={x + 6} y={y - 13} width="6" height="22" rx="2" fill={TINTA} /></g>
 const Clavija = ({ x, y }) => <g><rect x={x} y={y - 17} width="38" height="34" rx="7" fill={TINTA} /><rect x={x - 14} y={y - 11} width="15" height="5" fill={GRIS} /><rect x={x - 14} y={y + 6} width="15" height="5" fill={GRIS} /></g>
-const ANTENAS = [-34, 34]
 const Equipo = ({ x, y, tipo }) => (tipo === 'router' ? (
-  <g>
-    {ANTENAS.map(d => <rect key={d} x={x + d - 3} y={y - 62} width="7" height="48" rx="3" fill="#475569" />)}
-    <rect x={x - 56} y={y - 18} width="112" height="38" rx="9" fill={TINTA} />{[-34, -14, 6, 26].map(d => <circle key={d} cx={x + d} cy={y + 1} r="5" fill="#4ade80" />)}
-    <T x={x} y={y + 44}>Router</T>
-  </g>
+  <g><image href={ROUTER} x={x - 52} y={y - 70} width="104" height="97" /><T x={x} y={y + 44}>Router</T></g>
 ) : tipo === 'box' ? (
-  <g><rect x={x - 54} y={y - 20} width="108" height="40" rx="10" fill={TINTA} /><circle cx={x + 36} cy={y} r="5" fill="#38bdf8" /><T x={x - 10} y={y + 5} t={14} c="#fff" b>TV Box</T></g>
+  <image href={TV_BOX} x={x - 56} y={y - 36} width="112" height="63" />
 ) : (
   <image href={FIRE_STICK} x={x - 57} y={y - 19} width="117" height="38" />
 ))
@@ -59,28 +62,36 @@ const Tuerca = ({ x, y, r = 11, c = '#fff' }) => <g stroke={c} fill="none"><circ
 const Casa = ({ x, y, c = '#fff' }) => <path d={`M${x - 9} ${y + 1}l9 -9l9 9M${x - 6} ${y}v8h12v-8`} fill="none" stroke={c} strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
 
 // Control remoto. `boton` queda resaltado
-// `basico`: el del Fire TV que no trae micrófono
-// `microfono`: el que trae micrófono y no volumen. El de volumen es la foto
-const EN_FOTO = { atras: [-22, 154], casa: [6, 154], menu: [34, 154], izquierda: [-25, 98], ok: [5, 98] }
-const MandoFoto = ({ x, botones }) => (
-  <g>
-    <image href={CONTROL_FIRE} x={x - 47} y="3" width="94" height="244" />
-    {botones.filter(b => EN_FOTO[b]).map(b => <circle key={b} cx={x + EN_FOTO[b][0]} cy={EN_FOTO[b][1]} r={b === 'ok' ? 24 : 13} fill="none" stroke={NARANJA} strokeWidth="4.5" />)}
-  </g>
-)
-function Mando({ x, tipo: modelo, boton, botones = [boton] }) {
-  if (modelo === 'fire') return <MandoFoto x={x} botones={botones} />
-  const tipo = modelo === 'basico' || modelo === 'microfono' ? 'fire' : modelo
+// Los del Fire TV son fotos: `fire` trae volumen, `microfono` trae micrófono y no
+// volumen, y `basico` ninguno de los dos. Dónde queda cada botón en la foto:
+const FOTOS_CONTROL = {
+  fire: { src: CONTROL_FIRE, ancho: 94, atras: [-22, 154], casa: [6, 154], menu: [34, 154], izquierda: [-25, 98], ok: [5, 98] },
+  microfono: { src: CONTROL_MICROFONO, ancho: 64, atras: [-19.5, 107], casa: [-1.3, 107], menu: [17, 107], izquierda: [-21, 68.5], ok: [-1.5, 68.5], r: 9.5, rOk: 17 },
+  basico: { src: CONTROL_BASICO, ancho: 84, atras: [-23.5, 92], casa: [0, 92], menu: [23.2, 92], izquierda: [-24.5, 44], ok: [0, 44], r: 11, rOk: 21 },
+}
+const MandoFoto = ({ x, tipo, botones }) => {
+  const f = FOTOS_CONTROL[tipo]
+  return (
+    <g>
+      <image href={f.src} x={x - f.ancho / 2} y="3" width={f.ancho} height="244" />
+      {botones.filter(b => f[b]).map(b => <circle key={b} cx={x + f[b][0]} cy={f[b][1]} r={b === 'ok' ? f.rOk || 24 : f.r || 13} fill="none" stroke={NARANJA} strokeWidth="4.5" />)}
+    </g>
+  )
+}
+// A qué altura queda la casita, para que la flecha la señale
+const alturaCasa = (tipo) => FOTOS_CONTROL[tipo]?.casa[1] ?? 152
+function Mando({ x, tipo, boton, botones = [boton] }) {
+  if (FOTOS_CONTROL[tipo]) return <MandoFoto x={x} tipo={tipo} botones={botones} />
   const resaltar = (b, cx, cy, r) => botones.includes(b) && <circle cx={cx} cy={cy} r={r} fill="none" stroke={NARANJA} strokeWidth="4" />
   const fila = tipo === 'tv' ? 40 : 152
   return (
     <g>
-      <rect x={x - 42} y={6} width="84" height="238" rx={tipo === 'fire' ? 34 : 18} fill="#111827" />
+      <rect x={x - 42} y={6} width="84" height="238" rx="18" fill="#111827" />
       {tipo === 'tv'
         ? <g><rect x={x - 28} y={fila - 13} width="56" height="26" rx="7" fill={boton === 'fuente' ? OSCURO : '#475569'} /><T x={x} y={fila + 5} t={13} c="#fff" b>Source</T></g>
-        : modelo !== 'basico' && <circle cx={x} cy={33} r="10" fill={tipo === 'fire' ? '#0ea5e9' : ROJO} />}
+        : <circle cx={x} cy={33} r="10" fill={ROJO} />}
       <circle cx={x} cy={96} r="33" fill="#374151" /><circle cx={x} cy={96} r="15" fill={boton === 'ok' ? NARANJA : '#111827'} />
-      {tipo !== 'fire' && <T x={x} y={100} t={11} c="#fff" b>OK</T>}
+      <T x={x} y={100} t={11} c="#fff" b>OK</T>
       <path d={`M${x - 5} 73l5 -5l5 5M${x - 5} 119l5 5l5 -5M${x - 23} 91l-5 5l5 5M${x + 23} 91l5 5l-5 5`} fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
       {tipo !== 'tv' && <g>
         {[-26, 0, 26].map(d => <circle key={d} cx={x + d} cy={152} r="11.5" fill={botones.includes(['atras', 'casa', 'menu'][d / 26 + 1]) ? OSCURO : '#374151'} />)}
@@ -93,6 +104,9 @@ function Mando({ x, tipo: modelo, boton, botones = [boton] }) {
     </g>
   )
 }
+
+// Una pila AAA parada, con el + arriba o abajo
+const Pila = ({ x, y, abajo }) => <g><image href={PILA} x={x - 63} y={y - 16} width="126" height="32" transform={`rotate(${abajo ? 90 : -90} ${x} ${y})`} /></g>
 
 // ── Pantallas de menús ──
 // Marca de una opción: 'si' (elegir), un número de orden o 'no' (no tocar)
@@ -318,11 +332,11 @@ const Compartir = () => <g><Celular x={36} w={120} y={14} h={222}><T x={96} y={6
 const Pilas = () => (
   <g>
     <rect x="60" y="16" width="150" height="218" rx="30" fill="#111827" /><rect x="84" y="52" width="102" height="146" rx="8" fill="#374151" />
-    {[[98, '+', '−'], [140, '−', '+']].map(([x, a, b]) => <g key={x}><rect x={x} y="62" width="34" height="126" rx="6" fill={OSCURO} /><rect x={x} y={a === '+' ? 62 : 150} width="34" height="38" rx="6" fill={TINTA} /><T x={x + 17} y={90} t={26} c="#fff" b>{a}</T><T x={x + 17} y={178} t={26} c="#fff" b>{b}</T></g>)}
+    {[[98, '+', '−'], [140, '−', '+']].map(([x, a, b]) => <g key={x}><Pila x={x + 17} y={125} abajo={a !== '+'} />{[[a, 74], [b, 176]].map(([s, y]) => <g key={y}><circle cx={x + 17} cy={y} r="12" fill={s === '+' ? OSCURO : TINTA} stroke="#fff" strokeWidth="2" /><T x={x + 17} y={y + 7} t={21} c="#fff" b>{s}</T></g>)}</g>)}
     <Flecha x={300} y={124} largo={76} giro={180} /><T x={412} y={94} t={21} b>Pilas nuevas</T><T x={412} y={126} t={17}>El + con el +</T><T x={412} y={150} t={17}>y el – con el –</T><Bien x={412} y={188} r={20} />
   </g>
 )
-const Control = ({ tipo, boton, nota }) => <g><Mando x={150} tipo={tipo} boton={boton} /><Flecha x={272} y={boton === 'casa' ? 152 : 96} largo={74} giro={180} />{boton === 'casa' ? <g><rect x="296" y="92" width="224" height="118" rx="14" fill="#fff" stroke={NARANJA} strokeWidth="4" /><g transform="translate(408 128) scale(1.9)"><Casa x={0} y={0} c={TINTA} /></g><T x={408} y={186} t={18} b>{nota}</T></g> : <g><rect x="296" y="62" width="224" height="68" rx="14" fill="#fff" stroke={NARANJA} strokeWidth="4" /><T x={408} y={103} t={20} b>{nota}</T></g>}</g>
+const Control = ({ tipo, boton, nota }) => <g><Mando x={150} tipo={tipo} boton={boton} /><Flecha x={272} y={boton === 'casa' ? alturaCasa(tipo) : 96} largo={74} giro={180} />{boton === 'casa' ? <g transform={`translate(0 ${Math.max(-88, alturaCasa(tipo) - 152)})`}><rect x="296" y="92" width="224" height="118" rx="14" fill="#fff" stroke={NARANJA} strokeWidth="4" /><g transform="translate(408 128) scale(1.9)"><Casa x={0} y={0} c={TINTA} /></g><T x={408} y={186} t={18} b>{nota}</T></g> : <g><rect x="296" y="62" width="224" height="68" rx="14" fill="#fff" stroke={NARANJA} strokeWidth="4" /><T x={408} y={103} t={20} b>{nota}</T></g>}</g>
 // Varios botones a la vez: a la izquierda dónde están, a la derecha cuáles son
 const BOTONES = { izquierda: 'Flecha izquierda', atras: 'Atrás', casa: 'Casita', menu: 'Tres rayitas' }
 const Boton = ({ b, x, y }) => (
@@ -355,13 +369,13 @@ const SacarPilas = () => (
   <g>
     <T x={92} y={34} t={17} b c={OSCURO}>1. Espera</T><Reloj x={92} y={116} r={44} texto="5 segundos" /><Flecha x={164} y={120} largo={48} />
     <T x={378} y={26} t={17} b c={OSCURO}>2. Saca las pilas</T><rect x="244" y="42" width="106" height="192" rx="28" fill="#111827" /><rect x="262" y="76" width="70" height="122" rx="8" fill="#374151" /><Flecha x={362} y={138} largo={44} />
-    {[424, 470].map((x, i) => <g key={x}><rect x={x} y="78" width="34" height="126" rx="6" fill={OSCURO} /><rect x={x} y={i ? 166 : 78} width="34" height="38" rx="6" fill={TINTA} /><T x={x + 17} y={i ? 194 : 106} t={26} c="#fff" b>+</T></g>)}
+    {[424, 470].map((x, i) => <g key={x}><Pila x={x + 17} y={141} abajo={i === 1} /></g>)}
   </g>
 )
 const Sincronizado = ({ tipo = 'fire' }) => (
   <g>
-    <Mando x={80} tipo={tipo} boton="casa" />{tipo !== 'fire' && <circle cx="80" cy="33" r="17" fill="none" stroke="#38bdf8" strokeWidth="5" />}
-    <Ondas x={140} y={70} c="#0284c7" /><T x={196} y={150} t={15} b a="start">Oprime</T><T x={196} y={170} t={15} b a="start">la casita</T><Flecha x={188} y={158} largo={58} giro={180} />
+    <Mando x={80} tipo={tipo} boton="casa" />{tipo === 'box' && <circle cx="80" cy="33" r="17" fill="none" stroke="#38bdf8" strokeWidth="5" />}
+    <Ondas x={140} y={tipo === 'basico' ? 36 : 56} c="#0284c7" /><g transform={`translate(0 ${alturaCasa(tipo) - 158})`}><T x={196} y={150} t={15} b a="start">Oprime</T><T x={196} y={170} t={15} b a="start">la casita</T><Flecha x={188} y={158} largo={58} giro={180} /></g>
     <Tv x={290} w={226} h={140} y={26}><Bien x={403} y={78} r={24} /><T x={403} y={128} t={16} c="#fff" b>Control conectado</T></Tv><T x={403} y={226} t={16} b>Luz azul: quedó listo</T>
   </g>
 )
@@ -385,11 +399,11 @@ const Pared = ({ equipo = 'fire', multitoma }) => (
 const Fuente = () => <g><Mando x={80} tipo="tv" boton="fuente" /><Flecha x={136} y={40} largo={58} /><Tv x={216} w={300} h={176} y={20}><T x={366} y={48} t={17} c="#fff" b>Entrada / Source</T>{['TV', 'HDMI 1', 'HDMI 2', 'HDMI 3'].map((o, i) => <g key={o}><rect x="250" y={60 + i * 33} width="232" height="28" rx="5" fill={i === 2 ? OSCURO : '#334155'} /><T x={366} y={80 + i * 33} t={16} c="#fff" b={i === 2}>{o}</T></g>)}</Tv></g>
 const Puertos = ({ equipo, extension }) => (
   <g>
-    <rect x="20" y="14" width="300" height="222" rx="12" fill="#334155" /><T x={170} y={42} t={16} c="#fff" b>Atrás del televisor</T>
-    {[1, 2, 3].map(n => <g key={n}><path d={`M70 ${56 + n * 46 - 14}h64v14l-8 12h-48l-8 -12z`} fill="#0f172a" stroke={n === 2 ? NARANJA : GRIS} strokeWidth={n === 2 ? 5 : 2} /><T x={200} y={56 + n * 46 + 5} t={17} c="#fff" b={n === 2}>HDMI {n}</T></g>)}
-    {extension || equipo === 'box' ? <g><rect x="140" y="136" width="20" height="24" rx="3" fill={GRIS} opacity="0" /><Flecha x={330} y={150} largo={78} giro={180} /><path d="M338 150H400" stroke={TINTA} strokeWidth="8" /></g> : <Flecha x={372} y={150} largo={110} giro={180} />}
-    <Equipo x={450} y={150} tipo={equipo} />
-    <T x={430} y={206} t={16} b>{extension ? 'Con el cable corto' : 'Cámbialo de entrada'}</T>{extension && <T x={430} y={228} t={14}>le entra más aire</T>}
+    <image href={PUERTOS_HDMI} x="20" y="14" width="182" height="222" /><rect x="58" y="146" width="104" height="58" rx="10" fill="none" stroke={NARANJA} strokeWidth="6" />
+    <T x={380} y={34} t={17} b>Atrás del televisor</T><T x={380} y={56} t={15}>busca donde dice HDMI</T>
+    <Flecha x={284} y={174} largo={78} giro={180} />
+    {extension ? <image href={CABLE_HDMI} x="282" y="74" width="196" height="131" /> : <Equipo x={366} y={174} tipo={equipo} />}
+    <T x={380} y={226} t={16} b>{extension ? 'Con el cable corto le entra más aire' : 'Cámbialo de entrada'}</T>
   </g>
 )
 const Logo = ({ tiempo }) => <g><Tv x={30} w={290} h={176} y={20}><T x={175} y={116} t={34} c="#fff" b>Logo</T><circle cx="175" cy="156" r="13" fill="none" stroke={NARANJA} strokeWidth="5" strokeDasharray="56 30" /></Tv><Reloj x={436} y={94} r={48} texto={tiempo} /><T x={436} y={202} t={15}>sin desconectarlo</T></g>
@@ -421,9 +435,34 @@ export const ESCENAS = {
   combo: Combo, sacarPilas: SacarPilas, sincronizado: Sincronizado, camara: Camara, celularWifi: CelularWifi, claveWifi: ClaveWifi, llamar: Llamar,
 }
 
-// ¿El paso muestra la foto? Entonces la imagen lleva el crédito del autor
-export const usaFoto = ({ escena, datos }) => datos?.equipo === 'fire' || datos?.tipo === 'fire' || escena === 'cable' || (escena === 'pared' && !datos?.equipo) || (escena === 'sincronizado' && !datos?.tipo)
-export const CREDITO_FOTO = 'Foto del Fire TV: JulianVilla26, Wikimedia Commons, CC BY-SA 4.0, recortada y con marcas'
+// Quién tomó cada foto y con qué licencia. Las de dominio público también se nombran
+export const AUTORES = {
+  fire: { que: 'Fire TV', autor: 'JulianVilla26', licencia: 'CC BY-SA 4.0' },
+  control: { que: 'control', autor: 'www.hdmi-experte.com', licencia: 'CC BY 4.0' },
+  cable: { que: 'cable corto', autor: 'www.hdmi-experte.com', licencia: 'CC BY 4.0' },
+  puertos: { que: 'entradas HDMI', autor: 'PantheraLeo1359531', licencia: 'CC BY 4.0' },
+  router: { que: 'router', autor: 'Florian838', licencia: 'CC BY 4.0' },
+  box: { que: 'TV Box', autor: 'Tzah', licencia: 'dominio público' },
+  pilas: { que: 'pilas', autor: 'Renato Schmidt', licencia: 'dominio público' },
+}
+// Qué fotos muestra un paso (creditos.test.jsx lo compara con lo que se dibuja)
+const EQUIPO_DE = { cable: 'fire', cerca: 'router', celularWifi: 'router', aire: 'box', apuntar: 'box', fotoControl: 'box' }
+const CON_EQUIPO = new Set(['desenchufar', 'pared', 'puertos', 'enfriar'])
+const CON_CONTROL = new Set(['control', 'combo', 'sincronizado'])
+export function fotosDe({ escena, datos = {} }) {
+  const l = []
+  if (escena === 'puertos') l.push('puertos')
+  if (escena === 'puertos' && datos.extension) l.push('cable')
+  else if (CON_EQUIPO.has(escena)) l.push(datos.equipo || 'fire')
+  else if (EQUIPO_DE[escena]) l.push(EQUIPO_DE[escena])
+  if (CON_CONTROL.has(escena)) { const c = datos.tipo || 'fire'; if (FOTOS_CONTROL[c]) l.push(c === 'fire' ? 'fire' : 'control') }
+  if (escena === 'pilas' || escena === 'sacarPilas') l.push('pilas')
+  return l
+}
+export function creditos(pasos) {
+  const l = [...new Set(pasos.flatMap(fotosDe))].map(k => AUTORES[k])
+  return l.length ? `Fotos de Wikimedia Commons, recortadas y con marcas: ${l.map(a => `${a.que}, ${a.autor} (${a.licencia})`).join('; ')}` : ''
+}
 
 export function Dibujo({ escena, datos }) {
   const Escena = ESCENAS[escena]

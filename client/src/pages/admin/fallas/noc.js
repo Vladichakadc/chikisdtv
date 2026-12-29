@@ -36,33 +36,16 @@ export function disponibilidad(fallas, pantallas, hoy, cuantos = DIAS_SERVICIO) 
   return { total, dias: l, pct: Math.round((1 - l.reduce((s, d) => s + d.sin, 0) / (total * cuantos)) * 10000) / 100 }
 }
 
-// ── Mapa de cuentas ── Una casilla por cuenta padre. Toda falla abierta marca su
-// cuenta, también la del internet o el equipo de un cliente (esa no baja la disponibilidad)
+// ── Mapa de cuentas ── Una casilla por cuenta padre
 export const ESTADOS = { caida: 'Caída', reportes: 'Con reportes', vigilar: 'En vigilancia', normal: 'Normal' }
 export function saludCuentas({ cuentas, fallas, pantallas, hoy }) {
   const resumen = new Map(porCuenta(fallas, pantallas, hoy).map(c => [c.cuentaId, c]))
   return cuentas.map((cuentaId) => {
-    const abiertas = fallas.filter(f => f.cuentaId === cuentaId && !f.solucionada), c = resumen.get(cuentaId)
+    const abiertas = fallas.filter(f => f.cuentaId === cuentaId && !f.solucionada && delServicio(f)), c = resumen.get(cuentaId)
     return {
-      cuentaId, abiertas: abiertas.length, tipos: contar(abiertas, 'tipo', 'Otra').map(t => ({ nombre: t.nombre, n: t.reportes })), recientes: c?.recientes || 0, pantallas: pantallas.filter(p => p.cuentaId === cuentaId).reduce((s, p) => s + p.pantallas, 0),
+      cuentaId, abiertas: abiertas.length, recientes: c?.recientes || 0, pantallas: pantallas.filter(p => p.cuentaId === cuentaId).reduce((s, p) => s + p.pantallas, 0),
       estado: abiertas.some(f => !f.idPantalla) ? 'caida' : abiertas.length ? 'reportes' : c?.problematica ? 'vigilar' : 'normal',
     }
-  })
-}
-
-// Un color por tipo de falla abierta. Cada tipo busca siempre el mismo según su lugar
-// en la lista de tipos; si ya está tomado, el siguiente libre. Sin libres, gris.
-export const COLORES_FALLA = ['#f43f5e', '#f59e0b', '#a78bfa', '#22d3ee', '#f472b6', '#a3e635', '#60a5fa', '#fb923c']
-export const COLOR_OTRAS = '#cbd5e1'
-export function coloresDeFallas(cuentas, tipos = []) {
-  const n = new Map()
-  for (const t of cuentas.flatMap(c => c.tipos)) n.set(t.nombre, (n.get(t.nombre) || 0) + t.n)
-  const lugar = (t) => (tipos.includes(t) ? tipos.indexOf(t) : tipos.length), libres = new Set(COLORES_FALLA)
-  return [...n].sort((a, b) => lugar(a[0]) - lugar(b[0])).map(([nombre, k]) => {
-    const giro = COLORES_FALLA.map((_, i) => COLORES_FALLA[(lugar(nombre) + i) % COLORES_FALLA.length])
-    const color = giro.find(c => libres.has(c)) || COLOR_OTRAS
-    libres.delete(color)
-    return { nombre, n: k, color }
   })
 }
 

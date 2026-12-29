@@ -4,7 +4,7 @@ import { Area, AreaChart, Bar, CartesianGrid, ComposedChart, Line, ResponsiveCon
 import { cn } from '../../../utils/cn'
 import { formatDate } from '../../../utils/excelUtils'
 import { MUCHAS, VENTANA } from './resumen'
-import { DIAS_SERVICIO, ESTADOS, GRAVEDAD, SEMANAS, SEMANAS_MAPA, centro, coloresDeFallas } from './noc'
+import { DIAS_SERVICIO, ESTADOS, GRAVEDAD, SEMANAS, SEMANAS_MAPA, centro } from './noc'
 
 // Pantalla tipo NOC (centro de operaciones de red): fondo oscuro para dejarla
 // abierta en un televisor. El color nunca va solo: siempre con texto o ícono.
@@ -22,8 +22,8 @@ const GENERAL = {
   reportes: { texto: 'Hay reportes abiertos', icon: TriangleAlert, clase: 'border-amber-500/40 bg-amber-500/10 text-amber-300' },
   incidente: { texto: 'Incidente en curso', icon: AlertOctagon, clase: 'border-red-500/50 bg-red-500/15 text-red-300' },
 }
-// Las que tienen fallas abiertas no van aquí: toman el color de sus fallas
 const CASILLA = {
+  caida: 'border-red-400 bg-red-600 text-white', reportes: 'border-amber-400 bg-amber-500/25 text-amber-200',
   vigilar: 'border-sky-400/70 bg-sky-500/15 text-sky-200', normal: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-200',
 }
 const NIVEL = { 1: 'bg-red-600 text-white', 2: 'bg-amber-400 text-slate-900', 3: 'bg-slate-600 text-white' }
@@ -51,41 +51,24 @@ function Reloj() {
   return <time className="text-xl font-bold tabular-nums text-slate-100">{ahora.toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit', timeZone: 'America/Bogota' })}</time>
 }
 
-// La cuenta con fallas abiertas se llena con el color de cada tipo de falla: con
-// varios tipos queda partida, una franja por color
-const franjas = (colores) => `linear-gradient(90deg, ${colores.map((c, i) => `${c} ${(i / colores.length) * 100}% ${((i + 1) / colores.length) * 100}%`).join(', ')})`
-const textoCasilla = (c) => (c.abiertas ? `${c.estado === 'caida' ? 'Caída · ' : ''}${plural(c.abiertas, 'falla', 'fallas')}` : c.estado === 'vigilar' ? 'Vigilar' : `${c.pantallas} pant.`)
-
-function MapaCuentas({ cuentas, tipos, onCuenta }) {
+function MapaCuentas({ cuentas, onCuenta }) {
   if (!cuentas.length) return <Nada>No hay cuentas padre registradas.</Nada>
-  const fallas = coloresDeFallas(cuentas, tipos), color = new Map(fallas.map(t => [t.nombre, t.color]))
   return (
     <>
-      <ul className="grid grid-cols-[repeat(auto-fill,minmax(84px,1fr))] gap-1.5">
-        {cuentas.map(c => {
-          const suyas = c.tipos.map(t => (t.n > 1 ? `${t.nombre} (${t.n})` : t.nombre)).join(', ')
-          return (
-            <li key={c.cuentaId}>
-              <button type="button" onClick={() => onCuenta(c.cuentaId)} title={suyas || 'Ver sus registros'}
-                aria-label={`Cuenta ${c.cuentaId}: ${ESTADOS[c.estado]}, ${plural(c.pantallas, 'pantalla', 'pantallas')}${c.abiertas ? `, ${plural(c.abiertas, 'falla abierta', 'fallas abiertas')}: ${suyas}` : ''}. Ver sus registros`}
-                style={c.abiertas ? { background: franjas([...new Set(c.tipos.map(t => color.get(t.nombre)))]) } : undefined}
-                className={cn('flex min-h-[54px] w-full flex-col items-center justify-center rounded-lg px-1 py-1.5 leading-tight focus-visible:outline focus-visible:outline-2 focus-visible:outline-white', c.abiertas ? 'text-white' : `border ${CASILLA[c.estado]}`, c.estado === 'caida' && 'ring-2 ring-white ring-offset-2 ring-offset-red-600')}>
-                {c.abiertas
-                  ? <span className="flex max-w-full flex-col items-center rounded-md bg-slate-950/85 px-1.5 py-1"><span className="max-w-full truncate text-[13px] font-bold">{c.cuentaId}</span><span className="text-[11px]">{textoCasilla(c)}</span></span>
-                  : <><span className="max-w-full truncate text-[13px] font-bold">{c.cuentaId}</span><span className="text-[11px]">{textoCasilla(c)}</span></>}
-              </button>
-            </li>
-          )
-        })}
+      <ul className="grid grid-cols-[repeat(auto-fill,minmax(74px,1fr))] gap-1.5">
+        {cuentas.map(c => (
+          <li key={c.cuentaId}>
+            <button type="button" onClick={() => onCuenta(c.cuentaId)} title="Ver sus registros"
+              aria-label={`Cuenta ${c.cuentaId}: ${ESTADOS[c.estado]}, ${plural(c.pantallas, 'pantalla', 'pantallas')}${c.abiertas ? `, ${plural(c.abiertas, 'falla abierta', 'fallas abiertas')}` : ''}. Ver sus registros`}
+              className={cn('flex min-h-[52px] w-full flex-col items-center justify-center rounded-lg border px-1 py-1.5 leading-tight focus-visible:outline focus-visible:outline-2 focus-visible:outline-white', CASILLA[c.estado], c.estado === 'caida' && 'ring-2 ring-red-400/50')}>
+              <span className="max-w-full truncate text-[13px] font-bold">{c.cuentaId}</span>
+              <span className="text-[11px]">{c.estado === 'caida' ? 'Caída' : c.abiertas ? plural(c.abiertas, 'falla', 'fallas') : c.estado === 'vigilar' ? 'Vigilar' : `${c.pantallas} pant.`}</span>
+            </button>
+          </li>
+        ))}
       </ul>
-      {fallas.length > 0 && (
-        <div className="mt-3">
-          <p className="text-[12.5px] font-semibold text-slate-200">Fallas abiertas, por color</p>
-          <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-slate-200">{fallas.map(t => <li key={t.nombre} className="flex items-center gap-1.5"><span aria-hidden="true" className="h-3 w-3 shrink-0 rounded" style={{ background: t.color }} />{t.nombre} ({t.n})</li>)}</ul>
-        </div>
-      )}
-      <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-slate-300" aria-label="Estado de las cuentas">
-        {Object.entries(ESTADOS).map(([k, t]) => <li key={k} className="flex items-center gap-1.5">{CASILLA[k] && <span aria-hidden="true" className={cn('h-3 w-3 rounded border', CASILLA[k])} />}{t} ({cuentas.filter(c => c.estado === k).length})</li>)}
+      <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-slate-300" aria-label="Leyenda">
+        {Object.entries(ESTADOS).map(([k, t]) => <li key={k} className="flex items-center gap-1.5"><span className={cn('h-3 w-3 rounded border', CASILLA[k])} />{t} ({cuentas.filter(c => c.estado === k).length})</li>)}
       </ul>
     </>
   )
@@ -152,7 +135,7 @@ export function CentroOperaciones({ datos, movil, actualizado, onCuenta, onAvisa
       </div>
 
       <div className="grid gap-3 lg:grid-cols-3">
-        <Bloque titulo="Estado de las cuentas" detalle="Las que tienen fallas abiertas van con el color de cada falla. Toca una para ver sus registros" className="lg:col-span-2"><MapaCuentas cuentas={d.cuentas} tipos={datos.tipos} onCuenta={salir(onCuenta)} /></Bloque>
+        <Bloque titulo="Estado de las cuentas" detalle="Toca una para ver sus registros" className="lg:col-span-2"><MapaCuentas cuentas={d.cuentas} onCuenta={salir(onCuenta)} /></Bloque>
         <Bloque titulo="Incidentes abiertos" detalle={d.abiertas.length > MAX ? `Los ${MAX} más graves, de ${d.abiertas.length}` : d.abiertas.length ? 'El más grave primero' : undefined}>
           {!d.abiertas.length ? <p className="flex items-center gap-2 py-6 text-sm text-slate-300"><CheckCircle2 size={18} aria-hidden className="text-emerald-400" /> Nada pendiente.</p> : (
             <ul className="divide-y divide-slate-700/70 lg:max-h-[24rem] lg:overflow-y-auto">
@@ -225,8 +208,7 @@ export function CentroOperaciones({ datos, movil, actualizado, onCuenta, onAvisa
         <summary className="cursor-pointer font-semibold text-slate-200">Cómo se calcula</summary>
         <ul className="mt-2 list-disc space-y-1.5 pl-5">
           <li>Disponibilidad: pantallas con servicio cada día, sobre las que están en uso hoy. Las fallas se anotan con fecha y sin hora, así que el día en que empieza una cuenta completo. Es un estimado.</li>
-          <li>Las fallas del internet, el equipo o el uso de un cliente marcan su cuenta, pero no la cuentan como caída ni bajan la disponibilidad.</li>
-          <li>Colores de las cuentas: uno por tipo de falla abierta. Si una cuenta tiene varios tipos, queda partida en franjas. El borde blanco y rojo es una cuenta caída.</li>
+          <li>No cuentan como caída las fallas del internet, el equipo o el uso de un cliente.</li>
           <li>Gravedad: crítica si cayó toda la cuenta; alta si hay varios clientes de la misma cuenta o lleva 2 días o más; media lo demás.</li>
           <li>En vigilancia: la cuenta funciona hoy, pero tuvo {MUCHAS} o más fallas en {VENTANA} días.</li>
         </ul>
