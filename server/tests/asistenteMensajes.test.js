@@ -86,7 +86,7 @@ test('algo de su servicio: dice qué pide y no guarda ni cobra nada', async () =
 });
 
 test('sin estar seguro ofrece los temas parecidos y no inventa', async () => {
-  const r = await pedir('como instalo eso en otro televisor');
+  const r = await pedir('como instalo eso en la tele');
   assert.equal(r.intencion, null);
   assert.match(r.texto, /No me quedó claro/);
   assert.ok(r.sugerencias.length > 1 && r.sugerencias.length <= 4);
