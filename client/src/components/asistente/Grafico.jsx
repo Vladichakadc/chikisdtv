@@ -42,14 +42,17 @@ export default function Grafico({ g }) {
       <div aria-hidden="true" className="flex items-end gap-1.5">
         {g.datos.map((d, i) => (
           <div key={i} className="flex min-w-0 flex-1 flex-col items-center">
-            <span className={cn('text-[11px] tabular-nums', d.marcado ? 'font-semibold text-slate-800' : 'text-slate-600')}>{d.corto}</span>
-            <div className="mt-1 flex h-24 w-full max-w-[44px] items-end border-b border-slate-300">
-              <div className={cn('w-full rounded-t', d.marcado ? 'bg-brand-primary' : 'bg-slate-400', d.parcial && 'opacity-60')} style={{ height: `${d.alto * 100}%`, minHeight: d.alto ? 2 : 0 }} />
+            {d.otro ? <span className="text-center text-[11px] leading-tight tabular-nums text-slate-700">{d.corto}<span className="block text-slate-500">{d.otro.corto}</span></span>
+              : <span className={cn('text-[11px] tabular-nums', d.marcado ? 'font-semibold text-slate-800' : 'text-slate-600')}>{d.corto}</span>}
+            <div className="mt-1 flex h-24 w-full max-w-[44px] items-end gap-0.5 border-b border-slate-300">
+              <div className={cn('w-full rounded-t', d.marcado || d.otro ? 'bg-brand-primary' : 'bg-slate-400', d.parcial && 'opacity-60')} style={{ height: `${d.alto * 100}%`, minHeight: d.alto ? 2 : 0 }} />
+              {d.otro && <div className={cn('w-full rounded-t bg-slate-400', d.parcial && 'opacity-60')} style={{ height: `${d.otro.alto * 100}%`, minHeight: d.otro.alto ? 2 : 0 }} />}
             </div>
             <span className="mt-1 whitespace-nowrap text-[11px] text-slate-600">{d.nombre}</span>
           </div>
         ))}
       </div>
+      {g.series && <p aria-hidden="true" className="mt-2 flex gap-4 text-[12px] text-slate-600">{g.series.map((s, i) => <span key={s} className="flex items-center gap-1.5"><span className={cn('h-2.5 w-2.5 rounded-sm', i ? 'bg-slate-400' : 'bg-brand-primary')} />{s}</span>)}</p>}
       {g.nota && <figcaption aria-hidden="true" className="mt-1.5 text-[12px] text-slate-600">{g.nota}</figcaption>}
     </figure>
   )
