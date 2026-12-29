@@ -6,15 +6,18 @@ const abre=async(extra)=>{const c=await b.newContext({locale:'es-CO',timezoneId:
 const PC={viewport:{width:1288,height:669}},CEL={viewport:{width:390,height:844},isMobile:true,hasTouch:true}
 const foto=async(p,n,clip)=>console.log('FOTO',n,(await p.screenshot({type:'jpeg',quality:65,...(clip&&{clip})})).toString('base64'))
 
-const entra=(password)=>fetch(B+'/api/auth/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:'admin@chikisdtv.com',password})}).then(r=>r.status)
-console.log('RESP intentos',await entra('mala'),await entra('mala'),await entra('mala'),await entra('mala'),await entra('mala'))
-const flujo=async(n,extra,que)=>{const [c,p]=await abre(extra);await p.goto(B+'/admin/payments');await p.locator('[data-abrir-chiki]').first().click();const d=p.getByRole('dialog',{name:'Chiki, asistente'});await d.waitFor()
+const cab=async(r)=>{const x=await fetch(B+r);return `${x.status} ${x.headers.get('content-type')} ${x.headers.get('cache-control')}`}
+const html=await (await fetch(B+'/admin')).text(),js=html.match(/\/assets\/index-[^"]+\.js/)[0]
+console.log('RESP archivos | viejo',await cab('/assets/Vieja-abc.js'),'| actual',await cab(js),'| manifest',await cab('/manifest.webmanifest'),'| icono',await cab('/icono-180.png'),'| ruta',await cab('/admin/bajas'))
+const man=await (await fetch(B+'/manifest.webmanifest')).json();for(const x of man.icons)console.log('RESP icono',x.src,await cab(x.src))
+const flujo=async(n,extra)=>{const [c,p]=await abre({...extra,acceptDownloads:true});await p.goto(B+'/admin/payments');await p.locator('[data-abrir-chiki]').first().click();const d=p.getByRole('dialog',{name:'Chiki, asistente'});await d.waitFor()
 const di=async t=>{await d.getByLabel('Escribe tu pregunta').fill(t);await p.keyboard.press('Enter')}
-await di('Recuérdame '+que+' en 1 minuto');await d.getByRole('button',{name:'Confirmar'}).click();await d.getByText('te lo recuerdo').waitFor();await foto(p,n+'-confirmado')
-await di('Recuérdame llamar a la bodega el viernes a las 3');await d.getByRole('button',{name:'Confirmar'}).last().click();await d.getByText('te lo recuerdo').nth(1).waitFor()
-await di('¿qué recordatorios tengo?');await d.getByRole('button',{name:/^Hecho:/}).first().waitFor();await p.waitForTimeout(400);await foto(p,n+'-lista');await d.getByRole('button',{name:'Cerrar asistente'}).click()
-const av=p.getByRole('region',{name:'Recordatorios'}),mio=av.getByText(que,{exact:false}).first();const t0=Date.now();await mio.waitFor({timeout:100000});console.log(n,'RESP avisó a los',Math.round((Date.now()-t0)/1000),'s');await p.waitForTimeout(500);await foto(p,n+'-aviso')
-await av.locator('div',{hasText:que}).getByRole('button',{name:'En 1 hora'}).first().click();await mio.waitFor({state:'detached',timeout:8000});console.log(n,'RESP aplazado y sin aviso; desborde',await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth))
-await p.goto(B+'/admin/change-password');const s=p.getByRole('region',{name:'Ingresos recientes'});await s.waitFor();await s.scrollIntoViewIfNeeded();await p.waitForTimeout(900);console.log(n,'RESP seguridad',(await s.innerText()).replace(/\n+/g,' | ').slice(0,420),'desborde',await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth));await foto(p,n+'-seguridad');await c.close()}
-await flujo('pc',PC,'pagar la recarga');await flujo('cel',CEL,'revisar los pagos')
+await di('pásame los pagos de este mes en Excel');const bot=d.getByRole('button',{name:/Descargar en Excel/}).last();await bot.waitFor({timeout:15000});const [des]=await Promise.all([p.waitForEvent('download',{timeout:20000}),bot.click()]);const fs=await import('fs');const ruta=await des.path();console.log(n,'RESP bajó',des.suggestedFilename(),fs.statSync(ruta).size,'bytes');await d.getByText('revisa tus descargas').waitFor();await foto(p,n+'-excel');await d.getByRole('button',{name:'Cerrar asistente'}).click()
+// Archivo de una versión anterior: falla la primera vez y recarga sola
+let veces=0,cargas=0;p.on('load',()=>cargas++);await p.route(/assets\/BajasPage-.*\.js/,r=>(++veces===1?r.fulfill({status:404,body:''}):r.continue()))
+await p.evaluate(()=>{history.pushState({},'','/admin/bajas');dispatchEvent(new PopStateEvent('popstate'))});await p.waitForTimeout(6000);console.log(n,'RESP versión nueva | intentos',veces,'recargas',cargas,'| pantalla',(await p.locator('main').innerText()).slice(0,50).replace(/\n+/g,' '))
+// Si nunca aparece, no se queda recargando
+await p.route(/assets\/PlansPage-.*\.js/,r=>r.fulfill({status:404,body:''}));cargas=0;await p.evaluate(()=>{history.pushState({},'','/admin/plans');dispatchEvent(new PopStateEvent('popstate'))});await p.waitForTimeout(7000);console.log(n,'RESP sin arreglo | recargas',cargas,'|',(await p.locator('main').innerText()).replace(/\n+/g,' | ').slice(0,200),'| Chiki',await p.locator('aside[aria-label=Chiki]').count(),'desborde',await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth));await foto(p,n+'-fallo')
+await p.evaluate(()=>{history.pushState({},'','/admin/payments');dispatchEvent(new PopStateEvent('popstate'))});await p.waitForTimeout(2500);console.log(n,'RESP otra página',(await p.locator('main').innerText()).slice(0,40).replace(/\n+/g,' '));await c.close()}
+await flujo('pc',PC);await flujo('cel',CEL)
 await b.close()

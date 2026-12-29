@@ -31,7 +31,7 @@ export const sinLeer = (mensajes) => mensajes.slice(mensajes.findLastIndex(m => 
 export const preguntaDe = (mensajes, i) => mensajes.slice(0, i).findLast(m => m.de === 'yo')?.texto
 
 // Se califica lo que contestó con datos o pasos; un saludo o un "no puedo", no
-const SIN_OPINION = new Set(['saludo', 'gracias', 'grafico', 'entendido', 'baila', 'limite', 'por_confirmar', 'accesos', 'correccion', 'registrar_falla', 'marcar_contacto', 'recordar', 'recordatorios'])
+const SIN_OPINION = new Set(['saludo', 'gracias', 'grafico', 'entendido', 'baila', 'limite', 'por_confirmar', 'accesos', 'correccion', 'registrar_falla', 'marcar_contacto', 'recordar', 'recordatorios', 'excel'])
 export const seOpina = (m) => !!m.intencion && !m.error && !m.accion && !SIN_OPINION.has(m.intencion)
 
 // Lo que oye quien no ve el gráfico: los extremos, no cada columna

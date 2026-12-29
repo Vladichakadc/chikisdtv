@@ -6,7 +6,9 @@ const router = express.Router();
 const VOZ_POR_MINUTO = 60; // va frase por frase
 const { rateLimit } = require('express-rate-limit');
 const asyncHandler = require('../../middleware/asyncHandler');
-const { responder } = require('../../bot');
+const { filasParaExcel, responder } = require('../../bot');
+const { crearExcel, enviarExcel, fechaCorta } = require('../../utils/excelCorporativo');
+const { todayStr } = require('../../utils/dateUtils');
 const { vocabulario } = require('../../bot/vocabulario');
 const { resolver } = require('../../bot/acciones');
 const { datosAvisoCredenciales } = require('../../services/avisoCredenciales');
@@ -35,6 +37,19 @@ router.post('/asistente/mensaje', limitar(POR_MINUTO), asyncHandler(async (req, 
   if (typeof texto !== 'string' || !texto.trim()) return res.status(400).json({ error: 'Escribe una pregunta' });
   if (texto.length > MAX_TEXTO) return res.status(400).json({ error: `Escribe máximo ${MAX_TEXTO} letras` });
   res.json(await responder(texto.trim(), req.user, contexto, { ruta, zona: typeof req.body?.zona === 'string' ? req.body.zona.slice(0, 60) : undefined }));
+}));
+
+// Una lista del chat completa, en Excel. Llega el contexto de la respuesta, no las filas
+const DE_CLIENTES = [['titulo', 'Cliente', 30], ['id', 'ID', 10], ['telefono', 'Teléfono', 18], ['detalle', 'Detalle', 34], ['plan', 'Plan', 18], ['pantallas', 'Pantallas', 12, 'entero'], ['vence', 'Vence', 13, 'fecha'], ['debe', 'Debe COP', 14, 'cop'], ['debeUSD', 'Debe USD', 13, 'usd'], ['ciudad', 'Ciudad', 18], ['pais', 'País', 16]];
+const DE_OTROS = [['titulo', 'Concepto', 36], ['detalle', 'Detalle', 60]];
+router.post('/asistente/excel', limitar(ACCIONES_POR_MINUTO), asyncHandler(async (req, res) => {
+  const r = await filasParaExcel(req.body?.contexto);
+  if (!r) return res.status(400).json({ error: 'Esa lista ya no se puede bajar. Vuelve a pedirla.' });
+  const hoy = todayStr(), n = r.filas.length;
+  await enviarExcel(res, crearExcel({
+    hoja: 'Lista', titulo: r.titulo, subtitulo: `Generado ${fechaCorta(hoy)} · ${n} ${n === 1 ? 'fila' : 'filas'}`, filas: r.filas,
+    columnas: (r.deClientes ? DE_CLIENTES : DE_OTROS).map(([clave, titulo, ancho, tipo]) => ({ titulo, ancho, tipo, valor: f => f[clave] })),
+  }), `Lista_${hoy}`);
 }));
 
 // Lo que el micrófono local necesita para reconocer nombres y códigos
