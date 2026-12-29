@@ -6,6 +6,7 @@ const { fechaDe, mesesDe, aniosDe, rangoVence, umbralDias, umbralMonto, planDe, 
 const { guia } = require('./guia');
 const { puedeExplorar } = require('./explorar');
 const { temaDe } = require('./investigar');
+const { reconocer } = require('./sintomas');
 const { plano, palabras } = require('./texto');
 
 const limpio = (t) => plano(t).replace(/[¿?¡!.,;:]+(?= |$)|[¿¡]/g, '').trim();
@@ -39,17 +40,21 @@ async function regla(texto, { esCliente = false } = {}) {
   if (!/\berror\b/.test(t) && guia(t)) return 'como_se_hace';
   if (temaDe(t, { esCliente })) return 'investigar';
   // "a Luis se le congela la imagen": primero cómo ayudarlo
-  if (esCliente) return tipo && dice(/\b(se le|no le|le sale|a el|dice que|tiene)\b/) && !dice(/\bfallas\b/) ? 'guia_falla' : null;
+  const visto = reconocer(t), reporta = !!(visto.tipo || visto.opciones);
+  if (esCliente) return !dice(/\bfallas\b/) && (reporta || dice(/\b(tiene|con) (una |un )?(falla|problema|dano)\b|\bque le pasa\b/)) ? 'guia_falla' : null;
   if (dice(/\berror\D{0,12}\d{3}\b|\btime ?out\b/)) return null;
 
+  if (dice(/^(necesito |quiero |dame )?(ayuda|soporte)( tecnico| nivel (1|uno))?( (con|para|a) (una? )?(falla|problema|cliente))?$|\b(un|mi|el) cliente tiene (una fallas?|un problemas?)$/) && t !== 'ayuda' && t !== 'dame ayuda') return 'guia_falla';
+
   const c = await codigosDe(t);
+  if (reporta && c.pantallas.length) return 'guia_falla';
   if (!tipo && (c.cuentas.length || c.pantallas.length || c.pedido)) {
     if (dice(/\bque hago\b|\bno (tiene|carga|abre|funciona|sirve)\b/)) return 'guia_falla';
     return dice(/\b(fallas?|falla(do|ndo)|problemas?|danos?)\b/) ? 'fallas_resumen' : 'cuenta';
   }
 
   if (dice(/^(y )?(que|cuales|muestra\w*|dame|dime|ver|lista\w*)\b.*\bno (te |las |los )?(entend\w*|entiend\w*|supiste|sabes|pudiste|contestaste|respondiste|has (entendido|podido))\b/)) return 'no_entendidas';
-  if (dice(/\b(eso no (es|era)|no (es|era) (eso|lo que)|no te pregunte|estas? (equivocad|mal)\w*|te equivocaste|respuesta (esta )?(mal|equivocada)|no entendiste)\b/)) return 'correccion';
+  if (!reporta && dice(/\b(eso no (es|era)|no (es|era) (eso|lo que)|no te pregunte|estas? (equivocad|mal)\w*|te equivocaste|respuesta (esta )?(mal|equivocada)|no entendiste)\b/)) return 'correccion';
   if (dice(/^(quien eres|como te llamas|eres (un )?(robot|bot|humano|persona))\b/)) return 'ayuda';
   if (dice(/\b(que (dia|fecha|hora) (es|son|estamos)|a como estamos|en que fecha estamos)\b/) && !dice(/\ben (?!colombia|bogota|que\b)[a-z]+$/)) return 'fecha';
   if (dice(/\bvoy a (vender|perder|ganar|facturar)\b/) && !dice(/\bmeta\b/)) return 'pronostico';
@@ -57,6 +62,10 @@ async function regla(texto, { esCliente = false } = {}) {
 
   // Varios datos a la vez, o un reparto que no tiene respuesta propia
   if (await puedeExplorar(t)) return 'explorar';
+
+  // Lo que cuenta un cliente, en sus palabras. "¿qué cuentas están sin señal?" pide una lista
+  if (reporta && !dice(/^(y )?(que|cuales|cuantos) (cuentas?|clientes?|fallas?|pantallas?)\b|\b(traduc\w*|por que se)\b/)
+    && dice(/^((la|el|mi|su|un|al?) )?(aplicacion|app|flujo\w*|fire\w*|tv|tele\w*|equipo|box|stick|control|solo|canal\w*|pelicula\w*|imagen|pantalla|audio|sonido|internet|wifi|cuenta|client\w*|se|no|sin|ya|esta|sale|le|les|me|pide|dice)\b|\b(se|no) (le|les|me)\b|\b(le|les|me) (sale|aparece|dice|pide|falla)\b|\bdice que\b|\b(que|como) (hago|hacer|arregl\w*|solucion\w*|ayud\w*)\b/)) return 'guia_falla';
 
   const p = periodoDe(t), dias = umbralDias(t), plan = planDe(t), deEquipo = dice(/\b(equipos?|fire ?(tv|stick)?|televisor(es)?|aparatos?|dispositivos?|garantias?)\b/);
   if (deEquipo) {

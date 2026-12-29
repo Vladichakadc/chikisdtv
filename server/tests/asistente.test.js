@@ -186,7 +186,7 @@ describe('por la API', () => {
     assert.match((await t('¿Ana Rojas está al día?')).texto, /No está al día/);
     assert.match((await t('¿cómo te llamas?')).texto, /Soy Chiki.*programa/);
     assert.match((await t('háblame de Luis Gómez')).texto, /^Luis Gómez/);
-    assert.deepEqual((await t('a Luis Gómez se le congela la imagen')).sugerencias, ['Registra falla Se congela de Luis Gomez']);
+    assert.deepEqual((await t('a Luis Gómez se le congela la imagen')).sugerencias, ['Ya funciona', 'Sigue igual', 'Registra falla Se congela de Luis Gómez 2']);
     assert.match((await t('¿qué clientes viven en Medellín?')).texto, /1 cliente con servicio activo en Medellín/);
     assert.notEqual((await t('¿quién es el presidente de Colombia?')).intencion, 'lugar');
   });

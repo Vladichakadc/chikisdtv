@@ -42,8 +42,10 @@ const pideAyuda = (t) => /^[¿ ]*(y )?(como|donde|que pasos|pasos para)\b/.test(
 const cambiaClave = (t) => pideAyuda(t) && /\b(cambi|edit|actualiz|avis)\w*/.test(t) && !/\b(ver|veo|saber|cual|dame|dime|muestra\w*)\b/.test(t);
 // "escribe un mensaje para Ana" se redacta aquí; enviarlo, no
 const redacta = (t) => /\bmensajes?\b/.test(t) && !/\b(envi|mand)\w*/.test(t);
+// Lo que se hizo para arreglar una falla ("Se cambió la clave de la cuenta") no pide nada
+const sinSolucion = (t) => t.replace(/^(registra falla .*?\bsolucionada\b).*$/, '$1');
 const bloqueo = (texto) => {
-  const t = plano(texto), b = BLOQUEOS.find(x => x.es(t));
+  const t = sinSolucion(plano(texto)), b = BLOQUEOS.find(x => x.es(t));
   if (!b || (b === BLOQUEOS[0] ? cambiaClave(t) : pideAyuda(t) || (b === BLOQUEOS.at(-1) && redacta(t)))) return null;
   return b;
 };
