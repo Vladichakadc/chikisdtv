@@ -167,7 +167,7 @@ async function porPantalla() {
 // Cuando se agregue la consulta, se quita de aquí. [patrón, qué es, enlace]
 const PENDIENTES = [
   [/\b(a como|cuanto|precio|valor)\b.*\b(dolar|trm)\b(?!.*\b(recarg\w*|promedio|compr\w*|pag\w*))(?<!\b(recarg\w*|promedio|compr\w*|pag\w*|deb\w*)\b.*)/, 'el precio del dólar de hoy', null],
-  [/^(chiki )?(por favor )?(exporta\w*|descarga\w*|baja\w*|manda\w*|envia\w*|pasa\w*|comparte\w*)\b.*\b(excel|hoja de calculo|(por|al) whatsapp|al correo|por correo|pdf)\b(?!.*\bmensaje\b)/, null, null, 'Todavía no descargo ni envío listas. Te las puedo mostrar aquí.'],
+  [/^(chiki )?(por favor )?(exporta\w*|descarga\w*|baja\w*|manda\w*|envia\w*|pasa\w*|comparte\w*)\b.*\b((por|al) whatsapp|al correo|por correo|pdf|word)\b(?!.*\bmensaje\b)/, null, null, 'No envío listas ni las hago en PDF. Sí te las doy en Excel: dime, por ejemplo, "los vencidos en Excel".'],
 ];
 const pendiente = (t) => PENDIENTES.find(([re]) => re.test(t)) || null;
 function porAprender(texto) {

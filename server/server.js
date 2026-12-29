@@ -53,6 +53,10 @@ const indice = path.join(distPath, 'index.html');
 const serveStatic = process.env.NODE_ENV === 'production' || fs.existsSync(distPath);
 
 if (serveStatic) {
+  // Los archivos de assets llevan una huella en el nombre: si cambian, cambia el
+  // nombre, así que el navegador los guarda. Uno que ya no existe (quedó de la
+  // versión anterior) responde 404: con la página en su lugar, la pantalla quedaba en blanco.
+  app.use('/assets', express.static(path.join(distPath, 'assets'), { immutable: true, maxAge: '1y' }), (_req, res) => res.set('Cache-Control', 'no-store').status(404).end());
   app.use(express.static(distPath));
   // Se lee una sola vez al arrancar (cada despliegue reinicia el servidor), en
   // vez de ir al disco en cada visita.

@@ -15,6 +15,7 @@ const { EJEMPLO_DE } = require('./intenciones');
 const { conAnio, nombreDe, mesesDe, aniosDe } = require('./entidades');
 const { buscarClientes } = require('./clientes');
 const { corregir } = require('./lenguaje');
+const { pideExcel, tablaDe } = require('./aExcel');
 const { recordar } = require('./recordar');
 const { regla, avisos } = require('./reglas');
 const { siPideAccesos } = require('./accesos');
@@ -41,6 +42,8 @@ async function responder(original, usuario, contextoRecibido, { ruta, zona } = {
   // También con lo corregido: "contrazeña" pide lo mismo que "contraseña"
   const previo = { ...leerContexto(contextoRecibido, consultas), zona }, claves = await siPideAccesos(original, texto, previo);
   if (claves) return claves;
+  const excel = pideExcel(texto);
+  if (excel) return listaExcel(excel.resto, previo, original, ruta);
   // "Quitarle los updates al fire" es del equipo del cliente, no un registro del CRM
   // y "envíale la solución a Ana" solo prepara el mensaje
   const limite = comoDe(texto) || pideAviso(texto) ? null : bloqueo(original) || bloqueo(texto);
@@ -68,6 +71,28 @@ async function responder(original, usuario, contextoRecibido, { ruta, zona } = {
   else if (sinGuia || SIN_RESPUESTA.has(r.intencion)) await apuntar(original, 'sin_respuesta');
   else if (r.intencion === 'correccion' && previo.texto) await apuntar(previo.texto, 'equivocada');
   return r;
+}
+
+// Lo que se puede bajar: una respuesta con lista, que se sabe volver a pedir
+const bajable = (r) => typeof r.masFilas === 'number' && r.filas?.length > 0 && !!r.contexto?.intencion;
+const conDescarga = (r) => ({ ...r, descarga: r.descarga || { filas: r.filas.length } });
+async function listaExcel(resto, previo, original, ruta) {
+  const ayuda = { sugerencias: ['Los vencidos en Excel', 'Los clientes que deben en Excel', 'Los que vencen esta semana en Excel'], intencion: 'excel' };
+  if (!resto && !previo.intencion) return { texto: '¿Qué lista quieres en Excel? Por ejemplo, "los vencidos en Excel".', ...ayuda };
+  // "los que deben" no es una pregunta completa: se intenta también como una
+  for (const t of resto ? [resto, `quienes son ${resto}`, `muestrame ${resto}`] : ['ver todos']) {
+    const { sinGuia, ...r } = await contestar(t, previo, original, ruta);
+    if (bajable(r)) return { ...conDescarga(r), texto: `${r.texto} Toca “Descargar en Excel” para bajar la lista completa.` };
+    if (r.intencion && !resto) break;
+  }
+  return { texto: resto ? 'De eso no tengo una lista para bajar. Puedo darte en Excel una de clientes, pagos, cuentas, fallas o bajas. La tabla completa se baja con “Exportar Excel” en su página.' : 'La respuesta anterior no es una lista que se pueda bajar.', ...ayuda };
+}
+// Las filas completas de una respuesta anterior, según su contexto ya revisado
+async function filasParaExcel(contexto) {
+  const previo = leerContexto(contexto, consultas);
+  if (!previo.intencion || !previo.texto) return null;
+  const r = await contestarA('ver todos', previo, '', undefined, { max: Infinity });
+  return bajable(r) ? { titulo: r.texto.split(/(?<=[.?!])\s/)[0].replace(/[.:]$/, '').slice(0, 120), ...await tablaDe(r.filas) } : null;
 }
 const SIN_RESPUESTA = new Set(['pronostico', 'ganancia_cuenta', 'por_aprender']);
 
@@ -100,7 +125,7 @@ const conGrafica = (r) => { const filas = dibujada(r) ? null : barrasDe(r.filas)
 const conAviso = (r) => (dibujada(r) || /^(No hay|Ning|Aún no|Este mes no tiene meta)/.test(r.texto) ? r : r.intencion && !/^No encontré/.test(r.texto) ? { ...r, texto: `${r.texto} Para esto no tengo gráfica.`, sugerencias: OPCIONES } : { ...r, texto: 'Esa gráfica no la tengo. Puedo hacer estas:', sugerencias: OPCIONES, enlaces: undefined, intencion: null });
 const sinLista = ({ lista, ...r }) => (lista ? { ...r, masFilas: Math.max(0, r.filas.length - MAX_FILAS), filas: r.filas.slice(0, MAX_FILAS) } : r);
 
-async function contestarA(texto, previo, original, ruta) {
+async function contestarA(texto, previo, original, ruta, { max: tope } = {}) {
   let nombre = nombreDe(texto), letras = nombre.filter(w => /[a-z]/.test(w));
   let esCliente = letras.length > 0 && (await buscarClientes(letras, { completas: true })).length > 0;
   if (!esCliente && letras.length > 2) {
@@ -136,10 +161,13 @@ async function contestarA(texto, previo, original, ruta) {
   const sigueSiendo = esLista({ lista, filas: r.filas || [] }) || undefined, cadena = elegida === 'de_esos' ? { base: sigue.base, pasos: sinCambio ? sigue.pasos.slice(0, -1) : sigue.pasos } : { lista: sigueSiendo };
   r.texto += avisos(pregunta, elegida);
   if (lista) {
-    const max = sigue?.max || MAX_FILAS;
+    const max = tope || sigue?.max || MAX_FILAS;
     r.masFilas = Math.max(0, r.filas.length - max);
+    const total = r.filas.length;
     r.filas = r.filas.slice(0, max);
     if (sigue?.max) r.masFilas = 0;
+    // Si no cabe aquí, se ofrece completa en Excel (aExcel.js)
+    if (total > MAX_FILAS) r.descarga = { filas: total };
   }
   return { ...r, intencion: elegida, motor, contexto: { intencion: elegida, texto: pregunta.slice(0, 300), clienteId: clienteId || undefined, aspecto: aspecto || undefined, ...cadena } };
 }
@@ -168,4 +196,4 @@ function afinar(texto, intencion, { nombre, esCliente }) {
   return intencion;
 }
 
-module.exports = { responder };
+module.exports = { filasParaExcel, responder };

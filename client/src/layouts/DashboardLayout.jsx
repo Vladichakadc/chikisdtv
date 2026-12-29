@@ -7,6 +7,7 @@ import { chikiVisible } from '../components/asistente/chikiVisible'
 import { olvidarSaludo } from '../components/asistente/saludo'
 import { leerPreferencia, prepararVoz } from '../components/asistente/voz'
 import ChikiVivo from '../components/asistente/ChikiVivo'
+import Protegido from '../components/ui/Protegido'
 import AvisoRecordatorios from '../components/asistente/AvisoRecordatorios'
 
 /* ─── Estilos propios del shell: scrollbar fino, revelado del drawer,
@@ -358,6 +359,7 @@ export default function DashboardLayout() {
           <div className={cn('p-3 md:p-6', chikiVisible() && 'pb-24 md:pb-36')}>
             {/* Suspense local: al navegar entre páginas el shell (sidebar/header)
                 permanece visible y solo el contenido muestra el loader */}
+            <Protegido key={location.pathname}>
             <Suspense fallback={
               <div className="flex flex-col items-center justify-center py-24 gap-3">
                 <div className="w-9 h-9 rounded-full border-[3px] border-orange-200 border-t-brand-primary animate-spin" />
@@ -366,6 +368,7 @@ export default function DashboardLayout() {
             }>
               <Outlet />
             </Suspense>
+            </Protegido>
           </div>
         </main>
       </div>
@@ -381,12 +384,14 @@ export default function DashboardLayout() {
           <MessageCircle size={18} className="text-brand-primary" /> Preguntar
         </button>
       )}
-      <AvisoRecordatorios />
-      {!asistente.abierto && chikiVisible() && <ChikiVivo onAbrir={abrirAsistente} onPreguntar={preguntarAChiki} />}
+      <Protegido callado><AvisoRecordatorios /></Protegido>
+      <Protegido callado>{!asistente.abierto && chikiVisible() && <ChikiVivo onAbrir={abrirAsistente} onPreguntar={preguntarAChiki} />}</Protegido>
       {asistente.usado && (
+        <Protegido callado>
         <Suspense fallback={null}>
           <Asistente abierto={asistente.abierto} pedido={asistente.pedido} onCerrar={() => setAsistente(a => ({ ...a, abierto: false }))} />
         </Suspense>
+        </Protegido>
       )}
     </div>
   )
