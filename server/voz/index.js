@@ -64,4 +64,14 @@ function hablar(texto) {
   });
 }
 
-module.exports = { MAX_VOZ, hayVoz, hablar, calentar, cerrar };
+// Al arrancar dice una palabra: así se sabe si la voz sirve en este servidor
+async function comprobar() {
+  if (!hayVoz()) return console.log(`[VOZ] ${apagada() ? 'Apagada' : 'No está instalada'}: cada equipo usa la suya.`);
+  const inicio = Date.now();
+  try {
+    await hablar('Hola');
+    console.log(`[VOZ] Lista en ${Date.now() - inicio} ms.`);
+  } catch (e) { console.warn(`[VOZ] No funciona: ${e.message}. Cada equipo usa la suya.`); }
+}
+
+module.exports = { comprobar, MAX_VOZ, hayVoz, hablar, calentar, cerrar };
