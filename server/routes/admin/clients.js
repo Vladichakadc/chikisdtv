@@ -10,6 +10,7 @@ const { Client, TablaCliente } = require('../../models');
 const asyncHandler = require('../../middleware/asyncHandler');
 const { renombrarCliente, impactoRenombrar, ErrorRenombrar } = require('../../services/renombrarCliente');
 const { leerExcelOrigen, autoImportarSiDisponible } = require('../../utils/excelOrigen');
+const { telefonosCuenta, guardarTelefonos, ErrorContactos } = require('../../services/contactosClientes');
 const { errorTablaCliente } = require('../../utils/validaciones');
 
 // ─── Tabla Clientes (DB + Excel import) ──────────────────────────────────────
@@ -73,6 +74,16 @@ router.get('/clients/tabla-clientes/next-id', asyncHandler(async (_req, res) => 
 router.post('/clients/tabla-clientes/import', asyncHandler(async (_req, res) => {
   const count = await importTablaClientes();
   res.json({ message: `${count} clientes importados desde Excel` });
+}));
+
+// Teléfonos desde los contactos del celular (el archivo se lee en el navegador)
+router.get('/clients/tabla-clientes/telefonos', asyncHandler(async (_req, res) => {
+  res.json(await telefonosCuenta());
+}));
+
+router.post('/clients/tabla-clientes/telefonos', asyncHandler(async (req, res) => {
+  try { res.json(await guardarTelefonos({ cambios: req.body?.cambios, deshacer: req.body?.deshacer === true })); }
+  catch (e) { if (e instanceof ErrorContactos) return res.status(e.status).json({ error: e.message }); throw e; }
 }));
 
 const CAMPOS_TABLA_CLIENTE = ['customerId', 'nombre', 'apellido', 'genero', 'pais', 'ciudad', 'tipoCliente', 'concatenar', 'referido', 'movil', 'canal'];
