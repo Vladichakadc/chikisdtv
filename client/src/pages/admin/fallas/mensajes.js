@@ -79,6 +79,15 @@ export function mensajeFalla({ etapa, tipo, fecha, nombre, nicknames = [], repor
   return [saludoDe({ nombre, nickname: nicknames[0] }), ...cuerpo, nota?.trim(), 'Gracias por tu paciencia. 📺'].filter(Boolean).join('\n\n')
 }
 
+// Cómo hacer algo que preguntó (COMO en nivel1.js): no hay falla que reportar
+export function mensajeComo({ tipo, nombre, nicknames = [], equipo }) {
+  return [
+    saludoDe({ nombre, nickname: nicknames[0] }), `📺 *${tipo}*`, 'Haz los pasos en orden, con calma.',
+    ...pasosNivel1(tipo, equipo).map((p, i) => `*Paso ${i + 1}.* ${p.texto}`),
+    'Si algo se ve distinto en tu pantalla, envíanos una foto y te guiamos.',
+  ].join('\n\n')
+}
+
 // A quién escribirle. 'faltan': en el aviso, los que no lo han recibido; al
 // arreglarse, los que sí supieron de la falla y aún no saben que ya quedó.
 export function clientesPorAvisar(clientes, etapa, quienes) {

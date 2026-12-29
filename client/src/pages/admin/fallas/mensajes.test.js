@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import catalogo from '../../../../../server/utils/catalogoFallas.js'
+import { COMO } from '../../../../../server/bot/mensajeCliente.js'
 import { ESCENAS } from './DibujosGuia'
-import { CONTROLES, EQUIPOS, POR_IMAGEN, conGuia, dependeDelEquipo, enImagenes, pasosNivel1, quedaAMedias } from './nivel1'
-import { QUE_PASA, clientesPorAvisar, mensajeFalla } from './mensajes'
+import { CONTROLES, EQUIPOS, POR_IMAGEN, comoHacer, conGuia, dependeDelEquipo, enImagenes, pasosNivel1, quedaAMedias } from './nivel1'
+import { QUE_PASA, clientesPorAvisar, mensajeComo, mensajeFalla } from './mensajes'
 
 const base = { tipo: 'Se congela', fecha: '2026-03-10', nombre: 'Ana María Paz', nicknames: ['ana1', 'ana2'] }
 
@@ -44,6 +45,28 @@ it('clientesPorAvisar: al arreglarse solo a quienes supieron de la falla', () =>
   expect(claves('aviso', 'faltan')).toBe('bc')
   expect(claves('arreglada', 'faltan')).toBe('ac')
   expect(claves('arreglada', 'todos')).toBe('abcd')
+})
+
+describe('cómo hacer algo que no es una falla', () => {
+  it('Chiki y el navegador usan los mismos títulos', () => {
+    expect(comoHacer.toSorted()).toEqual(COMO.map(([t]) => t).toSorted())
+  })
+  it.each(comoHacer)('%s: pasos completos en cada equipo', (tipo) => {
+    for (const [equipo] of EQUIPOS) {
+      const pasos = pasosNivel1(tipo, equipo)
+      expect(pasos.length).toBeGreaterThan(0)
+      for (const { texto, escena, datos } of pasos) {
+        expect(Object.keys(ESCENAS)).toContain(escena)
+        for (const m of Object.keys(datos.marcas || {})) expect(datos.opciones).toContain(m)
+        expect(texto).not.toMatch(/undefined|de fábrica|restablec/i)
+        if (/Borrar datos/.test(texto)) expect(texto).toMatch(/No oprimas \*Borrar datos/)
+      }
+      const m = mensajeComo({ tipo, nombre: 'Ana María', equipo })
+      expect(m).toContain('¡Hola, Ana!')
+      expect(m).toContain('*Paso 1.*')
+      expect(m).not.toContain('falla')
+    }
+  })
 })
 
 describe('nivel 1', () => {

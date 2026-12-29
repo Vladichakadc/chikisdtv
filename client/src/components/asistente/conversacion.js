@@ -1,5 +1,5 @@
 // Lógica pura de la conversación con el asistente (sin React, para probarla).
-export const MAX_TEXTO = 300 // igual que server/bot/limites.js
+export const MAX_TEXTO = 600 // igual que server/bot/limites.js
 
 // Al abrir solo se ven las sugerencias: Chiki se presenta hablando
 export const INICIO = {

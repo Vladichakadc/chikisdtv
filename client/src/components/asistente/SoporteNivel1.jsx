@@ -2,7 +2,7 @@ import { Suspense, lazy, useState } from 'react'
 import { Copy, Image, MessageCircle } from 'lucide-react'
 import { abrirWhatsApp, avisoWhatsApp, normalizarTelefono } from '../../utils/telefono'
 import { todayStr } from '../../utils/dateUtils'
-import { mensajeFalla } from '../../pages/admin/fallas/mensajes'
+import { mensajeComo, mensajeFalla } from '../../pages/admin/fallas/mensajes'
 import { CONTROLES, EQUIPOS, dependeDelEquipo, pasosNivel1, preguntaControl } from '../../pages/admin/fallas/nivel1'
 import { Button } from '../ui/Button'
 import { SelectorMedida } from '../ui/Panel'
@@ -21,7 +21,7 @@ export default function SoporteNivel1({ s }) {
   const pasos = pasosNivel1(s.tipo, equipo, control), c = s.cliente || {}
   const visibles = todos ? pasos : pasos.slice(0, VISIBLES)
   const tel = normalizarTelefono(c.telefono, c.pais)
-  const mensaje = () => mensajeFalla({ etapa: 'aviso', tipo: s.tipo, fecha: todayStr(), nombre: c.nombre, nicknames: c.nicknames || [], reporto: true, equipo, control })
+  const mensaje = () => (s.como ? mensajeComo({ tipo: s.tipo, nombre: c.nombre, nicknames: c.nicknames, equipo }) : mensajeFalla({ etapa: 'aviso', tipo: s.tipo, fecha: todayStr(), nombre: c.nombre, nicknames: c.nicknames || [], reporto: true, equipo, control }))
 
   const enviar = () => setEstado(avisoWhatsApp(abrirWhatsApp(tel.numero, mensaje()), { numero: tel.numero }).texto)
   const copiar = async () => {

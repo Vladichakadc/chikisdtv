@@ -360,7 +360,7 @@ describe('por la API', () => {
     assert.ok((await pedir('registra una falla en M1')).sugerencias.length);
     assert.equal((await post('mensaje', { texto: '' })).status, 400);
     assert.equal((await post('mensaje', { texto: { a: 1 } })).status, 400);
-    assert.equal((await post('mensaje', { texto: 'a'.repeat(301) })).status, 400);
+    assert.equal((await post('mensaje', { texto: 'a'.repeat(601) })).status, 400);
   });
 
   test('límite por minuto e interruptores', async () => {

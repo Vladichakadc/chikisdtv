@@ -3,7 +3,7 @@
 // accesos.js solo dice de qué cuenta, y el navegador las trae aparte.
 const { plano } = require('./texto');
 
-const MAX_TEXTO = 300;
+const MAX_TEXTO = 600; // cabe un mensaje pegado de WhatsApp
 const POR_MINUTO = 20;
 const ACCIONES_POR_MINUTO = 6;
 
