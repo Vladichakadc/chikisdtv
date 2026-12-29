@@ -87,3 +87,28 @@ export function bajasTrasFalla(bajas, fallas, periodo, hoy) {
   }).sort((a, b) => (a.fechaBaja < b.fechaBaja ? 1 : -1))
   return { total: enPeriodo.length, porMotivo: enPeriodo.filter(b => b.clave === 'senal' || b.clave === 'soporte').length, tras }
 }
+
+// Lo que muestra el Dashboard, con las mismas reglas de esta página: los últimos
+// VENTANA días más lo que siga sin arreglar.
+const SIN_FILTRO = { periodo: VENTANA, buscar: '', estados: [], cuentas: [], tipos: [], causas: [] }
+export function paraDashboard({ fallas, pantallas, bajas, hoy }) {
+  const l = filtrarFallas(fallas, SIN_FILTRO, hoy), abiertas = l.filter(f => !f.solucionada).sort((a, b) => (a.fecha < b.fecha ? -1 : 1))
+  const edad = (f) => dias(f.fecha, hoy)
+  return {
+    hoy, total: fallas.length, abiertas, afectadas: pantallasAfectadas(l), masAntigua: abiertas[0] ? edad(abiertas[0]) : null,
+    // El cambio compara solo por fecha: 90 días contra los 90 anteriores
+    recientes: fallas.filter(f => edad(f) < VENTANA).length, antes: fallas.filter(f => edad(f) >= VENTANA && edad(f) < VENTANA * 2).length,
+    promedio: diasEnResolver(l), tipos: contar(l, 'tipo', 'Otra'), causas: contar(l, 'causa', SIN_CAUSA), registros: l.length,
+    cuentas: porCuenta(l, pantallas, hoy), meses: reportesPorMes(fallas, hoy), trasFalla: bajasTrasFalla(bajas, fallas, 365, hoy),
+    ultimasBajas: bajas.filter(b => b.fechaBaja <= hoy).sort((a, b) => (a.fechaBaja < b.fechaBaja ? 1 : -1)),
+  }
+}
+
+// Los últimos `cuantos` meses, también los que no tuvieron fallas
+export function reportesPorMes(fallas, hoy, cuantos = 12) {
+  const [a, m] = hoy.split('-').map(Number)
+  return Array.from({ length: cuantos }, (_, i) => {
+    const d = new Date(a, m - cuantos + i, 1), mes = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
+    return { mes, reportes: fallas.filter(f => f.fecha.startsWith(mes)).length, parcial: i === cuantos - 1 }
+  })
+}

@@ -15,12 +15,15 @@ export function ritmoMeta(plan, hoy = new Date()) {
   return { ...a, esperado, atrasada: !a.cumplida && a.pct < esperado - 10 }
 }
 
-export function atencion({ operacion, stats, plan, pulso } = {}, hoy = new Date()) {
+export function atencion({ operacion, stats, plan, pulso, fallas } = {}, hoy = new Date()) {
   const lista = []
   const agregar = (si, item) => si && lista.push(item)
   const v = operacion?.vencidas, p = operacion?.porVencer, cap = operacion?.capacidad
   agregar(v?.clientes > 0, { id: 'vencidos', tono: 'alerta', titulo: `${n(v?.clientes, 'cliente vencido', 'clientes vencidos')} sin renovar`,
     detalle: `${n(v?.pantallas, 'pantalla', 'pantallas')}${v?.venceHoy ? ` · ${v.venceHoy} ${v.venceHoy === 1 ? 'vence' : 'vencen'} hoy` : ''}`, accion: 'Contactar', vista: 'operacion' })
+  const f = fallas?.abiertas.length
+  agregar(f > 0, { id: 'fallas', tono: 'alerta', titulo: `${n(f, 'falla', 'fallas')} sin arreglar`,
+    detalle: `${n(fallas?.afectadas, 'pantalla afectada', 'pantallas afectadas')} · ${!fallas?.masAntigua ? 'desde hoy' : `${f === 1 ? 'desde' : 'la más antigua,'} hace ${n(fallas.masAntigua, 'día', 'días')}`}`, accion: 'Ver fallas', vista: 'fallas' })
   const caja = plan?.caja
   agregar(caja?.saldo && caja.primeraEnRojo, { id: 'caja', tono: 'alerta', titulo: 'La caja no alcanzaría',
     detalle: caja?.primeraEnRojo && `Desde la semana del ${fechaCorta(caja.primeraEnRojo)}, según la proyección a 90 días`, accion: 'Ver caja', ruta: '/admin/gastos-y-metas' })
