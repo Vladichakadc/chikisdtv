@@ -49,7 +49,7 @@ const RESPUESTAS = {
     const estado = { incidente: `Incidente en curso: ${caidas.length === 1 ? 'está caída la cuenta' : 'están caídas las cuentas'} ${lista(caidas)}.`, reportes: 'Hay reportes abiertos, pero ninguna cuenta caída.', normal: 'Operación normal: no hay fallas abiertas.' }[d.estado];
     return {
       texto: [estado, d.abiertas.length && `${d.abiertas.length === 1 ? 'Hay 1 falla abierta' : `Hay ${d.abiertas.length} fallas abiertas`} y ${d.afectadas} de ${s.total} pantallas sin servicio.`, s.pct != null && `La disponibilidad de los últimos ${DIAS_SERVICIO} días es ${pct(s.pct)}, estimada.`,
-        d.reparacion != null && `En promedio se arreglan en ${String(d.reparacion).replace('.', ',')} días.`, d.sinAvisar && `Falta avisarle al cliente en ${d.sinAvisar}.`].filter(Boolean).join(' '),
+        d.reparacion != null && `En promedio se arreglan en ${String(d.reparacion).replace('.', ',')} días.`, d.sinAvisar && `${d.sinAvisar === 1 ? 'Hay 1 falla' : `Hay ${d.sinAvisar} fallas`} sin avisar por WhatsApp.`].filter(Boolean).join(' '),
       grafico: casillas(d), ...(d.abiertas.length && recortar(incidentes(d))), grave: d.estado === 'incidente', sugerencias: ['Gráfica de disponibilidad del servicio', 'Mapa de calor de fallas', 'Fallas que entran y se arreglan'],
     };
   },
@@ -58,7 +58,7 @@ const RESPUESTAS = {
     if (s.pct == null) return { texto: 'No hay pantallas en uso, así que no se puede medir la disponibilidad.' };
     const peor = s.dias.reduce((a, b) => (b.sin >= a.sin ? b : a)), piso = Math.max(0, Math.floor((peor.pct - 2) / 5) * 5), malos = s.dias.filter(x => x.sin).reverse();
     return {
-      texto: `La disponibilidad de los últimos ${DIAS_SERVICIO} días es ${pct(s.pct)}. ${malos.length ? `El peor día fue el ${dia(peor.fecha)}, con ${pct(peor.pct)}: ${n(peor.sin, 'pantalla', 'pantallas')} sin servicio de ${s.total}.` : 'Todos los días hubo servicio completo.'} Es un estimado: el día en que empieza una falla cuenta completo.`,
+      texto: `La disponibilidad de los últimos ${DIAS_SERVICIO} días es ${pct(s.pct)}. ${malos.length ? `El peor día fue el ${dia(peor.fecha)}, con ${pct(peor.pct)}: ${n(peor.sin, 'pantalla', 'pantallas')} sin servicio de ${s.total}.` : 'Todos los días hubo servicio completo.'} Es un estimado: el día en que empieza una falla cuenta completo, y no entran las del internet o el equipo de un cliente.`,
       grafico: { tipo: 'linea', piso: `${piso}%`, desde: corto(s.dias[0].fecha), hasta: corto(s.dias.at(-1).fecha), puntos: s.dias.map(x => Math.round(((x.pct - piso) / (100 - piso)) * 1000) / 1000), resumen: `Línea de disponibilidad de ${DIAS_SERVICIO} días: ${pct(s.pct)} en promedio y ${pct(peor.pct)} en el peor día.` },
       ...(malos.length && recortar(malos.map(x => ({ titulo: dia(x.fecha), detalle: `${pct(x.pct)} · ${n(x.sin, 'pantalla sin servicio', 'pantallas sin servicio')}` })))), sugerencias: ['Muéstrame el centro de operaciones', '¿Qué fallas hay abiertas?'],
     };
