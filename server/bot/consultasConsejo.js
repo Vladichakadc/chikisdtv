@@ -11,8 +11,10 @@ const { categoriaMotivo } = require('../utils/motivosBaja');
 const { esPago } = require('../utils/ingresos');
 const { calcDias } = require('../utils/planificadorAlerta');
 const { enCache } = require('../utils/cacheDashboard');
-const { diasDe, rangoVence, periodoDe, mesesHastaHoy, enPeriodo, nombreMes } = require('./entidades');
+const { ventanaVence, periodoDe, mesesHastaHoy, enPeriodo, nombreMes } = require('./entidades');
 const { medioDicho } = require('./medios');
+const { notaMes } = require('./consultasCalculo');
+const { columnas, conBarras, mesCorto } = require('./graficos');
 const { plano, dias, cop, deuda, recortar, ruta } = require('./texto');
 
 const num = (v) => Number(v) || 0;
@@ -80,6 +82,7 @@ const consultasConsejo = {
     const porFecha = (await pagos()).filter(v => v.fecha && enPeriodo(p, v.fecha)).reduce((s, v) => s + num(v.precioVenta), 0);
     return {
       texto: `En ${p.nombre} entraron ${cop(t.ingresos)} y la ganancia fue ${signo(t.ganancia)}, antes de gastos fijos.${cierre}`,
+      grafico: columnas(l.map(m => ({ nombre: mesCorto(m.mes), titulo: mayus(nombreMes(m.mes)), valor: m.ingresos, parcial: m.parcial }))),
       filas: [fila('Licencias', cop(t.ingLicencias)), ...(Math.round(porFecha) === Math.round(t.ingLicencias) ? [] : [fila('Licencias por fecha de pago', `${cop(porFecha)}, como en Pagos`)]), fila('Equipos', cop(t.ingEquipos)), fila('Costos', cop(t.costos)), fila('Margen', t.ingresos > 0 ? pct((t.ganancia / t.ingresos) * 100) : 'sin ingresos')],
       enlaces, sugerencias: p.tipo === 'mes' ? ['¿Y el mes pasado?', '¿Qué cambió frente al mes anterior?'] : undefined,
     };
@@ -153,7 +156,7 @@ const consultasConsejo = {
     const diez = orden.slice(0, 10).reduce((s, c) => s + c.total, 0);
     return {
       texto: seguido ? `Quien más veces ha pagado ${cuando} es ${orden[0].nombre}: ${n(orden[0].veces, 'pago', 'pagos')} por ${cop(orden[0].total)}.` : `Quien más ha pagado en licencias ${cuando} es ${orden[0].nombre}, con ${cop(orden[0].total)}.${orden.length > 10 ? ` Los 10 primeros suman ${pct((diez / total) * 100)} del ingreso.` : ''}`,
-      ...recortar(orden.map(c => fila(c.nombre, `${cop(c.total)} · ${n(c.veces, 'pago', 'pagos')}`, ruta(c.id)))),
+      ...recortar(conBarras(orden.map(c => fila(c.nombre, `${cop(c.total)} · ${n(c.veces, 'pago', 'pagos')}`, ruta(c.id))), orden.map(c => (seguido ? c.veces : c.total)))),
       enlaces: enlace('Abrir Análisis Clientes', '/admin/analisis-clientes'), sugerencias: todo ? ['¿Y este año?', '¿Y el año pasado?'] : undefined,
     };
   },
@@ -164,7 +167,7 @@ const consultasConsejo = {
     const total = l.reduce((s, x) => s + x.veces, 0), plata = [...l].sort((a, b) => b.total - a.total)[0];
     return {
       texto: `En ${p.nombre} el plan que más se vendió es ${l[0].nombre}: ${l[0].veces} de ${total} pagos.${plata.nombre !== l[0].nombre ? ` El que más dinero dejó es ${plata.nombre}, con ${cop(plata.total)}.` : ''}`,
-      filas: l.map(x => fila(x.nombre, `${n(x.veces, 'pago', 'pagos')} · ${cop(x.total)}`)), enlaces: enlace('Abrir Análisis Pagos', '/admin/analisis-pagos'),
+      filas: conBarras(l.map(x => fila(x.nombre, `${n(x.veces, 'pago', 'pagos')} · ${cop(x.total)}`)), l.map(x => x.veces)), enlaces: enlace('Abrir Análisis Pagos', '/admin/analisis-pagos'),
     };
   },
 
@@ -177,7 +180,7 @@ const consultasConsejo = {
     const parte = (x) => (total ? pct((x.total / total) * 100) : '0%');
     return {
       texto: uno ? `En ${p.nombre} entraron ${cop(uno.total)} por ${uno.nombre}, el ${parte(uno)} de los pagos de licencias.` : `En ${p.nombre} la mayor parte entró por ${l[0].nombre}: ${cop(l[0].total)}, el ${parte(l[0])}.`,
-      ...recortar(l.map(x => fila(x.nombre, `${cop(x.total)} · ${parte(x)}`))), enlaces: enlace('Abrir Análisis Pagos', '/admin/analisis-pagos'), sugerencias: ['¿Y este mes?', '¿Y el mes pasado?'],
+      ...recortar(conBarras(l.map(x => fila(x.nombre, `${cop(x.total)} · ${parte(x)}`)), l.map(x => x.total))), enlaces: enlace('Abrir Análisis Pagos', '/admin/analisis-pagos'), sugerencias: ['¿Y este mes?', '¿Y el mes pasado?'],
     };
   },
 
@@ -187,7 +190,8 @@ const consultasConsejo = {
     if (!l.length) return { texto: 'Aún no hay meses cerrados con ventas.' };
     const gana = [...l].sort((a, b) => (peor ? a.ganancia - b.ganancia : b.ganancia - a.ganancia))[0];
     return {
-      texto: `El ${peor ? 'mes con menos' : 'mes con más'} ingresos${p.tipo === 'anio' ? ` de ${p.nombre}` : ''} fue ${nombreMes(l[0].mes)}, con ${cop(l[0].ingresos)}.${gana.mes === l[0].mes ? ` También fue el de ${peor ? 'menor' : 'mayor'} ganancia: ${signo(gana.ganancia)}.` : ` El de ${peor ? 'menor' : 'mayor'} ganancia fue ${nombreMes(gana.mes)}, con ${signo(gana.ganancia)}.`}`,
+      texto: `El ${peor ? 'mes con menos' : 'mes con más'} ingresos${p.tipo === 'anio' ? ` de ${p.nombre}` : ''} fue ${nombreMes(l[0].mes)}, con ${cop(l[0].ingresos)}.${gana.mes === l[0].mes ? ` También fue el de ${peor ? 'menor' : 'mayor'} ganancia: ${signo(gana.ganancia)}.` : ` El de ${peor ? 'menor' : 'mayor'} ganancia fue ${nombreMes(gana.mes)}, con ${signo(gana.ganancia)}.`}${await notaMes([l[0]])}`,
+      grafico: columnas([...l].sort((a, b) => (a.mes < b.mes ? -1 : 1)).map(m => ({ nombre: mesCorto(m.mes), titulo: mayus(nombreMes(m.mes)), valor: m.ingresos, marcado: m === l[0] }))),
       filas: l.slice(0, 5).map(m => fila(mayus(nombreMes(m.mes)), `${cop(m.ingresos)} · ganancia ${signo(m.ganancia)}`)), enlaces: enlace('Abrir Análisis Financiero', '/admin/analisis-financiero'),
     };
   },
@@ -211,11 +215,12 @@ const consultasConsejo = {
 
   async por_cobrar(texto) {
     const { guia, vencidas } = await operacion();
-    const r = rangoVence(texto), pedidos = r ? Math.max(0, r.max) : diasDe(texto), tope = Math.min(pedidos, guia.length - 1), l = guia.filter(d => d.dias <= tope);
+    const r = ventanaVence(texto), pedidos = Math.max(0, r.max), tope = Math.min(pedidos, guia.length - 1), desde = Math.max(0, r.min), l = guia.filter(d => d.dias >= desde && d.dias <= tope);
+    if (desde > tope) return { texto: `Solo puedo estimar los próximos ${dias(guia.length - 1)}, y eso es más adelante.`, sugerencias: ['¿Cuánto entra esta semana?'], enlaces: enlace('Abrir Dashboard', '/admin') };
     const valor = l.reduce((s, d) => s + d.valor, 0), sin = l.reduce((s, d) => s + d.sinPago, 0), clientes = l.reduce((s, d) => s + d.clientes.length, 0);
-    const cuando = tope === 0 ? 'Hoy' : `De hoy a ${dias(tope)}`;
+    const cuando = tope === 0 ? 'Hoy' : desde ? `${mayus(r.cuando)}${r.cuando.includes(',') ? ',' : ''}` : `De hoy a ${dias(tope)}`;
     return {
-      texto: (clientes ? `${cuando} entrarían ${cop(valor)} si renuevan ${n(clientes, 'el cliente que vence', 'clientes que vencen').replace('1 el', 'el')} y pagan lo mismo que la última vez.` : `${cuando} no vence nadie.`)
+      texto: (clientes ? `${cuando} entrarían ${cop(valor)} si ${clientes === 1 ? 'renueva el cliente que vence y paga' : `renuevan ${clientes} clientes que vencen y pagan`} lo mismo que la última vez.` : `${cuando} no vence nadie.`)
         + `${sin ? ` ${n(sin, 'pantalla no tiene', 'pantallas no tienen')} un pago anterior y no se ${sin === 1 ? 'suma' : 'suman'}.` : ''}${pedidos > tope ? ` Solo puedo estimar ${dias(guia.length - 1)}.` : ''}${vencidas.clientes ? ` Aparte hay ${n(vencidas.clientes, 'cliente ya vencido', 'clientes ya vencidos')}.` : ''}`,
       ...recortar(l.filter(d => d.clientes.length).map(d => fila(d.dias === 0 ? 'Hoy' : d.dias === 1 ? 'Mañana' : new Date(`${d.fecha}T12:00`).toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'short' }), `${cop(d.valor)} · ${n(d.clientes.length, 'cliente', 'clientes')}`))),
       enlaces: enlace('Abrir Dashboard', '/admin'),
@@ -235,7 +240,7 @@ const consultasConsejo = {
     const g = agrupar(l, b => b.categoria.nombre).sort((a, b) => b.veces - a.veces), sin = g.find(x => x.nombre === 'Sin motivo registrado'), con = g.filter(x => x !== sin);
     return {
       texto: `${con.length ? `El motivo más repetido en ${p.nombre} es "${con[0].nombre}": ${con[0].veces} de ${n(l.length, 'baja', 'bajas')}.` : `Ninguna de las ${l.length} bajas de ${p.nombre} tiene el motivo escrito.`}${sin && con.length ? ` ${n(sin.veces, 'no tiene', 'no tienen')} motivo escrito.` : ''}`,
-      ...recortar(g.map(x => fila(x.nombre, `${x.veces} · ${pct((x.veces / l.length) * 100)}`))), enlaces, sugerencias: ['Investiga las bajas', '¿A quién puedo recuperar?', '¿Cuántas bajas hubo este mes?'],
+      ...recortar(conBarras(g.map(x => fila(x.nombre, `${x.veces} · ${pct((x.veces / l.length) * 100)}`)), g.map(x => x.veces))), enlaces, sugerencias: ['Investiga las bajas', '¿A quién puedo recuperar?', '¿Cuántas bajas hubo este mes?'],
     };
   },
 };

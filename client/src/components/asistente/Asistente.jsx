@@ -9,6 +9,7 @@ import AvisoVoz from './AvisoVoz'
 import AccesosCuenta from './AccesosCuenta'
 import Chiki from './Chiki'
 import { LEYENDA, chikiVisible, estadoChiki, guardarChiki } from './estadoChiki'
+import Grafico, { Avance, Barra, Indicador } from './Grafico'
 import MensajeListo from './MensajeListo'
 import Opinion from './Opinion'
 import ParaHoy from './ParaHoy'
@@ -22,15 +23,18 @@ const ENLACE = 'font-medium text-brand-dark underline-offset-2 hover:underline'
 
 function Mensaje({ m, ocupado, onPreguntar, onResolver, onNavegar, onEscuchar, sonando, pregunta }) {
   if (m.de === 'yo') {
-    return <p className="ml-10 self-end whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-brand-accent px-3.5 py-2 text-sm text-white">{m.texto}</p>
+    return <p data-pregunta className="ml-10 scroll-mt-4 self-end whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-brand-accent px-3.5 py-2 text-sm text-white">{m.texto}</p>
   }
   return (
     <div className="flex flex-col items-start gap-2 text-sm text-slate-700">
+      {m.indicador && <Indicador x={m.indicador} />}
       {m.texto && <p className={cn('break-words leading-relaxed', m.error && 'text-red-700')}>{m.texto}</p>}
 
       {m.pasos?.length > 0 && (
         <ol className="w-full list-decimal space-y-1.5 pl-5 leading-relaxed marker:font-semibold marker:text-slate-500">{m.pasos.map(p => <li key={p}>{p}</li>)}</ol>
       )}
+      {m.avance && <Avance x={m.avance} />}
+      {m.grafico && <Grafico g={m.grafico} />}
       {m.nota && <p className="leading-relaxed text-slate-600">{m.nota}</p>}
       {m.accesos?.map(a => <AccesosCuenta key={`${a.cuentaId}|${a.customerId}`} a={a} />)}
       {m.mensajes?.map((x, i) => <MensajeListo key={i} m={x} />)}
@@ -38,11 +42,14 @@ function Mensaje({ m, ocupado, onPreguntar, onResolver, onNavegar, onEscuchar, s
       {m.filas?.length > 0 && (
         <div className="w-full divide-y divide-ui-border rounded-xl border border-ui-border bg-ui-surface">
           <dl className="divide-y divide-ui-border">{m.filas.map((f, i) => (
-            <div key={i} className="flex items-baseline justify-between gap-3 px-3 py-2">
+            <div key={i} className="px-3 py-2">
+              <div className="flex items-baseline justify-between gap-3">
               <dt className="min-w-0 break-words font-medium text-slate-800">
                 {f.a ? <Link to={f.a} onClick={onNavegar} className={ENLACE}>{f.titulo}</Link> : f.titulo}
               </dt>
               <dd className="max-w-[55%] text-right text-[13px] tabular-nums text-slate-600">{f.detalle}</dd>
+              </div>
+              {f.barra != null && <Barra parte={f.barra} />}
             </div>
           ))}</dl>
           {m.masFilas > 0 && (
@@ -196,7 +203,15 @@ export default function Asistente({ abierto, pedido, onCerrar }) {
     window.addEventListener('keydown', tecla)
     return () => window.removeEventListener('keydown', tecla)
   }, [abierto, onCerrar])
-  useEffect(() => { if (abierto) final.current?.scrollIntoView({ block: 'end' }) }, [abierto, mensajes, ocupado])
+  // Baja hasta lo último; si la respuesta no cabe, deja la pregunta arriba para
+  // leerla desde el principio y no encontrarse el gráfico cortado
+  useEffect(() => {
+    if (!abierto || !final.current) return
+    const caja = final.current.closest('[aria-live]'), pregunta = [...caja.querySelectorAll('[data-pregunta]')].at(-1)
+    const alto = pregunta ? final.current.getBoundingClientRect().bottom - pregunta.getBoundingClientRect().top : 0
+    if (alto > caja.clientHeight - 32) pregunta.scrollIntoView({ block: 'start' })
+    else final.current.scrollIntoView({ block: 'end' })
+  }, [abierto, mensajes, ocupado])
 
   // `contexto`: de qué se venía hablando, para entender "¿y mañana?" o "¿cuánto debe?"
   const preguntar = async (t, contexto = mensajes.findLast(m => m.contexto)?.contexto, hablada = false) => {

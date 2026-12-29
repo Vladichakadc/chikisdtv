@@ -1,6 +1,7 @@
 // Seguir la conversación: "¿y mañana?", "¿cuánto debe?" o "¿y Ana?" se entienden
 // por la pregunta anterior. El navegador manda de vuelta el `contexto` de la
 // última respuesta; aquí se revisa porque llega de afuera. No se guarda nada.
+const { MAX_PASOS, sigueLista } = require('./lista');
 const { MESES, MAX_VER_MAS, plano, palabras } = require('./texto');
 
 // Qué quieren saber de un cliente
@@ -32,9 +33,12 @@ const aspectoDe = (texto) => {
 function leerContexto(c, consultas) {
   if (!c || typeof c !== 'object') return {};
   const texto = (v, max) => (typeof v === 'string' && v.length <= max ? v : undefined);
-  const intencion = texto(c.intencion, 40);
+  const conocida = (v) => (texto(v, 40) && Object.hasOwn(consultas, v) ? v : undefined), intencion = conocida(c.intencion);
+  // La lista de la que se venía hablando, y lo que ya se le pidió
+  const b = c.base && typeof c.base === 'object' ? { intencion: conocida(c.base.intencion), texto: texto(c.base.texto, 300) } : null;
+  const pasos = Array.isArray(c.pasos) ? c.pasos.slice(0, MAX_PASOS).filter(p => texto(p, 300)) : [];
   return {
-    intencion: intencion && Object.hasOwn(consultas, intencion) ? intencion : undefined,
+    intencion, lista: c.lista === true, ...(b?.intencion && b.intencion !== 'de_esos' && b.texto && { base: b, pasos }),
     texto: texto(c.texto, 300), clienteId: texto(c.clienteId, 60), aspecto: ASPECTOS.some(([a]) => a === c.aspecto) ? c.aspecto : undefined,
   };
 }
@@ -52,8 +56,10 @@ const soloPeriodo = (texto) => {
 function seguir(texto, previo, { nombre, esCliente, propia }) {
   const t = plano(texto).replace(/[¿?¡!.]/g, '').trim();
   if (!previo.intencion) return null;
+  const base = previo.base || (previo.lista && previo.texto && previo.intencion !== 'de_esos' ? { intencion: previo.intencion, texto: previo.texto } : null);
+  if (base && !esCliente && sigueLista(texto)) return { intencion: 'de_esos', texto, base, pasos: [...(previo.pasos || []), texto].slice(-MAX_PASOS) };
   if (previo.texto && /^(ver|ve|muestra(me)?|dame|dime|quiero ver)?\s*(mas|los demas|las demas|todos|todas|la lista completa|el resto)$/.test(t)) {
-    return { intencion: previo.intencion, texto: previo.texto, clienteId: previo.clienteId, aspecto: previo.aspecto, max: MAX_VER_MAS };
+    return { intencion: previo.intencion, texto: previo.texto, clienteId: previo.clienteId, aspecto: previo.aspecto, base: previo.base, pasos: previo.pasos, max: MAX_VER_MAS };
   }
   if (/^(y )?(eso )?por que( eso| paso)?$/.test(t)) {
     if (previo.intencion === 'bajas') return { intencion: 'motivos_baja', texto: previo.texto };

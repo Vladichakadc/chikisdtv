@@ -12,6 +12,7 @@ const { filasPlanificador } = require('../services/filasPlanificador');
 const { porCliente, conPantallas, cuantasPantallas, nPantallas, nClientes } = require('./clientes');
 const { codigosDe, lugarDe } = require('./reglas');
 const { guia } = require('./guia');
+const { conBarras } = require('./graficos');
 const { medioDicho } = require('./medios');
 const { plano, dias, cop, vence, recortar, ruta } = require('./texto');
 
@@ -100,8 +101,8 @@ const consultasDetalle = {
     const lista = (nombre) => porCliente(de(nombre), ps => conPantallas(vence(ps[0].dias), ps));
     if (plan) { const c = lista(plan); return { texto: c.length ? `${nClientes(c.length)} ${c.length === 1 ? 'tiene' : 'tienen'} plan ${plan.toLowerCase()}, en ${nPantallas(cuantasPantallas(de(plan)))}.` : `Ningún cliente tiene plan ${plan.toLowerCase()} registrado.`, ...recortar(c), enlaces: planif }; }
     const grupos = contar(l, p => familiaPlan(p.tipoPlan)).map(([k]) => [k, cuantasPantallas(de(k))]).sort((a, b) => b[1] - a[1]), sin = grupos.find(([k]) => k === 'Sin plan'), con = grupos.filter(g => g !== sin);
-    if (sin && con.length) return { texto: `El plan con más pantallas en uso es ${con[0][0]}, con ${con[0][1]} de ${cuantasPantallas(l)}. ${n(sin[1], 'no tiene', 'no tienen')} el plan registrado.`, filas: [...con, sin].map(([k, v]) => fila(k, `${nPantallas(v)} · ${nClientes(lista(k).length)}`)), enlaces: planif };
-    return { texto: grupos.length ? `El plan con más pantallas en uso es ${grupos[0][0]}, con ${grupos[0][1]} de ${cuantasPantallas(l)}.` : 'No hay pantallas en uso.', filas: grupos.map(([k, v]) => fila(k, `${nPantallas(v)} · ${nClientes(lista(k).length)}`)), enlaces: planif };
+    if (sin && con.length) return { texto: `El plan con más pantallas en uso es ${con[0][0]}, con ${con[0][1]} de ${cuantasPantallas(l)}. ${n(sin[1], 'no tiene', 'no tienen')} el plan registrado.`, filas: conBarras([...con, sin].map(([k, v]) => fila(k, `${nPantallas(v)} · ${nClientes(lista(k).length)}`)), [...con, sin].map(([, v]) => v)), enlaces: planif };
+    return { texto: grupos.length ? `El plan con más pantallas en uso es ${grupos[0][0]}, con ${grupos[0][1]} de ${cuantasPantallas(l)}.` : 'No hay pantallas en uso.', filas: conBarras(grupos.map(([k, v]) => fila(k, `${nPantallas(v)} · ${nClientes(lista(k).length)}`)), grupos.map(([, v]) => v)), enlaces: planif };
   },
 
   async cortesias() {
@@ -128,7 +129,7 @@ const consultasDetalle = {
     }
     const campo = /\bpais(es)?\b/.test(plano(texto)) ? 'pais' : 'ciudad', l = filas.filter(c => activos.has(txt(c.customerId)));
     const nombres = new Map(l.map(c => [plano(c[campo]), txt(c[campo])])), g = contar(l, c => plano(c[campo])), con = g.filter(([k]) => k), sin = g.find(([k]) => !k)?.[1] || 0;
-    return { texto: con.length ? `La mayoría de tus clientes activos son de ${nombres.get(con[0][0])}: ${con[0][1]} de ${l.length}.${sin ? ` ${sin} no ${sin === 1 ? 'tiene' : 'tienen'} este dato.` : ''}` : `Ningún cliente activo tiene ${campo === 'pais' ? 'el país' : 'la ciudad'} en su ficha.`, ...recortar(con.map(([k, v]) => fila(nombres.get(k), nClientes(v)))), enlaces };
+    return { texto: con.length ? `La mayoría de tus clientes activos son de ${nombres.get(con[0][0])}: ${con[0][1]} de ${l.length}.${sin ? ` ${sin} no ${sin === 1 ? 'tiene' : 'tienen'} este dato.` : ''}` : `Ningún cliente activo tiene ${campo === 'pais' ? 'el país' : 'la ciudad'} en su ficha.`, ...recortar(conBarras(con.map(([k, v]) => fila(nombres.get(k), nClientes(v))), con.map(([, v]) => v))), enlaces };
   },
 
   async sin_telefono() {
@@ -158,7 +159,7 @@ const consultasDetalle = {
     const porCuenta = !de.length && /\bcuentas?\b/.test(plano(texto)), g = contar(l, f => (porCuenta ? f.cuentaId : f.tipo)), empate = g.filter(([, k]) => k === g[0][1]).length;
     const abiertas = l.filter(f => !f.solucionada).length;
     const lider = porCuenta ? (empate > 1 ? `Hay ${empate} cuentas empatadas con ${n(g[0][1], 'falla', 'fallas')}` : `La cuenta que más falla es ${g[0][0]}, con ${g[0][1]}`) : empate > 1 ? `Hay ${empate} tipos empatados con ${n(g[0][1], 'caso', 'casos')}` : `La más repetida es "${g[0][0]}", con ${g[0][1]}`;
-    return { texto: `${mayus(cuandoEs(p))} hubo ${n(l.length, 'falla', 'fallas')}${donde}, ${abiertas ? n(abiertas, 'sin solucionar', 'sin solucionar') : 'todas solucionadas'}. ${lider}.`, ...recortar(g.map(([k, v]) => fila(porCuenta ? `Cuenta ${k}` : k, n(v, 'falla', 'fallas')))), enlaces };
+    return { texto: `${mayus(cuandoEs(p))} hubo ${n(l.length, 'falla', 'fallas')}${donde}, ${abiertas ? n(abiertas, 'sin solucionar', 'sin solucionar') : 'todas solucionadas'}. ${lider}.`, ...recortar(conBarras(g.map(([k, v]) => fila(porCuenta ? `Cuenta ${k}` : k, n(v, 'falla', 'fallas'))), g.map(([, v]) => v))), enlaces };
   },
 
   async promedio(texto) {
