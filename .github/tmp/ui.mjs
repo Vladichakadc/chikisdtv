@@ -15,7 +15,7 @@ await p.waitForSelector('text=Requiere tu atención',{timeout:9000});await p.wai
 const ancho=()=>p.evaluate(()=>{const m=document.querySelector('main');return [document.documentElement.scrollWidth-innerWidth,m.scrollWidth-m.clientWidth]})
 await p.locator('h2',{hasText:'Fallas y reportes'}).scrollIntoViewIfNeeded();await p.waitForTimeout(300);await foto('resumen');console.log(n,'desborde',await ancho())
 if(n==='cel')console.log('ATENCION RESP',(await p.locator('section',{hasText:'Requiere tu atención'}).last().innerText()).replace(/\n/g,' | '),(await p.locator('section',{hasText:'Bajas de clientes'}).last().innerText()).replace(/\n/g,' | '))
-await p.evaluate(()=>document.querySelector('main').scrollTo(0,0));await p.getByRole('tab',{name:/Fallas y bajas/}).click();await p.waitForTimeout(900);
+await p.getByRole('button',{name:'Ver bajas'}).click();await p.waitForTimeout(1200);await foto('verbajas');console.log(n,'RESP bajas arriba en',await p.evaluate(()=>Math.round(document.getElementById('db-bajas').getBoundingClientRect().top)));await p.evaluate(()=>document.querySelector('main').scrollTo(0,0));await p.getByRole('tab',{name:/Fallas y bajas/}).click();await p.waitForTimeout(900);
 await p.setViewportSize({width:w,height:n==='pc'?2300:3900});await p.waitForTimeout(900);await foto('tab');console.log(n,'desborde tab',await ancho())
 if(n==='cel')console.log('TAB RESP',(await p.locator('main').innerText()).replace(/\n/g,' | ').slice(0,3000))
 await c.close()}
