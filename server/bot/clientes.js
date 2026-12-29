@@ -2,6 +2,7 @@
 const { TablaCliente, Planificador } = require('../models');
 const { esLibre } = require('../services/servicioClientes');
 const { nombreCompleto } = require('../services/fallasCuenta');
+const { unidades } = require('../services/filasPlanificador');
 const { palabras, ruta } = require('./texto');
 
 const txt = (v) => String(v ?? '').trim();
@@ -65,6 +66,7 @@ function porCliente(pantallas, detalle, cumple = () => true) {
   }
   return [...m.values()].filter(cumple).map(ps => ({ titulo: nombreCompleto(ps[0]) || ps[0].idPantalla, detalle: detalle(ps), a: ruta(ps[0].customerId) }));
 }
-const conPantallas = (texto, ps) => (ps.length > 1 ? `${texto} · ${nPantallas(ps.length)}` : texto);
+const cuantasPantallas = (ps) => ps.reduce((s, p) => s + unidades(p), 0);
+const conPantallas = (texto, ps) => (cuantasPantallas(ps) > 1 ? `${texto} · ${nPantallas(cuantasPantallas(ps))}` : texto);
 
-module.exports = { buscarClientes, coincidencias, porCliente, conPantallas, nPantallas, nClientes };
+module.exports = { buscarClientes, coincidencias, porCliente, conPantallas, cuantasPantallas, nPantallas, nClientes };

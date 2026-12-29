@@ -9,7 +9,7 @@
 //
 // Cada indicador se informa en PANTALLAS y en CLIENTES (un cliente con varias
 // pantallas vencidas cuenta una vez), y la deuda se separa en COP y USD.
-const { Planificador } = require('../models');
+const { filasPlanificador, unidades } = require('./filasPlanificador');
 const { inventario } = require('./inventario');
 const { buscarUltimosPagos } = require('../utils/ultimosPagos');
 const { DIAS_ALERTA, calcDias, estadoFromDias, varianteDe } = require('../utils/planificadorAlerta');
@@ -91,7 +91,7 @@ function armarGuia(entradas, pagos) {
 
 async function indicadoresOperacion({ diasAlerta = DIAS_ALERTA } = {}) {
   const [filas, equipos] = await Promise.all([
-    Planificador.findAll({ attributes: ATR, raw: true }),
+    filasPlanificador(ATR),
     inventarioEquipos(),
   ]);
 
@@ -101,7 +101,7 @@ async function indicadoresOperacion({ diasAlerta = DIAS_ALERTA } = {}) {
   const paraGuia = [];
 
   for (const p of filas) {
-    const n = Number(p.pantallas) || 0;
+    const n = unidades(p); // una pantalla sin el número escrito también existe
     pantallas += n;
     const variante = varianteDe(p, diasAlerta);
     if (variante === 'libre') { libres += n; continue; }

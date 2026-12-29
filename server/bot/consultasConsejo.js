@@ -12,6 +12,7 @@ const { esPago } = require('../utils/ingresos');
 const { calcDias } = require('../utils/planificadorAlerta');
 const { enCache } = require('../utils/cacheDashboard');
 const { diasDe, rangoVence, periodoDe, enPeriodo, nombreMes } = require('./entidades');
+const { medioDicho } = require('./medios');
 const { plano, dias, cop, deuda, recortar, ruta } = require('./texto');
 
 const num = (v) => Number(v) || 0;
@@ -31,6 +32,13 @@ const pagos = () => enCache('asistente-pagos', async () => (await Venta.findAll(
 const bajas = () => enCache('asistente-bajas', async () => (await Baja.findAll({ attributes: ['customerId', 'fechaBaja', 'motivo'], raw: true }))
   .map(b => ({ ...b, categoria: categoriaMotivo(b.motivo) })).filter(b => b.categoria.clave !== 'cambio_cuenta'));
 
+// "nequi" y "Nequi" son el mismo medio: se muestra como más se ha escrito
+function nombreMedio(todos) {
+  const veces = new Map();
+  for (const v of todos) { const m = medioNormal(v.medioPago), g = veces.get(plano(m)) || new Map(); g.set(m, (g.get(m) || 0) + 1); veces.set(plano(m), g); }
+  const mejor = new Map([...veces].map(([k, g]) => [k, [...g].sort((a, b) => b[1] - a[1])[0][0]]));
+  return (v) => mejor.get(plano(medioNormal(v.medioPago)));
+}
 const agrupar = (l, clave) => {
   const m = new Map();
   for (const x of l) { const k = clave(x), g = m.get(k) || { nombre: k, total: 0, veces: 0 }; g.total += num(x.precioVenta); g.veces += 1; m.set(k, g); }
@@ -68,9 +76,11 @@ const consultasConsejo = {
       const c = (await analisisPagos()).resumen.enCurso;
       cierre = ` El mes aún no cierra.${c.mismaAlturaMesAnterior ? ` A esta fecha del mes pasado llevabas ${cop(c.mismaAlturaMesAnterior)} en licencias y ahora ${cop(c.ingresos)}.` : ''}`;
     } else if (parcial) cierre = ' Incluye el mes en curso, que aún no cierra.';
+    // Finanzas usa el mes facturado; Pagos, la fecha en que entró la plata
+    const porFecha = (await pagos()).filter(v => v.fecha && enPeriodo(p, v.fecha)).reduce((s, v) => s + num(v.precioVenta), 0);
     return {
       texto: `En ${p.nombre} entraron ${cop(t.ingresos)} y la ganancia fue ${signo(t.ganancia)}, antes de gastos fijos.${cierre}`,
-      filas: [fila('Licencias', cop(t.ingLicencias)), fila('Equipos', cop(t.ingEquipos)), fila('Costos', cop(t.costos)), fila('Margen', t.ingresos > 0 ? pct((t.ganancia / t.ingresos) * 100) : 'sin ingresos')],
+      filas: [fila('Licencias', cop(t.ingLicencias)), ...(Math.round(porFecha) === Math.round(t.ingLicencias) ? [] : [fila('Licencias por fecha de pago', `${cop(porFecha)}, como en Pagos`)]), fila('Equipos', cop(t.ingEquipos)), fila('Costos', cop(t.costos)), fila('Margen', t.ingresos > 0 ? pct((t.ganancia / t.ingresos) * 100) : 'sin ingresos')],
       enlaces, sugerencias: p.tipo === 'mes' ? ['¿Y el mes pasado?', '¿Qué cambió frente al mes anterior?'] : undefined,
     };
   },
@@ -128,8 +138,8 @@ const consultasConsejo = {
   },
 
   async mejores_clientes(texto) {
-    const p = periodoDe(texto), todo = !p.dicho;
-    const l = (await pagos()).filter(v => todo || (p.tipo === 'dias' ? enPeriodo(p, v.fecha) : enPeriodo(p, claveMes(v)))).filter(v => String(v.customerId || '').trim() || v.nickname);
+    const p = periodoDe(texto), todo = !p.dicho, seguido = /\bmas (seguido|veces|frecuente\w*)\b/.test(plano(texto));
+    const l = (await pagos()).filter(v => todo || enPeriodo(p, v.fecha)).filter(v => String(v.customerId || '').trim() || v.nickname);
     const porId = new Map();
     for (const v of l) {
       const id = String(v.customerId || '').trim(), k = id || `n:${plano(v.nickname)}`;
@@ -137,19 +147,19 @@ const consultasConsejo = {
       c.nombre ||= [v.nombre, v.apellido].filter(Boolean).join(' ').trim() || v.nickname; c.total += num(v.precioVenta); c.veces += 1;
       porId.set(k, c);
     }
-    const orden = [...porId.values()].filter(c => c.total > 0).sort((a, b) => b.total - a.total), total = orden.reduce((s, c) => s + c.total, 0);
+    const orden = [...porId.values()].filter(c => c.total > 0).sort((a, b) => (seguido ? b.veces - a.veces : 0) || b.total - a.total), total = orden.reduce((s, c) => s + c.total, 0);
     const cuando = todo ? 'en todo el historial' : `en ${p.nombre}`;
     if (!orden.length) return { texto: `No hay pagos registrados ${cuando}.` };
     const diez = orden.slice(0, 10).reduce((s, c) => s + c.total, 0);
     return {
-      texto: `Quien más ha pagado en licencias ${cuando} es ${orden[0].nombre}, con ${cop(orden[0].total)}.${orden.length > 10 ? ` Los 10 primeros suman ${pct((diez / total) * 100)} del ingreso.` : ''}`,
+      texto: seguido ? `Quien más veces ha pagado ${cuando} es ${orden[0].nombre}: ${n(orden[0].veces, 'pago', 'pagos')} por ${cop(orden[0].total)}.` : `Quien más ha pagado en licencias ${cuando} es ${orden[0].nombre}, con ${cop(orden[0].total)}.${orden.length > 10 ? ` Los 10 primeros suman ${pct((diez / total) * 100)} del ingreso.` : ''}`,
       ...recortar(orden.map(c => fila(c.nombre, `${cop(c.total)} · ${n(c.veces, 'pago', 'pagos')}`, ruta(c.id)))),
       enlaces: enlace('Abrir Análisis Clientes', '/admin/analisis-clientes'), sugerencias: todo ? ['¿Y este año?', '¿Y el año pasado?'] : undefined,
     };
   },
 
   async planes_vendidos(texto) {
-    const p = doce(texto), l = agrupar((await pagos()).filter(v => (p.tipo === 'dias' ? enPeriodo(p, v.fecha) : enPeriodo(p, claveMes(v)))), v => familiaPlan(v.tipoPlan)).sort((a, b) => b.veces - a.veces);
+    const p = doce(texto), l = agrupar((await pagos()).filter(v => enPeriodo(p, v.fecha)), v => familiaPlan(v.tipoPlan)).sort((a, b) => b.veces - a.veces);
     if (!l.length) return { texto: `No hay pagos registrados en ${p.nombre}.` };
     const total = l.reduce((s, x) => s + x.veces, 0), plata = [...l].sort((a, b) => b.total - a.total)[0];
     return {
@@ -160,9 +170,10 @@ const consultasConsejo = {
 
   async medios_pago(texto) {
     const p = doce(texto), t = plano(texto);
-    const l = agrupar((await pagos()).filter(v => (p.tipo === 'dias' ? enPeriodo(p, v.fecha) : enPeriodo(p, claveMes(v)))), v => medioNormal(v.medioPago)).sort((a, b) => b.total - a.total);
+    const l = agrupar((await pagos()).filter(v => enPeriodo(p, v.fecha)), nombreMedio(await pagos())).sort((a, b) => b.total - a.total), dicho = medioDicho(t, await pagos());
     if (!l.length) return { texto: `No hay pagos registrados en ${p.nombre}.` };
-    const total = l.reduce((s, x) => s + x.total, 0), uno = l.find(x => new RegExp(`\\b${plano(x.nombre).replace(/[^a-z0-9 ]/g, '.')}\\b`).test(t));
+    const total = l.reduce((s, x) => s + x.total, 0), uno = dicho && l.find(x => plano(x.nombre) === plano(dicho));
+    if (dicho && !uno) return { texto: `No entró nada por ${dicho} en ${p.nombre}, en pagos de licencias.`, enlaces: enlace('Abrir Análisis Pagos', '/admin/analisis-pagos') };
     const parte = (x) => (total ? pct((x.total / total) * 100) : '0%');
     return {
       texto: uno ? `En ${p.nombre} entraron ${cop(uno.total)} por ${uno.nombre}, el ${parte(uno)} de los pagos de licencias.` : `En ${p.nombre} la mayor parte entró por ${l[0].nombre}: ${cop(l[0].total)}, el ${parte(l[0])}.`,

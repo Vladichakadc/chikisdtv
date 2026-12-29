@@ -9,6 +9,9 @@ const ASPECTOS = [
   ['al_dia', /\bal dia\b/],
   ['lugar', /\b(de donde|donde vive|ciudad|pais)\b/],
   ['renovaciones', /\b(cuantas veces|cuantas renovaciones)\b/],
+  ['medio', /\b(con que|por donde|como|que medio|medio de pago)\b.*\b(paga|pago|pagado)\b|\bmedio de pago\b/],
+  ['id', /\b(id|codigo) (de|del|tiene)\b|\b(que|cual) (es (el|su) )?(id|codigo)\b/],
+  ['inicio', /\b(empezo|empezaron|empieza|comenzo|arranco|fecha de inicio|inicio del plan)\b/],
   ['deuda', /\b(debe|deuda|deudas|adeuda|saldo)\b/],
   ['telefono', /\b(telefono|celular|movil|whatsapp|numero)\b/],
   ['pago', /\b(ultimo pago|ultima vez que pago|cuando pago|cuanto pago|pago|renovo)\b/],
@@ -20,6 +23,7 @@ const ASPECTOS = [
 ];
 const aspectoDe = (texto) => {
   const t = plano(texto);
+  if (/\bdebe\b/.test(t)) return 'deuda'; // "¿desde cuándo debe?" no es su antigüedad
   if (ASPECTOS.at(-1)[1].test(t)) return 'antiguedad';
   return ASPECTOS.find(([, re]) => re.test(t))?.[0] || null;
 };

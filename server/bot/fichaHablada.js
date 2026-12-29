@@ -1,5 +1,9 @@
 // Responde justo lo que se preguntó de un cliente, con los datos de su ficha.
 const { fichaCliente } = require('../services/fichaCliente');
+const { planDePantalla } = require('../services/filasPlanificador');
+const { medioNormal } = require('../services/analisisPagos');
+const { esPago } = require('../utils/ingresos');
+const { calcDias } = require('../utils/planificadorAlerta');
 const { computeGarantia } = require('../utils/garantia');
 const { periodoDe, enPeriodo } = require('./entidades');
 const { cop, deuda, dias, vence, ruta } = require('./texto');
@@ -31,16 +35,31 @@ const RESPUESTAS = {
   }),
   deuda: (f, nombre) => {
     const debe = deuda(f.deuda.cop, f.deuda.usd);
-    return { texto: debe ? `${nombre} debe ${debe}.` : f.deuda.registros ? `${nombre} tiene una deuda marcada, pero sin el valor registrado.` : `${nombre} no debe nada.` };
+    const desde = f.pantallas.filter(p => p.debe && p.debeDesde).map(p => p.debeDesde).sort()[0], cuando = f.deuda.registros ? (desde ? ` Desde el ${desde}.` : ' No está registrado desde cuándo.') : '';
+    return { texto: debe ? `${nombre} debe ${debe}.${cuando}` : f.deuda.registros ? `${nombre} tiene una deuda marcada, pero sin el valor registrado.` : `${nombre} no debe nada.` };
   },
   pago: (f, nombre, s) => {
-    const p = f.pagos[0];
+    // Ni cortesías en $0 ni pagos con fecha futura: no son el último pago
+    const pagos = f.pagos.filter(x => esPago(x) && Number(x.precioVenta) > 0 && (!x.fecha || String(x.fecha).slice(0, 10) <= f.hoy)), p = pagos[0];
     if (!p) return { texto: `${nombre} no tiene pagos registrados.` };
-    return { texto: `El último pago de ${nombre} fue de ${cop(p.precioVenta)} el ${p.fecha}${s.diasSinPagar == null ? '' : `, ${hace(s.diasSinPagar)}`}.`, filas: f.pagos.slice(0, 4).map(x => ({ titulo: x.fecha || 'Sin fecha', detalle: [cop(x.precioVenta), plan(x.tipoPlan), x.medioPago].filter(Boolean).join(' · ') })) };
+    return { texto: `El último pago de ${nombre} fue de ${cop(p.precioVenta)} el ${p.fecha}${s.diasSinPagar == null ? '' : `, ${hace(s.diasSinPagar)}`}.`, filas: pagos.slice(0, 4).map(x => ({ titulo: x.fecha || 'Sin fecha', detalle: [cop(x.precioVenta), plan(x.tipoPlan), x.medioPago].filter(Boolean).join(' · ') })) };
   },
   plan: (f, nombre, s) => (f.pantallas.length
-    ? { texto: `${nombre} tiene ${n(s.pantallas, 'pantalla', 'pantallas')}.`, filas: f.pantallas.map(p => ({ titulo: p.nickname || p.idPantalla, detalle: `${plan(p.tipoPlan)} · hasta ${fin(p) || 'sin fecha'}` })) }
+    ? { texto: `${nombre} tiene ${n(s.pantallas, 'pantalla', 'pantallas')}.`, filas: f.pantallas.map(p => ({ titulo: p.nickname || p.idPantalla, detalle: `${plan(planDePantalla(p))} · hasta ${fin(p) || 'sin fecha'}` })) }
     : { texto: `${nombre} no tiene servicio activo.` }),
+  medio: (f, nombre) => {
+    const l = f.pagos.filter(x => Number(x.precioVenta) > 0 && String(x.medioPago || '').trim()), m = new Map();
+    for (const x of l) { const k = medioNormal(x.medioPago), c = m.get(k.toLowerCase()) || { k, n: 0 }; c.n += 1; m.set(k.toLowerCase(), c); }
+    const g = [...m.values()].sort((a, b) => b.n - a.n);
+    return { texto: g.length ? `${nombre} paga ${g.length > 1 ? 'casi siempre ' : ''}por ${g[0].k}. La última vez fue por ${medioNormal(l[0].medioPago)}, el ${l[0].fecha}.` : `${nombre} no tiene medio de pago registrado.`, filas: g.length > 1 ? g.map(x => ({ titulo: x.k, detalle: n(x.n, 'pago', 'pagos') })) : undefined };
+  },
+  id: (f, nombre) => ({ texto: `El ID de ${nombre} es ${f.cliente.customerId}.` }),
+  inicio: (f, nombre) => {
+    if (!f.pantallas.length) return { texto: `${nombre} no tiene servicio activo.` };
+    const con = f.pantallas.filter(p => p.inicioReal);
+    if (!con.length) return { texto: `${nombre} no tiene registrada la fecha de inicio de su plan actual.` };
+    return { texto: `${con.length === 1 ? `El plan actual de ${nombre} empezó el ${con[0].inicioReal}` : `Los planes actuales de ${nombre} empezaron en estas fechas`}.`, filas: con.map(p => ({ titulo: p.nickname || p.idPantalla, detalle: `del ${p.inicioReal} al ${fin(p) || 'sin fecha'}` })) };
+  },
   telefono: (f, nombre) => ({ texto: f.cliente.telefono ? `El teléfono de ${nombre} es ${f.cliente.telefono}.` : `${nombre} no tiene teléfono registrado.` }),
   fallas: (f, nombre) => {
     const abiertas = f.fallas.filter(x => !x.solucionada).length;
@@ -74,7 +93,7 @@ const SIGUIENTES = [['vence', '¿Cuándo vence?'], ['deuda', '¿Cuánto debe?'],
 
 // "¿cuánto me ha pagado este año?": solo los pagos de esas fechas
 function pagosEn(f, nombre, p) {
-  const l = f.pagos.filter(x => enPeriodo(p, x.fecha)), en = p.tipo === 'dias' ? p.nombre : `en ${p.nombre}`;
+  const l = f.pagos.filter(x => esPago(x) && enPeriodo(p, x.fecha)), en = p.tipo === 'dias' ? p.nombre : `en ${p.nombre}`;
   return {
     texto: l.length ? `${nombre} pagó ${cop(l.reduce((s, x) => s + (Number(x.precioVenta) || 0), 0))} en licencias ${en}, en ${n(l.length, 'pago', 'pagos')}.` : `${nombre} no tiene pagos de licencias registrados ${en}.`,
     filas: l.slice(0, 5).map(x => ({ titulo: x.fecha, detalle: [cop(x.precioVenta), plan(x.tipoPlan), x.medioPago].filter(Boolean).join(' · ') })),
@@ -85,9 +104,12 @@ async function respuestaCliente(id, aspecto, texto = '') {
   const f = await fichaCliente(id);
   if (!f) return { texto: 'Ese cliente ya no aparece en el sistema.' };
   const nombre = [f.cliente.nombre, f.cliente.apellido].filter(Boolean).join(' ') || f.pantallas[0]?.nickname || `El cliente ${id}`;
+  // Sin fecha propia vale la de su cuenta padre, como en el Planificador
+  const servicio = { ...f.servicio }, fechas = f.pantallas.map(fin).filter(Boolean).map(x => String(x).slice(0, 10)).sort();
+  if (servicio.diasVence == null && fechas.length) Object.assign(servicio, { proximoVence: fechas[0], diasVence: calcDias(fechas[0]) });
   const p = periodoDe(texto);
   return {
-    ...(p.dicho && ['pago', 'antiguedad'].includes(aspecto) ? pagosEn(f, nombre, p) : (RESPUESTAS[aspecto] || general)(f, nombre, f.servicio)),
+    ...(p.dicho && ['pago', 'antiguedad'].includes(aspecto) ? pagosEn(f, nombre, p) : (RESPUESTAS[aspecto] || general)(f, nombre, servicio)),
     enlaces: [{ texto: 'Abrir ficha completa', a: ruta(id) }],
     sugerencias: SIGUIENTES.filter(([a]) => a !== aspecto).slice(0, 3).map(([, p]) => p),
     clienteId: id,

@@ -8,6 +8,7 @@ const { puedeExplorar } = require('./explorar');
 const { temaDe } = require('./investigar');
 const { moduloDe } = require('./consultasModulos');
 const { registroDe } = require('./consultasRegistro');
+const { medioDicho } = require('./medios');
 const { reconocer } = require('./sintomas');
 const { plano, palabras } = require('./texto');
 
@@ -35,6 +36,20 @@ async function lugarDe(texto) {
   return donde || (/\bviven? en\b/.test(t) ? m[2] : null);
 }
 
+// Un dato que solo tiene la tabla de Pagos: un medio con fecha, un valor, una pantalla
+async function pideListaDePagos(t, { pantallas }) {
+  const dice = (re) => re.test(t), pago = dice(/\b(pagos?|pagaron|pagado|renovo|renovaron|renovaci\w*|activaci\w*)\b/);
+  if (dice(/\b(quien|quienes) (me |nos )?(pago|pagaron|paga|pagan|ha pagado|han pagado) mas\b(?! (que|de)\b)/)) return 'mejores_clientes';
+  if (dice(/\b(que|cual) plan\b.*\b(vend\w*|sale|salio) mas\b(?! que\b)/)) return 'planes_vendidos';
+  if (dice(/\bcambios? de plan\b/) && dice(/\b(cuant[oa]s|que|hubo|lista|muestra\w*|ultim\w*)\b/)) return 'pagos_lista';
+  if (periodoDe(t).dicho && dice(/\bcuant[oa]\b.*\b(entro|entraron|pagaron|recib\w*|recaud\w*)\b/) && (planDe(t) || dice(/\b(renovaci\w*|activaci\w*)\b/))) return 'pagos_lista';
+  if (!pago || dice(/\b(como|promedio|falta\w*|deben?|no)\b/)) return null;
+  if (dice(/\bcortesias?\b/) || dice(/\bsin (el )?medio\b/) || (umbralMonto(t) && dice(/\b(pagos|renovaciones|activaciones)\b/)) || dice(/\bpagos? (de licencias? )?(mas (alto|bajo|grande|caro)s?|mayor|menor)\b|\bmayor pago\b/)) return 'pagos_lista';
+  if (pantallas.length && !dice(/\bvence\w*\b/)) return 'pagos_lista';
+  if (dice(/\b(quien|quienes|cuantos|cuantas|muestra\w*|lista|pagos|renovaciones)\b/) && !dice(/\bcuant[oa]\b/) && periodoDe(t).dicho && medioDicho(t, [])) return 'pagos_lista';
+  return null;
+}
+
 async function regla(texto, { esCliente = false } = {}) {
   const t = limpio(texto), dice = (re) => re.test(t);
   const tipo = tipoFallaDe(t);
@@ -52,6 +67,8 @@ async function regla(texto, { esCliente = false } = {}) {
 
   const c = await codigosDe(t);
   if (reporta && c.pantallas.length) return 'guia_falla';
+  const pagosDe = await pideListaDePagos(t, c);
+  if (pagosDe) return pagosDe;
   if (!tipo && (c.cuentas.length || c.pantallas.length || c.pedido)) {
     if (dice(/\bque hago\b|\bno (tiene|carga|abre|funciona|sirve)\b/)) return 'guia_falla';
     return dice(/\b(fallas?|falla(do|ndo)|problemas?|danos?)\b/) ? 'fallas_resumen' : 'cuenta';
