@@ -76,7 +76,8 @@ function leerConsulta(texto, { lugares, medios }) {
   }
   if (tema === 'bajas') {
     const m = busca(/\bpor (?:el |la |los |las |falta de )?([a-z]{4,})\b/), cat = m && MOTIVOS_BAJA.find(c => c.palabras.some(w => plano(w).includes(m[1].slice(0, 6)) || m[1].includes(plano(w))));
-    if (cat && !medio && !canal) poner('motivo', `por "${cat.nombre}"`, b => b.motivo.clave === cat.clave, m);
+    // "bajas por plan" pide un reparto, no el motivo "Cambio de plan"
+    if (cat && !medio && !canal && !/^(plan(es)?|mes(es)?|ano|dia|motivo|ciudad|pais|tipo|cliente|canal|cuenta|pantalla)s?$/.test(m[1])) poner('motivo', `por "${cat.nombre}"`, b => b.motivo.clave === cat.clave, m);
   }
 
   // Lo que solo tiene sentido de un cliente

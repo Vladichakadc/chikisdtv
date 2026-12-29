@@ -20,6 +20,11 @@ const { familiaPlan } = require('../services/analisisPagos');
 const { respuestaCliente } = require('./fichaHablada');
 const { mensaje } = require('./mensajes');
 const { soporte, sigueIgual, yaFunciona } = require('./soporte');
+const { opiniones } = require('./opiniones');
+const { resumenDia } = require('./resumenDia');
+const { riesgo } = require('./riesgo');
+const { consultasPaginas } = require('./consultasPaginas');
+const { comoEnEquipo, mensajeCliente } = require('./mensajeCliente');
 const { explorar } = require('./explorar');
 const { investigar, temaDe } = require('./investigar');
 const { aspectoDe } = require('./contexto');
@@ -41,6 +46,7 @@ const consultas = {
   ...consultasModulos,
   ...consultasRegistro,
   ...consultasAnalisis,
+  ...consultasPaginas,
   explorar: (texto) => explorar(texto),
   async investigar(texto, { clienteId, nombre } = {}) {
     if (clienteId) return investigar(texto, { clienteId });
@@ -60,7 +66,7 @@ const consultas = {
       + 'Cruzo datos, como "clientes de Cali con plan anual que deben", e investigo a fondo las ventas, las bajas o un cliente. '
       + 'Explico cómo se hace cada cosa en la aplicación y preparo el mensaje de cobro o de renovación para que lo envíes tú. '
       + 'Registro fallas y marco clientes contactados, siempre con tu confirmación. También te muestro el usuario y la contraseña de una cuenta padre, listos para copiar o enviar.',
-    sugerencias: [...EJEMPLOS, 'Investiga el negocio', '¿Qué ciudad me deja más plata?', '¿Cómo renuevo a un cliente?', '¿Qué hago con el error 508?', '¿Qué preguntas no entendiste?'],
+    sugerencias: [...EJEMPLOS, '¿Qué módulos conoces?', 'Investiga el negocio', '¿Qué ciudad me deja más plata?', '¿Cómo renuevo a un cliente?', '¿Qué hago con el error 508?', '¿Qué preguntas no entendiste?'],
   }),
 
   async tareas() {
@@ -224,6 +230,13 @@ const consultas = {
 
   // Soporte de nivel 1. `paso`: lo que contestó después de probar
   guia_falla: (texto, ctx = {}) => ({ igual: sigueIgual, funciona: yaFunciona }[ctx.paso] || soporte)(texto, ctx),
+
+  riesgo: async (texto) => riesgo(texto),
+  al_dia: async () => resumenDia(),
+  opiniones: async () => opiniones(),
+  // Un mensaje pegado tal como lo escribió el cliente (mensajeCliente.js)
+  como_equipo: async (texto) => comoEnEquipo(texto),
+  mensaje_cliente: (texto, ctx = {}) => mensajeCliente(texto, ctx, consultas.cliente),
 
   async fallas_abiertas(texto) {
     const tipo = tipoFallaDe(texto), todas = await FallaCuenta.findAll({ where: { solucionada: null }, attributes: ['cuentaId', 'cliente', 'customerId', 'tipo', 'fecha'], order: [['fecha', 'DESC'], ['id', 'DESC']], raw: true });

@@ -3,6 +3,7 @@
 // no cambia datos; al confirmar una acción la limpia bot/acciones.js.
 const express = require('express');
 const router = express.Router();
+const VOZ_POR_MINUTO = 60; // va frase por frase
 const { rateLimit } = require('express-rate-limit');
 const asyncHandler = require('../../middleware/asyncHandler');
 const { responder } = require('../../bot');
@@ -10,6 +11,10 @@ const { vocabulario } = require('../../bot/vocabulario');
 const { resolver } = require('../../bot/acciones');
 const { datosAvisoCredenciales } = require('../../services/avisoCredenciales');
 const { registrarAccesoCredencial } = require('../../services/bitacoraCredenciales');
+const { consultas } = require('../../bot/consultas');
+const { opinar } = require('../../bot/opiniones');
+const { puntosDeHoy } = require('../../bot/resumenDia');
+const { MAX_VOZ, hayVoz, hablar, calentar } = require('../../voz');
 const { MAX_TEXTO, POR_MINUTO, ACCIONES_POR_MINUTO, activo, permiteAcciones, permiteClaves } = require('../../bot/limites');
 
 // Por persona, no por IP: el equipo puede compartir la misma conexión
@@ -22,15 +27,41 @@ const limitar = (max) => rateLimit({
 router.use('/asistente', (_req, res, next) => (activo() ? next() : res.status(503).json({ error: 'El asistente está apagado.' })));
 
 router.post('/asistente/mensaje', limitar(POR_MINUTO), asyncHandler(async (req, res) => {
-  const { texto, contexto } = req.body || {};
+  const { texto, contexto } = req.body || {}, ruta = typeof req.body?.ruta === 'string' ? req.body.ruta.slice(0, 80).replace(/\/+$/, '') : undefined;
   if (typeof texto !== 'string' || !texto.trim()) return res.status(400).json({ error: 'Escribe una pregunta' });
   if (texto.length > MAX_TEXTO) return res.status(400).json({ error: `Escribe máximo ${MAX_TEXTO} letras` });
-  res.json(await responder(texto.trim(), req.user, contexto));
+  res.json(await responder(texto.trim(), req.user, contexto, { ruta }));
 }));
 
 // Lo que el micrófono local necesita para reconocer nombres y códigos
 router.get('/asistente/vocabulario', limitar(POR_MINUTO), asyncHandler(async (_req, res) => {
   res.set('Cache-Control', 'no-store').json({ frases: await vocabulario() });
+}));
+
+// Lo más importante de hoy, para verlo al abrir sin preguntar
+router.get('/asistente/resumen', limitar(POR_MINUTO), asyncHandler(async (_req, res) => {
+  res.set('Cache-Control', 'no-store').json({ puntos: await puntosDeHoy() });
+}));
+
+// Pulgar arriba o abajo. Solo se guarda el tema y, si estuvo mal, la pregunta sin datos
+router.post('/asistente/opinion', limitar(POR_MINUTO), asyncHandler(async (req, res) => {
+  const { intencion, util, pregunta } = req.body || {};
+  if (typeof util !== 'boolean' || typeof intencion !== 'string' || !Object.hasOwn(consultas, intencion)) return res.status(400).json({ error: 'Falta la opinión' });
+  res.json({ guardada: await opinar({ intencion, util, pregunta: typeof pregunta === 'string' ? pregunta.slice(0, MAX_TEXTO) : null }) });
+}));
+
+// La voz de Chiki. Preguntar si está la va alistando, para que hable sin demora
+router.get('/asistente/voz', limitar(POR_MINUTO), (_req, res) => {
+  const lista = hayVoz();
+  if (lista) calentar();
+  res.set('Cache-Control', 'no-store').json({ lista });
+});
+router.post('/asistente/voz', limitar(VOZ_POR_MINUTO), asyncHandler(async (req, res) => {
+  const texto = typeof req.body?.texto === 'string' ? req.body.texto.trim() : '';
+  if (!texto || texto.length > MAX_VOZ) return res.status(400).json({ error: `Manda entre 1 y ${MAX_VOZ} letras` });
+  let wav;
+  try { wav = await hablar(texto); } catch { return res.status(503).json({ error: 'La voz no está disponible.' }); }
+  res.set({ 'Content-Type': 'audio/wav', 'Cache-Control': 'no-store' }).send(wav);
 }));
 
 // Usuario y contraseña de una cuenta padre, para la tarjeta del chat. Es una

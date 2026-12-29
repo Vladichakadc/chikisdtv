@@ -6,7 +6,7 @@ NODE_VERSION = "22"
 NPM_CONFIG_PRODUCTION = "false"
 
 [phases.setup]
-nixPkgs = ["nodejs_22"]
+nixPkgs = ["nodejs_22", "bzip2"] # bzip2: abre la voz de Chiki (server/voz/descargar.js)
 
 [start]
 cmd = "node server/server.js"

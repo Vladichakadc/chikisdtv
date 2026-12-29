@@ -9,7 +9,7 @@ import { useUi } from '../../../context/UiContext'
 import { esDispositivoMovil } from '../../../utils/telefono'
 import { TextoWhatsApp } from '../cuentasPadre/AvisoCredencialesModal'
 import { Dibujo } from './DibujosGuia'
-import { enImagenes, pasosNivel1, quedaAMedias } from './nivel1'
+import { enImagenes, esComo, pasosNivel1, quedaAMedias } from './nivel1'
 
 // `sigue`: la imagen termina a medias, así que aún no hay nada que probar
 function Lamina({ tipo, pasos, i, total, sigue }) {
@@ -37,11 +37,11 @@ function Lamina({ tipo, pasos, i, total, sigue }) {
         </div>
       ))}
       {i + 1 < total ? (
-        <div style={{ textAlign: 'center', fontSize: 19, fontWeight: 700, color: '#334155', padding: '14px 30px 0' }}>{sigue ? 'Todavía no termines: sigue con' : '¿Ya funciona? No sigas. Si no, mira'} la imagen {i + 2}</div>
+        <div style={{ textAlign: 'center', fontSize: 19, fontWeight: 700, color: '#334155', padding: '14px 30px 0' }}>{sigue || esComo(tipo) ? 'Todavía no termines: sigue con' : '¿Ya funciona? No sigas. Si no, mira'} la imagen {i + 2}</div>
       ) : (
         <div style={{ margin: '16px 18px 0', background: '#1e293b', color: '#fff', borderRadius: 16, padding: '14px 20px', textAlign: 'center' }}>
-          <div style={{ fontSize: 21, fontWeight: 800 }}>Al terminar, respóndenos con un número</div>
-          <div style={{ fontSize: 21, marginTop: 6 }}><b style={{ color: '#86efac' }}>1</b> Ya funciona &nbsp;&nbsp;·&nbsp;&nbsp; <b style={{ color: '#fdba74' }}>2</b> Sigue igual</div>
+          <div style={{ fontSize: 21, fontWeight: 800 }}>{esComo(tipo) ? 'Listo, eso es todo' : 'Al terminar, respóndenos con un número'}</div>
+          {!esComo(tipo) && <div style={{ fontSize: 21, marginTop: 6 }}><b style={{ color: '#86efac' }}>1</b> Ya funciona &nbsp;&nbsp;·&nbsp;&nbsp; <b style={{ color: '#fdba74' }}>2</b> Sigue igual</div>}
           <div style={{ fontSize: 16, color: '#cbd5e1', marginTop: 6 }}>¿Tu pantalla se ve distinta? Envíanos una foto y te guiamos.</div>
         </div>
       )}

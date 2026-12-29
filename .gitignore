@@ -13,6 +13,9 @@ database.sqlite-wal
 database.sqlite.bak_*
 backups/
 
+# Voz de Chiki: se descarga al construir
+server/voz/modelo/
+
 # Build de producción del frontend
 client/dist/
 

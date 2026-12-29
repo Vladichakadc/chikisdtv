@@ -10,6 +10,8 @@ const { moduloDe } = require('./consultasModulos');
 const { registroDe } = require('./consultasRegistro');
 const { analisisDe } = require('./consultasAnalisis');
 const { medioDicho } = require('./medios');
+const { deLaPagina } = require('./consultasPaginas');
+const { comoDe, pedidoDe } = require('./mensajeCliente');
 const { reconocer } = require('./sintomas');
 const { plano, palabras } = require('./texto');
 
@@ -51,17 +53,27 @@ async function pideListaDePagos(t, { pantallas }) {
   return null;
 }
 
-async function regla(texto, { esCliente = false } = {}) {
+const PODRIAN_IRSE = /\b(quien(es)?|que clientes|cuales clientes|clientes que) (se )?(me )?(pueden?|podrian?|van?|vayan) (a )?(ir|irse|cancelar|retirar\w*)\b|\bclientes? (en|con( mas)?) riesgo\b|\briesgo (alto )?de (irse|perder\w*|cancelar)\b/;
+async function regla(texto, { esCliente = false, ruta } = {}) {
   const t = limpio(texto), dice = (re) => re.test(t);
   const tipo = tipoFallaDe(t);
   if (dice(/\b(redact\w*|escrib\w*|prepar\w*|arm(a|ame|ar)|haz(me)?|dame|necesito|quiero|hacer(me)?|crea(me)?)\b.*\bmensajes?\b|^mensaje (de|para)\b|^(y )?que le (escribo|digo|mando|pongo) a\b/)) return 'mensaje';
+  if (!esCliente && dice(PODRIAN_IRSE)) return 'riesgo';
+  if (!esCliente && dice(/^(y |chiki )?(ponme al dia|que hay de nuevo|que novedades (hay|tienes)|novedades|alertas|que alertas (hay|tienes)|(que es )?lo mas importante( de)? hoy|resumen de hoy|que paso (hoy|esta semana)|hay algo (raro|urgente|importante|fuera de lo normal)( hoy)?)$/)) return 'al_dia';
+  if (!esCliente && dice(/\b(mis calificaciones|como he calificado|(has|he) (acertado|fallado)|que tal (tus|han sido tus) respuestas|en que (temas )?(fallas|te equivocas) mas)\b/)) return 'opiniones';
+  // Lo que pregunta un cliente sobre su equipo o su servicio, no sobre el CRM
+  if (comoDe(t)) return 'como_equipo';
+  if (pedidoDe(t)) return 'mensaje_cliente';
   if (!/\berror\b/.test(t) && guia(t)) return 'como_se_hace';
   // "el fire se queda en el logo" es una falla, no una pregunta por el inventario
   if (/^(si|no|ok|okey|okay|vale|dale|listo|bueno|bien|ya|claro|perfecto|entendido|de acuerdo|aja)$/.test(t)) return 'entendido';
   if (!esCliente && /^(chiki )?(puedes |sabes |ponte a |quiero que )?(baila|bailas|bailar|bailes|bailame|salta|saltas|saltar|saltes|brinca|brincar)( chiki| un poco| para mi| por favor)*$/.test(t)) return 'baila';
   if (!esCliente && /\bno (han|ha) (vuelto|regresado) a (comprar|pagar|renovar)\b/.test(t)) return 'vencidas';
+  // Lo que las páginas traen escrito, con las cifras de la misma página
+  const pagina = esCliente ? null : deLaPagina(t, ruta);
+  if (pagina) return pagina;
   const visto = reconocer(t), reporta = !!(visto.tipo || visto.opciones), modulo = analisisDe(t, { esCliente }) || registroDe(t, { esCliente }) || (esCliente ? null : moduloDe(t));
-  if (modulo && !(reporta && modulo === 'equipos')) return modulo;
+  if (modulo && !(reporta && ['equipos', 'explicar'].includes(modulo))) return modulo;
   if (temaDe(t, { esCliente })) return 'investigar';
   // "a Luis se le congela la imagen": primero cómo ayudarlo
   if (esCliente) return !dice(/\bfallas\b/) && (reporta || dice(/\b(tiene|con) (una |un )?(falla|problema|dano)\b|\bque le pasa\b/)) ? 'guia_falla' : null;
@@ -90,10 +102,11 @@ async function regla(texto, { esCliente = false } = {}) {
 
   // Lo que cuenta un cliente, en sus palabras. "¿qué cuentas están sin señal?" pide una lista
   if (reporta && !dice(/^(y )?(que|cuales|cuantos) (cuentas?|clientes?|fallas?|pantallas?)\b|\b(traduc\w*|por que se)\b/)
-    && dice(/^((la|el|mi|su|un|al?) )?(aplicacion|app|flujo\w*|fire\w*|tv|tele\w*|equipo|box|stick|control|solo|canal\w*|pelicula\w*|imagen|pantalla|audio|sonido|internet|wifi|cuenta|client\w*|se|no|sin|ya|esta|sale|le|les|me|pide|dice)\b|\b(se|no) (le|les|me)\b|\b(le|les|me) (sale|aparece|dice|pide|falla)\b|\bdice que\b|\b(que|como) (hago|hacer|arregl\w*|solucion\w*|ayud\w*)\b/)) return 'guia_falla';
+    && dice(/^((y|pero|ahora|veo que|resulta que) )?((la|el|mi|su|un|al?) )?(eso|esto|hora|fecha|cambie de|aplicacion|app|flujo\w*|fire\w*|tv|tele\w*|equipo|box|stick|control|solo|canal\w*|pelicula\w*|imagen|pantalla|audio|sonido|internet|wifi|cuenta|client\w*|se|no|sin|ya|esta|sale|le|les|me|pide|dice)\b|\b(se|no) (le|les|me|nos)\b|\bya no\b|\baparat\w*|\bno (me |le |se )?(abre|entra|carga|coge)n?\b|\byo (ya )?pague\b|\bse (ve|oye|queda|cae|sale|corta)\b|\b(le|les|me) (sale|aparece|dice|pide|falla)\b|\bdice que\b|\b(que|como) (hago|hacer|arregl\w*|solucion\w*|ayud\w*)\b/)) return 'guia_falla';
 
   const p = periodoDe(t), dias = umbralDias(t), plan = planDe(t), deEquipo = dice(/\b(equipos?|fire ?(tv|stick)?|televisor(es)?|aparatos?|dispositivos?|garantias?)\b/);
   if (deEquipo) {
+    if (dice(/\b(rar[oa]s?|molestando|fallando|danad[oa])\b/) && !dice(/\b(cuant[oa]s|que|cuales|quien\w*)\b/)) return 'guia_falla';
     if (dice(/\bgarantias?\b/) && dice(/\b(vence\w*|acaba\w*|termina\w*|quien\w*|clientes)\b/)) return 'equipos_lista';
     if (dice(/\b(ultim[oa]s?|a quien|quien(es)?|recientes?)\b/) && dice(/\b(vend\w*|compr\w*|ventas?)\b/)) return 'equipos_lista';
     if (dice(/\b(vend(i|imos|ido|idos)|ventas?)\b/)) return 'ventas_equipos';
