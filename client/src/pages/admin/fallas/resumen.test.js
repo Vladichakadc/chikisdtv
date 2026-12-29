@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { bajasTrasFalla, contiene, filtrarFallas, pantallasAfectadas, porCliente, porCuenta } from './resumen'
+import { bajasTrasFalla, contiene, filtrarFallas, pantallasAfectadas, paraDashboard, reportesPorMes, porCliente, porCuenta } from './resumen'
 
 const HOY = '2026-03-10'
 let n = 0
@@ -49,5 +49,25 @@ describe('fallas y soporte', () => {
     const b = (customerId, fechaBaja, clave = 'otro') => ({ idBaja: `B${customerId}`, customerId, fechaBaja, clave })
     const r = bajasTrasFalla([b('1', '2026-03-03', 'senal'), b('2', '2026-03-04'), b('3', '2026-02-02'), b('1', '2026-01-31'), b(null, '2026-02-02')], l, 0, HOY)
     expect([r.total, r.porMotivo, r.tras.map(x => [x.idBaja, x.dias])]).toEqual([5, 1, [['B1', 30]]])
+  })
+})
+
+describe('para el Dashboard', () => {
+  it('meses seguidos, también los vacíos y al cambiar de año', () => {
+    const l = reportesPorMes([f('M1', '2025-12-31'), f('M1', '2026-03-01'), f('M1', '2026-03-10')], HOY, 4)
+    expect(l.map(x => [x.mes, x.reportes])).toEqual([['2025-12', 1], ['2026-01', 0], ['2026-02', 0], ['2026-03', 2]])
+    expect(l.at(-1).parcial).toBe(true)
+    expect(reportesPorMes([], '2026-01-31', 12)[0].mes).toBe('2025-02')
+  })
+  it('usa los mismos números que Fallas y Soporte y deja de primera la más antigua', () => {
+    const fallas = [f('M1', '2026-03-09', null, 'Sin señal', { idPantalla: 'M1-1' }), f('M2', '2025-10-01'), f('M1', '2026-03-01', '2026-03-03'), f('M1', '2025-11-20', '2025-11-20')]
+    const d = paraDashboard({ fallas, pantallas: [], hoy: HOY, bajas: [{ idBaja: 'B1', customerId: '9', fechaBaja: '2026-02-01' }, { idBaja: 'B2', customerId: '8', fechaBaja: '2026-03-05' }, { idBaja: 'B3', customerId: '7', fechaBaja: '2026-04-01' }] })
+    expect(d.abiertas.map(x => x.fecha)).toEqual(['2025-10-01', '2026-03-09'])
+    expect([d.masAntigua, d.afectadas, d.recientes, d.antes, d.registros, d.promedio]).toEqual([160, 2, 2, 2, 3, 2])
+    expect(d.ultimasBajas.map(b => b.idBaja)).toEqual(['B2', 'B1'])
+  })
+  it('sin fallas no inventa cifras', () => {
+    const d = paraDashboard({ fallas: [], pantallas: [], bajas: [], hoy: HOY })
+    expect([d.abiertas, d.masAntigua, d.promedio, d.tipos, d.trasFalla.total]).toEqual([[], null, null, [], 0])
   })
 })

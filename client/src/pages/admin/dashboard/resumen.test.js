@@ -32,3 +32,10 @@ test('la meta se compara con los días que han pasado', () => {
   expect(ritmoMeta(plan(800000), hoy).atrasada).toBe(false)
   expect(ritmoMeta({ ...plan(1), meta: null }, hoy)).toBe(null)
 })
+
+test('las fallas abiertas son urgentes y dicen desde cuándo', () => {
+  const una = atencion({ fallas: { abiertas: [{}], afectadas: 1, masAntigua: 0 } }, hoy)
+  expect(una).toMatchObject([{ id: 'fallas', tono: 'alerta', titulo: '1 falla sin arreglar', detalle: '1 pantalla afectada · desde hoy', vista: 'fallas' }])
+  expect(atencion({ fallas: { abiertas: [{}, {}], afectadas: 5, masAntigua: 4 } }, hoy)[0].detalle).toBe('5 pantallas afectadas · la más antigua, hace 4 días')
+  expect(atencion({ fallas: { abiertas: [], afectadas: 0, masAntigua: null } }, hoy)).toEqual([])
+})

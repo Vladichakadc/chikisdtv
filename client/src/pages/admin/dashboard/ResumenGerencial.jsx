@@ -16,6 +16,7 @@ import { composicionIngreso } from './filtroResultados'
 import { lecturaMeta } from '../gastos/lecturas'
 import { formatear as compacto } from './PulsoNegocio'
 import { atencion, ritmoMeta } from './resumen'
+import { ResumenFallasBajas } from './FallasBajas'
 
 const PRINCIPALES = ['proyeccion', 'mrr', 'margen', 'neto', 'churn', 'cartera']
 
@@ -167,9 +168,9 @@ function Direccion({ bi, retencion, economia, movil, onIr }) {
 }
 
 // Vista gerencial: cómo va el negocio, qué exige atención y qué viene.
-export function ResumenGerencial({ bi, operacion, retencion, stats, plan, pulso, movil, onExplicar, onVista, onCategoria, onIr }) {
+export function ResumenGerencial({ bi, operacion, retencion, stats, plan, pulso, fallas, bajas, movil, onExplicar, onVista, onCategoria, onIr }) {
   const tarjetas = PRINCIPALES.map(id => pulso?.tarjetas.find(t => t.id === id)).filter(Boolean)
-  const lista = atencion({ operacion, stats, plan, pulso })
+  const lista = atencion({ operacion, stats, plan, pulso, fallas })
   const abrir = (a) => (a.vista ? onVista(a.vista) : a.categoria ? onCategoria(a.categoria) : onIr(a.ruta))
   const explicar = (t) => onExplicar({
     title: t.titulo, value: formatear(t.valor, t.formato, t.signo), ...t.explicacion,
@@ -196,6 +197,7 @@ export function ResumenGerencial({ bi, operacion, retencion, stats, plan, pulso,
         <Renovaciones guia={operacion?.guia} onVer={() => onVista('operacion')} />
         <Capacidad operacion={operacion} />
       </div>
+      <ResumenFallasBajas fallas={fallas} bajas={bajas} onVer={() => onVista('fallas')} />
       {bi && <Direccion bi={bi} retencion={retencion} economia={pulso?.economia} movil={movil} onIr={onIr} />}
     </div>
   )
