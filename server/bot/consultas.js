@@ -12,6 +12,7 @@ const { diasDe, rangoVence, umbralDias, umbralMonto, planDe, tipoFallaDe, nombre
 const { consultasNegocio } = require('./consultasNegocio');
 const { consultasConsejo } = require('./consultasConsejo');
 const { consultasDetalle } = require('./consultasDetalle');
+const { consultasModulos } = require('./consultasModulos');
 const { familiaPlan } = require('../services/analisisPagos');
 const { respuestaCliente } = require('./fichaHablada');
 const { mensaje } = require('./mensajes');
@@ -34,6 +35,7 @@ const consultas = {
   ...consultasNegocio,
   ...consultasConsejo,
   ...consultasDetalle,
+  ...consultasModulos,
   explorar: (texto) => explorar(texto),
   async investigar(texto, { clienteId, nombre } = {}) {
     if (clienteId) return investigar(texto, { clienteId });
@@ -207,11 +209,6 @@ const consultas = {
       ],
       enlaces: [{ texto: 'Abrir Dashboard', a: '/admin' }],
     };
-  },
-
-  async equipos() {
-    const { equipos: e } = await operacion();
-    return { texto: `Hay ${e.disponibles} equipo${e.disponibles === 1 ? '' : 's'} para vender, de ${e.total} registrados.`, enlaces: [{ texto: 'Abrir Inventario', a: '/admin/devices' }] };
   },
 
   async planes() {

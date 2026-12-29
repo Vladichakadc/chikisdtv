@@ -19,4 +19,4 @@ const MAX_VER_MAS = 40;
 const recortar = (filas) => ({ filas, lista: true });
 const ruta = (id) => (id ? `/admin/clients/${encodeURIComponent(String(id).trim())}` : null);
 
-module.exports = { MAX_FILAS, MAX_VER_MAS, MESES, plano, palabras, raiz, dias, cop, deuda, vence, recortar, ruta };
+module.exports = { MAX_FILAS, MAX_VER_MAS, MESES, plano, palabras, raiz, dias, cop, usd, deuda, vence, recortar, ruta };

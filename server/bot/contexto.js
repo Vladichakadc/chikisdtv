@@ -35,7 +35,7 @@ function leerContexto(c, consultas) {
 }
 
 // Las que cambian de respuesta con otro período
-const CON_PERIODO = new Set(['por_vencer', 'por_cobrar', 'finanzas', 'bajas', 'motivos_baja', 'ventas_equipos', 'nuevos', 'medios_pago', 'planes_vendidos', 'mejores_clientes', 'explicar', 'pagos_lista', 'fallas_resumen', 'investigar']);
+const CON_PERIODO = new Set(['por_vencer', 'por_cobrar', 'finanzas', 'bajas', 'motivos_baja', 'ventas_equipos', 'nuevos', 'medios_pago', 'planes_vendidos', 'mejores_clientes', 'explicar', 'pagos_lista', 'fallas_resumen', 'investigar', 'recargas_hechas', 'margen', 'lineas']);
 const RELLENO = new Set('y e a al de del el la los las en para por entonces que tal pero ahora solo tambien fue es era son este esta ese esa cuanto cuantos como mejor'.split(' '));
 const PERIODO = new Set([...MESES, ...'hoy ayer manana pasado anterior semana quincena mes meses ano anos dia dias proximo proxima proximos proximas ultimo ultimos ultimas antes total siempre dos tres seis'.split(' ')]);
 const soloPeriodo = (texto) => {

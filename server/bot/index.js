@@ -45,7 +45,7 @@ async function responder(original, usuario, contextoRecibido) {
   else if (r.intencion === 'correccion' && previo.texto) await apuntar(previo.texto, 'equivocada');
   return r;
 }
-const SIN_RESPUESTA = new Set(['pronostico', 'ganancia_cuenta']);
+const SIN_RESPUESTA = new Set(['pronostico', 'ganancia_cuenta', 'por_aprender']);
 
 // "¿quién vence hoy y quién me debe?": solo si cada mitad se entiende por su lado
 async function dosPreguntas(texto) {
