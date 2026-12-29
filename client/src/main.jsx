@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
 import App from './App.jsx'
 import { UiProvider } from './context/UiContext.jsx'
+import Protegido from './components/ui/Protegido.jsx'
 import './index.css'
 
 // TODO: cuando corras "npm install" en client/, descomentar estos imports
@@ -18,10 +19,12 @@ import './index.css'
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
-    <BrowserRouter>
-      <UiProvider>
-        <App />
-      </UiProvider>
-    </BrowserRouter>
+    <Protegido>
+      <BrowserRouter>
+        <UiProvider>
+          <App />
+        </UiProvider>
+      </BrowserRouter>
+    </Protegido>
   </React.StrictMode>
 )

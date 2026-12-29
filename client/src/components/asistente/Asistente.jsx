@@ -7,6 +7,7 @@ import { Button } from '../ui/Button'
 import { INICIO, MAX_TEXTO, mensajeError, preguntaDe, presentacion, reducir, seOpina, sinLeer } from './conversacion'
 import AvisoVoz from './AvisoVoz'
 import AccesosCuenta from './AccesosCuenta'
+import BajarLista from './BajarLista'
 import { chikiVisible, guardarChiki } from './chikiVisible'
 import Grafico, { Avance, Barra, Indicador } from './Grafico'
 import EnvioFalla from './EnvioFalla'
@@ -62,6 +63,7 @@ function Mensaje({ m, ocupado, onPreguntar, onResolver, onNavegar, onEscuchar, s
         </div>
       )}
 
+      {m.descarga && m.contexto && <BajarLista filas={m.descarga.filas} contexto={m.contexto} />}
       {m.recordatorios?.length > 0 && <ListaRecordatorios lista={m.recordatorios} onNavegar={onNavegar} />}
       {m.envioFalla && <EnvioFalla e={m.envioFalla} />}
       {m.soporte && <SoporteNivel1 s={m.soporte} />}
