@@ -8,7 +8,7 @@ import { MARCA_CLIENTE } from '../../../config/negocio'
 import { useUi } from '../../../context/UiContext'
 import { esDispositivoMovil } from '../../../utils/telefono'
 import { TextoWhatsApp } from '../cuentasPadre/AvisoCredencialesModal'
-import { Dibujo } from './DibujosGuia'
+import { CREDITO_FOTO, Dibujo, usaFoto } from './DibujosGuia'
 import { enImagenes, esComo, pasosNivel1, quedaAMedias } from './nivel1'
 
 // `sigue`: la imagen termina a medias, así que aún no hay nada que probar
@@ -45,9 +45,13 @@ function Lamina({ tipo, pasos, i, total, sigue }) {
           <div style={{ fontSize: 16, color: '#cbd5e1', marginTop: 6 }}>¿Tu pantalla se ve distinta? Envíanos una foto y te guiamos.</div>
         </div>
       )}
+      {pasos.some(usaFoto) && <div style={{ textAlign: 'center', fontSize: 12, color: '#64748b', paddingTop: 12 }}>{CREDITO_FOTO}</div>}
     </div>
   )
 }
+
+// Safari dibuja la primera vez sin las fotos: se hace un intento de más
+const SAFARI = /AppleWebKit/.test(navigator.userAgent) && !/Chrome|Chromium|Android/.test(navigator.userAgent)
 
 export function GuiaImagenes({ tipo, equipo, control }) {
   const { showToast } = useUi()
@@ -65,6 +69,7 @@ export function GuiaImagenes({ tipo, equipo, control }) {
       try {
         const listas = []
         for (const el of [...cont.current.children]) {
+          if (SAFARI) await htmlToImage.toBlob(el, { pixelRatio: 1 })
           const blob = await htmlToImage.toBlob(el, { pixelRatio: 2, backgroundColor: '#f1f5f9' })
           if (!blob) throw new Error('imagen vacía')
           if (!vivo) return

@@ -16,7 +16,7 @@ const PARA_QUE = {
   '/admin/clients': 'guarda los datos de cada cliente: contacto, ciudad, cómo llegó y quién lo refirió. Al tocar un nombre se abre su ficha completa',
   '/admin/analisis-clientes': 'dice quiénes son tus clientes: de dónde llegan, dónde viven, cómo está su servicio y quiénes pagan más',
   '/admin/retencion': 'mide cuántos clientes siguen contigo con el paso de los meses, y cuándo y con qué plan se van',
-  '/admin/fallas': 'registra las fallas de las cuentas y de los clientes, qué las causó, cómo se arreglaron y a quién hay que avisar',
+  '/admin/fallas': 'registra las fallas de las cuentas y de los clientes, qué las causó, cómo se arreglaron y a quién hay que avisar. Su centro de operaciones (NOC) muestra qué cuentas están caídas y la disponibilidad',
   '/admin/subscriptions': 'es una vista de solo lectura de las pantallas del Planificador, para consultar rápido el estado de cada una',
   '/admin/bajas': 'guarda quién dejó el servicio, cuándo y por qué, y ayuda a ofrecerle que vuelva',
   '/admin/analisis-bajas': 'explica por qué se van los clientes, cuánto ingreso se pierde y cuáles regresan',
@@ -93,7 +93,7 @@ function buscar(texto) {
   if (!pide.length) return [];
   const puntos = (t) => { const x = new Set(claves(t).map(raiz)); return pide.filter(w => x.has(w)).length / pide.length - x.size * 0.005; };
   const l = paginas().flatMap((p) => {
-    const propias = [[null, p.nombre, 0], ...p.secciones.map(s => [s, s, 0]), ...p.campos.map(s => [s, s, 0.06])].map(([seccion, t, resta]) => ({ pagina: p, seccion, parecido: puntos(t) - resta }));
+    const propias = [[null, p.nombre, 0], ...p.secciones.map(s => [s, s, 0]), ...p.pestanas.map(s => [s, s, 0.03]), ...p.campos.map(s => [s, s, 0.06])].map(([seccion, t, resta]) => ({ pagina: p, seccion, parecido: puntos(t) - resta }));
     const descrita = { pagina: p, seccion: null, parecido: puntos(p.paraQue || '') * 0.8 };
     return [[...propias, descrita].sort((a, b) => b.parecido - a.parecido)[0]];
   }).filter(x => x.parecido >= 0.45).sort((a, b) => b.parecido - a.parecido);
