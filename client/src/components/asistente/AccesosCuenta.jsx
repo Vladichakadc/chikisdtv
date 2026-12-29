@@ -3,6 +3,7 @@ import { Check, Copy, KeyRound, MessageCircle } from 'lucide-react'
 import api from '../../config/api'
 import { abrirWhatsApp, avisoWhatsApp, normalizarTelefono } from '../../utils/telefono'
 import { Button } from '../ui/Button'
+import { ModoWhatsApp } from '../ui/ModoWhatsApp'
 import { datosDe, mensajeAccesos } from './mensajeAccesos'
 
 const mostradas = new WeakSet() // al cerrar y volver a abrir el panel hay que pedirla otra vez
@@ -55,7 +56,7 @@ export default function AccesosCuenta({ a }) {
     )
   }
   const cliente = datos.clientes.find(c => c.clave === para) || null, tel = normalizarTelefono(cliente?.telefono, cliente?.pais), completo = datos.usuario && datos.contrasena
-  const enviar = () => setEstado(avisoWhatsApp(abrirWhatsApp(tel.numero, mensajeAccesos(datos, cliente)), { numero: tel.numero }).texto)
+  const enviar = () => setEstado(avisoWhatsApp(abrirWhatsApp(tel.numero, mensajeAccesos(datos, cliente), { siempre: true }), { numero: tel.numero }).texto)
 
   return (
     <section ref={tarjeta} aria-label={`Accesos de la cuenta ${datos.cuentaId}`} className="w-full scroll-my-3 rounded-xl border border-ui-border bg-ui-surface p-3">
@@ -83,6 +84,7 @@ export default function AccesosCuenta({ a }) {
         <Button size="sm" disabled={!completo} onClick={enviar}><MessageCircle size={15} /> Abrir WhatsApp</Button>
         <Button size="sm" variant="secondary" disabled={!completo} onClick={() => copiar('todo', mensajeAccesos(datos, cliente))}><Copy size={15} /> Copiar todo</Button>
       </div>
+      <ModoWhatsApp sinCopiar className="mt-2" />
       {estado && <p role="status" className="mt-2 text-[13px] text-slate-700">{estado}</p>}
     </section>
   )

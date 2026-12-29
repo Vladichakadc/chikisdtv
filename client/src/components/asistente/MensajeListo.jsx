@@ -3,6 +3,7 @@ import { Copy, MessageCircle } from 'lucide-react'
 import api from '../../config/api'
 import { abrirWhatsApp, avisoWhatsApp, normalizarTelefono } from '../../utils/telefono'
 import { Button } from '../ui/Button'
+import { ModoWhatsApp } from '../ui/ModoWhatsApp'
 import { armarMensaje } from './mensajeListo'
 
 // Un mensaje para el cliente: se revisa, se cambia y lo envía la persona. Al
@@ -25,7 +26,7 @@ export default function MensajeListo({ m }) {
   }
   const enviar = () => {
     // Sin await antes: WhatsApp debe abrirse dentro del toque
-    const r = abrirWhatsApp(tel.numero, texto), aviso = avisoWhatsApp(r, { numero: tel.numero }).texto
+    const r = abrirWhatsApp(tel.numero, texto, { siempre: true }), aviso = avisoWhatsApp(r, { numero: tel.numero }).texto
     if (r.abierta || r.copiado) registrar('whatsapp', aviso)
     else setEstado(aviso)
   }
@@ -43,6 +44,7 @@ export default function MensajeListo({ m }) {
         <Button size="sm" disabled={!texto.trim()} onClick={enviar}><MessageCircle size={15} /> Abrir WhatsApp</Button>
         <Button size="sm" variant="secondary" disabled={!texto.trim()} onClick={copiar}><Copy size={15} /> Copiar</Button>
       </div>
+      <ModoWhatsApp sinCopiar className="mt-2" />
       {estado && <p role="status" className="mt-2 text-[13px] text-slate-700">{estado}</p>}
     </div>
   )

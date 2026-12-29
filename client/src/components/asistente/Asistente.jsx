@@ -1,4 +1,4 @@
-import { useEffect, useReducer, useRef, useState } from 'react'
+import { useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowRight, Mic, Send, Square, Volume2, VolumeX, X } from 'lucide-react'
 import api from '../../config/api'
@@ -6,6 +6,7 @@ import { cn } from '../../utils/cn'
 import { Button } from '../ui/Button'
 import { INICIO, MAX_TEXTO, mensajeError, preguntaDe, presentacion, reducir, seOpina, sinLeer } from './conversacion'
 import AvisoVoz from './AvisoVoz'
+import { alTrabajar } from './animo'
 import AccesosCuenta from './AccesosCuenta'
 import Chiki from './Chiki'
 import { LEYENDA, chikiVisible, estadoChiki, guardarChiki } from './estadoChiki'
@@ -14,7 +15,7 @@ import EnvioFalla from './EnvioFalla'
 import MensajeListo from './MensajeListo'
 import Opinion from './Opinion'
 import ParaHoy from './ParaHoy'
-import { cosaPara, guardarPasea, pasea } from './paseo'
+import { cosaPara, guardarMueve, guardarPasea, pasea, quieto } from './paseo'
 import { nombreGuardado, saludoDe } from './saludo'
 import SoporteNivel1 from './SoporteNivel1'
 import { AVISO_PRIVACIDAD, AVISO_TECLADO, avisoAceptado, escuchar, faltaAvisar, mensajeMicrofono, puedeEscuchar, revisarLocal } from './microfono'
@@ -124,7 +125,7 @@ export default function Asistente({ abierto, pedido, onCerrar }) {
   const [oido, setOido] = useState(() => (puedeEscuchar() ? 'navegador' : puedeLocal() ? 'local' : 'teclado'))
   const [descarga, setDescarga] = useState(null)     // null · 'pedir' · 'bajando' · 'lista'
   const [conChiki, setConChiki] = useState(chikiVisible)
-  const [camina, setCamina] = useState(pasea)
+  const [camina, setCamina] = useState(() => pasea() && !quieto())
   const [saludando, setSaludando] = useState(false)
   const [dormido, setDormido] = useState(false)
   const [dePagina, setDePagina] = useState([]) // lo que se suele preguntar en la página abierta
@@ -313,7 +314,10 @@ export default function Asistente({ abierto, pedido, onCerrar }) {
   }, [abierto, texto, oyendo, ocupado, sonando, mensajes, toques])
 
   const mostrarChiki = (v) => { setConChiki(v); guardarChiki(v) }
-  const cara = estadoChiki({ oyendo, ocupado, sonando, ultimo: mensajes[ultimo], saludando: saludando && ultimo === 0, dormido })
+  // Mientras busca la respuesta trabaja con una herramienta, distinta cada vez
+  const oficio = useMemo(() => alTrabajar(), [ocupado]) // eslint-disable-line react-hooks/exhaustive-deps
+  const base = estadoChiki({ oyendo, ocupado, sonando, ultimo: mensajes[ultimo], saludando: saludando && ultimo === 0, dormido })
+  const cara = base === 'piensa' && ocupado ? oficio : base
 
   if (!abierto) return null
   return (
@@ -336,13 +340,13 @@ export default function Asistente({ abierto, pedido, onCerrar }) {
 
       {conChiki && (
         <div className="flex flex-shrink-0 items-center border-b border-ui-border bg-ui-surface pr-2">
-          <button type="button" onClick={tocarMicrofono} disabled={ocupado || oyendo === 'entendiendo'} aria-label={oyendo ? 'Terminar de hablar' : `Hablar con Chiki. ${LEYENDA[cara]}`}
+          <button type="button" onClick={tocarMicrofono} disabled={ocupado || oyendo === 'entendiendo'} aria-label={oyendo ? 'Terminar de hablar' : `Hablar con Chiki. ${LEYENDA[base]}`}
             className="flex min-w-0 flex-1 items-center gap-3 px-4 pt-2 text-left touch-manipulation transition-transform duration-150 active:scale-[.97] motion-reduce:transform-none focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-primary">
-            <Chiki viva estado={cara} cosa={cosaPara({ tipo: mensajes[ultimo].cielo && 'clima', cielo: mensajes[ultimo].cielo })} className="my-1 h-[120px] w-[96px] flex-shrink-0" />
-            <span className="text-[13px] font-medium leading-snug text-slate-600">{LEYENDA[cara]}</span>
+            <Chiki viva estado={cara} cosa={cosaPara({ tipo: mensajes[ultimo].cielo && 'clima', cielo: mensajes[ultimo].cielo })} className="my-1 mr-4 h-[120px] w-[96px] flex-shrink-0" />
+            <span className="text-[13px] font-medium leading-snug text-slate-600">{LEYENDA[base]}</span>
           </button>
           <div className="flex flex-shrink-0 flex-col items-end">
-            <button type="button" onClick={() => { guardarPasea(!camina); setCamina(!camina) }} className="min-h-[40px] rounded-lg px-2.5 text-[13px] text-slate-600 hover:bg-slate-100">{camina ? 'Que no camine' : 'Que camine'}</button>
+            <button type="button" onClick={() => { guardarPasea(!camina); guardarMueve(!camina); setCamina(!camina) }} className="min-h-[40px] rounded-lg px-2.5 text-[13px] text-slate-600 hover:bg-slate-100">{camina ? 'Que no camine' : 'Que camine'}</button>
             <button type="button" onClick={() => mostrarChiki(false)} className="min-h-[40px] rounded-lg px-2.5 text-[13px] text-slate-600 hover:bg-slate-100">Ocultar</button>
           </div>
         </div>

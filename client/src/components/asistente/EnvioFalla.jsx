@@ -4,6 +4,7 @@ import api from '../../config/api'
 import { abrirWhatsApp, avisoWhatsApp, normalizarTelefono } from '../../utils/telefono'
 import { CONTROLES, EQUIPOS, dependeDelEquipo, preguntaControl } from '../../pages/admin/fallas/nivel1'
 import { Button } from '../ui/Button'
+import { ModoWhatsApp } from '../ui/ModoWhatsApp'
 import { SelectorMedida } from '../ui/Panel'
 import { armarEnvio, colaDe, etapaDe, opcionesEnvio } from './envioFalla'
 
@@ -39,7 +40,7 @@ export default function EnvioFalla({ e }) {
   }
   const enviar = () => {
     // Sin await antes: WhatsApp debe abrirse dentro del toque
-    const r = abrirWhatsApp(tel.numero, texto), aviso = avisoWhatsApp(r, { numero: tel.numero }).texto
+    const r = abrirWhatsApp(tel.numero, texto, { siempre: true }), aviso = avisoWhatsApp(r, { numero: tel.numero }).texto
     if (r.abierta || r.copiado) registrar('whatsapp', aviso)
     else setEstado(aviso)
   }
@@ -74,6 +75,7 @@ export default function EnvioFalla({ e }) {
           </div>
         </>
       )}
+      {c && <ModoWhatsApp sinCopiar />}
       {estado && <p role="status" className="text-[13px] text-slate-700">{estado}</p>}
       {imagenes && cual === 'pasos' && <Suspense fallback={<p role="status" className="text-[13px] text-slate-500">Preparando…</p>}><GuiaImagenes tipo={e.tipo} equipo={equipo} control={control} /></Suspense>}
     </section>
