@@ -744,7 +744,7 @@ export default function PlansPage() {
       <div className="space-y-6 pb-8">
 
         {/* ── HERO HEADER ── */}
-        <div className="pl-a1 relative rounded-3xl overflow-hidden"
+        <div className="encabezado pl-a1 relative rounded-3xl overflow-hidden"
              style={{ background: 'linear-gradient(135deg,#0f172a 0%,#1e1b4b 100%)' }}>
           <div className="pl-orb-1 absolute -top-12 -left-12 w-64 h-64 rounded-full opacity-[.15] pointer-events-none"
                style={{ background: 'radial-gradient(circle,#0ea5e9,transparent 70%)' }} />

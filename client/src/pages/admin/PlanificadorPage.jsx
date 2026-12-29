@@ -312,7 +312,7 @@ export default function PlanificadorPage() {
       )}
 
       {/* ── HERO HEADER ── */}
-      <div className="pl-a1 relative rounded-3xl overflow-hidden mb-6" style={{ background: 'linear-gradient(135deg,#4a044e 0%,#2e1065 100%)' }}>
+      <div className="encabezado pl-a1 relative rounded-3xl overflow-hidden mb-6" style={{ background: 'linear-gradient(135deg,#4a044e 0%,#2e1065 100%)' }}>
         <div className="pl-orb-1 absolute -top-12 -left-12 w-64 h-64 rounded-full opacity-[.20] pointer-events-none" style={{ background: 'radial-gradient(circle,#c026d3,transparent 70%)' }} />
         <div className="pl-orb-2 absolute -bottom-16 right-0 w-72 h-72 rounded-full opacity-[.15] pointer-events-none" style={{ background: 'radial-gradient(circle,#9333ea,transparent 70%)' }} />
         <div className="absolute inset-0 opacity-[.03] pointer-events-none" style={{ backgroundImage: 'linear-gradient(#fff 1px,transparent 1px),linear-gradient(90deg,#fff 1px,transparent 1px)', backgroundSize: '32px 32px' }} />

@@ -210,7 +210,7 @@ export function KpiCard({
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: '6px', flexWrap: 'wrap' }}>
               {sub && (
                 <p style={{
-                  fontSize: '11px', color: 'rgba(255,255,255,0.35)',
+                  fontSize: '11px', color: 'rgba(255,255,255,0.62)',
                   fontWeight: 500,
                   fontFamily: "'Plus Jakarta Sans','Inter',sans-serif",
                   margin: 0,

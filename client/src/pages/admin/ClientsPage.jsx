@@ -632,7 +632,7 @@ export default function ClientsPage() {
       <div className="space-y-6 pb-8">
 
         {/* ── HERO HEADER ── */}
-        <div className="cl-a1 relative rounded-3xl overflow-hidden"
+        <div className="encabezado cl-a1 relative rounded-3xl overflow-hidden"
              style={{ background: 'linear-gradient(135deg,#064e3b 0%,#022c22 100%)' }}>
           <div className="cl-orb-1 absolute -top-12 -left-12 w-64 h-64 rounded-full opacity-[.15] pointer-events-none"
                style={{ background: 'radial-gradient(circle,#14b8a6,transparent 70%)' }} />

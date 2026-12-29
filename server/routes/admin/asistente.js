@@ -13,6 +13,7 @@ const { datosAvisoCredenciales } = require('../../services/avisoCredenciales');
 const { registrarAccesoCredencial } = require('../../services/bitacoraCredenciales');
 const { consultas } = require('../../bot/consultas');
 const { opinar } = require('../../bot/opiniones');
+const { preguntasDe } = require('../../bot/porPagina');
 const { comentarios } = require('../../bot/comentarios');
 const { puntosDeHoy } = require('../../bot/resumenDia');
 const { MAX_VOZ, hayVoz, hablar, calentar } = require('../../voz');
@@ -39,15 +40,18 @@ router.get('/asistente/vocabulario', limitar(POR_MINUTO), asyncHandler(async (_r
   res.set('Cache-Control', 'no-store').json({ frases: await vocabulario() });
 }));
 
+// La página abierta, si es una del menú
+const rutaDe = (req) => (typeof req.query.ruta === 'string' ? req.query.ruta.slice(0, 80).replace(/\/+$/, '') : undefined);
+
 // Lo más importante de hoy, para verlo al abrir sin preguntar
-router.get('/asistente/resumen', limitar(POR_MINUTO), asyncHandler(async (_req, res) => {
-  res.set('Cache-Control', 'no-store').json({ puntos: await puntosDeHoy() });
+router.get('/asistente/resumen', limitar(POR_MINUTO), asyncHandler(async (req, res) => {
+  res.set('Cache-Control', 'no-store').json({ puntos: await puntosDeHoy(), preguntas: preguntasDe(rutaDe(req)) });
 }));
 
 // Lo que Chiki va comentando mientras anda por la página
 router.get('/asistente/comentarios', limitar(POR_MINUTO), asyncHandler(async (req, res) => {
   const zona = typeof req.query.zona === 'string' ? req.query.zona.slice(0, 60) : undefined;
-  res.set('Cache-Control', 'no-store').json({ comentarios: await comentarios({ zona }) });
+  res.set('Cache-Control', 'no-store').json({ comentarios: await comentarios({ zona, ruta: rutaDe(req) }) });
 }));
 
 // Pulgar arriba o abajo. Solo se guarda el tema y, si estuvo mal, la pregunta sin datos

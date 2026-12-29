@@ -19,6 +19,8 @@ export function UiProvider({ children }) {
 
   const showToast = (message, type = 'info') => {
     setToast({ message, type })
+    // Chiki reacciona: celebra lo que salió bien y se preocupa por los errores
+    window.dispatchEvent(new CustomEvent('chikisdtv:aviso', { detail: type }))
     setTimeout(() => setToast(null), 3500)
   }
 
@@ -31,7 +33,7 @@ export function UiProvider({ children }) {
       {toast && (
         <div
           className={cn(
-            'fixed top-4 right-4 z-[9999] flex items-start gap-3 w-full max-w-sm rounded-xl border-l-4 bg-white px-4 py-3 shadow-card-hover',
+            'fixed top-4 right-4 z-[9999] flex items-start gap-3 w-[calc(100%-2rem)] max-w-sm rounded-xl border-l-4 bg-white px-4 py-3 shadow-card-hover',
             style.border
           )}
           role="alert"

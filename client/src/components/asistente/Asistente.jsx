@@ -127,6 +127,7 @@ export default function Asistente({ abierto, pedido, onCerrar }) {
   const [camina, setCamina] = useState(pasea)
   const [saludando, setSaludando] = useState(false)
   const [dormido, setDormido] = useState(false)
+  const [dePagina, setDePagina] = useState([]) // lo que se suele preguntar en la página abierta
   const [toques, setToques] = useState(0) // tocar el panel despierta a Chiki
   const frases = useRef(null)
   const escucha = useRef(null), porVoz = useRef(false) // la última pregunta se hizo hablando
@@ -349,8 +350,8 @@ export default function Asistente({ abierto, pedido, onCerrar }) {
 
       <div className="flex-1 overflow-y-auto px-4 py-4" aria-live="polite">
         <div className="flex flex-col gap-5">
-          <ParaHoy abierto={abierto} ocupado={ocupado} onPreguntar={preguntar} />
-          {mensajes.map((m, i) => <Mensaje key={i} m={m} pregunta={preguntaDe(mensajes, i)} ocupado={ocupado} onPreguntar={preguntar} onResolver={resolver} onNavegar={alNavegar}
+          <ParaHoy abierto={abierto} ocupado={ocupado} onPreguntar={preguntar} onPreguntas={setDePagina} />
+          {mensajes.map((m, i) => <Mensaje key={i} m={i === 0 && dePagina.length ? { ...m, sugerencias: [...dePagina, m.sugerencias.at(-1)] } : m} pregunta={preguntaDe(mensajes, i)} ocupado={ocupado} onPreguntar={preguntar} onResolver={resolver} onNavegar={alNavegar}
             sonando={sonando === i} onEscuchar={i > 0 && m.de === 'bot' ? () => (sonando === i ? silencio() : leerMensaje(i, m)) : null} />)}
           {ocupado && <p className="text-sm text-slate-500">Consultando…</p>}
           <div ref={final} />

@@ -16,6 +16,13 @@ const CARAS = {
   alerta: <><path d="M52 46l14 5M108 46l-14 5M71 78h18" {...LINEA} /><circle cx="61" cy="61" r="5.5" /><circle cx="99" cy="61" r="5.5" /></>,
   camina: <>{ojos(49, 16)}<path d="M71 74q9 7 18 0" {...LINEA} /></>,
   cuelga: <><circle cx="60" cy="56" r="8" /><circle cx="100" cy="56" r="8" /><ellipse cx="80" cy="77" rx="6" ry="7" /></>,
+  mareado: <><g className="chiki-giro"><path d="M52 57a8 8 0 1 1 8 8a5 5 0 1 1 0-8" {...LINEA} strokeWidth={3} /></g><g className="chiki-giro"><path d="M92 57a8 8 0 1 1 8 8a5 5 0 1 1 0-8" {...LINEA} strokeWidth={3} /></g><path d="M69 77q5-5 11 0t11 0" {...LINEA} /></>,
+  hambre: <><circle cx="60" cy="56" r="8" /><circle cx="100" cy="56" r="8" /><circle cx="63" cy="59" r="3" className="fill-brand-accent" /><circle cx="103" cy="59" r="3" className="fill-brand-accent" /><path d="M69 76q11 7 22 0" {...LINEA} /><path className="chiki-lengua" d="M82 79v3a4 4 0 0 0 8 0v-4z" /></>,
+  come: <><path d="M52 60q8-12 16 0M92 60q8-12 16 0" {...LINEA} /><ellipse className="chiki-boca" cx="80" cy="76" rx="9" ry="7" /></>,
+  bosteza: <><path d="M52 56q8 7 16 0M92 56q8 7 16 0" {...LINEA} /><ellipse className="chiki-bostezo" cx="80" cy="76" rx="9" ry="10" /></>,
+  cansado: <><path d="M51 53h18M91 53h18" {...LINEA} /><path d="M54 55h12v3a6 6 0 0 1-12 0zM94 55h12v3a6 6 0 0 1-12 0zM71 77h18" {...LINEA} strokeWidth={3} /></>,
+  estira: FELIZ,
+  juega: FELIZ,
   duerme: <path d="M52 58q8 8 16 0M92 58q8 8 16 0M74 77h12" {...LINEA} />,
 }
 const brazo = (d, x, lado) => <g className={`chiki-brazo chiki-brazo-${lado}`}><path d={d} fill="none" className="stroke-slate-400" strokeWidth="8" strokeLinecap="round" /><circle cx={x} cy="97" r="9" className="fill-brand-primary" /></g>
@@ -27,9 +34,11 @@ const COSAS = {
   paraguas: <g><path d="M148 98V-10" className="stroke-slate-500" strokeWidth="4" strokeLinecap="round" /><path d="M92-2q4-34 56-36t56 36q-9-9-18 0-10-9-19 0-9-9-19 0-10-9-19 0-9-9-18 0-10-9-19 0z" className="fill-brand-primary" /></g>,
   bombillo: <g className="chiki-idea"><circle cx="146" cy="8" r="15" className="fill-amber-300" /><path d="M140 24h12M142 30h8" className="stroke-slate-500" strokeWidth="4" strokeLinecap="round" /><path d="M122 8h-7M177 8h-7M129-9l-5-5M163-9l5-5" className="stroke-amber-400" strokeWidth="3.5" strokeLinecap="round" /></g>,
   reloj: <g><circle cx="148" cy="92" r="19" className="fill-white stroke-slate-500" strokeWidth="4" /><path d="M148 81v11l8 5" fill="none" className="stroke-slate-700" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" /></g>,
+  balon: <g className="chiki-balon"><circle cx="150" cy="183" r="11" className="fill-white stroke-slate-600" strokeWidth="3" /><path d="M150 178l5 4-2 6h-6l-2-6z" className="fill-slate-600" /></g>,
+  plato: <g><path d="M124 92h44q-3 15-22 15t-22-15z" className="fill-white stroke-slate-500" strokeWidth="3" strokeLinejoin="round" /><path d="M129 91q2-14 17-14t17 14z" className="fill-amber-300 stroke-amber-500" strokeWidth="3" /><path className="chiki-vapor stroke-slate-400" d="M140 70q-4-5 0-10M152 70q-4-5 0-10" fill="none" strokeWidth="3" strokeLinecap="round" /></g>,
   tabla: <g><rect x="126" y="72" width="40" height="50" rx="5" className="fill-white stroke-slate-500" strokeWidth="3.5" /><rect x="138" y="66" width="16" height="10" rx="3" className="fill-slate-500" /><path d="M134 112V101M146 112V92M158 112V84" className="stroke-brand-primary" strokeWidth="6" strokeLinecap="round" /></g>,
 }
-export const EN_LA_MANO = new Set(['paraguas', 'reloj', 'tabla'])
+export const EN_LA_MANO = new Set(['paraguas', 'reloj', 'tabla', 'plato'])
 
 // Sigue con la mirada el puntero o el último toque, y vuelve al frente
 function useMirada(ref, viva) {
@@ -72,6 +81,7 @@ export default function Chiki({ estado = 'reposo', cosa, soloCabeza = false, viv
           <rect x="62" y="127" width="36" height="25" rx="7" className="fill-brand-accent" /><path d="M75 133.5v12l10-6z" className="fill-orange-300" />
         </g>
         <path className="chiki-onda stroke-brand-primary" d="M8 48q-8 17 0 34M152 48q8 17 0 34" fill="none" strokeWidth="4" strokeLinecap="round" />
+        {estado === 'cansado' && <path className="chiki-gota fill-sky-400" d="M134 26q7 9 0 14-7-5 0-14z" />}
         {estado === 'duerme' && <path className="chiki-zeta stroke-slate-400" d="M138 26h12l-12 13h12M126 8h8l-8 9h8" fill="none" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />}
       </>}
       <g className="chiki-cabeza">

@@ -97,9 +97,9 @@ export default function DashboardLayout() {
           'cx-motion relative z-50 flex flex-col text-white transition-all duration-300',
           'bg-gradient-to-b from-slate-900 via-slate-900 to-[#0a1120]',
           // Mobile: drawer fijo con borde redondeado
-          'fixed inset-y-0 left-0 w-[19rem] max-w-[85vw] shadow-2xl shadow-black/50',
+          'fixed inset-y-0 left-0 w-[19rem] max-w-[85vw]',
           'rounded-r-2xl md:rounded-none',
-          mobileOpen ? 'translate-x-0' : '-translate-x-full',
+          mobileOpen ? 'translate-x-0 shadow-2xl shadow-black/50' : '-translate-x-full',
           // Desktop: en flujo normal
           'md:relative md:translate-x-0 md:inset-y-auto md:left-auto md:flex-shrink-0 md:shadow-none',
           open ? 'md:w-[16.5rem]' : 'md:w-[4.75rem]',
@@ -338,7 +338,7 @@ export default function DashboardLayout() {
             <p className="truncate text-[15px] font-bold leading-tight">
               {pagina?.label ?? <>Chikids<span className="text-brand-primary">TV</span></>}
             </p>
-            {pagina && <p className="text-[10px] font-medium text-slate-500 leading-tight">ChikidsTV · Admin</p>}
+            {pagina && <p className="text-[10px] font-medium text-slate-400 leading-tight">ChikidsTV · Admin</p>}
           </div>
           {/* Con Chiki en la página se le toca a él; oculto, queda este botón */}
           {!chikiVisible() && (
@@ -354,7 +354,7 @@ export default function DashboardLayout() {
 
         <main className="flex-1 overflow-y-auto">
           {/* Espacio al final para que Chiki no tape lo último de la página */}
-          <div className={cn('p-3 md:p-6', chikiVisible() && 'pb-28 md:pb-36')}>
+          <div className={cn('p-3 md:p-6', chikiVisible() && 'pb-24 md:pb-36')}>
             {/* Suspense local: al navegar entre páginas el shell (sidebar/header)
                 permanece visible y solo el contenido muestra el loader */}
             <Suspense fallback={
