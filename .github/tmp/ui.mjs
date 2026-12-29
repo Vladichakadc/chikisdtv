@@ -1,10 +1,11 @@
 import {chromium} from 'playwright'
-import http from 'http'
-for(const u of ['https://web.whatsapp.com/','https://web.whatsapp.com/send?phone=573001112233&text=Hola']){const r=await fetch(u,{headers:{'user-agent':'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'}});console.log('RESP',u,r.status,'COOP',r.headers.get('cross-origin-opener-policy'),'| COEP',r.headers.get('cross-origin-embedder-policy'))}
-const b=await chromium.launch({channel:'chrome',headless:true})
-for(const coop of ['same-origin','same-origin-allow-popups','unsafe-none']){
-const s=http.createServer((q,r)=>{r.setHeader('Cross-Origin-Opener-Policy',coop);r.setHeader('content-type','text/html');r.end('<button onclick="window.v=window.open(\'https://web.whatsapp.com/send?phone=573001112233&text=Hola\'+Date.now(),\'chikidstv-whatsapp\')">x</button>')}).listen(4111)
-const c=await b.newContext({userAgent:'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'});const p=await c.newPage();await p.goto('http://localhost:4111')
-for(let i=0;i<3;i++){await p.bringToFront();await p.click('button');await p.waitForTimeout(6000);console.log('RESP',coop,'toque',i+1,'pestañas de WhatsApp',c.pages().length-1,'handle',await p.evaluate(()=>window.v?'cerrada='+window.v.closed:'null'),c.pages().slice(1).map(x=>x.url().slice(0,80)).join(' , '))}
-await c.close();await new Promise(r=>s.close(r))}
+const B='http://localhost:4000'
+const {token}=await (await fetch(B+'/api/auth/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:'admin@chikisdtv.com',password:'admin123'})})).json()
+const b=await chromium.launch({channel:'chrome'})
+const uno=async(n,ruta,extra,mov)=>{const c=await b.newContext({viewport:{width:1288,height:669},deviceScaleFactor:2,locale:'es-CO',timezoneId:'America/Tegucigalpa',...extra});const p=await c.newPage();p.on('pageerror',e=>console.log(n,'ERR',e.message));p.on('console',m=>m.type()==='error'&&console.log(n,'CON',m.text().slice(0,200)))
+await p.addInitScript(t=>{localStorage.setItem('token',t);localStorage.setItem('name','Administrador')},token)
+await p.goto(B+ruta);const l=[];const t0=Date.now()
+while(Date.now()-t0<95000){if(mov)await p.mouse.move(600+Math.random()*50,300);await p.waitForTimeout(2500);const s=await p.evaluate(()=>{const e=document.querySelector('aside[aria-label=Chiki] svg.chiki'),r=e?.getBoundingClientRect();return [e?.dataset.estado,Math.round(r?.left||0),document.querySelector('.chiki-globo')?.innerText.split('\n')[0].slice(0,50)||'',!!document.querySelector('[aria-modal="true"],dialog[open],[role="dialog"]')]});l.push(s.join('/'))}
+console.log(n,'RESP',l.join('  '));await c.close()}
+await Promise.all([uno('dash-mov','/admin',{},true),uno('dash-quieto','/admin',{},false),uno('dash-reduce','/admin',{reducedMotion:'reduce'},true),uno('plan','/admin/planificador',{},true)])
 await b.close()
