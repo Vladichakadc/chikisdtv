@@ -15,6 +15,8 @@ const { consultas } = require('../../bot/consultas');
 const { opinar } = require('../../bot/opiniones');
 const { preguntasDe } = require('../../bot/porPagina');
 const { comentarios } = require('../../bot/comentarios');
+const { presentar } = require('../../bot/recordar');
+const { cambiarRecordatorio, pendientes } = require('../../services/recordatoriosPersonales');
 const { puntosDeHoy } = require('../../bot/resumenDia');
 const { MAX_VOZ, hayVoz, hablar, calentar } = require('../../voz');
 const { MAX_TEXTO, POR_MINUTO, ACCIONES_POR_MINUTO, activo, permiteAcciones, permiteClaves } = require('../../bot/limites');
@@ -85,6 +87,16 @@ router.post('/asistente/accesos', limitar(POR_MINUTO), asyncHandler(async (req, 
   if (!datos) return res.status(404).json({ error: 'Esa cuenta padre ya no existe.' });
   await registrarAccesoCredencial(req, 'asistente', [datos.cuentaId]);
   res.set('Cache-Control', 'no-store').json({ cuentaId: datos.cuentaId, usuario: datos.usuario, contrasena: datos.contrasena, fechaFin: datos.fechaFin, clientes: datos.clientes });
+}));
+
+// Los recordatorios de quien tiene la sesión: el navegador avisa cuando llega la hora
+router.get('/asistente/recordatorios', limitar(POR_MINUTO), asyncHandler(async (req, res) => {
+  res.set('Cache-Control', 'no-store').json({ recordatorios: presentar(await pendientes(req.user.id)) });
+}));
+router.post('/asistente/recordatorios/:id', limitar(POR_MINUTO), asyncHandler(async (req, res) => {
+  if (!permiteAcciones()) return res.status(403).json({ error: 'El asistente está en modo de solo consulta.' });
+  const { status = 200, ...r } = await cambiarRecordatorio(req.params.id, req.user.id, req.body || {});
+  res.status(status).json(r);
 }));
 
 router.post('/asistente/acciones/:id', limitar(ACCIONES_POR_MINUTO), asyncHandler(async (req, res) => {

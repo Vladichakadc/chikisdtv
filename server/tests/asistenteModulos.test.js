@@ -77,7 +77,7 @@ test('márgenes: por plan como en Planes, del negocio y por pantalla', async () 
 });
 
 test('lo que aún no consulta lo dice, sin dar otro dato', async () => {
-  const r = await pedir('¿quién inició sesión hoy?');
+  const r = await pedir('¿a cómo está el dólar hoy?');
   assert.equal(r.intencion, 'por_aprender');
   assert.match(r.texto, /Todavía no consulto/);
   assert.equal(r.filas, undefined);

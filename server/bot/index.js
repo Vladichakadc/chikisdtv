@@ -1,4 +1,5 @@
 // Asistente interno. Orden fijo de cada mensaje:
+//   0. recordatorios (recordar.js) → "recuérdame…": lo que sigue puede ser cualquier tema
 //   1. accesos (accesos.js)      → de qué cuenta piden la clave; nunca la lee
 //      límites (limites.js)      → lo que no hace, sin preguntarle al motor
 //   2. acciones (acciones.js)    → solo con verbo explícito; propone, no guarda
@@ -14,6 +15,7 @@ const { EJEMPLO_DE } = require('./intenciones');
 const { conAnio, nombreDe, mesesDe, aniosDe } = require('./entidades');
 const { buscarClientes } = require('./clientes');
 const { corregir } = require('./lenguaje');
+const { recordar } = require('./recordar');
 const { regla, avisos } = require('./reglas');
 const { siPideAccesos } = require('./accesos');
 const { apuntar } = require('./aprender');
@@ -30,6 +32,8 @@ const { MAX_FILAS, plano, palabras } = require('./texto');
 
 // `ruta`: la página abierta, para "¿para qué sirve esta página?"
 async function responder(original, usuario, contextoRecibido, { ruta, zona } = {}) {
+  const recordatorio = await recordar(original, usuario, { zona });
+  if (recordatorio) return recordatorio;
   // La hora del equipo viaja con lo que ya se sabía, para el clima
   const nombres = new Set((await buscarClientes(null)).flatMap(c => palabras([c.nombre, ...c.nicknames].join(' '))));
   // Los títulos de las páginas se miran antes de corregir: ya están bien escritos

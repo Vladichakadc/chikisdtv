@@ -9,6 +9,7 @@ import {
   CheckCircle2, XCircle, AlertTriangle, ArrowRight, Lock,
 } from 'lucide-react'
 import api from '../config/api'
+import IngresosRecientes from './IngresosRecientes'
 
 /* ── Huashu CSS tokens + animaciones ────────────────────────────────────── */
 const CSS = `
@@ -18,7 +19,7 @@ const CSS = `
     font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
     min-height: 100vh;
     background: #08080f;
-    display: flex; align-items: center; justify-content: center;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px;
     padding: 24px 16px;
     position: relative; overflow: hidden;
   }
@@ -418,6 +419,7 @@ export default function ChangePasswordPage() {
             Cifrado seguro · Política 90 días · Sesión protegida
           </div>
         </div>
+        <IngresosRecientes />
       </div>
     </>
   )
