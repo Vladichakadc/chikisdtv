@@ -13,7 +13,7 @@ await p.addInitScript(t=>{localStorage.setItem('token',t);localStorage.setItem('
 const S='section[role=dialog]',foto=async k=>console.log('FOTO',n+'-'+k,(await p.screenshot({type:'jpeg',quality:60})).toString('base64'))
 await p.waitForSelector('aside.chiki-saludo',{timeout:6000}).catch(()=>{});await p.locator('aside.chiki-saludo [aria-label="Hablar con Chiki"]').click()
 await p.waitForSelector('section[aria-label="Para hoy"]',{timeout:6000})
-let q=0;for(const [k,t] of [['mes','Muéstrame las ventas por mes'],['comp','Compara este mes con el mes pasado'],['sem','¿Cómo voy esta semana contra la pasada?'],['medio','Gráfica de medios de pago'],['falta','¿Cuánto me falta para llegar a 2 millones este mes?'],['precio','Si subo el precio 2000 pesos, ¿cuánto gano?'],['lista','¿Quién vence en los próximos 10 días?'],['orden','Ordénalos por valor']]){
+let q=0;for(const [k,t] of [['mes','Muéstrame las ventas por mes'],['comp','Compara este mes con el mes pasado'],['sem','¿Cómo voy esta semana contra la pasada?'],['lista','¿Quién vence en los próximos 10 días?'],['orden','Ordénalos por valor']]){
 await p.locator(S+' input').fill(t);await p.keyboard.press('Enter');q++;await p.waitForFunction(([s,n])=>document.querySelectorAll(s+' [aria-label="No me sirvió"]').length>=n,[S,q],{timeout:9000}).catch(()=>console.log('SIN RESPUESTA',t));await p.waitForTimeout(400);await foto(k)
 if(n==='cel')console.log(k,'RESP',(await p.locator(S+' [aria-live=polite]').innerText()).replace(/\n/g,' | ').slice(-420),'FIG',await p.locator(S+' figure').last().getAttribute('aria-label').catch(()=>null))
 console.log(n,k,'desborde',await p.evaluate(s=>{const e=document.querySelector(s+' [aria-live=polite]');return e.scrollWidth-e.clientWidth},S))}
