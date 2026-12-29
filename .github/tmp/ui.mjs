@@ -7,16 +7,15 @@ await j('POST','/admin/cuentas-padre',{cuentaId:'M001',nombreUsuario:'u',contras
 for(const [id,nombre,apellido,d] of N){await j('POST','/admin/clients/tabla-clientes',{customerId:id,nombre,apellido,movil:'3001112233',pais:'Colombia'},token)
 console.log('plan',(await j('PUT','/admin/planificador/M001-'+id,{idPantalla:'M001-'+id,cuentaId:'M001',customerId:id,nombre,apellido,nickname:'nk'+id,pantallas:1,inicioReal:f(d-30),duracionReal:f(d),...(id==='1'&&{debe:true,montoDebe:20000,debeDesde:f(-40)})},token)).slice(0,60))}
 const b=await chromium.launch({channel:'chrome'})
-for(const [n,w,h] of [['cel',390,844],['chico',320,568],['pc',1280,900]]){
+for(const [n,w,h] of [['cel',390,844],['chico',320,568],['pc',1280,800]]){
 const c=await b.newContext({viewport:{width:w,height:h},hasTouch:w<500});const p=await c.newPage();p.on('pageerror',e=>console.log('ERR',e.message));p.on('console',m=>m.type()==='error'&&console.log('CON',m.text().slice(0,160)))
-await p.addInitScript(t=>{localStorage.setItem('token',t);localStorage.setItem('name','Administrador');localStorage.setItem('chikisdtv:asistente-voz','no')},token);await p.goto(B+'/admin')
-const foto=async(k,o={})=>console.log('FOTO',n+'-'+k,(await p.screenshot({type:'jpeg',quality:55,...o})).toString('base64'))
-await p.waitForSelector('text=Requiere tu atención',{timeout:9000});await p.waitForTimeout(1200);await p.locator('[aria-label="Cerrar saludo"], aside.chiki-saludo button[aria-label*="errar"]').first().click({timeout:1500}).catch(()=>{})
-const ancho=()=>p.evaluate(()=>{const m=document.querySelector('main');return [document.documentElement.scrollWidth-innerWidth,m.scrollWidth-m.clientWidth]})
-await p.locator('h2',{hasText:'Fallas y reportes'}).scrollIntoViewIfNeeded();await p.waitForTimeout(300);await foto('resumen');console.log(n,'desborde',await ancho())
-if(n==='cel')console.log('ATENCION RESP',(await p.locator('section',{hasText:'Requiere tu atención'}).last().innerText()).replace(/\n/g,' | '),(await p.locator('section',{hasText:'Bajas de clientes'}).last().innerText()).replace(/\n/g,' | '))
-await p.getByRole('button',{name:'Ver bajas'}).click();await p.waitForTimeout(1200);await foto('verbajas');console.log(n,'RESP bajas arriba en',await p.evaluate(()=>Math.round(document.getElementById('db-bajas').getBoundingClientRect().top)));await p.evaluate(()=>document.querySelector('main').scrollTo(0,0));await p.getByRole('tab',{name:/Fallas y bajas/}).click();await p.waitForTimeout(900);
-await p.setViewportSize({width:w,height:n==='pc'?2300:3900});await p.waitForTimeout(900);await foto('tab');console.log(n,'desborde tab',await ancho())
-if(n==='cel')console.log('TAB RESP',(await p.locator('main').innerText()).replace(/\n/g,' | ').slice(0,3000))
+await p.addInitScript(t=>{localStorage.setItem('token',t);localStorage.setItem('name','Administrador');localStorage.setItem('chikisdtv:asistente-voz','no')},token);await p.goto(B+'/admin/plans')
+const S='section[role=dialog]',foto=async k=>console.log('FOTO',n+'-'+k,(await p.screenshot({type:'jpeg',quality:60})).toString('base64'))
+await p.waitForSelector('aside.chiki-saludo',{timeout:6000}).catch(()=>{});await p.locator('aside.chiki-saludo [aria-label="Hablar con Chiki"]').click()
+await p.waitForSelector('section[aria-label="Para hoy"]',{timeout:6000})
+let q=0;for(const [k,t] of [['ing','gráfica de ingresos'],['sem','¿y por semana?'],['mes','Gráfica de ingresos del mes'],['par','gráfica de ingresos y costos'],['bajas','grafica de bajas'],['fallas','gráfica de fallas']]){
+await p.locator(S+' input').fill(t);await p.keyboard.press('Enter');q++;await p.waitForFunction(([s,n])=>document.querySelectorAll(s+' [aria-label="No me sirvió"]').length>=n,[S,q],{timeout:9000}).catch(()=>console.log('SIN RESPUESTA',t));await p.waitForTimeout(400);await foto(k)
+if(n==='cel')console.log(k,'RESP FIG',await p.locator(S+' figure').count(),await p.locator(S+' figure').last().getAttribute('aria-label').catch(()=>null))
+console.log(n,k,'desborde',await p.evaluate(s=>{const e=document.querySelector(s+' [aria-live=polite]');return e.scrollWidth-e.clientWidth},S))}
 await c.close()}
 await b.close()
