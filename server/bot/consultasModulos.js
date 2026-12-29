@@ -164,26 +164,15 @@ async function porPantalla() {
 }
 
 // ── Lo que todavía no consulta ── Es mejor decirlo que contestar otra cosa.
-const PAGINA = { dashboard: ['Abrir Dashboard', '/admin'], planificador: ['Abrir Planificador', '/admin/planificador'], bajas: ['Abrir Bajas', '/admin/bajas'], analisisBajas: ['Abrir Análisis de Bajas', '/admin/analisis-bajas'], pagos: ['Abrir Análisis de Pagos', '/admin/analisis-pagos'], fallas: ['Abrir Fallas y Soporte', '/admin/fallas'] };
+// Cuando se agregue la consulta, se quita de aquí. [patrón, qué es, enlace]
 const PENDIENTES = [
-  [/\b(a quien(es)?|quien(es)?|cuant[oa]s)\b.*\b(contacte|contactamos|contactaron|llame|llamamos|le escribi|les escribi|escribimos|recordatorios?)\b/, 'a quién se contactó', 'dashboard'],
-  [/\bquien (cambio|modifico|edito|movio|toco)\b|\bque (se )?cambi(os|o|aron)\b.*\b(planificador|pantallas?|hoy|ayer)\b|\bhistorial de cambios\b/, 'el historial de cambios', 'planificador'],
-  [/\bquien (vio|ha visto|miro|consulto|reviso) (las |la |los )?(claves?|credenciales|datos de acceso)\b/, 'quién vio las claves', null],
-  [/\b(copia|copias|respaldo|backup)\b/, 'las copias de seguridad', null],
-  [/\bofert(a|as)\b.*\b(respond\w*|contest\w*|acept\w*|regreso|enviad\w*)\b|\b(respond\w*|acept\w*)\b.*\bofertas?\b|\ba quien(es)? le(s)? (ofreci|ofrecimos|he ofrecido)\b/, 'el detalle de las ofertas de regreso', 'bajas'],
-  [/\b(cuant[oa]|plata|ingresos?)\b.*\b(perd\w*|deje de recibir)\b.*\b(bajas?|cancelo|cancel\w*|se fueron)\b/, 'cuánta plata se perdió con las bajas', 'analisisBajas'],
-  [/\bcuanto (tiempo )?(duran|duraron|dura|alcanzan|alcanzaron)\b.*\b(irse|cliente\w*|cancel\w*)\b|\bcuanto (tiempo )?duran\b/, 'cuánto duraron los clientes que se fueron', 'analisisBajas'],
-  [/\b(que|cual) plan\b.*\bse van?\b/, 'eso dicho así', 'analisisBajas', ['¿Qué plan tiene más bajas?']],
-  [/\bticket\b|\b(pago|venta|compra) promedio\b/, 'el pago promedio', 'pagos'],
-  [/\b(entro|entraron|entra|recibi\w*|pagaron|pagan|pagado|ingres\w*|vendi\w*|gane|cobre)\b.*\b(dolares|usd)\b/, 'los ingresos en dólares por aparte', 'pagos'],
-  [/\bcausas?\b.*\bfallas?\b|\bfallas?\b.*\bcausas?\b/, 'las causas de las fallas', 'fallas'],
-  [/\b(cuanto|tiempo)\b.*\b(demora\w*|tarda\w*|arreglar|solucionar|resolver)\b.*\bfallas?\b/, 'cuánto se demora en arreglarse una falla', 'fallas'],
+  [/\bquien(es)?\b.*\b(inicio sesion|iniciaron sesion|se conecto|se conectaron)\b/, 'quién inició sesión', null],
+  [/\b(ip|desde donde)\b.*\b(entraron|conectaron|sesion)\b/, 'desde dónde se conectan', null],
 ];
 const pendiente = (t) => PENDIENTES.find(([re]) => re.test(t)) || null;
 function porAprender(texto) {
-  const [, que, pag, sugerencias] = pendiente(plano(texto)) || [null, 'eso', null];
-  if (sugerencias) return { texto: 'Eso sí lo sé, pero pregúntamelo así para darte el dato exacto:', sugerencias };
-  return { texto: `Todavía no consulto ${que}, y prefiero decírtelo antes que darte otro dato.${pag ? ' Puedes buscarlo en su página.' : ''}`, enlaces: pag ? [{ texto: PAGINA[pag][0], a: PAGINA[pag][1] }] : [] };
+  const [, que, enlaces] = pendiente(plano(texto)) || [null, 'eso', null];
+  return { texto: `Todavía no consulto ${que}, y prefiero decírtelo antes que darte otro dato.`, enlaces: enlaces || [] };
 }
 
 // Qué consulta de este archivo pide el mensaje; null si ninguna

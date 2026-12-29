@@ -67,7 +67,7 @@ async function contestar(texto, previo, original) {
   }
   // Pedir un mensaje o los pasos es claro por sí solo, aunque nombre la deuda
   // del cliente anterior; lo demás primero se mira si sigue la conversación
-  const propia = await regla(texto, { esCliente }), clara = ['mensaje', 'como_se_hace', 'investigar'].includes(propia);
+  const propia = await regla(texto, { esCliente }), clara = ['mensaje', 'como_se_hace', 'investigar', 'historial', 'contactos'].includes(propia);
   const sigue = clara ? null : seguir(texto, previo, { nombre, esCliente, propia });
   const directa = sigue ? null : propia;
   const { intencion, motor, parecidas = [] } = sigue ? { intencion: sigue.intencion, motor: 'contexto' } : directa ? { intencion: directa, motor: 'reglas' } : await clasificar(texto);

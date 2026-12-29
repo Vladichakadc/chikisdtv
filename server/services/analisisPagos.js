@@ -313,4 +313,4 @@ async function analisisPagos({ hoy, filtros } = {}) {
   });
 }
 
-module.exports = { analisisPagos, calcularAnalisisPagos, normalizarFiltros, medioNormal, familiaPlan };
+module.exports = { analisisPagos, calcularAnalisisPagos, normalizarFiltros, medioNormal, familiaPlan, esUSD, tipoDe, TRAMOS_DIA };
