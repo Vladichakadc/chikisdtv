@@ -11,10 +11,13 @@ for(const [n,w,h] of [['cel',390,844],['chico',320,568],['pc',1280,800]]){
 const c=await b.newContext({viewport:{width:w,height:h},hasTouch:w<500});const p=await c.newPage();p.on('pageerror',e=>console.log('ERR',e.message));p.on('console',m=>m.type()==='error'&&console.log('CON',m.text().slice(0,160)))
 await p.addInitScript(t=>{localStorage.setItem('token',t);localStorage.setItem('name','Administrador');localStorage.setItem('chikisdtv:asistente-voz','no')},token);await p.goto(B+'/admin/fallas')
 const foto=async(k,o={})=>console.log('FOTO',n+'-'+k,(await (o.el||p).screenshot({type:'jpeg',quality:o.q||60})).toString('base64'))
-await p.waitForTimeout(1500)
-await p.getByRole('button',{name:/Preguntar|asistente/i}).last().click();await p.waitForTimeout(6000)
-const q=[['centro','muéstrame el centro de operaciones'],['disp','gráfica de disponibilidad del servicio'],['calor','mapa de calor de fallas'],['flujo','gráfica de fallas arregladas'],['cuentas','estado de las cuentas'],['tipo','gráfica de fallas por tipo']]
-for(const [k,t] of q){const caja=p.locator('form textarea, form input[type=text], form input:not([type])').last();await caja.fill(t);await caja.press('Enter');await p.waitForTimeout(3500);await foto(k)
-console.log(n,k,'desborde',await p.evaluate(()=>{const d=document.documentElement;return [d.scrollWidth-innerWidth,[...document.querySelectorAll('figure')].map(f=>f.scrollWidth-f.clientWidth)]}))}
+await p.waitForTimeout(1200)
+const ancho=()=>p.evaluate(()=>{const m=document.querySelector('main');return [document.documentElement.scrollWidth-innerWidth,m.scrollWidth-m.clientWidth]})
+await p.getByRole('tab',{name:'Guías de soporte'}).click();await p.waitForTimeout(700)
+await p.setViewportSize({width:w,height:n==='pc'?1300:2300});await p.waitForTimeout(600);await foto('guias');console.log(n,'desborde',await ancho())
+await p.getByRole('button',{name:/Ver los \d+ pasos/}).click();await p.getByRole('button',{name:'Imágenes'}).click()
+await p.waitForSelector('section[aria-label="Imágenes del paso a paso"] img',{timeout:25000}).catch(()=>console.log('SIN imagenes'));await p.waitForTimeout(2500);console.log(n,'RESP imagenes',await p.locator('section[aria-label="Imágenes del paso a paso"] img').count())
+if(n==='cel'){const u=await p.$$eval('section[aria-label="Imágenes del paso a paso"] img',l=>l.map(x=>x.src));let k=0;for(const x of u){const b=await p.evaluate(async x=>{const r=await fetch(x),q=await createImageBitmap(await r.blob()),c=document.createElement('canvas');c.width=q.width/2;c.height=q.height/2;c.getContext('2d').drawImage(q,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.75).split(',')[1]},x);console.log('FOTO','guia-'+(++k),b)}}
+await p.getByRole('button',{name:/Dice aplicación no instalada/i}).click();await p.waitForTimeout(600);await foto('falla');console.log(n,'desborde',await ancho())
 await c.close()}
 await b.close()
