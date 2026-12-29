@@ -1,29 +1,28 @@
 import {chromium} from 'playwright'
 const B='http://localhost:4000',j=async(m,u,b,t)=>(await fetch(B+'/api'+u,{method:m,headers:{'content-type':'application/json',...(t&&{authorization:'Bearer '+t})},body:b&&JSON.stringify(b)})).text()
 const {token}=JSON.parse(await j('POST','/auth/login',{email:'admin@chikisdtv.com',password:'admin123'}))
-const hoy=new Date().toLocaleDateString('en-CA')
-for(const [id,nombre,apellido] of [['1','Ana','Rojas'],['2','Bruno','Diaz'],['3','Celia','Paz']])await j('POST','/admin/clients/tabla-clientes',{customerId:id,nombre,apellido,movil:'300111223'+id,pais:'Colombia'},token)
-const f=d=>{const x=new Date();x.setDate(x.getDate()+d);return x.toLocaleDateString('en-CA')}
-await j('POST','/admin/cuentas-padre',{cuentaId:'M001',nombreUsuario:'u',contrasena:'c',credito:6,fechaInicio:f(-300),fechaFin:f(20)},token)
-for(const [id,nombre,apellido] of [['1','Ana','Rojas'],['2','Bruno','Diaz'],['3','Celia','Paz']])console.log('plan',(await j('PUT','/admin/planificador/M001-'+id,{idPantalla:'M001-'+id,cuentaId:'M001',customerId:id,nombre,apellido,nickname:'nk'+id,pantallas:1,inicioReal:f(-5),duracionReal:f(25)},token)).slice(0,50))
-console.log('RESP falla',(await j('POST','/admin/fallas-cuenta',{cuentas:['M003'],cuentaId:'M003',tipo:'Sin señal',fecha:hoy},token)).slice(0,120))
+const cs=JSON.parse(await j('GET','/admin/asistente/comentarios?zona=America/Tegucigalpa',null,token)).comentarios
+console.log('RESP comentarios',cs.map(c=>c.tipo+': '+c.texto).join(' | ').slice(0,1500))
+for(const t of ['¿cómo está el clima?','¿va a llover en Medellín?'])console.log('RESP',JSON.parse(await j('POST','/admin/asistente/mensaje',{texto:t,zona:'America/Tegucigalpa'},token)).texto)
 const b=await chromium.launch({channel:'chrome'})
 for(const [n,w,h] of [['cel',390,844],['chico',320,568],['pc',1280,800]]){
-const c=await b.newContext({viewport:{width:w,height:h},hasTouch:w<500});const p=await c.newPage();p.on('pageerror',e=>console.log('ERR',e.message));p.on('console',m=>m.type()==='error'&&console.log('CON',m.text().slice(0,160)))
-await p.addInitScript(t=>{localStorage.setItem('token',t);localStorage.setItem('name','Administrador');localStorage.setItem('chikisdtv:asistente-voz','no');window.__u=[];window.open=u=>{window.__u.push(u);return{}}},token);await p.goto(B+'/admin')
+const c=await b.newContext({viewport:{width:w,height:h},hasTouch:w<500,isMobile:w<500,timezoneId:'America/Tegucigalpa',locale:'es-CO'});const p=await c.newPage();p.on('pageerror',e=>console.log('ERR',e.message));p.on('console',m=>m.type()==='error'&&console.log('CON',m.text().slice(0,160)))
+await p.addInitScript(t=>{localStorage.setItem('token',t);localStorage.setItem('name','Administrador');localStorage.setItem('chikisdtv:asistente-voz','no')},token)
+await p.clock.install();await p.goto(B+'/admin/clients')
 const foto=async q=>console.log('FOTO',n+'-'+q,(await p.screenshot({type:'jpeg',quality:65})).toString('base64'))
-await p.waitForTimeout(1500);await p.getByRole('button',{name:/Preguntar|asistente/i}).last().click();await p.waitForTimeout(2500)
-let post=[];p.on('request',r=>{if(r.method()==='POST'&&r.url().includes('avisos'))post.push(r.postData())})
-const di=async t=>{await p.getByLabel(/Escribe tu p/).fill(t);await p.getByRole('button',{name:'Enviar',exact:true}).click();await p.waitForTimeout(1800)}
-await di('envíale la solución a Bruno Diaz');const s=p.getByLabel('Mensaje de la falla').last();await s.waitFor();await foto('sol')
-const caja=s.locator('textarea');console.log(n,'RESP pasos',(await caja.inputValue()).slice(0,330).replace(/\n+/g,' | '))
-console.log(n,'desborde',await s.evaluate(e=>[e.scrollWidth-e.clientWidth,...[...e.querySelectorAll('button')].filter(x=>x.scrollWidth>x.clientWidth+1).map(x=>x.innerText)]))
-await s.getByRole('button',{name:'Lo revisamos'}).click();console.log(n,'RESP recibido',(await caja.inputValue()).slice(0,170).replace(/\n+/g,' | '))
-await caja.fill('Hola editado');await s.getByRole('button',{name:'Abrir WhatsApp'}).click();await p.waitForTimeout(700)
-console.log(n,'RESP estado',await s.getByRole('status').first().innerText(),'| url',(await p.evaluate(()=>window.__u.at(-1)))||'(copiado)','| post',post.join(' '))
-await s.getByRole('button',{name:'Ya quedó'}).click();await p.waitForTimeout(300);await s.scrollIntoViewIfNeeded();await foto('quedo')
-await di('avísales a los clientes de la cuenta M003 de la falla');const g=p.getByLabel('Mensaje de la falla').last();await p.waitForTimeout(300);await foto('cuenta')
-console.log(n,'RESP cuenta',(await g.innerText()).replace(/\n+/g,' | ').slice(0,300));await g.getByRole('button',{name:'Siguiente'}).click();console.log(n,'RESP sigue',(await g.innerText()).match(/Cliente \d de \d[^\n]*/)?.[0])
-await di('¿a quién le avisé de las fallas?');await foto('lista')
+const pasa=async ms=>{await p.clock.runFor(ms);await p.waitForTimeout(400)}
+const yo=p.getByRole('button',{name:'Hablar con Chiki'}),g=p.locator('.chiki-globo')
+await p.waitForTimeout(1500);await pasa(2500);await g.waitFor({timeout:8000}).catch(()=>console.log(n,'SIN saludo'));await foto('saludo')
+console.log(n,'RESP saludo',(await g.innerText().catch(()=>'-')).replace(/\n+/g,' | '))
+const cajas=async()=>p.evaluate(()=>{const r=e=>{const b=document.querySelector(e)?.getBoundingClientRect();return b&&[b.left,b.right,b.top,b.bottom].map(Math.round)};return {globo:r('.chiki-globo'),chiki:r('[data-abrir-chiki]'),ancho:innerWidth,alto:innerHeight,des:document.documentElement.scrollWidth-innerWidth}})
+console.log(n,'RESP cajas',JSON.stringify(await cajas()));await pasa(16000);console.log(n,'RESP globo cerrado',await g.count()===0)
+let x0=(await cajas()).chiki[0];for(let i=0;i<14;i++){await pasa(1500);if(await p.locator('.chiki[data-estado="camina"]').count()){await p.waitForTimeout(700);await foto('camina');break}}
+console.log(n,'RESP camino',x0,'->',(await cajas()).chiki[0])
+const vistos=[];for(let i=0;i<4;i++){for(let k=0;k<30&&!(await g.count());k++){await p.mouse.move(20+k,300);await pasa(15000)}if(!(await g.count())){console.log(n,'SIN comentario',i);break}vistos.push((await g.innerText()).split('\n')[0]);await foto('com'+i);if(i===0)console.log(n,'RESP cajas',JSON.stringify(await cajas()));await pasa(15000)}
+console.log(n,'RESP dijo',vistos.join(' || '))
+if(w<500){await p.locator('main').evaluate(m=>m.scrollTop=300);await p.waitForTimeout(500);await foto('agachado');await pasa(2500)}
+else{const r=(await yo.boundingBox());await p.mouse.move(r.x+50,r.y+50);await p.mouse.down();await p.mouse.move(r.x-250,r.y-200,{steps:8});await foto('cuelga');await p.mouse.up();await pasa(1500);console.log(n,'RESP solto',JSON.stringify((await cajas()).chiki),'chat abierto',await p.getByRole('dialog',{name:'Chiki, asistente'}).count())}
+await yo.click({timeout:5000}).catch(e=>console.log('ERR click',e.message.slice(0,200)));await p.getByRole('dialog',{name:'Chiki, asistente'}).waitFor({timeout:8000}).catch(()=>console.log(n,'SIN chat'));await p.waitForTimeout(700);await foto('chat')
+await p.getByRole('button',{name:'Ocultar'}).click();await p.getByRole('button',{name:'Cerrar asistente'}).click();await p.waitForTimeout(300);console.log(n,'RESP oculto: chiki',await p.locator('aside[aria-label="Chiki"]').count(),'preguntar',await p.getByRole('button',{name:'Preguntar'}).filter({visible:true}).count())
 await c.close()}
 await b.close()

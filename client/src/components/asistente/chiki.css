@@ -1,7 +1,6 @@
 /* Movimientos de Chiki. Cada uno va atado a su estado; en reposo respira, mira
    alrededor y parpadea. Solo transform y opacity: no recalculan la página. */
-/* Los pies quedan bajo el borde y solo se ven cuando salta */
-.chiki { overflow: visible; clip-path: inset(-30px -30px 0 -30px); }
+.chiki { overflow: visible; }
 .chiki * { transform-box: fill-box; transform-origin: center; }
 .chiki-ojos { animation: chiki-parpadeo 5s infinite; }
 .chiki-mirada { transform: translate(var(--mx, 0), var(--my, 0)); transition: transform .18s ease-out; }
@@ -14,8 +13,25 @@
 .chiki[data-estado="saluda"] .chiki-brazo-der, .chiki[data-estado="bien"] .chiki-brazo { transform: none; }
 .chiki[data-estado="oye"] .chiki-brazo-izq { transform: rotate(8deg) scale(.9); }
 
+.chiki[data-estado="cuelga"] .chiki-brazo { transform: none; }
+.chiki[data-mano] .chiki-brazo-der { transform: none !important; animation: none !important; }
+
+/* Piernas: giran en la cadera */
+.chiki .chiki-pierna { transform-box: view-box; transform-origin: 66px 160px; }
+.chiki .chiki-pierna-der { transform-origin: 94px 160px; }
+.chiki-viva[data-estado="camina"] .chiki-pierna { animation: chiki-paso .56s ease-in-out infinite alternate; }
+.chiki-viva[data-estado="camina"] .chiki-pierna-der { animation-direction: alternate-reverse; }
+.chiki-viva[data-estado="camina"] .chiki-todo { animation: chiki-andar .56s ease-in-out infinite; }
+.chiki-viva[data-estado="camina"] .chiki-brazo-der { animation: chiki-brazo-anda-der .56s ease-in-out infinite alternate; }
+.chiki-viva[data-estado="camina"] .chiki-brazo-izq { animation: chiki-brazo-anda-izq .56s ease-in-out infinite alternate; }
+.chiki-viva[data-estado="camina"] .chiki-mirada { transform: translate(calc(var(--rumbo, 1) * 9px), 0); }
+.chiki-viva[data-estado="camina"] .chiki-cabeza { animation: none; transform: rotate(calc(var(--rumbo, 1) * 3deg)); }
+.chiki-viva[data-estado="cuelga"] .chiki-pierna { animation: chiki-paso .3s ease-in-out infinite alternate; }
+.chiki-viva[data-estado="cuelga"] .chiki-pierna-der { animation-direction: alternate-reverse; }
+.chiki-idea { animation: chiki-idea 1.6s ease-in-out infinite alternate; }
+
 /* Bailar y saltar: se mueve entero, desde los pies */
-.chiki .chiki-todo { transform-box: view-box; transform-origin: 80px 150px; }
+.chiki .chiki-todo { transform-box: view-box; transform-origin: 80px 194px; }
 .chiki-viva[data-estado="reposo"] .chiki-todo { animation: chiki-brinco 9s 4s infinite; }
 .chiki-viva[data-estado="bien"] .chiki-todo { animation: chiki-salto .6s ease-in-out 3; }
 .chiki-viva[data-estado="baila"] .chiki-todo { animation: chiki-baile 1.3s ease-in-out infinite; }
@@ -43,6 +59,11 @@
 .chiki-zeta { animation: chiki-zeta 3s ease-in-out infinite; }
 .chiki-saludo { animation: chiki-asoma .45s cubic-bezier(.22, 1, .36, 1) both; }
 
+@keyframes chiki-paso { from { transform: rotate(20deg); } to { transform: rotate(-20deg); } }
+@keyframes chiki-andar { 0%, 100% { transform: rotate(-1.5deg); } 25%, 75% { transform: translateY(-3px); } 50% { transform: rotate(1.5deg); } }
+@keyframes chiki-brazo-anda-der { from { transform: rotate(78deg) scale(.55); } to { transform: rotate(52deg) scale(.6); } }
+@keyframes chiki-brazo-anda-izq { from { transform: rotate(-52deg) scale(.6); } to { transform: rotate(-78deg) scale(.55); } }
+@keyframes chiki-idea { from { opacity: .7; } to { opacity: 1; } }
 @keyframes chiki-parpadeo { 0%, 95%, 100% { transform: scaleY(1); } 97.5% { transform: scaleY(.1); } }
 @keyframes chiki-respira { 50% { transform: scaleY(1.05); } }
 @keyframes chiki-curioso {
@@ -79,3 +100,8 @@
   .chiki *, .chiki-saludo { animation: none !important; transition: none !important; }
   .chiki[data-estado="oye"] .chiki-onda { opacity: .8; }
 }
+
+/* Lo que comenta mientras anda por la página: el globo queda sobre su cabeza */
+.chiki-globo { bottom: 6.75rem; animation: chiki-asoma .3s cubic-bezier(.22, 1, .36, 1) both; }
+@media (min-width: 768px) { .chiki-globo { bottom: 9.25rem; } }
+@media (prefers-reduced-motion: reduce) { .chiki-globo { animation: none; } }
