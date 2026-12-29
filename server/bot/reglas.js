@@ -8,6 +8,7 @@ const { puedeExplorar } = require('./explorar');
 const { temaDe } = require('./investigar');
 const { moduloDe } = require('./consultasModulos');
 const { registroDe } = require('./consultasRegistro');
+const { analisisDe } = require('./consultasAnalisis');
 const { medioDicho } = require('./medios');
 const { reconocer } = require('./sintomas');
 const { plano, palabras } = require('./texto');
@@ -59,7 +60,7 @@ async function regla(texto, { esCliente = false } = {}) {
   if (/^(si|no|ok|okey|okay|vale|dale|listo|bueno|bien|ya|claro|perfecto|entendido|de acuerdo|aja)$/.test(t)) return 'entendido';
   if (!esCliente && /^(chiki )?(puedes |sabes |ponte a |quiero que )?(baila|bailas|bailar|bailes|bailame|salta|saltas|saltar|saltes|brinca|brincar)( chiki| un poco| para mi| por favor)*$/.test(t)) return 'baila';
   if (!esCliente && /\bno (han|ha) (vuelto|regresado) a (comprar|pagar|renovar)\b/.test(t)) return 'vencidas';
-  const visto = reconocer(t), reporta = !!(visto.tipo || visto.opciones), modulo = registroDe(t, { esCliente }) || (esCliente ? null : moduloDe(t));
+  const visto = reconocer(t), reporta = !!(visto.tipo || visto.opciones), modulo = analisisDe(t, { esCliente }) || registroDe(t, { esCliente }) || (esCliente ? null : moduloDe(t));
   if (modulo && !(reporta && modulo === 'equipos')) return modulo;
   if (temaDe(t, { esCliente })) return 'investigar';
   // "a Luis se le congela la imagen": primero cómo ayudarlo
@@ -134,8 +135,8 @@ async function regla(texto, { esCliente = false } = {}) {
 
 // Lo que se pidió y la respuesta no separó. Es mejor decirlo que dejar creer que
 // la cifra ya viene filtrada.
-const CON_FECHA = new Set(['historial', 'contactos', 'accesos_claves', 'ofertas', 'bajas_detalle', 'fallas_detalle', 'pagos_detalle', 'equipos', 'recargas_hechas', 'margen', 'lineas', 'por_aprender', 'por_vencer', 'vencidas', 'cuentas_padre', 'finanzas', 'bajas', 'motivos_baja', 'explicar', 'mejores_clientes', 'planes_vendidos', 'medios_pago', 'mejor_mes', 'nuevos', 'por_cobrar', 'ventas_equipos', 'comparar', 'cliente', 'pagos_lista', 'fallas_resumen', 'deudas', 'tareas', 'recargas', 'caja', 'cuenta', 'fecha', 'pronostico', 'correccion', 'como_se_hace', 'guia_falla', 'equipos_lista', 'diagnostico', 'promedio', 'saludo', 'gracias', 'ayuda', 'ganancia_cuenta', 'metas', 'gastos', 'no_entendidas', 'mensaje', 'explorar', 'investigar']);
-const CON_PLAN = new Set(['margen_planes', 'por_aprender', 'pagos_detalle', 'historial', 'contactos', 'por_vencer', 'vencidas', 'planes', 'planes_vendidos', 'por_plan', 'pagos_lista', 'cliente', 'cuenta', 'mensaje', 'explorar', 'investigar', 'como_se_hace', 'correccion', 'pronostico', 'guia_falla']);
+const CON_FECHA = new Set(['bajas_analisis', 'bajas_tras_falla', 'fallas_quien', 'fallas_de', 'costos', 'queda', 'resultados', 'historial', 'contactos', 'accesos_claves', 'ofertas', 'bajas_detalle', 'fallas_detalle', 'pagos_detalle', 'equipos', 'recargas_hechas', 'margen', 'lineas', 'por_aprender', 'por_vencer', 'vencidas', 'cuentas_padre', 'finanzas', 'bajas', 'motivos_baja', 'explicar', 'mejores_clientes', 'planes_vendidos', 'medios_pago', 'mejor_mes', 'nuevos', 'por_cobrar', 'ventas_equipos', 'comparar', 'cliente', 'pagos_lista', 'fallas_resumen', 'deudas', 'tareas', 'recargas', 'caja', 'cuenta', 'fecha', 'pronostico', 'correccion', 'como_se_hace', 'guia_falla', 'equipos_lista', 'diagnostico', 'promedio', 'saludo', 'gracias', 'ayuda', 'ganancia_cuenta', 'metas', 'gastos', 'no_entendidas', 'mensaje', 'explorar', 'investigar']);
+const CON_PLAN = new Set(['fallas_de', 'margen_planes', 'por_aprender', 'pagos_detalle', 'historial', 'contactos', 'por_vencer', 'vencidas', 'planes', 'planes_vendidos', 'por_plan', 'pagos_lista', 'cliente', 'cuenta', 'mensaje', 'explorar', 'investigar', 'como_se_hace', 'correccion', 'pronostico', 'guia_falla']);
 function avisos(texto, intencion) {
   const p = periodoDe(texto), partes = [];
   if (p.dicho && !p.enCurso && p.tipo !== 'todo' && p.nombre !== 'hoy' && !CON_FECHA.has(intencion)) partes.push('no separé por la fecha que dijiste, es la situación de hoy');

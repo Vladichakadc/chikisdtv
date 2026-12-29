@@ -10,7 +10,7 @@ const { nombreCompleto } = require('../services/fallasCuenta');
 const { esPago } = require('../utils/ingresos');
 const { enCache } = require('../utils/cacheDashboard');
 const { daysFromNow, todayStr } = require('../utils/dateUtils');
-const { periodoDe, enPeriodo, planDe, porCodigo } = require('./entidades');
+const { periodoDe, mesesHastaHoy, anioHastaHoy, enPeriodo, planDe, porCodigo } = require('./entidades');
 const { buscarClientes, nClientes } = require('./clientes');
 const { plano, palabras, dias, cop, recortar, ruta } = require('./texto');
 
@@ -37,8 +37,7 @@ const quienFue = (email) => txt(email).split('@')[0] || 'sin usuario registrado'
 const periodo = (texto, porDefecto) => { const p = periodoDe(texto); return p.dicho ? p : periodoDe(porDefecto); };
 const DOCE = 'ultimos 12 meses';
 const MAX_CAMBIOS = 3000;
-const conMesActual = (p) => (p.tipo === 'meses' ? { ...p, hasta: '9999-12' } : p);
-const doceMeses = (texto) => { const p = periodoDe(texto); return p.dicho ? p : { ...conMesActual(periodoDe(DOCE)), nombre: 'los últimos 12 meses' }; };
+const oEnUnAnio = (texto, unAnio) => { const p = periodoDe(texto); return p.dicho ? p : unAnio(); };
 
 const ACCION = { editar: 'editó', crear: 'creó', eliminar: 'eliminó', renovar: 'renovó', baja: 'dio de baja', sincronizar: 'sincronizó', deshacer: 'deshizo un cambio' };
 const valor = (v) => (v === true ? 'sí' : v === false ? 'no' : v == null || v === '' ? 'vacío' : String(v));
@@ -88,7 +87,7 @@ async function contactos(texto, ctx = {}) {
   return { texto: `${mayus(cuandoEs(p))} se contactó a ${nClientes(g.length)}.${nota}`, ...recortar(g.map(([k, rs]) => fila(nombres.get(k) || rs[0].nickname || k, detalle(rs[0]), ruta(rs[0].customerId)))), enlaces };
 }
 
-const MOTIVO = { ver: 'ver la clave', copiar: 'copiarla', exportar_excel: 'exportar el Planificador', exportar_cuentas_padre: 'exportar Cuentas Padre', aviso_mantenimiento: 'avisar a clientes' };
+const MOTIVO = { asistente: 'verla con Chiki', ver: 'ver la clave', copiar: 'copiarla', exportar_excel: 'exportar el Planificador', exportar_cuentas_padre: 'exportar Cuentas Padre', aviso_mantenimiento: 'avisar a clientes' };
 async function accesosClaves(texto) {
   const p = periodo(texto, 'ultimos 7 dias'), l = (await AccesoCredencial.findAll({ attributes: ['usuarioEmail', 'motivo', 'cantidad', 'createdAt'], order: [['id', 'DESC']], raw: true })).filter(a => enPeriodo(p, diaDe(a.createdAt)));
   if (!l.length) return { texto: `Nadie vio claves ${cuandoEs(p)}, según el registro de la aplicación.` };
@@ -123,7 +122,7 @@ async function ofertas(texto) {
 
 // ── Bajas (reglas de services/analisisBajas.js) ──
 async function bajasDetalle(texto) {
-  const t = plano(texto), enlaces = enlace('Abrir Análisis de Bajas', '/admin/analisis-bajas'), p = doceMeses(texto);
+  const t = plano(texto), enlaces = enlace('Abrir Análisis de Bajas', '/admin/analisis-bajas'), p = oEnUnAnio(texto, mesesHastaHoy);
   const filas = await enCache('asistente-bajas-detalle', async () => filasDeBajas(await Baja.findAll({ raw: true }), await Venta.findAll({ attributes: ['customerId', 'fecha', 'tipoPago', 'tipoPlan', 'precioVenta'], raw: true })));
   const l = filas.filter(f => f.fechaBaja && f.categoria !== 'cambio_cuenta' && enPeriodo(p, f.fechaBaja)), cuando = mayus(cuandoEs(p));
   if (!l.length) return { texto: `No hay bajas registradas ${cuandoEs(p)}.`, enlaces };
@@ -143,7 +142,7 @@ async function bajasDetalle(texto) {
 
 // ── Fallas (reglas de client: pages/admin/fallas/resumen.js) ──
 async function fallasDetalle(texto) {
-  const enlaces = enlace('Abrir Fallas y Soporte', '/admin/fallas'), p = doceMeses(texto);
+  const enlaces = enlace('Abrir Fallas y Soporte', '/admin/fallas'), p = oEnUnAnio(texto, anioHastaHoy);
   const l = (await FallaCuenta.findAll({ attributes: ['tipo', 'causa', 'fecha', 'solucionada'], raw: true })).filter(f => enPeriodo(p, f.fecha));
   if (!l.length) return { texto: `No hay fallas registradas ${cuandoEs(p)}.`, enlaces };
   if (/\bcausas?\b/.test(plano(texto))) {
@@ -197,7 +196,7 @@ function registroDe(t, { esCliente = false } = {}) {
   if (dice(/\bcausas?\b.*\bfallas?\b|\bfallas?\b.*\bcausas?\b/) || (dice(/\bfallas?\b/) && dice(/\b(cuanto|tiempo)\b.*\b(demor\w*|tard\w*|arregl\w*|solucion\w*|resolver)\b/))) return 'fallas_detalle';
   if (dice(/\bticket\b|\b(pago|venta|compra|cobro) promedio\b|\bcuanto paga\b.*\ben promedio\b/) && !dice(/\bequipos?\b/)) return 'pagos_detalle';
   if (dice(/\b(entro|entraron|entra|recib\w*|pagaron|pagan|pagado|ingres\w*|vendi\w*|gane|cobre|pagos|ventas)\b.*\b(dolares|usd|moneda)\b|\b(que|cual) moneda\b/)) return 'pagos_detalle';
-  if (dice(/\brenovaci\w*\b.*\b(o|contra|vs|y)\b.*\b(nuev\w*|activaci\w*)\b/) && dice(/\b(mas|que|cual|entra|deja)\b/)) return 'pagos_detalle';
+  if (dice(/\brenovaci\w*\b.*\b(o|contra|vs|y)\b.*\b(nuev\w*|activaci\w*)\b/) && dice(/\b(mas|que|cual|entra|entro|entraron|deja)\b/)) return 'pagos_detalle';
   if (dice(/\bdias? del mes\b/) && dice(/\b(pag\w*|entra\w*|ingres\w*|plata)\b/)) return 'pagos_detalle';
   return null;
 }

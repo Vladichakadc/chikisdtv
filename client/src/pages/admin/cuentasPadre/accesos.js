@@ -1,5 +1,6 @@
 // Textos del registro de accesos a claves. Motivos: server/services/bitacoraCredenciales.js
 export const MOTIVOS = {
+  asistente: 'Vio la clave con Chiki',
   cuentas_padre: 'Vio claves en Cuentas Padre',
   edicion_cuenta: 'Vio la clave al editar una cuenta',
   exportar_cuentas_padre: 'Descargó el Excel de Cuentas Padre',

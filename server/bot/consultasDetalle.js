@@ -7,7 +7,7 @@ const { nombreCompleto } = require('../services/fallasCuenta');
 const { esPago } = require('../utils/ingresos');
 const { calcDias, varianteDe } = require('../utils/planificadorAlerta');
 const { enCache } = require('../utils/cacheDashboard');
-const { diasDe, rangoVence, periodoDe, enPeriodo, planDe, cifra, nombreMes, umbralMonto } = require('./entidades');
+const { diasDe, rangoVence, periodoDe, anioHastaHoy, enPeriodo, planDe, cifra, nombreMes, umbralMonto } = require('./entidades');
 const { filasPlanificador } = require('../services/filasPlanificador');
 const { porCliente, conPantallas, cuantasPantallas, nPantallas, nClientes } = require('./clientes');
 const { codigosDe, lugarDe } = require('./reglas');
@@ -150,7 +150,7 @@ const consultasDetalle = {
   },
 
   async fallas_resumen(texto) {
-    const dicho = periodoDe(texto), p = dicho.dicho ? dicho : { ...periodoDe('ultimos 12 meses'), hasta: '9999-12', nombre: 'los últimos 12 meses' }, enlaces = enlace('Abrir Fallas y Soporte', '/admin/fallas');
+    const dicho = periodoDe(texto), p = dicho.dicho ? dicho : anioHastaHoy(), enlaces = enlace('Abrir Fallas y Soporte', '/admin/fallas');
     const { cuentas, pantallas } = await codigosDe(texto), de = [...pantallas, ...cuentas], donde = de.length ? ` en ${de.join(', ')}` : '';
     const l = (await FallaCuenta.findAll({ attributes: ['cuentaId', 'idPantalla', 'tipo', 'fecha', 'solucionada'], raw: true }))
       .filter(f => enPeriodo(p, f.fecha) && (!de.length || (pantallas.length ? pantallas.includes(f.idPantalla) || (!f.idPantalla && pantallas.some(x => x.startsWith(`${f.cuentaId}-`))) : cuentas.includes(f.cuentaId))));

@@ -183,6 +183,10 @@ function periodoDe(texto, hoy = new Date()) {
   const m = mesDe(texto, hoy), ym = `${m.anio}-${m.mes.padStart(2, '0')}`;
   return { dicho: conMes || /\bmes\b/.test(t), tipo: 'mes', desde: ym, hasta: ym, nombre: m.nombre, enCurso: ym === masMes(0) };
 }
+// Los "Últimos 12 meses" de Análisis de Bajas: el mes en curso y los 11 anteriores.
+// Los de Fallas y Soporte son 365 días.
+const mesesHastaHoy = (hoy = new Date()) => ({ tipo: 'meses', desde: new Date(hoy.getFullYear(), hoy.getMonth() - 11, 1).toLocaleDateString('en-CA').slice(0, 7), hasta: '9999-12', nombre: 'los últimos 12 meses' });
+const anioHastaHoy = (hoy = new Date()) => ({ tipo: 'dias', desde: new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() - 364).toLocaleDateString('en-CA'), hasta: '9999-12-31', nombre: 'en los últimos 12 meses' });
 // ¿La fecha (AAAA-MM-DD) o el mes (AAAA-MM) cae en el período?
 const enPeriodo = (p, fecha) => { const f = String(fecha || '').slice(0, p.desde.length); return !!f && f >= p.desde && f <= p.hasta; };
 
@@ -226,4 +230,4 @@ const COMUNES = new Set([
 const NO_ES_ID = new RegExp(`\\b\\d{1,3} dias?\\b|\\b20\\d\\d\\b|\\b\\d{1,2} (?:de (?:${MESES.join('|')})|al|hasta)\\b|\\bel (?:dia )?\\d{1,2}(?=[?!. ]*$)|\\$ ?\\d[\\d.,]*|\\b\\d[\\d.,]* ?(?:mil|millon|millones|pesos|dolares|pantallas?)\\b|\\b(?:mas|menos) de \\d[\\d.,]*`, 'g');
 const nombreDe = (texto) => palabras(plano(texto).replace(NO_ES_ID, ' ')).filter(w => /^\d+$/.test(w) || !COMUNES.has(w));
 
-module.exports = { conAnio, diasDe, mesDe, fechaDe, rangoVence, umbralDias, umbralMonto, planDe, porCodigo, cifra, periodoDe, enPeriodo, mesesDe, aniosDe, mencionaMes, nombreMes, tipoFallaDe, nombreDe, palabras };
+module.exports = { conAnio, diasDe, mesDe, fechaDe, rangoVence, umbralDias, umbralMonto, planDe, porCodigo, cifra, periodoDe, mesesHastaHoy, anioHastaHoy, enPeriodo, mesesDe, aniosDe, mencionaMes, nombreMes, tipoFallaDe, nombreDe, palabras };

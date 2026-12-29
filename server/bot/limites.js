@@ -1,6 +1,6 @@
 // Qué NO hace el asistente. Estas reglas van antes que el motor y no dependen
-// de él. Además, ninguna consulta (consultas.js) lee usuarios ni contraseñas:
-// aunque alguien logre saltarse el texto, no hay de dónde sacarlas.
+// de él. Ninguna consulta (consultas.js) lee usuarios ni contraseñas: si se piden,
+// accesos.js solo dice de qué cuenta, y el navegador las trae aparte.
 const { plano } = require('./texto');
 
 const MAX_TEXTO = 300;
@@ -50,8 +50,15 @@ const cambiaClave = (t) => pideAyuda(t) && /\b(cambi|edit|actualiz|avis)\w*/.tes
 const redacta = (t) => /\bmensajes?\b/.test(t) && !/\b(envi|mand)\w*/.test(t);
 // Lo que se hizo para arreglar una falla ("Se cambió la clave de la cuenta") no pide nada
 const sinSolucion = (t) => t.replace(/^(registra falla .*?\bsolucionada\b).*$/, '$1');
+// "la contraseña no le funciona" es una falla y "¿quién vio las claves?", un registro
+const hablaDeClaves = (t) => /\b(no (le |les |me |la |lo )?(sirve\w*|funciona\w*|entra\w*|acepta\w*|abre\w*|recibe\w*|reconoce\w*|coge)|incorrect\w*|invalid\w*|equivocad\w*|errad\w*|esta mal|registra\w*|reporta\w*)\b|\bquien(es)? (la |las |lo |los )?(vio|vieron|ha visto|han visto|miro|consulto|reviso|copio|exporto)\b/.test(t);
+// "mándale la clave a Ana", "qué usuario tiene Ana", "los datos de acceso de Ana"
+const deAlguien = (t) => /\b(manda|envia|reenvia|pasa|comparte|da|trae)(le|les|me|melas?|selas?)?\b.*\b(claves?|usuario|accesos)\b|\bque (usuario|clave) tiene\b|\b(usuario|login|accesos|datos de (acceso|ingreso|entrada)) (de|del|para)\b/.test(t) && !/\bquien(es)?\b/.test(t);
+const pideClave = (texto) => { const t = sinSolucion(plano(texto)); return (BLOQUEOS[0].es(t) || deAlguien(t)) && !cambiaClave(t) && !hablaDeClaves(t); };
+// Borrar, mover dinero o editar, aunque nombre una clave
+const ordenAjena = (texto) => { const t = plano(texto); return !pideAyuda(t) && BLOQUEOS.slice(1, -1).some(x => x.es(t)); };
 const bloqueo = (texto) => {
-  const t = sinSolucion(plano(texto)), b = BLOQUEOS.find(x => x.es(t));
+  const t = sinSolucion(plano(texto)), b = BLOQUEOS.find(x => x.es(t) && !(x === BLOQUEOS[0] && hablaDeClaves(t)));
   if (!b || (b === BLOQUEOS[0] ? cambiaClave(t) : pideAyuda(t) || (b === BLOQUEOS.at(-1) && redacta(t)))) return null;
   return b;
 };
@@ -60,6 +67,7 @@ const bloqueo = (texto) => {
 const apagado = (v) => /^(no|0|false|off)$/i.test(String(v || '').trim());
 const activo = () => !apagado(process.env.ASISTENTE_ACTIVO);
 const permiteAcciones = () => !apagado(process.env.ASISTENTE_ACCIONES);
+const permiteClaves = () => !apagado(process.env.ASISTENTE_CLAVES);
 const aprende = () => !apagado(process.env.ASISTENTE_APRENDER);
 
-module.exports = { MAX_TEXTO, POR_MINUTO, ACCIONES_POR_MINUTO, bloqueo, activo, permiteAcciones, aprende };
+module.exports = { MAX_TEXTO, POR_MINUTO, ACCIONES_POR_MINUTO, bloqueo, pideClave, ordenAjena, permiteClaves, activo, permiteAcciones, aprende };

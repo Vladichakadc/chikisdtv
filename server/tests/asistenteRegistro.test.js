@@ -66,7 +66,7 @@ test('quién vio claves, sin mostrar ninguna', async () => {
   const r = await pedir('¿quién vio las claves?');
   assert.match(r.texto, /solo maria vio claves/);
   assert.doesNotMatch(JSON.stringify(r), /secret/);
-  assert.equal((await pedir('dame la clave de la cuenta M1')).intencion, 'limite');
+  assert.equal((await pedir('dame la clave de la cuenta M1')).intencion, 'accesos');
 });
 
 test('ofertas de regreso: a quién y qué respondió', async () => {
