@@ -9,13 +9,17 @@ console.log('plan',(await j('PUT','/admin/planificador/M001-'+id,{idPantalla:'M0
 const b=await chromium.launch({channel:'chrome'})
 for(const [n,w,h] of [['cel',390,844],['chico',320,568],['pc',1280,800]]){
 const c=await b.newContext({viewport:{width:w,height:h},hasTouch:w<500});const p=await c.newPage();p.on('pageerror',e=>console.log('ERR',e.message));p.on('console',m=>m.type()==='error'&&console.log('CON',m.text().slice(0,160)))
-await p.addInitScript(t=>{localStorage.setItem('token',t);localStorage.setItem('name','Administrador');localStorage.setItem('chikisdtv:asistente-voz','no')},token);await p.goto(B+'/admin/plans')
-const S='section[role=dialog]',foto=async k=>console.log('FOTO',n+'-'+k,(await p.screenshot({type:'jpeg',quality:60})).toString('base64'))
-await p.waitForSelector('aside.chiki-saludo',{timeout:6000}).catch(()=>{});await p.locator('aside.chiki-saludo [aria-label="Hablar con Chiki"]').click()
-await p.waitForSelector('section[aria-label="Para hoy"]',{timeout:6000})
-let q=0;for(const [k,t] of [['ing','gráfica de ingresos'],['sem','¿y por semana?'],['mes','Gráfica de ingresos del mes'],['par','gráfica de ingresos y costos'],['bajas','grafica de bajas'],['fallas','gráfica de fallas']]){
-await p.locator(S+' input').fill(t);await p.keyboard.press('Enter');q++;await p.waitForFunction(([s,n])=>document.querySelectorAll(s+' [aria-label="No me sirvió"]').length>=n,[S,q],{timeout:9000}).catch(()=>console.log('SIN RESPUESTA',t));await p.waitForTimeout(400);await foto(k)
-if(n==='cel')console.log(k,'RESP FIG',await p.locator(S+' figure').count(),await p.locator(S+' figure').last().getAttribute('aria-label').catch(()=>null))
-console.log(n,k,'desborde',await p.evaluate(s=>{const e=document.querySelector(s+' [aria-live=polite]');return e.scrollWidth-e.clientWidth},S))}
+await p.addInitScript(t=>{localStorage.setItem('token',t);localStorage.setItem('name','Administrador');localStorage.setItem('chikisdtv:asistente-voz','no')},token);await p.goto(B+'/admin/fallas')
+const foto=async(k,o={})=>console.log('FOTO',n+'-'+k,(await (o.el||p).screenshot({type:'jpeg',quality:o.q||60})).toString('base64'))
+await p.waitForSelector('text=Estado de las cuentas',{timeout:9000});await p.waitForTimeout(1500);await foto('arriba')
+const ancho=()=>p.evaluate(()=>{const m=document.querySelector('main');return [document.documentElement.scrollWidth-innerWidth,m.scrollWidth-m.clientWidth]})
+await p.setViewportSize({width:w,height:n==='pc'?1900:3500});await p.waitForTimeout(900);await foto('noc');console.log(n,'desborde',await ancho())
+if(n==='cel')console.log('NOC RESP',(await p.locator('#panel-noc').innerText()).replace(/\n/g,' | ').slice(0,2600))
+await p.setViewportSize({width:w,height:h});
+await p.getByRole('button',{name:/Cuenta M007/}).click();await p.waitForTimeout(700);console.log(n,'RESP cuenta',(await p.locator('#panel-registros [role=status]').innerText()))
+await p.getByRole('tab',{name:'Centro de operaciones'}).click();await p.waitForTimeout(400)
+await p.getByRole('button',{name:/Escribir por WhatsApp por la falla de Cliente 29/}).click();await p.waitForSelector('section[aria-label="Imágenes del paso a paso"]',{timeout:9000}).catch(()=>console.log('SIN modal'))
+await p.waitForSelector('section[aria-label="Imágenes del paso a paso"] img',{timeout:25000}).catch(()=>console.log('SIN imagenes'));await p.waitForTimeout(500);await foto('modal')
+if(n==='cel'){const u=await p.$$eval('section[aria-label="Imágenes del paso a paso"] img',l=>l.map(x=>x.src));let k=0;for(const x of u){const b=await p.evaluate(async x=>{const r=await fetch(x),q=await createImageBitmap(await r.blob()),c=document.createElement('canvas');c.width=q.width/2;c.height=q.height/2;c.getContext('2d').drawImage(q,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.75).split(',')[1]},x);console.log('FOTO','guia-'+(++k),b)}console.log('guia RESP',u.length)}
 await c.close()}
 await b.close()
