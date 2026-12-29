@@ -10,6 +10,7 @@ import AccesosCuenta from './AccesosCuenta'
 import Chiki from './Chiki'
 import { LEYENDA, chikiVisible, estadoChiki, guardarChiki } from './estadoChiki'
 import Grafico, { Avance, Barra, Indicador } from './Grafico'
+import EnvioFalla from './EnvioFalla'
 import MensajeListo from './MensajeListo'
 import Opinion from './Opinion'
 import ParaHoy from './ParaHoy'
@@ -60,6 +61,7 @@ function Mensaje({ m, ocupado, onPreguntar, onResolver, onNavegar, onEscuchar, s
         </div>
       )}
 
+      {m.envioFalla && <EnvioFalla e={m.envioFalla} />}
       {m.soporte && <SoporteNivel1 s={m.soporte} />}
 
       {m.accion && (

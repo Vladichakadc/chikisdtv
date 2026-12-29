@@ -23,6 +23,7 @@ const { consultasRegistro } = require('./consultasRegistro');
 const { familiaPlan } = require('../services/analisisPagos');
 const { respuestaCliente } = require('./fichaHablada');
 const { mensaje } = require('./mensajes');
+const { avisoFalla, avisados } = require('./avisoFalla');
 const { soporte, sigueIgual, yaFunciona } = require('./soporte');
 const { opiniones } = require('./opiniones');
 const { resumenDia } = require('./resumenDia');
@@ -72,9 +73,9 @@ const consultas = {
     texto: (/\b(eres|llamas)\b/.test(palabras(texto).join(' ')) ? 'Soy Chiki, el asistente de ChikidsTV. Soy un programa, no una persona. ' : '') + 'Te digo cómo va el negocio y qué atender primero. Consulto tareas, vencimientos, deudas, pantallas libres, cuentas padre, clientes, planes, equipos y soporte. '
       + 'También ventas, qué cambió de un mes a otro, mejores clientes, medios de pago, bajas y sus motivos, costos, recargas, metas y caja. '
       + 'Cruzo datos, como "clientes de Cali con plan anual que deben", e investigo a fondo las ventas, las bajas o un cliente. '
-      + 'Explico cómo se hace cada cosa en la aplicación y preparo el mensaje de cobro o de renovación para que lo envíes tú. '
+      + 'Explico cómo se hace cada cosa en la aplicación y preparo el mensaje de cobro, de renovación o la solución de una falla para que lo envíes tú. '
       + 'Registro fallas y marco clientes contactados, siempre con tu confirmación. También te muestro el usuario y la contraseña de una cuenta padre, listos para copiar o enviar.',
-    sugerencias: [...EJEMPLOS, '¿Qué módulos conoces?', 'Investiga el negocio', '¿Qué ciudad me deja más plata?', '¿Cómo renuevo a un cliente?', '¿Qué hago con el error 508?', '¿Qué preguntas no entendiste?'],
+    sugerencias: [...EJEMPLOS, '¿Qué módulos conoces?', 'Investiga el negocio', '¿Qué ciudad me deja más plata?', '¿Cómo renuevo a un cliente?', '¿Qué hago con el error 508?', '¿A quién le avisé de las fallas?', '¿Qué preguntas no entendiste?'],
   }),
 
   async tareas() {
@@ -235,6 +236,10 @@ const consultas = {
 
   // Soporte de nivel 1. `paso`: lo que contestó después de probar
   guia_falla: (texto, ctx = {}) => ({ igual: sigueIgual, funciona: yaFunciona }[ctx.paso] || soporte)(texto, ctx),
+
+  // El mensaje de una falla registrada, y a quién ya se le escribió (avisoFalla.js)
+  aviso_falla: (texto, ctx = {}) => avisoFalla(texto, ctx),
+  avisados: (texto) => avisados(texto),
 
   riesgo: async (texto) => riesgo(texto),
   al_dia: async () => resumenDia(),
