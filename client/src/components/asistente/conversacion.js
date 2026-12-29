@@ -7,6 +7,9 @@ export const INICIO = {
   sugerencias: ['¿Cómo va el negocio?', '¿Qué tengo que hacer hoy?', '¿Quién vence esta semana?', 'Un cliente tiene una falla'],
 }
 
+// La primera frase, con el saludo de la hora
+export const inicioCon = (saludo) => [{ ...INICIO, texto: INICIO.texto.replace('Hola, soy', `${saludo} Soy`) }]
+
 // La conversación no se guarda en el navegador: tiene datos de clientes
 export function reducir(mensajes, a) {
   switch (a.tipo) {

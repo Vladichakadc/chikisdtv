@@ -4,11 +4,12 @@ import { ArrowRight, Mic, Send, Square, Volume2, VolumeX, X } from 'lucide-react
 import api from '../../config/api'
 import { cn } from '../../utils/cn'
 import { Button } from '../ui/Button'
-import { INICIO, MAX_TEXTO, mensajeError, reducir, sinLeer } from './conversacion'
+import { MAX_TEXTO, inicioCon, mensajeError, reducir, sinLeer } from './conversacion'
 import AvisoVoz from './AvisoVoz'
 import Chiki from './Chiki'
 import { LEYENDA, chikiVisible, estadoChiki, guardarChiki } from './estadoChiki'
 import MensajeListo from './MensajeListo'
+import { nombreGuardado, saludoDe } from './saludo'
 import SoporteNivel1 from './SoporteNivel1'
 import { AVISO_PRIVACIDAD, AVISO_TECLADO, avisoAceptado, escuchar, faltaAvisar, mensajeMicrofono, puedeEscuchar, revisarLocal } from './microfono'
 import { cargarModelo, descargado, escucharLocal, puedeLocal, soltarModelo } from './microfonoLocal'
@@ -87,8 +88,11 @@ function Mensaje({ m, ocupado, onPreguntar, onResolver, onNavegar, onEscuchar, s
   )
 }
 
-export default function Asistente({ abierto, onCerrar }) {
-  const [mensajes, enviar] = useReducer(reducir, [INICIO])
+const SALUDO_MS = 3400, SUENO_MS = 90000
+
+// `pedido`: { texto } con lo que se preguntó desde el saludo
+export default function Asistente({ abierto, pedido, onCerrar }) {
+  const [mensajes, enviar] = useReducer(reducir, null, () => inicioCon(saludoDe(nombreGuardado())))
   const [texto, setTexto] = useState('')
   const [ocupado, setOcupado] = useState(false)
   const [voz, setVoz] = useState(() => estadoVoz().estado) // 'lista' | 'internet' | 'falta'
@@ -102,6 +106,9 @@ export default function Asistente({ abierto, onCerrar }) {
   const [oido, setOido] = useState(() => (puedeEscuchar() ? 'navegador' : puedeLocal() ? 'local' : 'teclado'))
   const [descarga, setDescarga] = useState(null)     // null · 'pedir' · 'bajando' · 'lista'
   const [conChiki, setConChiki] = useState(chikiVisible)
+  const [saludando, setSaludando] = useState(false)
+  const [dormido, setDormido] = useState(false)
+  const [toques, setToques] = useState(0) // tocar el panel despierta a Chiki
   const frases = useRef(null)
   const escucha = useRef(null), porVoz = useRef(false) // la última pregunta se hizo hablando
   const campo = useRef(null), final = useRef(null)
@@ -241,12 +248,29 @@ export default function Asistente({ abierto, onCerrar }) {
   // En el celular tapa toda la pantalla: al abrir un enlace hay que cerrarlo
   const alNavegar = () => { if (window.matchMedia('(max-width: 767px)').matches) onCerrar() }
 
+  // Lo que se tocó en el saludo de la página, una sola vez
+  const atendido = useRef(null)
+  useEffect(() => { if (abierto && pedido && atendido.current !== pedido) { atendido.current = pedido; preguntar(pedido.texto) } }, [abierto, pedido]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!abierto) return undefined
+    setSaludando(true)
+    const t = setTimeout(() => setSaludando(false), SALUDO_MS)
+    return () => clearTimeout(t)
+  }, [abierto])
+  // Se duerme si nadie lo usa en un rato; cualquier movimiento lo despierta
+  useEffect(() => {
+    setDormido(false)
+    if (!abierto) return undefined
+    const t = setTimeout(() => setDormido(true), SUENO_MS)
+    return () => clearTimeout(t)
+  }, [abierto, texto, oyendo, ocupado, sonando, mensajes, toques])
+
   const mostrarChiki = (v) => { setConChiki(v); guardarChiki(v) }
-  const cara = estadoChiki({ oyendo, ocupado, sonando, ultimo: mensajes[ultimo] })
+  const cara = estadoChiki({ oyendo, ocupado, sonando, ultimo: mensajes[ultimo], saludando: saludando && ultimo === 0, dormido })
 
   if (!abierto) return null
   return (
-    <section role="dialog" aria-label="Chiki, asistente"
+    <section role="dialog" aria-label="Chiki, asistente" onPointerDown={() => setToques(n => n + 1)}
       className="fixed inset-0 z-[60] flex flex-col bg-ui-background md:inset-auto md:bottom-5 md:right-5 md:h-[min(620px,calc(100dvh-2.5rem))] md:w-[390px] md:overflow-hidden md:rounded-2xl md:border md:border-ui-border md:shadow-2xl">
       <header className="flex h-14 flex-shrink-0 items-center justify-between bg-brand-accent pl-4 pr-2 text-white">
         {conChiki ? <h2 className="text-[15px] font-bold">Chiki</h2> : (
@@ -266,8 +290,8 @@ export default function Asistente({ abierto, onCerrar }) {
       {conChiki && (
         <div className="flex flex-shrink-0 items-center border-b border-ui-border bg-ui-surface pr-2">
           <button type="button" onClick={tocarMicrofono} disabled={ocupado || oyendo === 'entendiendo'} aria-label={oyendo ? 'Terminar de hablar' : 'Hablar con Chiki'}
-            className="flex min-w-0 flex-1 items-center gap-3 px-4 pt-2 text-left touch-manipulation focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-primary">
-            <Chiki estado={cara} className="h-[92px] w-[98px] flex-shrink-0" />
+            className="flex min-w-0 flex-1 items-center gap-3 px-4 pt-2 text-left touch-manipulation transition-transform duration-150 active:scale-[.97] motion-reduce:transform-none focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-primary">
+            <Chiki viva estado={cara} className="h-[92px] w-[98px] flex-shrink-0" />
             <span className="text-[13px] font-medium leading-snug text-slate-600">{LEYENDA[cara]}</span>
           </button>
           <button type="button" onClick={() => mostrarChiki(false)} className="min-h-[40px] flex-shrink-0 rounded-lg px-2.5 text-[13px] text-slate-600 hover:bg-slate-100">Ocultar</button>

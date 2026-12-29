@@ -5,6 +5,8 @@ import { cn } from '../utils/cn'
 import { grupoDe, navSections, paginaDe } from './navegacion'
 import Chiki from '../components/asistente/Chiki'
 import { chikiVisible } from '../components/asistente/estadoChiki'
+import { olvidarSaludo } from '../components/asistente/saludo'
+import SaludoChiki from '../components/asistente/SaludoChiki'
 
 /* ─── Estilos propios del shell: scrollbar fino, revelado del drawer,
        Motion se apaga con reduced-motion. ───── */
@@ -46,6 +48,7 @@ export default function DashboardLayout() {
   const [mobileOpen, setMobileOpen] = useState(false)
   const [asistente, setAsistente] = useState({ abierto: false, usado: false })
   const abrirAsistente = () => setAsistente({ abierto: true, usado: true })
+  const preguntarAChiki = (texto) => setAsistente({ abierto: true, usado: true, pedido: { texto } })
   const [expanded, setExpanded] = useState({})    // submenús abiertos, por ruta del padre
 
   const pagina = paginaDe(location.pathname)
@@ -63,6 +66,7 @@ export default function DashboardLayout() {
   const handleLogout = () => {
     localStorage.removeItem('token')
     localStorage.removeItem('role')
+    olvidarSaludo()
     navigate('/login')
   }
 
@@ -365,9 +369,10 @@ export default function DashboardLayout() {
           {chikiVisible() ? <Chiki soloCabeza className="h-7 w-8" /> : <MessageCircle size={18} className="text-brand-primary" />} Preguntar
         </button>
       )}
+      {!asistente.abierto && chikiVisible() && <SaludoChiki onAbrir={abrirAsistente} onPreguntar={preguntarAChiki} />}
       {asistente.usado && (
         <Suspense fallback={null}>
-          <Asistente abierto={asistente.abierto} onCerrar={() => setAsistente(a => ({ ...a, abierto: false }))} />
+          <Asistente abierto={asistente.abierto} pedido={asistente.pedido} onCerrar={() => setAsistente(a => ({ ...a, abierto: false }))} />
         </Suspense>
       )}
     </div>
