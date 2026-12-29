@@ -20,7 +20,7 @@ await p.setInputFiles('input[type=file]',{name:'Contactos.vcf',mimeType:'',buffe
 console.log(n,'RESP',(await d.innerText()).replace(/\n+/g,' | ').slice(0,900))
 console.log(n,'desborde',await d.evaluate(e=>[...e.querySelectorAll('*')].filter(x=>x.scrollWidth>x.clientWidth+1&&getComputedStyle(x).display!=='inline').map(x=>x.className).slice(0,3)))
 await d.getByText(/No los encontré/).click();await d.getByLabel(`Buscar a Rosa${n} Mejia en tus contactos`).fill('rosa'+n);await p.waitForTimeout(300);await foto('buscar')
-await d.getByRole('button',{name:new RegExp('Doña Rosa'+n)}).click();await d.getByRole('button',{name:'Guardar 2 teléfonos'}).click();await d.getByText('Se guardaron 2').waitFor();await p.waitForTimeout(300);await foto('fin')
+await d.getByRole('button',{name:new RegExp('Doña Rosa'+n)}).click();await d.getByRole('button',{name:'Guardar 4 teléfonos'}).click();await d.getByText('Se guardaron 4').waitFor();await p.waitForTimeout(300);await foto('fin')
 console.log(n,'RESP envio',post,'agenda fuera:',!/Medico|Doña/.test(post))
 const ver=async()=>JSON.parse(await j('GET','/admin/clients/tabla-clientes',null,token)).filter(x=>x.customerId.startsWith(String(k))&&x.customerId.length===4).map(x=>x.customerId+':'+x.movil).join(' ')
 console.log(n,'RESP guardado',await ver());await d.getByRole('button',{name:'Deshacer'}).click();await d.waitFor({state:'detached'});console.log(n,'RESP deshecho',await ver())
