@@ -22,7 +22,7 @@ function parecida(a, b) {
   return (x.length <= 1 && y.length <= 1) || (x.length === 2 && y.length === 2 && x[0] === y[1] && x[1] === y[0]);
 }
 
-const EXTRAS = 'debe deben vence vencen vencio vencido pago pagos pagar renovar renovo cliente cuenta cuentas error registra registrar falla fallas llame contacte semana manana ayer quincena anterior pasado cuando cuanto quien quienes como donde porque telefono equipo garantia vende venden vendio vendieron vendimos gano ganaron tiempo partido pasada proxima siguiente entrante viene quincena viven ciudad pais';
+const EXTRAS = 'debe deben vence vencen vencio vencido pago pagos pagar renovar renovo cliente cuenta cuentas error registra registrar falla fallas llame contacte semana manana ayer quincena anterior pasado cuando cuanto quien quienes como donde porque telefono equipo garantia vende venden vendio vendieron vendimos gano ganaron tiempo partido pasada proxima siguiente entrante viene quincena viven ciudad pais canal canales redes traen llegan llegaron compraron revendedores investiga analiza patron comun';
 const VOCABULARIO = new Set([...Object.values(INTENCIONES).flat(), ...TIPOS_FALLA, EXTRAS, MESES.join(' ')].flatMap(palabras));
 const LARGAS = [...VOCABULARIO].filter(w => w.length >= 5);
 const POR_SONIDO = new Map([...VOCABULARIO].filter(w => w.length >= 4).map(w => [sonido(w), w]));

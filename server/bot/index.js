@@ -66,7 +66,7 @@ async function contestar(texto, previo, original) {
   }
   // Pedir un mensaje o los pasos es claro por sí solo, aunque nombre la deuda
   // del cliente anterior; lo demás primero se mira si sigue la conversación
-  const propia = await regla(texto, { esCliente }), clara = ['mensaje', 'como_se_hace'].includes(propia);
+  const propia = await regla(texto, { esCliente }), clara = ['mensaje', 'como_se_hace', 'investigar'].includes(propia);
   const sigue = clara ? null : seguir(texto, previo, { nombre, esCliente });
   const directa = sigue ? null : propia;
   const { intencion, motor, parecidas = [] } = sigue ? { intencion: sigue.intencion, motor: 'contexto' } : directa ? { intencion: directa, motor: 'reglas' } : await clasificar(texto);
@@ -78,7 +78,7 @@ async function contestar(texto, previo, original) {
   const pregunta = sigue?.texto || texto, aspecto = elegida === 'cliente' ? sigue?.aspecto || aspectoDe(pregunta) : undefined;
   const { lista, clienteId, ...r } = await consultas[elegida](pregunta, {
     // "redáctame el mensaje" después de hablar de Ana es para Ana
-    clienteId: sigue?.clienteId || (elegida === 'mensaje' && !nombre.length ? previo.clienteId : undefined), aspecto,
+    clienteId: sigue?.clienteId || (!nombre.length && (elegida === 'mensaje' || (elegida === 'investigar' && /\b(lo|la|le|este|esta|ese|esa|su)\b( cliente)?$|\binvestigal[oa]\b/.test(plano(texto).replace(/[?¿!.]/g, '')))) ? previo.clienteId : undefined), aspecto,
     nombre: sigue ? undefined : elegida === 'mensaje' ? nombre : letras.length && esCliente ? letras : undefined, quien: esCliente ? letras.map(w => w[0].toUpperCase() + w.slice(1)).join(' ') : undefined });
   r.texto += avisos(pregunta, elegida);
   if (lista) {
