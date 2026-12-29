@@ -13,7 +13,7 @@ beforeEach(async () => {
   api.post.mockReset().mockImplementation(async (_r, { texto }) => ({ data: { texto } }))
   vi.stubGlobal('navigator', { userAgent: 'iPhone', maxTouchPoints: 5 })
   vi.stubGlobal('window', {})
-  vi.stubGlobal('URL', { createObjectURL: (b) => b.texto, revokeObjectURL() {} })
+  Object.assign(URL, { createObjectURL: (b) => b.texto, revokeObjectURL() {} })
   vi.stubGlobal('Audio', class {
     pause() { this.parado = true }
     play() {

@@ -10,7 +10,7 @@ const { execFileSync } = require('child_process');
 const NOMBRE = 'vits-piper-es_MX-claude-high';
 const URL_VOZ = `https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/${NOMBRE}.tar.bz2`;
 // Solo se acepta exactamente el archivo que se probó
-const SHA256 = 'PENDIENTE';
+const SHA256 = 'ec33fb689c248fe64810aab564cba97babf0f506672cfd404928d46e751a4721';
 const CARPETA = path.join(__dirname, 'modelo');
 
 async function descargar() {
