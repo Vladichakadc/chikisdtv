@@ -24,4 +24,15 @@ return {des:Math.max(m.scrollWidth-m.clientWidth,document.documentElement.scroll
 console.log(w,'RESP',r,vistas[i]||'',JSON.stringify(d))
 if(w===390&&i===0)console.log('FOTO','m'+r.replace(/\W+/g,'_'),(await p.screenshot({type:'jpeg',quality:55})).toString('base64'))}}
 await c.close()}
+{const [c,p]=await abrir(390,844);const caja=()=>p.evaluate(()=>{const r=document.querySelector('[data-abrir-chiki]').getBoundingClientRect();return [r.left,r.top,r.width,r.height].map(Math.round)});const g=p.locator('.chiki-globo'),est=()=>p.locator('aside[aria-label=Chiki] svg').getAttribute('data-estado')
+const foto=async q=>console.log('FOTO','c'+q,(await p.screenshot({type:'jpeg',quality:60})).toString('base64')),pasa=async ms=>{await p.clock.runFor(ms);await p.waitForTimeout(450)}
+await p.clock.install();await p.goto(B+'/admin/planificador');await p.waitForTimeout(2000);await pasa(2500);console.log('RESP saludo',(await g.innerText().catch(()=>'-')).replace(/\n+/g,' | '));await pasa(15000);await pasa(6500);console.log('RESP recogido',await caja(),await est());await foto('1recogido')
+for(let i=0;i<14&&!(await g.count());i++){await p.touchscreen.tap(200,300);await pasa(15000)}
+console.log('RESP pagina',(await g.innerText().catch(()=>'-')).replace(/\n+/g,' | '));await foto('2pagina')
+await p.getByRole('button',{name:'Otra cosa'}).click().catch(e=>console.log('ERR otra',e.message.slice(0,200)));await p.waitForTimeout(1200);console.log('RESP otra',(await g.innerText().catch(()=>'-')).replace(/\n+/g,' | '));await foto('3otra')
+await p.getByRole('button',{name:'Cerrar lo que dice Chiki'}).click().catch(()=>{});await p.waitForTimeout(300)
+await p.evaluate(()=>window.dispatchEvent(new CustomEvent('chikisdtv:aviso',{detail:'success'})));await p.waitForTimeout(200);console.log('RESP exito',await est());await pasa(2600);await p.evaluate(()=>window.dispatchEvent(new CustomEvent('chikisdtv:aviso',{detail:'error'})));await p.waitForTimeout(200);console.log('RESP error',await est());await pasa(2600)
+const r=await caja();await p.mouse.move(r[0]+30,r[1]+20);await p.mouse.down();await p.mouse.move(r[0]-20,r[1]-120,{steps:4});await p.mouse.move(r[0]-60,r[1]-260,{steps:4});await foto('4cuelga');await p.mouse.up();await p.waitForTimeout(500);console.log('RESP solto',await est(),await caja());await foto('5mareado');await pasa(2500)
+await p.locator('[data-abrir-chiki]').first().click();await p.getByRole('dialog',{name:'Chiki, asistente'}).waitFor();await p.waitForTimeout(1500);await foto('6chat');console.log('RESP chips',(await p.getByRole('dialog').getByRole('button').allInnerTexts()).join(' | ').replace(/\n/g,' '))
+await c.close()}
 await b.close()

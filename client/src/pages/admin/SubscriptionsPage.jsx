@@ -168,7 +168,7 @@ export default function SubscriptionsPage() {
       <div className="space-y-6 pb-8">
 
         {/* ── HERO HEADER ── */}
-        <div className="sp-a1 relative rounded-3xl overflow-hidden"
+        <div className="encabezado sp-a1 relative rounded-3xl overflow-hidden"
              style={{ background: 'linear-gradient(135deg,#1e293b 0%,#0f172a 100%)' }}>
           <div className="sp-orb-1 absolute -top-12 -left-12 w-64 h-64 rounded-full opacity-[.15] pointer-events-none"
                style={{ background: 'radial-gradient(circle,#f97316,transparent 70%)' }} />

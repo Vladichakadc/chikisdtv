@@ -129,7 +129,7 @@ export function PulsoNegocio({ bi, operacion, retencion, stats, onExplicar, onIr
             Toca una tarjeta para ver cómo se calcula.
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex min-w-0 max-w-full flex-wrap gap-2">
           <Selector etiqueta="Grupo de indicadores" valor={activo} onCambio={setGrupo}
             opciones={[{ valor: 'todos', etiqueta: 'Todos' }, ...GRUPOS.map(g => ({ valor: g.id, etiqueta: g.nombre }))]} />
           <Selector etiqueta="Comparar con" valor={comparar} onCambio={setComparar}

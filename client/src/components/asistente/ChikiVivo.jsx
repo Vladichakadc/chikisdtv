@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useLocation } from 'react-router-dom'
 import { X } from 'lucide-react'
 import api from '../../config/api'
 import { cn } from '../../utils/cn'
 import Chiki from './Chiki'
-import { REINTENTO_MS, SUENO_MS, acotar, callarHoy, calladoHoy, cosaPara, descanso, destino, duracion, espera, guardarDicho, leerDichos, pasea, puedeHablar, siguiente } from './paseo'
+import { REINTENTO_MS, SUENO_MS, acotar, anotarGusto, callarHoy, calladoHoy, cosaPara, cuando, descanso, destino, duracion, guardarDicho, lanzar, leerDichos, leerGustos, pasea, puedeHablar, siguiente } from './paseo'
 import { avisoColombia, nombreGuardado, pendientesDe, saludoDe, tocaSaludar, yaSaludo } from './saludo'
 import { callar, comoSeDice, decir, estadoVoz, leerPreferencia, prepararVoz } from './voz'
 
@@ -11,6 +12,10 @@ const ESPERA = 1500       // para que los pendientes salgan junto con el saludo
 const GLOBO_MS = 14000    // después se va solo, si nadie lo está mirando
 const VUELVE_MS = 1800    // al dejar de desplazar o escribir se vuelve a asomar
 const ARRASTRE = 6        // menos que esto es un toque
+const SE_RECOGE_MS = 6000 // en el celular, quieto un rato, solo asoma la cabeza
+const REACCION_MS = 2400
+const ALTO_MAREO = 150    // soltarlo desde más arriba lo marea
+const esCelular = () => window.innerWidth < 768
 const CAMPO = 'input:not([type=checkbox]):not([type=radio]):not([type=button]),textarea,select,[contenteditable=true]'
 const escribiendo = () => !!document.activeElement?.matches?.(CAMPO)
 const ventana = () => !!document.querySelector('[aria-modal="true"],dialog[open],[role="dialog"]')
@@ -30,14 +35,16 @@ function comentarioHora() {
 // con el puntero y de vez en cuando comenta algo; al tocarlo se abre el chat.
 // Se agacha mientras escriben o desplazan, para no tapar la página.
 export default function ChikiVivo({ onAbrir, onPreguntar }) {
+  const ruta = useLocation().pathname
   const caja = useRef(null), x = useRef(null), pasos = useRef(0)
   const [estado, setEstado] = useState('reposo')
   const [globo, setGlobo] = useState(null)     // { texto, extra, pregunta, boton, tipo, cielo }
   const [sonando, setSonando] = useState(false)
   const [encima, setEncima] = useState(false)  // con el puntero o el foco no camina ni cierra el globo
   const [agachado, setAgachado] = useState(false)
+  const [recogido, setRecogido] = useState(false)
   const [lado, setLado] = useState(0)          // dónde queda el globo
-  const vivo = useRef({ cierres: 0, ultimaTecla: 0, tipo: null, movido: Date.now() })
+  const vivo = useRef({ cierres: 0, ultimaTecla: 0, tipo: null, movido: Date.now(), hablo: 0 })
   const arrastre = useRef(null)
   const ocupado = !!globo || encima || agachado || estado === 'cuelga'
 
@@ -112,8 +119,31 @@ export default function ChikiVivo({ onAbrir, onPreguntar }) {
     }
   }, [])
 
+  // En el celular estorba menos si, quieto, se asoma desde abajo; camina de pie
+  useEffect(() => {
+    setRecogido(false)
+    if (ocupado || !['reposo', 'duerme'].includes(estado)) return undefined
+    const t = setTimeout(() => setRecogido(esCelular()), SE_RECOGE_MS)
+    return () => clearTimeout(t)
+  }, [ocupado, estado, ruta])
+
+  // Celebra lo que se guardó y se preocupa si algo falló
+  useEffect(() => {
+    let t = 0
+    const reaccionar = (e) => {
+      const cara = { success: 'bien', error: 'alerta' }[e.detail]
+      if (!cara) return
+      parar(); setEstado(cara)
+      clearTimeout(t)
+      t = setTimeout(() => setEstado(x => (x === cara ? 'reposo' : x)), REACCION_MS)
+    }
+    window.addEventListener('chikisdtv:aviso', reaccionar)
+    return () => { clearTimeout(t); window.removeEventListener('chikisdtv:aviso', reaccionar) }
+  }, [parar])
+
   const mostrar = useCallback((g) => {
     parar()
+    vivo.current.hablo = Date.now()
     const r = caja.current?.getBoundingClientRect()
     if (r) setLado(r.left + r.width / 2)
     setGlobo(g)
@@ -124,7 +154,7 @@ export default function ChikiVivo({ onAbrir, onPreguntar }) {
     }
   }, [parar])
   const cerrar = useCallback((sinLeer) => {
-    if (sinLeer === true) vivo.current.cierres += 1
+    if (sinLeer === true) { vivo.current.cierres += 1; anotarGusto(vivo.current.tipo, 'cerro') }
     callar(); setSonando(false); setGlobo(null); setEstado('reposo')
   }, [])
   useEffect(() => () => callar(), [])
@@ -149,7 +179,27 @@ export default function ChikiVivo({ onAbrir, onPreguntar }) {
     return () => { sigue = false; document.removeEventListener('visibilitychange', saludar) }
   }, [mostrar])
 
-  // De vez en cuando comenta un dato, el clima, la hora o un consejo
+  // Lo próximo que puede decir, empezando por lo de la página abierta
+  const buscar = useCallback(async () => {
+    const lista = await api.get('/admin/asistente/comentarios', { silent: true, params: { zona: Intl.DateTimeFormat().resolvedOptions().timeZone, ruta } }).then(r => r.data?.comentarios || []).catch(() => null)
+    return lista && siguiente([...lista, comentarioHora()], leerDichos(), vivo.current.tipo, leerGustos())
+  }, [ruta])
+  const comentar = useCallback((c) => {
+    vivo.current.tipo = c.tipo
+    guardarDicho(c.clave)
+    mostrar({ ...c, boton: 'Cuéntame más' })
+  }, [mostrar])
+  const [buscando, setBuscando] = useState(false)
+  const otra = async () => {
+    setBuscando(true)
+    const c = await buscar()
+    setBuscando(false)
+    callar(); setSonando(false)
+    if (c) comentar(c)
+    else mostrar({ tipo: 'fin', texto: 'Por ahora no tengo nada más. Tócame y pregúntame lo que quieras.' })
+  }
+
+  // De vez en cuando comenta la página abierta, un dato, el clima, la hora o un consejo
   useEffect(() => {
     if (globo) return undefined
     let reloj = 0, sigue = true
@@ -158,18 +208,16 @@ export default function ChikiVivo({ onAbrir, onPreguntar }) {
       const puede = () => sigue && puedeHablar({ visible: document.visibilityState === 'visible', escribiendo: escribiendo(), ventana: ventana(), ultimaTecla: vivo.current.ultimaTecla }) && Date.now() - vivo.current.movido < SUENO_MS
       let c = null
       if (puede()) {
-        const lista = await api.get('/admin/asistente/comentarios', { silent: true, params: { zona: Intl.DateTimeFormat().resolvedOptions().timeZone } }).then(r => r.data?.comentarios || []).catch(() => null)
-        if (lista && puede()) c = siguiente([...lista, comentarioHora()], leerDichos(), vivo.current.tipo)
+        c = await buscar()
+        if (!puede()) c = null
       }
       if (!sigue) return
       if (!c) { reloj = setTimeout(hablar, REINTENTO_MS); return }
-      vivo.current.tipo = c.tipo
-      guardarDicho(c.clave)
-      mostrar({ ...c, boton: 'Cuéntame más' })
+      comentar(c)
     }
-    reloj = setTimeout(hablar, espera(vivo.current.cierres, !vivo.current.tipo))
+    reloj = setTimeout(hablar, cuando({ hablo: vivo.current.hablo, cierres: vivo.current.cierres, paginaNueva: !leerDichos().includes(`pagina_${ruta}`) }))
     return () => { sigue = false; clearTimeout(reloj) }
-  }, [globo, mostrar])
+  }, [globo, ruta, buscar, comentar])
 
   useEffect(() => {
     if (!globo || encima || sonando) return undefined
@@ -185,7 +233,7 @@ export default function ChikiVivo({ onAbrir, onPreguntar }) {
 
   const abrir = () => { callar(); onAbrir() }
   // Con el puntero se puede llevar a otro lado; al soltarlo cae al piso
-  const bajar = (e) => { if (e.button === 0) arrastre.current = { px: e.clientX, py: e.clientY, x: x.current, id: e.pointerId, movio: false } }
+  const bajar = (e) => { if (e.button === 0) arrastre.current = { px: e.clientX, py: e.clientY, x: x.current, id: e.pointerId, movio: false, alto: 0, v: 0, px1: e.clientX, t1: e.timeStamp } }
   const mover = (e) => {
     const a = arrastre.current
     if (!a || a.id !== e.pointerId) return
@@ -197,13 +245,22 @@ export default function ChikiVivo({ onAbrir, onPreguntar }) {
       e.currentTarget.setPointerCapture(e.pointerId)
     }
     poner(acotar(a.x + dx, ...piso()), 0, Math.min(0, dy))
+    a.alto = Math.max(0, -dy)
+    if (e.timeStamp - a.t1 > 16) { a.v = (e.clientX - a.px1) / (e.timeStamp - a.t1); a.px1 = e.clientX; a.t1 = e.timeStamp }
+    a.ultimo = e.timeStamp
   }
-  const soltar = () => {
+  const soltar = (e) => {
     const a = arrastre.current
     if (!a?.movio) { arrastre.current = null; return }
-    poner(x.current, quieto() ? 0 : 260)
-    setEstado('bien')
-    setTimeout(() => { arrastre.current = null; setEstado(e => (e === 'bien' ? 'reposo' : e)) }, 900)
+    // Si lo sueltan en movimiento sigue por el impulso; si cae de alto, se marea
+    const v = e.timeStamp - a.ultimo < 80 ? a.v : 0, fin = quieto() ? x.current : lanzar(x.current, v, ...piso()), cara = a.alto > ALTO_MAREO ? 'mareado' : 'bien'
+    const s = caja.current.style
+    x.current = fin
+    s.transition = quieto() ? 'none' : `transform ${260 + Math.min(500, Math.abs(v) * 260)}ms cubic-bezier(.2,.8,.3,1)`
+    s.transform = `translate(${fin}px, 0px)`
+    setEstado(cara)
+    setTimeout(() => { arrastre.current = null }, 300)
+    setTimeout(() => setEstado(x => (x === cara ? 'reposo' : x)), cara === 'mareado' ? 1700 : 900)
   }
   const tocar = () => { if (!arrastre.current?.movio) abrir() }
 
@@ -219,15 +276,16 @@ export default function ChikiVivo({ onAbrir, onPreguntar }) {
             {globo.fuente && <p className="mt-0.5 text-[11px] text-slate-500">Fuente: {globo.fuente}</p>}
           </div>
           <div className="-mb-2 -ml-2 mt-0.5 flex flex-wrap justify-between gap-x-2">
-            {globo.pregunta && <button type="button" onClick={() => { cerrar(); onPreguntar(globo.pregunta) }} className="min-h-[40px] rounded-lg px-2 text-[13px] font-semibold text-brand-dark hover:underline">{globo.boton}</button>}
+            {globo.pregunta && <button type="button" onClick={() => { anotarGusto(globo.tipo, 'abrio'); cerrar(); onPreguntar(globo.pregunta) }} className="min-h-[40px] rounded-lg px-2 text-[13px] font-semibold text-brand-dark hover:underline">{globo.boton}</button>}
+            {!['saludo', 'fin'].includes(globo.tipo) && <button type="button" disabled={buscando} onClick={otra} className="min-h-[40px] rounded-lg px-2 text-[13px] font-semibold text-slate-800 hover:underline disabled:opacity-50">Otra cosa</button>}
             {globo.tipo !== 'saludo' && <button type="button" onClick={() => { callarHoy(); cerrar() }} className="min-h-[40px] rounded-lg px-2 text-[13px] text-slate-600 hover:underline">No más por hoy</button>}
           </div>
           <button type="button" onClick={() => cerrar(true)} aria-label="Cerrar lo que dice Chiki" className="absolute right-1 top-1 grid h-10 w-10 place-items-center rounded-lg text-slate-500 hover:bg-slate-100"><X size={16} /></button>
         </div>
       )}
-      <div ref={caja} className="fixed bottom-0 left-0 z-30 h-[95px] w-[76px] will-change-transform md:h-[130px] md:w-[104px]">
+      <div ref={caja} className="fixed bottom-0 left-0 z-30 h-[80px] w-[64px] will-change-transform md:h-[130px] md:w-[104px]">
         <button type="button" data-abrir-chiki aria-label="Hablar con Chiki" title="Hablar con Chiki" onPointerDown={bajar} onPointerMove={mover} onPointerUp={soltar} onPointerCancel={soltar} onClick={tocar}
-          className={cn('block h-full w-full cursor-pointer select-none rounded-2xl transition-transform duration-300 [touch-action:pan-y] motion-reduce:transition-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-primary', agachado && !globo && 'translate-y-[58%]')}>
+          className={cn('block h-full w-full cursor-pointer select-none rounded-2xl transition-transform duration-300 touch-none motion-reduce:transition-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-primary', !globo && (agachado ? 'translate-y-[58%]' : recogido && 'translate-y-[46%] md:translate-y-0'))}>
           <Chiki viva estado={cara} cosa={cosaPara(globo)} className="pointer-events-none h-full w-full drop-shadow-md" />
         </button>
       </div>

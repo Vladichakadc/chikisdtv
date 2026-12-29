@@ -20,16 +20,29 @@ export const acotar = (x, min, max) => Math.min(Math.max(x, min), Math.max(min, 
 
 // Cada vez que lo cierran sin leer, espera el doble
 export const espera = (cierres, primero) => (primero ? PRIMERO_MS : Math.min(MAX_ESPERA_MS, CADA_MS * 2 ** cierres))
+// Cuánto falta para hablar. En una página que no ha comentado se adelanta, pero
+// nunca apenas se abre ni pegado a lo último que dijo (`hablo`: cuándo fue)
+export const AL_LLEGAR_MS = 9000, ENTRE_PAGINAS_MS = 2.5 * MINUTO
+export function cuando({ hablo, cierres, paginaNueva, ahora = Date.now() }) {
+  const falta = (ms) => (hablo ? hablo + ms - ahora : ms)
+  const normal = Math.max(0, hablo ? falta(espera(cierres)) : PRIMERO_MS)
+  return paginaNueva ? Math.min(Math.max(AL_LLEGAR_MS, hablo ? falta(ENTRE_PAGINAS_MS * 2 ** cierres) : 0), Math.max(normal, AL_LLEGAR_MS)) : normal
+}
 
 export function puedeHablar({ visible, escribiendo, ventana, ultimaTecla, ahora = Date.now() }) {
   return visible && !escribiendo && !ventana && ahora - (ultimaTecla || 0) > QUIETO_AL_ESCRIBIR_MS
 }
 
 const TIPOS = ['dato', 'clima', 'tip', 'hora']
-// Va alternando de tema; dentro de cada uno respeta el orden (lo urgente primero)
-export function siguiente(lista, dichos, ultimoTipo) {
-  const libres = lista.filter(c => !dichos.includes(c.clave))
+// Lo de la página abierta va primero. Lo demás va alternando de tema, y dentro de
+// cada uno respeta el orden (lo urgente primero). `gustos`: lo que suelen cerrar
+// sin leer solo sale si no queda otra cosa.
+export function siguiente(lista, dichos, ultimoTipo, gustos = {}) {
+  const todos = lista.filter(c => !dichos.includes(c.clave)), gusta = todos.filter(c => !aburre(gustos[c.tipo]))
+  const libres = gusta.length ? gusta : todos
   if (!libres.length) return null
+  const pagina = libres.find(c => c.tipo === 'pagina')
+  if (pagina) return pagina
   const desde = TIPOS.indexOf(ultimoTipo) + 1
   for (let i = 0; i < TIPOS.length; i++) {
     const c = libres.find(x => x.tipo === TIPOS[(desde + i) % TIPOS.length])
@@ -38,8 +51,24 @@ export function siguiente(lista, dichos, ultimoTipo) {
   return libres[0]
 }
 
+// Aprende qué temas interesan: abrir uno pesa más que cerrarlo. Solo cuenta por
+// tema en este equipo, sin lo que dijo, y se olvida en dos semanas.
+const GUSTOS = 'chikisdtv:chiki-gustos', OLVIDA_MS = 14 * 24 * 60 * MINUTO
+export const aburre = (g) => !!g && (g.cerro || 0) - 2 * (g.abrio || 0) >= 3
+export const leerGustos = (ahora = Date.now()) => { try { const g = JSON.parse(localStorage.getItem(GUSTOS)); return g && ahora - g.desde < OLVIDA_MS ? g.temas || {} : {} } catch { return {} } }
+export function anotarGusto(tipo, que, ahora = Date.now()) {
+  if (!tipo || tipo === 'saludo') return
+  try {
+    const temas = leerGustos(ahora), desde = Object.keys(temas).length ? JSON.parse(localStorage.getItem(GUSTOS)).desde : ahora
+    localStorage.setItem(GUSTOS, JSON.stringify({ desde, temas: { ...temas, [tipo]: { ...temas[tipo], [que]: (temas[tipo]?.[que] || 0) + 1 } } }))
+  } catch { /* sin almacenamiento: no aprende */ }
+}
+
+// Al soltarlo con impulso sigue derecho un poco. `v` en píxeles por milisegundo
+export const lanzar = (x, v, min, max) => acotar(Math.round(x + Math.max(-3, Math.min(3, v || 0)) * 220), min, max)
+
 const CIELO = { sol: 'gafas', lluvia: 'paraguas', tormenta: 'paraguas' }
-export const cosaPara = (c) => ({ clima: CIELO[c?.cielo], hora: 'reloj', tip: 'bombillo', dato: 'tabla' }[c?.tipo])
+export const cosaPara = (c) => ({ clima: CIELO[c?.cielo], hora: 'reloj', tip: 'bombillo', dato: 'tabla', pagina: 'tabla' }[c?.tipo])
 
 // Lo dicho hoy en esta pestaña, y si pidió silencio por hoy
 const DICHOS = 'chikisdtv:chiki-dichos', CALLADO = 'chikisdtv:chiki-callado', PASEA = 'chikisdtv:chiki-pasea'

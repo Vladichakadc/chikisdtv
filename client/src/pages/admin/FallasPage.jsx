@@ -159,7 +159,7 @@ export default function FallasPage() {
       {modal && <FallaModal {...modal} datos={data} onClose={() => setModal(null)} onGuardado={reload} />}
       {avisar && <AvisoFallaModal {...avisar} onClose={() => setAvisar(null)} onCambio={reload} />}
 
-      <div className="relative rounded-3xl overflow-hidden px-6 py-7 sm:px-7 sm:py-8 flex flex-wrap items-end justify-between gap-4" style={{ background: 'linear-gradient(135deg,#7f1d1d 0%,#1c0a0a 100%)' }}>
+      <div className="encabezado relative rounded-3xl overflow-hidden p-4 sm:px-7 sm:py-8 flex flex-wrap items-end justify-between gap-4" style={{ background: 'linear-gradient(135deg,#7f1d1d 0%,#1c0a0a 100%)' }}>
         <div>
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/15 mb-4">
             <LifeBuoy size={12} className="text-red-200" />

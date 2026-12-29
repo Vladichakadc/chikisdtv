@@ -3,7 +3,10 @@
 // nombra a un cliente, porque puede decirlo en voz alta.
 const { FUENTE, clima, fraseClima, lugarDeZona } = require('../services/clima');
 const { enCache } = require('../utils/cacheDashboard');
+const { buscarClientes } = require('./clientes');
+const { POR_PAGINA, preguntasDe } = require('./porPagina');
 const { puntosDeHoy } = require('./resumenDia');
+const { plano } = require('./texto');
 
 const TIPS = [
   ['tip_antes', 'Escríbele al cliente dos o tres días antes de que venza. Es más fácil renovar que recuperarlo.', '¿Quién vence en los próximos 3 días?'],
@@ -37,14 +40,38 @@ async function cifras() {
   return l.filter(Boolean);
 }
 
-// `zona`: la del equipo, para saber de qué ciudad es el clima
-async function comentarios({ zona } = {}) {
-  const [puntos, datos, c] = await Promise.all([puntosDeHoy().catch(() => []), enCache('asistente-cifras', cifras), clima(lugarDeZona(zona))]);
+// ¿La frase nombra a un cliente? Una mayúscula después del comienzo que coincide
+// con un nombre, un apellido o un nickname. Ante la duda se toma por nombre.
+function nombra(texto, nombres) {
+  const l = String(texto).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  return l.some((w, i) => nombres.has(plano(w)) && (i > 0 ? /^\p{Lu}/u.test(w) || w.length > 5 : false));
+}
+const nombresDe = async () => new Set((await buscarClientes(null)).flatMap(c => [c.nombre, ...(c.nicknames || [])].flatMap(x => plano(x).split(/[^a-z0-9]+/))).filter(w => w.length > 2));
+
+const TITULO = { '/admin': 'el Dashboard' };
+// Lo de la página abierta: la respuesta corta a su primera pregunta que diga algo.
+// Si ninguna sirve para decirla en voz alta, solo ofrece contestarla.
+async function dePagina(ruta) {
+  const preguntas = preguntasDe(ruta), base = { clave: `pagina_${ruta}`, tipo: 'pagina' };
+  const { responder } = require('./index'); // se carga aquí: index usa medio asistente
+  const nombres = await nombresDe();
+  for (const pregunta of preguntas) {
+    const r = await responder(pregunta, { id: 0 }).catch(() => null), texto = primera(r?.texto);
+    if (r?.intencion && texto && texto.length <= MAX_LETRAS && !/^(No |Ning|Aún|Estos|Eso)/.test(texto) && !nombra(texto, nombres)) return { ...base, texto, pregunta };
+  }
+  return { ...base, texto: `¿Te ayudo con ${TITULO[ruta] || 'esta página'}? ${preguntas[0]}`, pregunta: preguntas[0] };
+}
+
+// `zona`: la del equipo, para saber de qué ciudad es el clima. `ruta`: la página abierta
+async function comentarios({ zona, ruta } = {}) {
+  const propia = Object.hasOwn(POR_PAGINA, String(ruta)) ? enCache(`asistente-pagina-${ruta}`, () => dePagina(ruta)).catch(() => null) : null;
+  const [puntos, datos, c, pagina] = await Promise.all([puntosDeHoy().catch(() => []), enCache('asistente-cifras', cifras), clima(lugarDeZona(zona)), propia]);
   return [
+    ...(pagina ? [pagina] : []),
     ...(c ? [{ clave: 'clima', tipo: 'clima', cielo: c.tipo, texto: fraseClima(c), fuente: FUENTE, pregunta: null }] : []),
     ...puntos.map(p => ({ clave: `hoy_${p.clave}`, tipo: 'dato', texto: `${p.titulo}: ${p.detalle}.`, pregunta: p.pregunta, buena: p.buena || undefined })),
-    ...datos, ...TIPS,
+    ...datos.filter(d => d.texto !== pagina?.texto), ...TIPS,
   ];
 }
 
-module.exports = { TIPS, comentarios, primera };
+module.exports = { TIPS, comentarios, nombra, primera };
