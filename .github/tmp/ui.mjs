@@ -12,10 +12,10 @@ const c=await b.newContext({viewport:{width:w,height:h},hasTouch:w<500});const p
 await p.addInitScript(t=>{localStorage.setItem('token',t);localStorage.setItem('name','Administrador');localStorage.setItem('chikisdtv:asistente-voz','no')},token);await p.goto(B+'/admin/plans')
 const S='section[role=dialog]',foto=async k=>console.log('FOTO',n+'-'+k,(await p.screenshot({type:'jpeg',quality:60})).toString('base64'))
 await p.waitForSelector('aside.chiki-saludo',{timeout:6000}).catch(()=>{});await p.locator('aside.chiki-saludo [aria-label="Hablar con Chiki"]').click()
-await p.waitForSelector('section[aria-label="Para hoy"]',{timeout:6000});await p.waitForTimeout(500);await foto('hoy')
-console.log(n,'HOY',(await p.locator('section[aria-label="Para hoy"]').innerText()).replace(/\n/g,' | '),'desborde',await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth))
-await p.locator('section[aria-label="Para hoy"] button',{hasText:'podrían irse'}).click();await p.waitForSelector(S+' [aria-label="No me sirvió"]');await p.waitForTimeout(500);await foto('riesgo')
-console.log(n,'RESP',(await p.locator(S+' [aria-live=polite]').innerText()).replace(/\n/g,' | ').slice(-700))
-await p.locator(S+' [aria-label="No me sirvió"]').click();await p.waitForTimeout(500);await foto('pulgar');console.log(n,'PULGAR',(await p.locator(S+' [aria-live=polite]').innerText()).includes('Guardé la pregunta'),await p.locator(S+' [aria-label="Me sirvió"]').isDisabled());await c.close()}
-console.log('sin sesion',(await fetch(B+'/api/admin/asistente/resumen')).status,(await fetch(B+'/api/admin/asistente/opinion',{method:'POST'})).status,'mala',await j('POST','/admin/asistente/opinion',{intencion:'__proto__',util:true},token))
-console.log('OPIN',(await j('POST','/admin/asistente/mensaje',{texto:'¿qué tal tus respuestas?'},token)).slice(0,300));await b.close()
+await p.waitForSelector('section[aria-label="Para hoy"]',{timeout:6000})
+let q=0;for(const [k,t] of [['mes','Muéstrame las ventas por mes'],['comp','Compara este mes con el mes pasado'],['sem','¿Cómo voy esta semana contra la pasada?'],['medio','Gráfica de medios de pago'],['falta','¿Cuánto me falta para llegar a 2 millones este mes?'],['precio','Si subo el precio 2000 pesos, ¿cuánto gano?'],['lista','¿Quién vence en los próximos 10 días?'],['orden','Ordénalos por valor']]){
+await p.locator(S+' input').fill(t);await p.keyboard.press('Enter');q++;await p.waitForFunction(([s,n])=>document.querySelectorAll(s+' [aria-label="No me sirvió"]').length>=n,[S,q],{timeout:9000}).catch(()=>console.log('SIN RESPUESTA',t));await p.waitForTimeout(400);await foto(k)
+if(n==='cel')console.log(k,'RESP',(await p.locator(S+' [aria-live=polite]').innerText()).replace(/\n/g,' | ').slice(-420),'FIG',await p.locator(S+' figure').last().getAttribute('aria-label').catch(()=>null))
+console.log(n,k,'desborde',await p.evaluate(s=>{const e=document.querySelector(s+' [aria-live=polite]');return e.scrollWidth-e.clientWidth},S))}
+await c.close()}
+await b.close()

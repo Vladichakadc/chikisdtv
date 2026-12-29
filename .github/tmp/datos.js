@@ -1,0 +1,4 @@
+const S=process.cwd(),{Venta}=require(S+'/models');const M='Enero Febrero Marzo Abril Mayo Junio Julio Agosto Septiembre Octubre Noviembre Diciembre'.split(' ');
+const L=[];let k=0;const G=[['1','Ana','Rojas'],['2','Bruno','Diaz'],['3','Celia','Paz']],P=['Nequi','Bancolombia','PayPal'];
+for(let m=11;m>=0;m--)for(let i=0;i<8+((m*5)%7);i++){const h=new Date(),d=new Date(h.getFullYear(),h.getMonth()-m,Math.min(1+i*2,m?28:h.getDate())),f=d.toLocaleDateString('en-CA'),g=G[i%3];L.push({idVM:'T'+(++k),customerId:g[0],nombre:g[1],apellido:g[2],nickname:'nk'+g[0],fecha:f,anio:f.slice(0,4),mes:M[d.getMonth()],tipoPago:'Renovacion',tipoPlan:i%4?'Plan Mensual':'Plan Anual',precioVenta:i%4?25000+i*3000:280000,medioPago:P[i%5%3]})}
+Venta.bulkCreate(L).then(()=>console.log('ventas',L.length)).then(()=>process.exit(0))
