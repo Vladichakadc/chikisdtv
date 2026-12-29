@@ -74,8 +74,9 @@ body {
   #root main :is([style*="font-size: 10px"], [style*="font-size: 11px"]) { font-size: 11.5px !important; }
 
   /* Zona de toque: 36 px o más */
+  main td button:not([class*="hidden"]):has(> svg:only-child) { min-width: 36px; min-height: 36px; display: inline-grid; place-items: center; }
   main button:is([class*="w-7 h-7"], [class*="w-8 h-8"]) { min-width: 36px; min-height: 36px; }
-  main :is(a, button)[class*="hover:underline"]:not([class*="py-"]):not([class*="p-"]) { padding-block: 8px; margin-block: -8px; }
+  main :is(a, button)[class*="hover:underline"]:not([class*="py-"]):not([class*=" p-"]) { padding-block: 8px; margin-block: -8px; }
   main button:not([class*="hidden"]):is([class*=" p-1.5"], [class^="p-1.5"], [class*=" p-1 "], [class^="p-1 "]) { min-width: 36px; min-height: 36px; display: inline-grid; place-items: center; }
   main button:is([class*="py-1"], [class*="py-0.5"]) { min-height: 36px; }
   main td :is(a, button):not([class*="p-"]):not([class*="py-"]) { padding-block: 9px; }

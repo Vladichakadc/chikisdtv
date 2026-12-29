@@ -7,8 +7,8 @@ const abrir=async(w,h)=>{const c=await b.newContext({viewport:{width:w,height:h}
 const [c0,p0]=await abrir(1280,900);await p0.goto(B+'/admin');await p0.waitForTimeout(2000)
 const rutas=await p0.evaluate(()=>[...new Set([...document.querySelectorAll('a[href^="/admin"]')].map(a=>a.getAttribute('href')))]);await c0.close()
 console.log('RESP rutas',rutas.join(' '))
-for(const [w,h] of [[390,844],[320,568]]){const [c,p]=await abrir(w,h)
-for(const r of rutas){await p.goto(B+r);await p.waitForTimeout(1800)
+for(const [w,h] of [[390,844]]){const [c,p]=await abrir(w,h)
+for(const r of rutas){await p.goto(B+r);await p.waitForTimeout(1200)
 const vistas=await p.evaluate(()=>[...document.querySelectorAll('[role=tab]')].map(t=>t.textContent.trim()))
 for(let i=0;i<Math.max(1,vistas.length);i++){if(i){await p.getByRole('tab').nth(i).click().catch(()=>{});await p.waitForTimeout(900)}
 const d=await p.evaluate(()=>{const W=innerWidth,m=document.querySelector('main')||document.body,vis=e=>{const r=e.getBoundingClientRect();return r.width>0&&r.height>0&&!e.closest('.sr-only,[aria-hidden=true],aside')};
@@ -22,13 +22,13 @@ const cortado=[...m.querySelectorAll('h1,h2,h3,p,button,strong')].filter(e=>vis(
 const u=l=>[...new Set(l)].slice(0,7).join(' ; ')+(l.length>7?' (+'+(l.length-7)+')':'');
 return {des:Math.max(m.scrollWidth-m.clientWidth,document.documentElement.scrollWidth-W),alto:m.scrollHeight,fuera:u(fuera),chicos:u(chicos),zoom:u(zoom),mini:[...mini].map(x=>x.join('x')).join(','),cortado:u(cortado)}})
 console.log(w,'RESP',r,vistas[i]||'',JSON.stringify(d))
-if(w===390&&i===0)console.log('FOTO','m'+r.replace(/\W+/g,'_'),(await p.screenshot({type:'jpeg',quality:55})).toString('base64'))}}
+if(w===390&&i===0&&/fallas|payments|cuentas|planif/.test(r))console.log('FOTO','m'+r.replace(/\W+/g,'_'),(await p.screenshot({type:'jpeg',quality:55})).toString('base64'))}}
 await c.close()}
 
 const viva=async(n,w,h,hora,movil)=>{const c=await b.newContext({viewport:{width:w,height:h},isMobile:movil,hasTouch:movil,locale:'es-CO',timezoneId:'America/Tegucigalpa'});const p=await c.newPage();p.on('pageerror',e=>console.log('ERR',e.message))
 await p.addInitScript(t=>{localStorage.setItem('token',t);localStorage.setItem('name','Administrador');localStorage.setItem('chikisdtv:asistente-voz','no')},token)
 await p.clock.install({time:new Date(hora)});await p.goto(B+'/admin/clients');await p.waitForTimeout(1500)
-const g=p.locator('.chiki-globo'),est=()=>p.locator('aside[aria-label=Chiki] svg').getAttribute('data-estado'),x=()=>p.evaluate(()=>Math.round(document.querySelector('[data-abrir-chiki]').getBoundingClientRect().left))
+const g=p.locator('.chiki-globo'),est=()=>p.locator('aside[aria-label=Chiki] svg.chiki').getAttribute('data-estado'),x=()=>p.evaluate(()=>Math.round(document.querySelector('[data-abrir-chiki]').getBoundingClientRect().left))
 const foto=async q=>console.log('FOTO',n+'-'+q,(await p.screenshot({type:'jpeg',quality:60,clip:{x:0,y:h-330,width:w,height:330}})).toString('base64')),pasa=async ms=>{await p.clock.runFor(ms);await p.waitForTimeout(250)}
 await pasa(20000)
 // abrir y cerrar el chat: el foco vuelve a él y antes se quedaba quieto
