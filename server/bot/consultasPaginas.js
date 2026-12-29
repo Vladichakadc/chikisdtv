@@ -154,6 +154,7 @@ const PROPIAS = [
 ];
 // Títulos que otra consulta contesta bien si se le pregunta con sus palabras
 const OTRAS = {
+  'Listos': '¿cómo importo los contactos del celular?', 'Para revisar': '¿cómo importo los contactos del celular?', 'Tienen otro número': '¿cómo importo los contactos del celular?', 'No los encontré': '¿cómo importo los contactos del celular?',
   'Guías paso a paso': '¿cómo instalo una aplicación con Downloader?', 'Qué puede fallar': null, 'Causas más comunes': '¿qué causa se repite más en las fallas?', 'Para quien atiende': null,
   'Estado de las cuentas': 'mapa de cuentas', 'Incidentes abiertos': '¿qué fallas hay abiertas?', 'Disponibilidad del servicio': 'disponibilidad', 'Entran y se arreglan': 'fallas que entran y se arreglan', 'Mapa de calor de reportes': 'mapa de calor de fallas', 'Últimos movimientos': 'últimos movimientos de fallas', 'Lo que más falla': '¿qué falla más?', 'Cuentas con más fallas': '¿qué cuentas fallan más?',
   'Fallas sin arreglar': '¿qué fallas hay abiertas?', 'Reportes por mes': null, 'Bajas en 12 meses': '¿por qué se van los clientes?', 'Bajas de clientes': '¿por qué se van los clientes?', 'Pantallas sin servicio hoy': '¿qué fallas hay abiertas?',
