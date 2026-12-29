@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, it, expect } from 'vitest'
-import { INICIO, MAX_TEXTO, mensajeError, reducir, sinLeer } from './conversacion'
+import { INICIO, MAX_TEXTO, mensajeError, presentacion, reducir, sinLeer } from './conversacion'
+import { frasesDe } from './voz'
 
 describe('conversación del asistente', () => {
   const propuesta = (id) => ({ tipo: 'respuesta', datos: { texto: 'Revisa', accion: { id } } })
@@ -20,6 +21,10 @@ describe('conversación del asistente', () => {
     let l = reducir([INICIO], { tipo: 'pregunta', texto: '¿quién vence y quién debe?' })
     l = reducir(l, { tipo: 'respuesta', datos: { partes: [{ texto: 'Vence Ana' }, { texto: 'Debe Luis' }] } })
     expect(sinLeer(l).map(m => m.texto)).toEqual(['Vence Ana', 'Debe Luis'])
+  })
+  it('se presenta hablando: en la pantalla solo quedan las sugerencias', () => {
+    expect(INICIO.texto).toBeUndefined()
+    expect(frasesDe({ texto: presentacion('Buenas noches, Vladimir.') })).toEqual(['Buenas noches, Vladimir.', 'Soy Chiki.', 'Pregúntame como le hablarías a alguien del equipo.', 'Recuerdo de qué venimos hablando:', 'después de preguntar por un cliente, puedes decir solo "¿cuánto debe?"'])
   })
   it('muestra el error del servidor o avisa que no hay conexión', () => {
     expect(mensajeError({ response: { data: { error: 'Vas muy rápido' } } })).toBe('Vas muy rápido')

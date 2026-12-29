@@ -6,6 +6,7 @@ import { grupoDe, navSections, paginaDe } from './navegacion'
 import Chiki from '../components/asistente/Chiki'
 import { chikiVisible } from '../components/asistente/estadoChiki'
 import { olvidarSaludo } from '../components/asistente/saludo'
+import { leerPreferencia, prepararVoz } from '../components/asistente/voz'
 import SaludoChiki from '../components/asistente/SaludoChiki'
 
 /* ─── Estilos propios del shell: scrollbar fino, revelado del drawer,
@@ -47,8 +48,10 @@ export default function DashboardLayout() {
   const setOpen = (v) => { setOpenEstado(v); localStorage.setItem(CLAVE_MENU, v ? 'abierto' : 'contraido') }
   const [mobileOpen, setMobileOpen] = useState(false)
   const [asistente, setAsistente] = useState({ abierto: false, usado: false })
-  const abrirAsistente = () => setAsistente({ abierto: true, usado: true })
-  const preguntarAChiki = (texto) => setAsistente({ abierto: true, usado: true, pedido: { texto } })
+  // El permiso para hablar en voz alta se pide dentro del toque que abre a Chiki
+  const abrir = (extra) => { if (leerPreferencia()) prepararVoz(); setAsistente({ abierto: true, usado: true, ...extra }) }
+  const abrirAsistente = () => abrir()
+  const preguntarAChiki = (texto) => abrir({ pedido: { texto } })
   const [expanded, setExpanded] = useState({})    // submenús abiertos, por ruta del padre
 
   const pagina = paginaDe(location.pathname)
