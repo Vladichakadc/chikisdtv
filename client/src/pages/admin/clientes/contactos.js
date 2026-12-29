@@ -102,15 +102,44 @@ function parecido(cl, c) {
   return !extra.length && enContacto(cl.palabras[0]) ? 1 : 0
 }
 
+const deNegocio = (c) => c.palabras.some(p => /^(ma[gj]i|flu[jk]o|i?ptv)/.test(p))
+
+// De varios números, el único celular colombiano; los fijos no tienen WhatsApp
+const unCelular = (l) => { const c = l.filter(o => /^573\d{9}$/.test(o.numero)); return c.length === 1 && l.every(o => o === c[0] || /^5760\d{8}$/.test(o.numero)) ? c[0] : null }
+
+// Pistas para elegir a mano: mismo apellido, mismo nombre o las primeras 4
+// letras iguales. Nunca se marcan solas. [puntos, por qué]
+const inicio = (p) => (p.length >= 4 ? p.slice(0, 4) : null)
+function pista(cl, c) {
+  const igual = (l) => l.some(p => c.pistas.has(sonido(p))), empieza = (l) => l.some(p => c.inicios.has(inicio(p)))
+  // Con todo escrito en el nombre, lo que sigue al primero hace de apellido
+  const nombre = cl.apellido.length ? cl.nombre : cl.nombre.slice(0, 1), apellido = cl.apellido.length ? cl.apellido : cl.nombre.slice(1)
+  const a = igual(apellido) ? 5 : empieza(apellido) ? 3 : 0, n = igual(nombre) ? 4 : empieza(nombre) ? 2 : 0
+  if (!a && !n) return null
+  const porque = a === 5 && n === 4 ? 'Coinciden nombre y apellido' : a === 5 ? 'Coincide el apellido' : n === 4 ? 'Coincide el nombre' : 'Empieza con las mismas letras'
+  return [a + n + (deNegocio(c) ? 1 : 0), porque]
+}
+const MAX_POSIBLES = 40
+function posiblesDe(claves, agenda, f, dueno) {
+  const vistos = new Set(f.opciones.map(o => o.numero))
+  return agenda.map(c => [c, pista(claves, c)]).filter(([, p]) => p).sort((x, y) => y[1][0] - x[1][0] || x[0].nombre.localeCompare(y[0].nombre, 'es'))
+    .flatMap(([c, [, porque]]) => opcionesDe(c, f.pais).map(o => ({ ...o, porque, deOtro: dueno.get(o.numero)?.nombre || '' })))
+    .filter(o => o.valido && !vistos.has(o.numero) && vistos.add(o.numero))
+    .sort((x, y) => !!x.deOtro - !!y.deOtro).slice(0, MAX_POSIBLES)
+}
+
 // De varios números, el único celular colombiano; los fijos no tienen WhatsApp
 const unCelular = (l) => { const c = l.filter(o => /^573\d{9}$/.test(o.numero)); return c.length === 1 && l.every(o => o === c[0] || /^5760\d{8}$/.test(o.numero)) ? c[0] : null }
 
 // clientes: filas de la Tabla Clientes; cuentas: { customerId: phone }.
 // listos y distintos (ya tienen otro número) traen `marcado` cuando coinciden
-// nombre y apellido sin dudas; revisar → hay que mirarlos; sin → no se
+// nombre y apellido sin dudas; revisar → hay que mirarlos; posibles → solo pistas; sin → no se
 // encontró; iguales → el número ya está bien.
 export function cruzar(contactos, clientes, cuentas = {}) {
-  const agenda = contactos.map(c => { const p = palabras(c.nombre); return { ...c, palabras: p, sonidos: p.map(sonido) } })
+  const agenda = contactos.map(c => { 
+    const p = palabras(c.nombre), suyas = p.filter(x => !NEGOCIO.test(x) && !PARENTESCO.test(x))
+    return { ...c, palabras: p, sonidos: p.map(sonido), pistas: new Set(suyas.map(sonido)), inicios: new Set(suyas.map(inicio).filter(Boolean)) }
+  })
   const filas = clientes.map(r => {
     const id = txt(r.customerId), phone = txt(cuentas[id]), movil = txt(r.movil)
     const actual = lleno(phone) ? phone : lleno(movil) ? movil : ''
@@ -127,20 +156,20 @@ export function cruzar(contactos, clientes, cuentas = {}) {
       if (p > mejor) { mejor = p; hallados = [c] } else if (p && p === mejor) hallados.push(c)
     }
     // Primero el que se guardó como cliente ("… Magistv")
-    const deNegocio = (c) => c.palabras.some(p => /^(ma[gj]i|flu[jk]o|i?ptv)/.test(p))
     hallados.sort((a, b) => deNegocio(b) - deNegocio(a))
     const vistos = new Set()
     let opciones = hallados.flatMap(c => opcionesDe(c, f.pais)).filter(o => o.valido && !vistos.has(o.numero) && vistos.add(o.numero))
     const cel = unCelular(opciones)
     if (cel && !opciones.some(o => mismoNumero(o.numero, f.numeroActual))) opciones = [cel]
     if (mejor >= 2) for (const o of opciones) veces.set(o.numero, (veces.get(o.numero) || 0) + 1)
-    return { ...f, parecido: mejor, opciones }
+    const fila = { ...f, parecido: mejor, opciones }
+    return { ...fila, posibles: f.actual ? [] : posiblesDe(claves, agenda, fila, dueno) }
   })
-  const r = { listos: [], revisar: [], distintos: [], sin: [], iguales: 0 }
+  const r = { listos: [], revisar: [], distintos: [], posibles: [], sin: [], iguales: 0 }
   for (const f of conOpciones) {
     const enAgenda = f.actual && agenda.find(c => c.telefonos.some(t => mismoNumero(normalizarTelefono(t.numero, f.pais).numero, f.numeroActual)))
     if (enAgenda && (f.parecido < 3 || !f.opciones.length || f.opciones.some(o => mismoNumero(o.numero, f.numeroActual)))) { r.iguales += 1; continue }
-    if (!f.opciones.length) { if (!f.actual) r.sin.push(f); continue }
+    if (!f.opciones.length) { if (!f.actual) (f.posibles.length ? r.posibles : r.sin).push(f); continue }
     if (f.actual && f.parecido < 2) continue
     const [o] = f.opciones, otro = dueno.get(o.numero)
     const motivo = f.opciones.length > 1 ? 'Hay varios números: elige el correcto.'
@@ -153,7 +182,7 @@ export function cruzar(contactos, clientes, cuentas = {}) {
     ;(f.actual ? r.distintos : motivo ? r.revisar : r.listos).push({ ...f, motivo, marcado: !motivo })
   }
   const orden = (a, b) => !!b.marcado - !!a.marcado || b.activo - a.activo || a.nombre.localeCompare(b.nombre, 'es')
-  for (const k of ['listos', 'revisar', 'distintos', 'sin']) r[k].sort(orden)
+  for (const k of ['listos', 'revisar', 'distintos', 'posibles', 'sin']) r[k].sort(orden)
   return r
 }
 
