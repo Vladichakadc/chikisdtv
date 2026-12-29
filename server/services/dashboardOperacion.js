@@ -9,7 +9,8 @@
 //
 // Cada indicador se informa en PANTALLAS y en CLIENTES (un cliente con varias
 // pantallas vencidas cuenta una vez), y la deuda se separa en COP y USD.
-const { Planificador, InventarioEquipo, VentaEquipo } = require('../models');
+const { Planificador } = require('../models');
+const { inventario } = require('./inventario');
 const { buscarUltimosPagos } = require('../utils/ultimosPagos');
 const { DIAS_ALERTA, calcDias, estadoFromDias, varianteDe } = require('../utils/planificadorAlerta');
 
@@ -39,17 +40,9 @@ function filaPanel(p, dias) {
 }
 
 async function inventarioEquipos() {
-  const items = await InventarioEquipo.findAll({
-    attributes: ['idInventario', 'serie', 'cantidad', 'estado'],
-    include: [{ model: VentaEquipo, as: 'venta', attributes: ['idVM'], required: false }],
-  });
-  let total = 0, disponibles = 0;
-  for (const i of items) {
-    const unidades = i.serie ? 1 : Math.max(1, Number(i.cantidad) || 1);
-    total += unidades;
-    if (i.serie && !i.venta && String(i.estado || '').toLowerCase() !== 'vendido') disponibles += 1;
-  }
-  return { total, disponibles, vendidos: total - disponibles };
+  const items = await inventario();
+  const suma = (l) => l.reduce((s, i) => s + i.unidades, 0);
+  return { total: suma(items), disponibles: suma(items.filter(i => i.situacion === 'En Bodega')), vendidos: suma(items.filter(i => i.situacion === 'Vendido')) };
 }
 
 // Días que cubre la "Guía de renovaciones" del Dashboard (hoy + 13)

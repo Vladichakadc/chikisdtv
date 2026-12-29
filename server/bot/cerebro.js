@@ -13,7 +13,7 @@ const CONFIANZA_SOLA = 0.62;    // no coinciden: manda uno solo si está muy seg
 // Distintas maneras de decir lo mismo. Se aplica a las frases que enseñan y a la
 // pregunta, así una palabra nueva sirve en todas las intenciones a la vez.
 const SINONIMOS = [
-  [/\bpor que\b/g, 'motivo'], [/\b(ya )?(se )?(caducaron|expiraron)\b/g, 'vencidas'],
+  [/\bsuscripciones\b/g, 'pantallas'], [/\bpor que\b/g, 'motivo'], [/\b(ya )?(se )?(caducaron|expiraron)\b/g, 'vencidas'],
   // "se fue Ana" es una baja; "se fue la señal", una falla
   [/\bse (?:me |nos )?(fue|fueron|van|vayan|vaya|ha ido|han ido)\b(?! (la|el) (senal|imagen|sonido|audio|internet|luz))/g, 'cancelo'],
   [/\b(que|quien|quienes) (me|nos) deben?\b/g, 'deudores'], [/\b(adeuda\w*|endeudad\w*|deudor\w*|moros\w*|en mora)\b/g, 'deudores'], [/\bfiad[oa]s?\b/g, 'deudores'],
