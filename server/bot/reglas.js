@@ -1,6 +1,7 @@
 // Preguntas con un dato concreto: un código, una fecha, un valor, un plan. Se
 // reconocen por el dato y no por parecido, para no contestar otra cosa. Van
 // antes que el motor; lo que no encaja aquí sigue a cerebro.js.
+const { temaNoc } = require('./consultasNoc');
 const { CuentaPadre, Planificador, TablaCliente } = require('../models');
 const { fechaDe, mesesDe, aniosDe, rangoVence, umbralDias, umbralMonto, planDe, periodoDe, tipoFallaDe, porCodigo } = require('./entidades');
 const { guia } = require('./guia');
@@ -76,6 +77,7 @@ async function regla(texto, { esCliente = false, ruta } = {}) {
   if (/^(si|no|ok|okey|okay|vale|dale|listo|bueno|bien|ya|claro|perfecto|entendido|de acuerdo|aja)$/.test(t)) return 'entendido';
   if (!esCliente && /^(chiki )?(puedes |sabes |ponte a |quiero que )?(baila|bailas|bailar|bailes|bailame|salta|saltas|saltar|saltes|brinca|brincar)( chiki| un poco| para mi| por favor)*$/.test(t)) return 'baila';
   if (!esCliente && /\bno (han|ha) (vuelto|regresado) a (comprar|pagar|renovar)\b/.test(t)) return 'vencidas';
+  if (!esCliente && temaNoc(t)) return 'noc';
   // Lo que las páginas traen escrito, con las cifras de la misma página
   const pagina = esCliente ? null : deLaPagina(t, ruta);
   if (pagina) return pagina;
@@ -155,7 +157,7 @@ async function regla(texto, { esCliente = false, ruta } = {}) {
 
 // Lo que se pidió y la respuesta no separó. Es mejor decirlo que dejar creer que
 // la cifra ya viene filtrada.
-const CON_FECHA = new Set(['comparar_fechas', 'falta_para', 'precio', 'ventas_mes', 'de_esos', 'grafico', 'graficar', 'bajas_analisis', 'bajas_tras_falla', 'fallas_quien', 'fallas_de', 'costos', 'queda', 'resultados', 'historial', 'contactos', 'accesos_claves', 'ofertas', 'bajas_detalle', 'fallas_detalle', 'pagos_detalle', 'equipos', 'recargas_hechas', 'margen', 'lineas', 'por_aprender', 'por_vencer', 'vencidas', 'cuentas_padre', 'finanzas', 'bajas', 'motivos_baja', 'explicar', 'mejores_clientes', 'planes_vendidos', 'medios_pago', 'mejor_mes', 'nuevos', 'por_cobrar', 'ventas_equipos', 'comparar', 'cliente', 'pagos_lista', 'fallas_resumen', 'deudas', 'tareas', 'recargas', 'caja', 'cuenta', 'fecha', 'pronostico', 'correccion', 'como_se_hace', 'guia_falla', 'equipos_lista', 'diagnostico', 'promedio', 'saludo', 'gracias', 'ayuda', 'ganancia_cuenta', 'metas', 'gastos', 'no_entendidas', 'mensaje', 'explorar', 'investigar']);
+const CON_FECHA = new Set(['noc', 'comparar_fechas', 'falta_para', 'precio', 'ventas_mes', 'de_esos', 'grafico', 'graficar', 'bajas_analisis', 'bajas_tras_falla', 'fallas_quien', 'fallas_de', 'costos', 'queda', 'resultados', 'historial', 'contactos', 'accesos_claves', 'ofertas', 'bajas_detalle', 'fallas_detalle', 'pagos_detalle', 'equipos', 'recargas_hechas', 'margen', 'lineas', 'por_aprender', 'por_vencer', 'vencidas', 'cuentas_padre', 'finanzas', 'bajas', 'motivos_baja', 'explicar', 'mejores_clientes', 'planes_vendidos', 'medios_pago', 'mejor_mes', 'nuevos', 'por_cobrar', 'ventas_equipos', 'comparar', 'cliente', 'pagos_lista', 'fallas_resumen', 'deudas', 'tareas', 'recargas', 'caja', 'cuenta', 'fecha', 'pronostico', 'correccion', 'como_se_hace', 'guia_falla', 'equipos_lista', 'diagnostico', 'promedio', 'saludo', 'gracias', 'ayuda', 'ganancia_cuenta', 'metas', 'gastos', 'no_entendidas', 'mensaje', 'explorar', 'investigar']);
 const CON_PLAN = new Set(['precio', 'de_esos', 'fallas_de', 'margen_planes', 'por_aprender', 'pagos_detalle', 'historial', 'contactos', 'por_vencer', 'vencidas', 'planes', 'planes_vendidos', 'por_plan', 'pagos_lista', 'cliente', 'cuenta', 'mensaje', 'explorar', 'investigar', 'como_se_hace', 'correccion', 'pronostico', 'guia_falla']);
 function avisos(texto, intencion) {
   const p = periodoDe(texto), partes = [];

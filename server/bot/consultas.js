@@ -13,6 +13,7 @@ const { diasDe, ventanaVence, umbralDias, umbralMonto, planDe, tipoFallaDe, nomb
 const { consultasNegocio } = require('./consultasNegocio');
 const { consultasCalculo } = require('./consultasCalculo');
 const { graficar } = require('./graficar');
+const { noc } = require('./consultasNoc');
 const { deEsos } = require('./lista');
 const { consultasConsejo } = require('./consultasConsejo');
 const { consultasDetalle } = require('./consultasDetalle');
@@ -60,6 +61,7 @@ const consultas = {
     return l.length ? investigar(texto, { clienteId: l[0].customerId }) : { texto: `No encontré un cliente con "${nombre.join(' ')}".` };
   },
   graficar: (texto) => graficar(texto),
+  noc,
   de_esos: (texto, ctx = {}) => deEsos(texto, ctx, consultas),
   mensaje: (texto, opciones) => mensaje(texto, { ...opciones, tareas }),
   saludo: async (texto) => ({ texto: `${{ dias: 'Buenos días', tardes: 'Buenas tardes', noches: 'Buenas noches' }[texto.match(/\bbuen[oa]s (dias|tardes|noches)\b/)?.[1]] || 'Hola'}. ¿Qué necesitas revisar?`, sugerencias: EJEMPLOS.slice(0, 4) }),
