@@ -103,7 +103,7 @@ export function ContactosModal({ clientes, onCerrar, onGuardado }) {
       const { data } = await api.get('/admin/clients/tabla-clientes/telefonos')
       const r = cruzar(lista, clientes, data)
       setContactos(lista); setCruce(r)
-      setElegidos(Object.fromEntries(r.listos.map(x => [x.id, x.opciones[0].formato])))
+      setElegidos(Object.fromEntries([...r.listos, ...r.distintos].filter(x => x.marcado).map(x => [x.id, x.opciones[0].formato])))
     } catch (err) {
       showToast(err.response?.data?.error || 'No se pudo leer el archivo. Vuelve a exportarlo.', 'error')
     } finally { setOcupado(false) }
@@ -157,10 +157,10 @@ export function ContactosModal({ clientes, onCerrar, onGuardado }) {
                 Leí {contactos.length.toLocaleString('es-CO')} contactos con teléfono.
                 {cruce.iguales > 0 && ` ${cruce.iguales} ${cruce.iguales === 1 ? 'cliente ya tiene' : 'clientes ya tienen'} el mismo número que tu celular.`}
               </p>
-              <Grupo titulo="Listos" ayuda="El nombre es igual y no tenían teléfono. Desmarca el que no quieras." filas={cruce.listos} abierto {...comunes} />
+              <Grupo titulo="Listos" ayuda="Coinciden nombre y apellido, aunque en tu celular diga “Magistv” o “FlujoTV”. No tenían teléfono." filas={cruce.listos} abierto {...comunes} />
               <Grupo titulo="Para revisar" ayuda="Marca solo los que reconozcas." filas={cruce.revisar} abierto {...comunes} />
-              <Grupo titulo="Tienen otro número" ayuda="El cliente ya tiene teléfono y en tu celular hay otro. Si lo marcas, se reemplaza." filas={cruce.distintos} {...comunes} />
-              <Grupo titulo="No los encontré" ayuda="No tienen teléfono y ningún contacto se llama igual. Búscalos como los guardaste." filas={cruce.sin} {...comunes} />
+              <Grupo titulo="Tienen otro número" ayuda="Los marcados cambian al número de tu celular, porque coinciden nombre y apellido. Desmarca el que no quieras cambiar." filas={cruce.distintos} abierto {...comunes} />
+              <Grupo titulo="No los encontré" ayuda="No tienen teléfono y ningún contacto se parece. Búscalos como los guardaste." filas={cruce.sin} {...comunes} />
               {!porId.size && <p className="text-sm font-semibold text-emerald-700">No hay teléfonos por completar.</p>}
             </>
           ) : (

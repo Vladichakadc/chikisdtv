@@ -16,7 +16,7 @@ const CREAR = `(${verbo('agreg|registr|anot|apunt|carg', 'o|ar|a|amos|ue|arle|ar
 const CAMBIAR = `(${verbo('cambi|edit|actualiz|modific', 'o|ar|a|amos|e|arle|arlo')}|corrijo|corregir|corrige|pongo|poner)`;
 const QUITAR = '(borro|borrar|elimino|eliminar|quito|quitar|saco|sacar|cancelo|cancelar)';
 // Traer la agenda del celular; también como orden (“importa mis contactos”)
-const TRAER_CONTACTOS = /\b(import\w*|sincroni\w*|traer|traigo|trae|traeme|pas(?:o|ar|a)|integr\w*|conect\w*)\b.*\b(contactos|agenda)\b/;
+const TRAER_CONTACTOS = /\b(import\w*|sincroni\w*|traer|traigo|trae|traeme|pas(?:o|ar|a)|integr\w*|conect\w*)\b.*\b(contactos?|agenda)\b/;
 // Van en orden: la primera que encaje. Lo más específico, arriba.
 const PASOS = [
   { es: /\b(deshac\w*|deshag\w*|revert\w*|revierto|me equivoque)\b/, titulo: 'Para deshacer un cambio del Planificador', pasos: ['Abre el Planificador.', 'Si fue lo último que hiciste, toca “Deshacer”.', 'Si fue antes, toca “Historial”, busca el cambio y deshazlo ahí.'], nota: 'Al deshacer una renovación también se borra su venta en Pagos.', en: ['planificador'] },
