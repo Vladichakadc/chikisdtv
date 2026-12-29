@@ -54,3 +54,6 @@ Tablas/
 ~$*
 .playwright-mcp/
 Informe_Planificador_Mejoras.pdf
+
+# Volcados temporales de indicadores: traen nombres de clientes e ingresos
+.bi_tmp*.json
