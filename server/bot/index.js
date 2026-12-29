@@ -18,13 +18,17 @@ const { regla, avisos } = require('./reglas');
 const { siPideAccesos } = require('./accesos');
 const { apuntar } = require('./aprender');
 const { reconocer } = require('./sintomas');
+const { buscar, donde, abrir } = require('./mapa');
+const { esTitulo, reescribir } = require('./consultasPaginas');
 const { cercanos, comoDe, sinSaludo } = require('./mensajeCliente');
 const { aspectoDe, leerContexto, seguir } = require('./contexto');
 const { MAX_FILAS, plano, palabras } = require('./texto');
 
-async function responder(original, usuario, contextoRecibido) {
+// `ruta`: la página abierta, para "¿para qué sirve esta página?"
+async function responder(original, usuario, contextoRecibido, { ruta } = {}) {
   const nombres = new Set((await buscarClientes(null)).flatMap(c => palabras([c.nombre, ...c.nicknames].join(' '))));
-  const texto = sinSaludo(conAnio(corregir(original, nombres)));
+  // Los títulos de las páginas se miran antes de corregir: ya están bien escritos
+  const escrito = sinSaludo(plano(original)), texto = esTitulo(escrito) ? plano(reescribir(escrito)) : sinSaludo(conAnio(corregir(original, nombres)));
   // También con lo corregido: "contrazeña" pide lo mismo que "contraseña"
   const previo = leerContexto(contextoRecibido, consultas), claves = await siPideAccesos(original, texto, previo);
   if (claves) return claves;
@@ -47,8 +51,8 @@ async function responder(original, usuario, contextoRecibido) {
   }
 
   const dos = await dosPreguntas(texto);
-  if (dos) return { partes: [await contestar(dos[0], previo, original), await contestar(dos[1], {}, original)] };
-  const { sinGuia, ...r } = await contestar(texto, previo, original);
+  if (dos) return { partes: [await contestar(dos[0], previo, original, ruta), await contestar(dos[1], {}, original, ruta)] };
+  const { sinGuia, ...r } = await contestar(texto, previo, original, ruta);
   // Lo que no supo se guarda sin datos de nadie, para enseñárselo después
   if (!r.intencion) await apuntar(original, 'no_entendida');
   else if (sinGuia || SIN_RESPUESTA.has(r.intencion)) await apuntar(original, 'sin_respuesta');
@@ -66,7 +70,7 @@ async function dosPreguntas(texto) {
   return a.intencion && b.intencion && a.intencion !== b.intencion ? [m[1], m[2]] : null;
 }
 
-async function contestar(texto, previo, original) {
+async function contestar(texto, previo, original, ruta) {
   let nombre = nombreDe(texto), letras = nombre.filter(w => /[a-z]/.test(w));
   let esCliente = letras.length > 0 && (await buscarClientes(letras, { completas: true })).length > 0;
   if (!esCliente && letras.length > 2) {
@@ -77,7 +81,7 @@ async function contestar(texto, previo, original) {
   }
   // Pedir un mensaje o los pasos es claro por sí solo, aunque nombre la deuda
   // del cliente anterior; lo demás primero se mira si sigue la conversación
-  const propia = await regla(texto, { esCliente }), clara = ['mensaje', 'como_se_hace', 'como_equipo', 'mensaje_cliente', 'investigar', 'historial', 'contactos'].includes(propia);
+  const propia = await regla(texto, { esCliente, ruta }), clara = ['seccion', 'mapa', 'mensaje', 'como_se_hace', 'como_equipo', 'mensaje_cliente', 'investigar', 'historial', 'contactos'].includes(propia);
   const sigue = clara ? null : seguir(texto, previo, { nombre, esCliente, propia });
   const directa = sigue ? null : propia;
   const { intencion, motor, parecidas = [] } = sigue ? { intencion: sigue.intencion, motor: 'contexto' } : directa ? { intencion: directa, motor: 'reglas' } : await clasificar(texto);
@@ -86,11 +90,15 @@ async function contestar(texto, previo, original) {
     // Habla de un equipo o de la aplicación: mejor los temas de soporte que se parecen
     const temas = cercanos(texto);
     if (temas.length) return { texto: 'No me quedó claro qué necesita. Por lo que dice, puede ser algo de esto:', sugerencias: temas, intencion: null, motor };
+    // No lo sabe contestar, pero sabe en qué página está
+    const [visto] = buscar(texto);
+    if (visto?.parecido >= 0.6) return { texto: `Eso no lo sé contestar aquí. Lo más parecido está en ${donde(visto)}.`, enlaces: abrir([visto.pagina]), intencion: null, motor };
     const cerca = (parecidas.length ? parecidas : clasificarRespaldo(texto).parecidas).map(i => EJEMPLO_DE[i]).filter(Boolean);
     return { texto: cerca.length ? 'No estoy seguro de haber entendido. ¿Es algo de esto?' : 'Eso no lo sé responder. Puedo ayudarte con esto:', sugerencias: cerca.length ? cerca : EJEMPLOS, intencion: null, motor };
   }
   const pregunta = sigue?.texto || texto, aspecto = elegida === 'cliente' ? sigue?.aspecto || aspectoDe(pregunta) : undefined;
   const { lista, clienteId, ...r } = await consultas[elegida](pregunta, {
+    ruta,
     // "redáctame el mensaje" después de hablar de Ana es para Ana
     clienteId: sigue?.clienteId || (!nombre.length && (elegida === 'mensaje' || elegida === 'mensaje_cliente' || (elegida === 'investigar' && /\b(lo|la|le|este|esta|ese|esa|su)\b( cliente)?$|\binvestigal[oa]\b/.test(plano(texto).replace(/[?¿!.]/g, '')))) ? previo.clienteId : undefined), aspecto, paso: sigue?.paso,
     nombre: sigue || elegida === 'como_equipo' ? undefined : elegida === 'mensaje' ? nombre : letras.length && esCliente ? letras : undefined, quien: esCliente ? letras.map(w => w[0].toUpperCase() + w.slice(1)).join(' ') : undefined });

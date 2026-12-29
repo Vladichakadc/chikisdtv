@@ -20,6 +20,7 @@ const { familiaPlan } = require('../services/analisisPagos');
 const { respuestaCliente } = require('./fichaHablada');
 const { mensaje } = require('./mensajes');
 const { soporte, sigueIgual, yaFunciona } = require('./soporte');
+const { consultasPaginas } = require('./consultasPaginas');
 const { comoEnEquipo, mensajeCliente } = require('./mensajeCliente');
 const { explorar } = require('./explorar');
 const { investigar, temaDe } = require('./investigar');
@@ -42,6 +43,7 @@ const consultas = {
   ...consultasModulos,
   ...consultasRegistro,
   ...consultasAnalisis,
+  ...consultasPaginas,
   explorar: (texto) => explorar(texto),
   async investigar(texto, { clienteId, nombre } = {}) {
     if (clienteId) return investigar(texto, { clienteId });
@@ -61,7 +63,7 @@ const consultas = {
       + 'Cruzo datos, como "clientes de Cali con plan anual que deben", e investigo a fondo las ventas, las bajas o un cliente. '
       + 'Explico cómo se hace cada cosa en la aplicación y preparo el mensaje de cobro o de renovación para que lo envíes tú. '
       + 'Registro fallas y marco clientes contactados, siempre con tu confirmación. También te muestro el usuario y la contraseña de una cuenta padre, listos para copiar o enviar.',
-    sugerencias: [...EJEMPLOS, 'Investiga el negocio', '¿Qué ciudad me deja más plata?', '¿Cómo renuevo a un cliente?', '¿Qué hago con el error 508?', '¿Qué preguntas no entendiste?'],
+    sugerencias: [...EJEMPLOS, '¿Qué módulos conoces?', 'Investiga el negocio', '¿Qué ciudad me deja más plata?', '¿Cómo renuevo a un cliente?', '¿Qué hago con el error 508?', '¿Qué preguntas no entendiste?'],
   }),
 
   async tareas() {

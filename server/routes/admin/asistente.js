@@ -24,10 +24,10 @@ const limitar = (max) => rateLimit({
 router.use('/asistente', (_req, res, next) => (activo() ? next() : res.status(503).json({ error: 'El asistente está apagado.' })));
 
 router.post('/asistente/mensaje', limitar(POR_MINUTO), asyncHandler(async (req, res) => {
-  const { texto, contexto } = req.body || {};
+  const { texto, contexto } = req.body || {}, ruta = typeof req.body?.ruta === 'string' ? req.body.ruta.slice(0, 80).replace(/\/+$/, '') : undefined;
   if (typeof texto !== 'string' || !texto.trim()) return res.status(400).json({ error: 'Escribe una pregunta' });
   if (texto.length > MAX_TEXTO) return res.status(400).json({ error: `Escribe máximo ${MAX_TEXTO} letras` });
-  res.json(await responder(texto.trim(), req.user, contexto));
+  res.json(await responder(texto.trim(), req.user, contexto, { ruta }));
 }));
 
 // Lo que el micrófono local necesita para reconocer nombres y códigos

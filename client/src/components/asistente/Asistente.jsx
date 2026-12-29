@@ -205,7 +205,7 @@ export default function Asistente({ abierto, pedido, onCerrar }) {
     setTexto('')
     setOcupado(true)
     try {
-      const { data } = await api.post('/admin/asistente/mensaje', { texto: limpio, contexto })
+      const { data } = await api.post('/admin/asistente/mensaje', { texto: limpio, contexto, ruta: window.location.pathname })
       enviar({ tipo: 'respuesta', datos: data })
     } catch (err) {
       enviar({ tipo: 'error', texto: mensajeError(err) })
