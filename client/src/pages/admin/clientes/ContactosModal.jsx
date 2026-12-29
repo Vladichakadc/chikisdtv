@@ -13,10 +13,18 @@ const COMO = {
   Android: ['Abre la app Contactos de Google y entra a “Organizar” o “Corregir y administrar”.', 'Toca “Exportar a archivo” y guárdalo.', 'Vuelve aquí y elige ese archivo .vcf.'],
 }
 
-function Fila({ f, elegido, onElegir, contactos }) {
+const PRIMEROS = 4
+
+function Fila({ f, elegido, onElegir, contactos, repetidos }) {
+  const [cuantos, setCuantos] = useState(f.opciones.length ? 0 : PRIMEROS)
   const [buscar, setBuscar] = useState('')
   const [manuales, setManuales] = useState([])
-  const opciones = [...f.opciones, ...manuales.filter(m => !f.opciones.some(o => o.numero === m.numero))]
+  const fijas = [...f.opciones, ...manuales.filter(m => !f.opciones.some(o => o.numero === m.numero))]
+  const posibles = f.posibles.filter(p => !fijas.some(o => o.numero === p.numero))
+  // El elegido no se esconde aunque esté más abajo
+  const opciones = [...fijas, ...posibles.filter((p, i) => i < cuantos || p.formato === elegido)]
+  const faltan = posibles.length - (opciones.length - fijas.length)
+  const otros = (repetidos.get(elegido) || []).filter(n => n.id !== f.id)
   const encontrados = useMemo(() => buscarContactos(contactos, buscar).flatMap(c => opcionesDe(c, f.pais)).filter(o => o.valido), [contactos, buscar, f.pais])
   const poner = (o) => { setManuales(l => [...l, o]); setBuscar(''); onElegir(o.formato) }
   return (
@@ -36,16 +44,24 @@ function Fila({ f, elegido, onElegir, contactos }) {
               <span className="min-w-0 text-sm">
                 <span className="block font-semibold text-slate-800 tabular-nums">{o.formato}</span>
                 <span className="block text-xs text-slate-500 break-words">En tu celular: {o.contacto}</span>
+                {o.porque && <span className="block text-xs text-teal-700">{o.porque}</span>}
+                {o.deOtro && <span className="block text-xs text-amber-700">Ese número ya es de {o.deOtro}</span>}
               </span>
             </label>
           )
         })}
       </div>
-      {!f.opciones.length && (
+      {otros.length > 0 && <p className="text-xs text-amber-700 mt-1">También elegiste este número para {otros.map(o => o.nombre).join(', ')}.</p>}
+      {faltan > 0 && (
+        <button type="button" onClick={() => setCuantos(n => n + 10)} className="mt-1 min-h-11 text-sm font-semibold text-teal-700">
+          {cuantos ? `Ver más posibles (${faltan})` : `Ver otros posibles (${faltan})`}
+        </button>
+      )}
+      {!f.actual && (!f.opciones.length || cuantos > 0) && (
         <div className="mt-1.5">
           <div className="relative">
             <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input value={buscar} onChange={e => setBuscar(e.target.value)} aria-label={`Buscar a ${f.nombre} en tus contactos`} placeholder="Búscalo como lo guardaste en el celular"
+            <input value={buscar} onChange={e => setBuscar(e.target.value)} aria-label={`Buscar a ${f.nombre} en tus contactos`} placeholder="Buscar otro contacto"
               className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-teal-300" />
           </div>
           {buscar.trim() && (encontrados.length
@@ -60,7 +76,7 @@ function Fila({ f, elegido, onElegir, contactos }) {
   )
 }
 
-function Grupo({ titulo, ayuda, filas, elegidos, onElegir, contactos, abierto }) {
+function Grupo({ titulo, ayuda, filas, elegidos, onElegir, contactos, repetidos, abierto }) {
   const [max, setMax] = useState(30)
   if (!filas.length) return null
   return (
@@ -68,7 +84,7 @@ function Grupo({ titulo, ayuda, filas, elegidos, onElegir, contactos, abierto })
       <summary className="cursor-pointer font-bold text-slate-800">{titulo} ({filas.length})</summary>
       <p className="text-xs text-slate-500 mt-1">{ayuda}</p>
       <ul className="divide-y divide-slate-100">
-        {filas.slice(0, max).map(f => <Fila key={f.id} f={f} elegido={elegidos[f.id] || null} onElegir={(v) => onElegir(f, v)} contactos={contactos} />)}
+        {filas.slice(0, max).map(f => <Fila key={f.id} f={f} elegido={elegidos[f.id] || null} onElegir={(v) => onElegir(f, v)} contactos={contactos} repetidos={repetidos} />)}
       </ul>
       {filas.length > max && <button type="button" onClick={() => setMax(m => m + 50)} className="w-full min-h-11 text-sm font-semibold text-teal-700">Ver más ({filas.length - max})</button>}
     </details>
@@ -109,8 +125,13 @@ export function ContactosModal({ clientes, onCerrar, onGuardado }) {
     } finally { setOcupado(false) }
   }
 
-  const porId = useMemo(() => new Map(cruce ? [...cruce.listos, ...cruce.revisar, ...cruce.distintos, ...cruce.sin].map(f => [f.id, f]) : []), [cruce])
+  const porId = useMemo(() => new Map(cruce ? [...cruce.listos, ...cruce.revisar, ...cruce.distintos, ...cruce.posibles, ...cruce.sin].map(f => [f.id, f]) : []), [cruce])
   const marcados = Object.entries(elegidos).filter(([, v]) => v)
+  const repetidos = useMemo(() => {
+    const m = new Map()
+    for (const [id, v] of Object.entries(elegidos)) if (v && porId.has(id)) m.set(v, [...(m.get(v) || []), porId.get(id)])
+    return m
+  }, [elegidos, porId])
   const elegir = (f, v) => setElegidos(e => ({ ...e, [f.id]: v }))
 
   const enviar = async (cambios, deshacer) => {
@@ -133,7 +154,7 @@ export function ContactosModal({ clientes, onCerrar, onGuardado }) {
     onCerrar()
   }
 
-  const comunes = { elegidos, onElegir: elegir, contactos }
+  const comunes = { elegidos, onElegir: elegir, contactos, repetidos }
   return (
     <div className="fixed inset-0 z-[90] flex items-end sm:items-center justify-center bg-slate-900/50 sm:p-4" role="dialog" aria-modal="true" aria-label="Contactos del celular">
       <div className="bg-white w-full sm:max-w-xl max-h-[92dvh] flex flex-col rounded-t-3xl sm:rounded-3xl shadow-2xl">
@@ -159,6 +180,7 @@ export function ContactosModal({ clientes, onCerrar, onGuardado }) {
               </p>
               <Grupo titulo="Listos" ayuda="Coinciden nombre y apellido, aunque en tu celular diga “Magistv” o “FlujoTV”. No tenían teléfono." filas={cruce.listos} abierto {...comunes} />
               <Grupo titulo="Para revisar" ayuda="Marca solo los que reconozcas." filas={cruce.revisar} abierto {...comunes} />
+              <Grupo titulo="Posibles contactos" ayuda="No tienen teléfono. Estos contactos comparten el nombre, el apellido o las primeras letras: toca el correcto, o ninguno." filas={cruce.posibles} abierto {...comunes} />
               <Grupo titulo="Tienen otro número" ayuda="Los marcados cambian al número de tu celular, porque coinciden nombre y apellido. Desmarca el que no quieras cambiar." filas={cruce.distintos} abierto {...comunes} />
               <Grupo titulo="No los encontré" ayuda="No tienen teléfono y ningún contacto se parece. Búscalos como los guardaste." filas={cruce.sin} {...comunes} />
               {!porId.size && <p className="text-sm font-semibold text-emerald-700">No hay teléfonos por completar.</p>}

@@ -71,6 +71,25 @@ describe('cruzar', () => {
     expect(c(uno, [tarjeta('Ana Ruiz', '3001234567'), tarjeta('Ana Ruiz Magistv', '3009999999')]).iguales).toBe(1)
     expect(c(uno, [tarjeta('Ana Magistv', '3001234567')]).distintos).toEqual([])
   })
+  it('sin teléfono: lista posibles por apellido, nombre o primeras 4 letras, sin marcar ninguno', () => {
+    const r = c([cl('1', 'Fernanda', 'Castillo')], [tarjeta('Pedro Castillo', '3001111111'), tarjeta('Fernanda Torres Magistv', '3002222222'), tarjeta('Fer Casa', '3003333333'), tarjeta('Fernando Gil', '3004444444'), tarjeta('Luis Castro', '3005555555'), tarjeta('Magistv 4', '3006666666'), tarjeta('Marta Vega', '3007777777')])
+    expect(r.posibles[0].marcado).toBeUndefined()
+    expect(r.posibles[0].posibles.map(o => [o.contacto, o.porque])).toEqual([['Fernanda Torres Magistv', 'Coincide el nombre'], ['Pedro Castillo', 'Coincide el apellido'], ['Luis Castro', 'Empieza con las mismas letras'], ['Fernando Gil', 'Empieza con las mismas letras']])
+    expect(r.sin).toEqual([])
+  })
+  it('una palabra poco común en la agenda sale antes que un apellido muy repetido', () => {
+    const r = c([cl('1', 'Rosaura', 'Mejía')], [...['Ana', 'Beto', 'Caro', 'Dani', 'Eva'].map((n, i) => tarjeta(`${n} Mejía`, `300111000${i}`)), tarjeta('Doña Rosaura tienda', '3002222222')])
+    expect(r.posibles[0].posibles[0].contacto).toBe('Doña Rosaura tienda')
+  })
+  it('los posibles que ya son de otro cliente van al final y avisan; quien ya tiene teléfono no los trae', () => {
+    const r = c([cl('1', 'Ana', 'Mora'), cl('2', 'Eva', 'Mora', { movil: '3001111111' })], [tarjeta('Eva Mora', '3001111111'), tarjeta('Zoe Mora', '3002222222')])
+    expect(r.posibles[0].posibles.map(o => [o.contacto, o.deOtro])).toEqual([['Zoe Mora', ''], ['Eva Mora', 'Eva Mora']])
+    expect(r.iguales).toBe(1)
+  })
+  it('para revisar también trae otros posibles, sin repetir la sugerencia', () => {
+    const r = c([cl('1', 'Abel', 'Ramírez')], [tarjeta('Abel Magistv', '3001111111'), tarjeta('Rosa Ramires', '3002222222')])
+    expect(r.revisar[0].posibles.map(o => o.contacto)).toEqual(['Rosa Ramires'])
+  })
   it('un número sin país reconocible no se propone', () => {
     expect(c([cl('1', 'Ana', 'Ruiz', { pais: '' })], [tarjeta('Ana Ruiz', '1234567')]).sin).toHaveLength(1)
   })
