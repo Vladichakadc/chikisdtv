@@ -14,6 +14,7 @@ import EnvioFalla from './EnvioFalla'
 import MensajeListo from './MensajeListo'
 import Opinion from './Opinion'
 import ParaHoy from './ParaHoy'
+import { cosaPara, guardarPasea, pasea } from './paseo'
 import { nombreGuardado, saludoDe } from './saludo'
 import SoporteNivel1 from './SoporteNivel1'
 import { AVISO_PRIVACIDAD, AVISO_TECLADO, avisoAceptado, escuchar, faltaAvisar, mensajeMicrofono, puedeEscuchar, revisarLocal } from './microfono'
@@ -123,6 +124,7 @@ export default function Asistente({ abierto, pedido, onCerrar }) {
   const [oido, setOido] = useState(() => (puedeEscuchar() ? 'navegador' : puedeLocal() ? 'local' : 'teclado'))
   const [descarga, setDescarga] = useState(null)     // null · 'pedir' · 'bajando' · 'lista'
   const [conChiki, setConChiki] = useState(chikiVisible)
+  const [camina, setCamina] = useState(pasea)
   const [saludando, setSaludando] = useState(false)
   const [dormido, setDormido] = useState(false)
   const [toques, setToques] = useState(0) // tocar el panel despierta a Chiki
@@ -227,7 +229,7 @@ export default function Asistente({ abierto, pedido, onCerrar }) {
     setTexto('')
     setOcupado(true)
     try {
-      const { data } = await api.post('/admin/asistente/mensaje', { texto: limpio, contexto, ruta: window.location.pathname })
+      const { data } = await api.post('/admin/asistente/mensaje', { texto: limpio, contexto, ruta: window.location.pathname, zona: Intl.DateTimeFormat().resolvedOptions().timeZone })
       enviar({ tipo: 'respuesta', datos: data })
     } catch (err) {
       enviar({ tipo: 'error', texto: mensajeError(err) })
@@ -335,10 +337,13 @@ export default function Asistente({ abierto, pedido, onCerrar }) {
         <div className="flex flex-shrink-0 items-center border-b border-ui-border bg-ui-surface pr-2">
           <button type="button" onClick={tocarMicrofono} disabled={ocupado || oyendo === 'entendiendo'} aria-label={oyendo ? 'Terminar de hablar' : `Hablar con Chiki. ${LEYENDA[cara]}`}
             className="flex min-w-0 flex-1 items-center gap-3 px-4 pt-2 text-left touch-manipulation transition-transform duration-150 active:scale-[.97] motion-reduce:transform-none focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-primary">
-            <Chiki viva estado={cara} className="h-[92px] w-[98px] flex-shrink-0" />
+            <Chiki viva estado={cara} cosa={cosaPara({ tipo: mensajes[ultimo].cielo && 'clima', cielo: mensajes[ultimo].cielo })} className="my-1 h-[120px] w-[96px] flex-shrink-0" />
             <span className="text-[13px] font-medium leading-snug text-slate-600">{LEYENDA[cara]}</span>
           </button>
-          <button type="button" onClick={() => mostrarChiki(false)} className="min-h-[40px] flex-shrink-0 rounded-lg px-2.5 text-[13px] text-slate-600 hover:bg-slate-100">Ocultar</button>
+          <div className="flex flex-shrink-0 flex-col items-end">
+            <button type="button" onClick={() => { guardarPasea(!camina); setCamina(!camina) }} className="min-h-[40px] rounded-lg px-2.5 text-[13px] text-slate-600 hover:bg-slate-100">{camina ? 'Que no camine' : 'Que camine'}</button>
+            <button type="button" onClick={() => mostrarChiki(false)} className="min-h-[40px] rounded-lg px-2.5 text-[13px] text-slate-600 hover:bg-slate-100">Ocultar</button>
+          </div>
         </div>
       )}
 

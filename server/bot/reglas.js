@@ -60,6 +60,7 @@ const PODRIAN_IRSE = /\b(quien(es)?|que clientes|cuales clientes|clientes que) (
 async function regla(texto, { esCliente = false, ruta } = {}) {
   const t = limpio(texto), dice = (re) => re.test(t);
   const tipo = tipoFallaDe(t);
+  if (!esCliente && dice(/^(y |oye |chiki )*(como (esta|va|amanecio) el (clima|tiempo)|(que|cual es el) (clima|tiempo|temperatura) (hace|hay|esta|es|tiene|en|de|hoy|ahora)|clima|el clima|temperatura|dime el clima|revisa el clima|(va a llover|esta lloviendo|llueve|hace (frio|calor))|que temperatura)\b(?!.*\b(negocio|cliente|cuenta|equipo|fire|box)\w*\b)/)) return 'clima';
   if (pideAvisados(t)) return 'avisados';
   if (pideAviso(t)) return 'aviso_falla';
   if (dice(/\b(redact\w*|escrib\w*|prepar\w*|arm(a|ame|ar)|haz(me)?|dame|necesito|quiero|hacer(me)?|crea(me)?)\b.*\bmensajes?\b|^mensaje (de|para)\b|^(y )?que le (escribo|digo|mando|pongo) a\b/)) return 'mensaje';
