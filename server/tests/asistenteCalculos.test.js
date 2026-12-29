@@ -58,7 +58,7 @@ test('valores escritos de varias formas', () => {
 
 test('cada pregunta llega a su cuenta, y no a otra', async () => {
   for (const [t, i] of [['¿cuánto vendí la semana pasada comparado con la anterior?', 'comparar_fechas'], ['¿cuánto me falta para llegar a 2 millones este mes?', 'falta_para'], ['si subo el precio 2000 pesos, ¿cuánto gano?', 'precio'],
-    ['muéstrame las ventas por mes', 'ventas_mes'], ['¿cuánto me falta para la meta?', 'metas'], ['compara este mes con el mes pasado', 'comparar'], ['recuérdame llamar a Ana mañana', 'por_aprender'], ['recuérdame cuánto debe Bruno', 'cliente'], ['exporta los vencidos a excel', 'por_aprender'],
+    ['muéstrame las ventas por mes', 'ventas_mes'], ['¿cuánto me falta para la meta?', 'metas'], ['compara este mes con el mes pasado', 'comparar'], ['recuérdame llamar a Ana mañana', 'recordar'], ['recuérdame cuánto debe Bruno', 'cliente'], ['exporta los vencidos a excel', 'por_aprender'],
     ['¿quiénes vencen mañana y cuánto suman?', 'por_cobrar']]) assert.equal((await pedir(t)).intencion, i, t);
 });
 

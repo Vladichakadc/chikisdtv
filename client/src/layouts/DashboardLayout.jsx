@@ -7,6 +7,7 @@ import { chikiVisible } from '../components/asistente/chikiVisible'
 import { olvidarSaludo } from '../components/asistente/saludo'
 import { leerPreferencia, prepararVoz } from '../components/asistente/voz'
 import ChikiVivo from '../components/asistente/ChikiVivo'
+import AvisoRecordatorios from '../components/asistente/AvisoRecordatorios'
 
 /* ─── Estilos propios del shell: scrollbar fino, revelado del drawer,
        Motion se apaga con reduced-motion. ───── */
@@ -380,6 +381,7 @@ export default function DashboardLayout() {
           <MessageCircle size={18} className="text-brand-primary" /> Preguntar
         </button>
       )}
+      <AvisoRecordatorios />
       {!asistente.abierto && chikiVisible() && <ChikiVivo onAbrir={abrirAsistente} onPreguntar={preguntarAChiki} />}
       {asistente.usado && (
         <Suspense fallback={null}>

@@ -43,6 +43,7 @@ const PASOS = [
   { es: new RegExp(`\\b${CREAR}\\b.*\\bclient|\\bclientes? nuevos?\\b`), titulo: 'Para agregar un cliente nuevo', pasos: ['En Clientes toca “Nuevo Cliente”.', 'Escribe el nombre, el país y el móvil, y toca “Crear cliente”. El ID se pone solo.', ...ASIGNAR, 'Registra lo que pagó en Pagos, con “Nueva Venta” y tipo de pago “Activación”.'], en: ['clientes', 'planificador', 'pagos'] },
   { es: /\b(export\w*|descarg\w*|excel)\b/, titulo: 'Para descargar una tabla en Excel', pasos: ['Abre la página que necesitas, como Planificador o Cuentas Padre.', 'Toca “Exportar Excel”.'], en: ['planificador', 'padres'] },
   { es: /\b(contactad\w*|tareas?|hech[oa]s?)\b/, titulo: 'Para marcar una tarea como hecha', pasos: ['En el Dashboard busca al cliente en Tareas de hoy.', 'Toca “Hecha”.'], nota: 'También me puedes decir: "ya llamé a Ana".', en: ['dashboard'] },
+  { es: /\brecordatorios?\b(?!.*\b(cobr\w*|client\w*|pagos?)\b)/, titulo: 'Para poner un recordatorio', pasos: ['Dímelo aquí con el día y, si quieres, la hora: "recuérdame llamar a Ana mañana a las 3".', 'Toca “Confirmar”.'], nota: 'El aviso sale dentro de la aplicación. Si está cerrada, lo ves al abrirla.', en: ['dashboard'] },
   { es: /\bcobr\w*\b|\brecord\w*\b/, titulo: 'Para cobrarle a un cliente', pasos: ['En el Dashboard, en Tareas de hoy, toca “Cobrar” o “Recordar”.', 'Revisa el mensaje y toca “Enviar por WhatsApp”.'], nota: 'También te lo preparo aquí: "Redacta el mensaje para Ana".', en: ['dashboard'] },
 ];
 

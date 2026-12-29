@@ -1,13 +1,14 @@
 // Lo que quedó registrado: cambios del Planificador, contactos con clientes,
 // ofertas de regreso, quién vio claves y copias; y el detalle de bajas, fallas y
 // pagos. Solo leen, con las reglas de cada página, y nunca muestran una clave.
-const { PlanificadorCambio, Recordatorio, AccesoCredencial, Baja, Venta, FallaCuenta, Planificador } = require('../models');
+const { PlanificadorCambio, Recordatorio, AccesoCredencial, IngresoSesion, Baja, Venta, FallaCuenta, Planificador } = require('../models');
 const { presentar } = require('../services/historialPlanificador');
 const { retencionBajas } = require('../services/retencionBajas');
 const { filasDeBajas } = require('../services/analisisBajas');
 const { familiaPlan, medioNormal, esUSD, tipoDe, TRAMOS_DIA } = require('../services/analisisPagos');
 const { nombreCompleto } = require('../services/fallasCuenta');
 const { esPago } = require('../utils/ingresos');
+const { FALLIDOS } = require('../services/ingresosSesion');
 const { enCache } = require('../utils/cacheDashboard');
 const { daysFromNow, todayStr } = require('../utils/dateUtils');
 const { periodoDe, mesesHastaHoy, anioHastaHoy, enPeriodo, planDe, porCodigo } = require('./entidades');
@@ -93,6 +94,20 @@ async function accesosClaves(texto) {
   if (!l.length) return { texto: `Nadie vio claves ${cuandoEs(p)}, según el registro de la aplicación.` };
   const g = agrupar(l, a => quienFue(a.usuarioEmail)).sort((a, b) => b[1].length - a[1].length);
   return { texto: `${mayus(cuandoEs(p))} ${g.length === 1 ? `solo ${g[0][0]} vio claves` : `${g.length} personas vieron claves`}: ${n(l.length, 'consulta', 'consultas')} en total. Te digo quién y cuándo, nunca la clave.`, ...recortar(l.map(a => fila(quienFue(a.usuarioEmail), `${MOTIVO[a.motivo] || txt(a.motivo).replace(/_/g, ' ')}, ${n(num(a.cantidad), 'clave', 'claves')}, ${cuandoFue(a.createdAt)}`))) };
+}
+
+// Quién entró a la aplicación y los intentos que no pasaron
+const RESULTADO = { ok: 'entró', clave: 'contraseña equivocada', desconocida: 'correo que no existe', sin_permiso: 'cuenta sin permiso', inactiva: 'cuenta inactiva', bloqueado: 'bloqueado por muchos intentos' };
+async function ingresosSesion(texto) {
+  const t = plano(texto), p = periodo(texto, 'ultimos 7 dias'), enlaces = enlace('Abrir Seguridad', '/admin/change-password');
+  const l = (await IngresoSesion.findAll({ order: [['id', 'DESC']], raw: true })).filter(x => enPeriodo(p, diaDe(x.createdAt)));
+  const mal = l.filter(x => FALLIDOS.includes(x.resultado)), bien = l.filter(x => x.accion === 'entrar' && x.resultado === 'ok');
+  const quien = (x) => (x.email ? quienFue(x.email) : 'Cuenta desconocida'), que = (x) => (x.accion === 'cambiar_clave' ? (x.resultado === 'ok' ? 'cambió la contraseña' : `quiso cambiar la contraseña: ${RESULTADO[x.resultado]}`) : RESULTADO[x.resultado] || x.resultado);
+  const filas = (y) => recortar(y.map(x => fila(quien(x), `${que(x)}, ${x.equipo}, ${cuandoFue(x.createdAt)}`)));
+  if (/\b(fallid\w*|intent\w*|equivoc\w*|no pud\w*)\b/.test(t)) return { texto: mal.length ? `${mayus(cuandoEs(p))} hubo ${n(mal.length, 'intento fallido', 'intentos fallidos')}. El último fue ${cuandoFue(mal[0].createdAt)}: ${RESULTADO[mal[0].resultado]}, desde ${mal[0].equipo}. Si no fue nadie del equipo, cambia la contraseña.` : `${mayus(cuandoEs(p))} no hubo intentos fallidos de entrar, según lo registrado.`, ...filas(mal), enlaces };
+  if (!l.length) return { texto: `No hay ingresos registrados ${cuandoEs(p)}. El registro empezó el día en que se agregó esta función.`, enlaces };
+  const g = agrupar(bien, quien);
+  return { texto: `${mayus(cuandoEs(p))} ${bien.length ? `${g.length === 1 ? `solo entró ${g[0][0]}` : `entraron ${g.length} personas`}, ${n(bien.length, 'vez', 'veces')}. La última fue ${cuandoFue(bien[0].createdAt)}, desde ${bien[0].equipo}` : 'no entró nadie'}.${mal.length ? ` También hubo ${n(mal.length, 'intento fallido', 'intentos fallidos')}.` : ' No hubo intentos fallidos.'}`, ...filas(l), enlaces };
 }
 
 async function copias() {
@@ -188,6 +203,7 @@ function registroDe(t, { esCliente = false } = {}) {
   if (dice(new RegExp(`\\b(a quien(es)?|quien(es)?|cuant[oa]s|cuando|ya|hace cuanto|ultima vez)\\b.*\\b${HECHO}\\b`)) || (dice(/\brecordatorios?\b|\bcomprobantes?\b/) && dice(/\b(mand\w*|envi\w*|hicimos|hice|cuant[oa]s|a quien(es)?|ultim\w*)\b/)) || dice(/\bultimo contacto\b/)) return 'contactos';
   if (esCliente) return null;
   if (dice(/\bquien(es)? (vio|vieron|ha visto|han visto|miro|consulto|reviso|copio|exporto) (las |la |los )?(claves?|credenciales|cuentas?)\b/)) return 'accesos_claves';
+  if (dice(/\binicios? de sesion\b|\b(quien(es)?|cuando|cuant[oa]s|ultim[oa]s?)\b.*\b(inici\w*|abri\w*) sesion\b|\bintentos? (fallidos?|de (entrar|ingres\w*|acceso))\b|\bintent\w* (entrar|ingresar|acceder)\b|\b(ingresos|accesos|entradas) (recientes a|a la (aplicacion|app|pagina|plataforma)|al (crm|sistema|panel))\b|\bquien(es)? (ha |han |se )*(entro|entraron|entrado|ingreso|ingresaron|conecto|conectaron|conectado)\b(?! .*\b(plata|dinero|cuenta)\b)|\bdesde donde\b.*\b(entraron|entro|conect\w*|ingres\w*)\b/) && !dice(/\bclientes? nuevos?\b|\bno (puede|pudo|le deja|deja)\b/)) return 'ingresos_sesion';
   if (dice(/\b(copias?|respaldos?|backups?)\b/) && !dice(/\bmensaje\b/)) return 'copias';
   if (dice(/\bofertas?\b.*\b(regreso|respond\w*|contest\w*|acept\w*|envi\w*|hic\w*|volver|interes\w*)\b|\b(respond\w*|contest\w*|acept\w*|interes\w*)\b.*\bofertas?\b|\ba quien(es)? (ya )?les? (ofreci|ofrecimos|he ofrecido|hemos ofrecido)\b/)) return 'ofertas';
   const deBaja = dice(/\b(bajas?|cancel\w*|se fueron|irse|se van?|se han ido|retir\w*)\b/);
@@ -201,5 +217,5 @@ function registroDe(t, { esCliente = false } = {}) {
   return null;
 }
 
-const consultasRegistro = { historial, contactos, accesos_claves: accesosClaves, copias, ofertas, bajas_detalle: bajasDetalle, fallas_detalle: fallasDetalle, pagos_detalle: pagosDetalle };
+const consultasRegistro = { historial, contactos, accesos_claves: accesosClaves, ingresos_sesion: ingresosSesion, copias, ofertas, bajas_detalle: bajasDetalle, fallas_detalle: fallasDetalle, pagos_detalle: pagosDetalle };
 module.exports = { consultasRegistro, registroDe };
