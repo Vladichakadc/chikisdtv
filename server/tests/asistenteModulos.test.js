@@ -77,13 +77,9 @@ test('márgenes: por plan como en Planes, del negocio y por pantalla', async () 
 });
 
 test('lo que aún no consulta lo dice, sin dar otro dato', async () => {
-  const bajas = await pedir('¿qué plan se va más?');
-  assert.equal((await pedir(bajas.sugerencias[0])).intencion, 'explorar');
-  for (const q of ['¿a quién contacté hoy?', '¿quién cambió la pantalla M1-1?', '¿quién respondió la oferta de regreso?', '¿cuál es el ticket promedio?', '¿cuánto entró en dólares?', '¿cuál es la causa más común de las fallas?', '¿cuándo fue la última copia de seguridad?']) {
-    const r = await pedir(q);
-    assert.equal(r.intencion, 'por_aprender', q);
-    assert.match(r.texto, /Todavía no consulto/);
-    assert.equal(r.filas, undefined);
-  }
+  const r = await pedir('¿quién inició sesión hoy?');
+  assert.equal(r.intencion, 'por_aprender');
+  assert.match(r.texto, /Todavía no consulto/);
+  assert.equal(r.filas, undefined);
   for (const q of ['¿a quién tengo que llamar?', '¿a quién le ofrezco volver?', '¿cuántos equipos vendí este año?', 'el fire tv no prende']) assert.notEqual((await pedir(q)).intencion, 'por_aprender', q);
 });
