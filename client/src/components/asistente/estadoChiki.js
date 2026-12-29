@@ -12,7 +12,7 @@ export function estadoChiki({ oyendo, ocupado, sonando, ultimo, saludando, dormi
   if (dormido) return 'duerme'
   if (saludando) return 'baila'
   if (!ultimo || ultimo.de !== 'bot') return 'reposo'
-  if (ultimo.error || (URGENTES.has(ultimo.intencion) && ultimo.filas?.length > 0)) return 'alerta'
+  if (ultimo.error || ultimo.grave || (URGENTES.has(ultimo.intencion) && ultimo.filas?.length > 0)) return 'alerta'
   if (ultimo.intencion === 'baila') return 'baila'
   return ultimo.hecho || AMABLES.has(ultimo.intencion) ? 'bien' : 'reposo'
 }

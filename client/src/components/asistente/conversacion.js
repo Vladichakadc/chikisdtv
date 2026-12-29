@@ -36,6 +36,7 @@ export const seOpina = (m) => !!m.intencion && !m.error && !m.accion && !SIN_OPI
 
 // Lo que oye quien no ve el gráfico: los extremos, no cada columna
 export function resumenGrafico(g) {
+  if (g.resumen) return g.resumen
   const l = g.datos
   if (g.series) return `Gráfico de ${g.series.join(' y ')}. ${l.map(d => `${d.titulo}: ${d.texto} y ${d.otro.texto}`).join('. ')}.`
   const max = l.reduce((a, b) => (b.alto > a.alto ? b : a)), min = l.reduce((a, b) => (b.alto < a.alto ? b : a))
