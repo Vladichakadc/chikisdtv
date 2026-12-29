@@ -1,9 +1,6 @@
 import { useEffect, useRef } from 'react'
 import './chiki.css'
 import { CARAS_TRABAJO, EMOCIONES, HERRAMIENTAS } from './herramientasChiki'
-import { marcarMueve, quieto } from './paseo'
-
-marcarMueve()
 
 const LINEA = { fill: 'none', className: 'stroke-orange-300', strokeWidth: 4, strokeLinecap: 'round', strokeLinejoin: 'round' }
 const ojos = (y, alto) => <g className="chiki-ojos"><rect x="54" y={y} width="9" height={alto} rx="4.5" /><rect x="97" y={y} width="9" height={alto} rx="4.5" /></g>
@@ -48,7 +45,7 @@ export const EN_LA_MANO = new Set(['paraguas', 'reloj', 'tabla', 'plato'])
 // Sigue con la mirada el puntero o el último toque, y vuelve al frente
 function useMirada(ref, viva) {
   useEffect(() => {
-    if (!viva || quieto()) return undefined
+    if (!viva) return undefined
     let cuadro = 0, vuelta = 0
     const poner = (x, y) => { ref.current?.style.setProperty('--mx', `${x}px`); ref.current?.style.setProperty('--my', `${y}px`) }
     const mirar = (e) => {

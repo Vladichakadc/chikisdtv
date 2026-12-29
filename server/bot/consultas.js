@@ -83,7 +83,7 @@ const consultas = {
     const c = await clima(dicha || lugarDeZona(zona));
     return c ? { texto: fraseClima(c), nota: `Fuente: ${FUENTE}.`, cielo: c.tipo } : { texto: 'Ahora no pude consultar el clima. Intenta en unos minutos.' };
   },
-  baila: async () => ({ texto: '¡Claro! Mírame.' }),
+  baila: async () => ({ texto: '¡Claro! Cierra el chat y mírame bailar.' }),
   ayuda: async (texto) => ({
     texto: (/\b(eres|llamas)\b/.test(palabras(texto).join(' ')) ? 'Soy Chiki, el asistente de ChikidsTV. Soy un programa, no una persona. ' : '') + 'Te digo cómo va el negocio y qué atender primero. Consulto tareas, vencimientos, deudas, pantallas libres, cuentas padre, clientes, planes, equipos y soporte. '
       + 'También ventas, qué cambió de un mes a otro, mejores clientes, medios de pago, bajas y sus motivos, costos, recargas, metas y caja. '

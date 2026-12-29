@@ -74,23 +74,9 @@ const CIELO = { sol: 'gafas', lluvia: 'paraguas', tormenta: 'paraguas' }
 export const cosaPara = (c) => ({ clima: CIELO[c?.cielo], hora: 'reloj', tip: 'bombillo', dato: 'tabla', pagina: 'tabla' }[c?.tipo])
 
 // Lo dicho hoy en esta pestaña, y si pidió silencio por hoy
-const DICHOS = 'chikisdtv:chiki-dichos', CALLADO = 'chikisdtv:chiki-callado', PASEA = 'chikisdtv:chiki-pasea'
+const DICHOS = 'chikisdtv:chiki-dichos', CALLADO = 'chikisdtv:chiki-callado'
 const hoy = () => new Date().toLocaleDateString('en-CA')
 export const leerDichos = () => { try { const d = JSON.parse(sessionStorage.getItem(DICHOS)); return d?.dia === hoy() && Array.isArray(d.l) ? d.l : [] } catch { return [] } }
 export const guardarDicho = (clave) => { try { sessionStorage.setItem(DICHOS, JSON.stringify({ dia: hoy(), l: [...leerDichos(), clave] })) } catch { /* sin almacenamiento: puede repetir */ } }
 export const calladoHoy = () => { try { return localStorage.getItem(CALLADO) === hoy() } catch { return false } }
 export const callarHoy = () => { try { localStorage.setItem(CALLADO, hoy()) } catch { /* vale hasta recargar */ } }
-// El equipo puede pedir menos movimiento ("Reducir movimiento"). Se respeta, pero
-// así parece dañado: lo dice y pregunta, y solo se mueve si la persona acepta.
-const MUEVE = 'chikisdtv:chiki-mueve'
-export const leerMueve = () => { try { return localStorage.getItem(MUEVE) } catch { return null } }
-export const pideMenos = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
-export const quieto = () => pideMenos() && leerMueve() !== 'si'
-// chiki.css mira la marca en <html>
-export const marcarMueve = () => { if (typeof document !== 'undefined') document.documentElement.toggleAttribute('data-chiki-mueve', leerMueve() === 'si') }
-export const guardarMueve = (v) => { try { localStorage.setItem(MUEVE, v ? 'si' : 'no') } catch { /* vuelve a preguntar */ } marcarMueve() }
-// Por qué está quieto, si no se lo han contestado: 'equipo', 'pedido' o null
-export const porQueQuieto = ({ reduce, mueve, camina }) => (mueve === 'no' ? null : reduce && mueve !== 'si' ? 'equipo' : !camina && mueve !== 'si' ? 'pedido' : null)
-
-export const pasea = () => { try { return localStorage.getItem(PASEA) !== 'no' } catch { return true } }
-export const guardarPasea = (v) => { try { localStorage.setItem(PASEA, v ? 'si' : 'no') } catch { /* vale hasta recargar */ } }

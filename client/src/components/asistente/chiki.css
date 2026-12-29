@@ -1,5 +1,6 @@
 /* Movimientos de Chiki. Cada uno va atado a su estado; en reposo respira, mira
-   alrededor y parpadea. Solo transform y opacity: no recalculan la página. */
+   alrededor y parpadea. Se mueve también con "Reducir movimiento" activado: lo
+   pidió el dueño (si no, parece dañado); quien no lo quiera lo oculta. Solo transform y opacity: no recalculan la página. */
 .chiki { overflow: visible; }
 .chiki * { transform-box: fill-box; transform-origin: center; }
 /* Los que giran con el atributo `transform` ya dicen su punto */
@@ -182,12 +183,6 @@
 @keyframes chiki-giro { to { transform: rotate(360deg); } }
 @keyframes chiki-asoma { from { opacity: 0; transform: translateY(12px) scale(.96); } }
 
-@media (prefers-reduced-motion: reduce) {
-  :root:not([data-chiki-mueve]) .chiki *, .chiki-saludo { animation: none !important; transition: none !important; }
-  .chiki[data-estado="oye"] .chiki-onda { opacity: .8; }
-}
-
 /* Lo que comenta mientras anda por la página: el globo queda sobre su cabeza */
 .chiki-globo { bottom: 5.75rem; animation: chiki-asoma .3s cubic-bezier(.22, 1, .36, 1) both; }
 @media (min-width: 768px) { .chiki-globo { bottom: 9.25rem; } }
-@media (prefers-reduced-motion: reduce) { .chiki-globo { animation: none; } }

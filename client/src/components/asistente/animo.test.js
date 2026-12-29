@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CANSA_MIN, OFICIOS, PAUSA_MS, SIENTE, actividad, alSaludar, alTrabajar, animoDe, caraDeDato, oficiosDe, sentir, sumarRato } from './animo'
+import { CANSA_MIN, OFICIOS, PAUSA_MS, SIENTE, actividad, alSaludar, animoDe, caraDeDato, oficiosDe, sentir, sumarRato } from './animo'
 import { CARAS } from './Chiki'
 import { CARAS_TRABAJO, EMOCIONES, HERRAMIENTAS } from './herramientasChiki'
 
@@ -37,7 +37,7 @@ describe('el ánimo de Chiki', () => {
     for (const h of Object.values(HERRAMIENTAS)) expect(CARAS[h.cara] || CARAS_TRABAJO[h.cara]).toBeTruthy()
     const hace = new Set()
     for (const animo of ['normal', 'hambre', 'sueno', 'cansado']) for (const ruta of ['/admin', '/admin/fallas', '/admin/payments']) for (let i = 0; i < 400; i++) hace.add(actividad(animo, null, ruta))
-    for (let i = 0; i < 40; i++) { hace.add(alSaludar()); hace.add(alTrabajar()) }
+    for (let i = 0; i < 40; i++) hace.add(alSaludar())
     expect([...hace].filter(x => !CARAS[x] && !HERRAMIENTAS[x])).toEqual([])
     expect(hace.size).toBeGreaterThan(25)
   })

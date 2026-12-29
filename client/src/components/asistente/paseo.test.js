@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { AL_LLEGAR_MS, ENTRE_PAGINAS_MS, aburre, acotar, anotarGusto, cosaPara, cuando, destino, duracion, espera, lanzar, leerGustos, porQueQuieto, puedeHablar, siguiente } from './paseo'
+import { AL_LLEGAR_MS, ENTRE_PAGINAS_MS, aburre, acotar, anotarGusto, cosaPara, cuando, destino, duracion, espera, lanzar, leerGustos, puedeHablar, siguiente } from './paseo'
 
 describe('el paseo de Chiki', () => {
   it('camina a un punto dentro del piso y lejos de donde está', () => {
@@ -68,11 +68,6 @@ describe('cuándo habla', () => {
       expect(leerGustos(t)).toEqual({ tip: { cerro: 2 }, dato: { abrio: 1 } })
       expect(leerGustos(t + 15 * 24 * 3600000)).toEqual({})
     } finally { globalThis.localStorage = antes }
-  })
-  it('si está quieto dice por qué, hasta que le contesten', () => {
-    expect(porQueQuieto({ reduce: true, mueve: null, camina: true })).toBe('equipo')
-    expect(porQueQuieto({ reduce: false, mueve: null, camina: false })).toBe('pedido')
-    for (const x of [{ reduce: false, mueve: null, camina: true }, { reduce: true, mueve: 'si', camina: true }, { reduce: true, mueve: 'no', camina: true }]) expect(porQueQuieto(x)).toBeNull()
   })
   it('lanzado sigue por el impulso, sin salirse', () => {
     expect(lanzar(100, 1, 0, 800)).toBe(320)
