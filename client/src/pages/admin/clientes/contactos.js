@@ -9,8 +9,15 @@ const digitos = (v) => txt(v).replace(/\D/g, '')
 const lleno = (v) => digitos(v).length > 4
 
 const VACIAS = new Set(['de', 'del', 'la', 'las', 'los', 'y'])
-const palabras = (s) => [...new Set(txt(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+const palabras = (s) => [...new Set(txt(s).replace(/(\p{Ll}{3,})(\p{Lu})/gu, '$1 $2').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
   .split(/[^\p{L}\p{N}]+/u).filter(p => p && !VACIAS.has(p)))]
+
+// Cómo suena: Ramírez/Ramires, Nelly/Neli, Vélez/Belez
+const sonido = (p) => p.replace(/h/g, '').replace(/v/g, 'b').replace(/z|c(?=[ei])/g, 's').replace(/qu(?=[ei])|c(?!h)/g, 'k').replace(/ll|y/g, 'i').replace(/(.)\1/g, '$1')
+// Lo que se agrega al guardar a un cliente y no es parte de su nombre
+const NEGOCIO = /^(ma[gj]i(s|d|t|st|dt)\w{0,3}|flujo\w*|fluko\w*|flow\w*|tv\w?|iptv\w*|fire\w*|stick|cliente?s?|cl|pantallas?|perfil(es)?|cuentas?|plan|mes(es)?|mensual|anual|semestral|preventas?|ventas?|revendedora?|nuev[oa]|whatsapp|wp|\d{1,4}|colombia|espana|usa|eeuu|mexico|chile|peru|ecuador|panama|bogota|medellin|cali)$/
+// "Esposa Ana Ruiz" no es Ana Ruiz: lo confirma la persona
+const PARENTESCO = /^(espos[oa]|mam[ai]|pap[ai]|mami|papi|madre|padre|hij[oa]s?|herman[oa]s?|ti[oa]|prim[oa]|suegr[oa]|cunad[oa]|novi[oa]|abuel[oa]|sobrin[oa]|niet[oa]|amig[oa]|vecin[oa]|ex)$/
 
 const quitarEscapes = (s) => s.replace(/\\n/gi, ' ').replace(/\\([,;:\\])/g, '$1')
 function deQuotedPrintable(s) {
@@ -75,53 +82,77 @@ export function opcionesDe(contacto, pais) {
   })
 }
 
-function parecido(cliente, contacto) {
-  const dentro = (a, b) => a.every(p => b.includes(p))
-  if (!cliente.length || !contacto.length) return 0
-  const iguales = cliente.length === contacto.length && dentro(cliente, contacto)
-  if (iguales) return cliente.length > 1 ? 3 : 1
-  if (cliente.length > 1 && dentro(cliente, contacto)) return 2
-  return contacto.length > 1 && dentro(contacto, cliente) ? 2 : 0
+// 4: igual · 3: coinciden nombre y apellido (sobran palabras como "Magistv" o un
+// segundo nombre) · 2: parecido, pero cada uno trae algo distinto o es un
+// familiar · 1: solo coincide el nombre · 0: nada
+function parecido(cl, c) {
+  const enContacto = (p) => c.sonidos.includes(sonido(p))
+  const comunes = cl.palabras.filter(enContacto)
+  if (!comunes.length) return 0
+  const suyos = cl.palabras.map(sonido)
+  const sobran = c.palabras.filter((p, i) => !suyos.includes(c.sonidos[i]))
+  const extra = sobran.filter(p => !NEGOCIO.test(p))
+  const faltan = cl.palabras.length - comunes.length
+  const completo = cl.apellido.length ? cl.nombre.some(enContacto) && cl.apellido.some(enContacto) : comunes.length > 1
+  if (completo && comunes.length > 1) {
+    if (extra.some(p => PARENTESCO.test(p)) || (faltan && extra.length)) return 2
+    return faltan || sobran.length ? 3 : 4
+  }
+  // Un solo dato en común: sirve de pista si el contacto no dice otro apellido
+  return !extra.length && enContacto(cl.palabras[0]) ? 1 : 0
 }
 
+// De varios números, el único celular colombiano; los fijos no tienen WhatsApp
+const unCelular = (l) => { const c = l.filter(o => /^573\d{9}$/.test(o.numero)); return c.length === 1 && l.every(o => o === c[0] || /^5760\d{8}$/.test(o.numero)) ? c[0] : null }
+
 // clientes: filas de la Tabla Clientes; cuentas: { customerId: phone }.
-// listos → marcados; revisar → hay que mirarlos; distintos → ya tienen otro
-// número; sin → no se encontró; iguales → el número ya está bien.
+// listos y distintos (ya tienen otro número) traen `marcado` cuando coinciden
+// nombre y apellido sin dudas; revisar → hay que mirarlos; sin → no se
+// encontró; iguales → el número ya está bien.
 export function cruzar(contactos, clientes, cuentas = {}) {
-  const agenda = contactos.map(c => ({ ...c, palabras: palabras(c.nombre) }))
+  const agenda = contactos.map(c => { const p = palabras(c.nombre); return { ...c, palabras: p, sonidos: p.map(sonido) } })
   const filas = clientes.map(r => {
     const id = txt(r.customerId), phone = txt(cuentas[id]), movil = txt(r.movil)
     const actual = lleno(phone) ? phone : lleno(movil) ? movil : ''
-    return { id, nombre: [r.nombre, r.apellido].map(txt).filter(Boolean).join(' ') || id, pais: txt(r.pais), movil, phone, actual, numeroActual: actual ? normalizarTelefono(actual, r.pais).numero : '', activo: ['activo', 'por_vencer'].includes(r.estadoServicio) }
+    const nombre = [r.nombre, r.apellido].map(txt).filter(Boolean).join(' ')
+    return { id, nombre: nombre || id, pais: txt(r.pais), movil, phone, actual, numeroActual: actual ? normalizarTelefono(actual, r.pais).numero : '', activo: ['activo', 'por_vencer'].includes(r.estadoServicio), claves: { palabras: palabras(nombre), nombre: palabras(r.nombre), apellido: palabras(r.apellido) } }
   })
   const dueno = new Map(filas.filter(f => f.numeroActual).map(f => [f.numeroActual, f]))
   const veces = new Map()
-  const conOpciones = filas.map(f => {
-    const suyas = palabras(f.nombre)
+  const conOpciones = filas.map(({ claves, ...f }) => {
     let mejor = 0, hallados = []
     for (const c of agenda) {
-      const p = parecido(suyas, c.palabras)
+      // Igual o con palabras del negocio vale lo mismo: "Ana Ruiz" y "Ana Ruiz Magistv"
+      const p = Math.min(3, parecido(claves, c))
       if (p > mejor) { mejor = p; hallados = [c] } else if (p && p === mejor) hallados.push(c)
     }
+    // Primero el que se guardó como cliente ("… Magistv")
+    const deNegocio = (c) => c.palabras.some(p => /^(ma[gj]i|flu[jk]o|i?ptv)/.test(p))
+    hallados.sort((a, b) => deNegocio(b) - deNegocio(a))
     const vistos = new Set()
-    const opciones = hallados.flatMap(c => opcionesDe(c, f.pais)).filter(o => o.valido && !vistos.has(o.numero) && vistos.add(o.numero))
-    for (const o of opciones) veces.set(o.numero, (veces.get(o.numero) || 0) + 1)
+    let opciones = hallados.flatMap(c => opcionesDe(c, f.pais)).filter(o => o.valido && !vistos.has(o.numero) && vistos.add(o.numero))
+    const cel = unCelular(opciones)
+    if (cel && !opciones.some(o => mismoNumero(o.numero, f.numeroActual))) opciones = [cel]
+    if (mejor >= 2) for (const o of opciones) veces.set(o.numero, (veces.get(o.numero) || 0) + 1)
     return { ...f, parecido: mejor, opciones }
   })
   const r = { listos: [], revisar: [], distintos: [], sin: [], iguales: 0 }
   for (const f of conOpciones) {
-    if (f.actual && (agenda.some(c => c.telefonos.some(t => mismoNumero(normalizarTelefono(t.numero, f.pais).numero, f.numeroActual))))) { r.iguales += 1; continue }
+    const enAgenda = f.actual && agenda.find(c => c.telefonos.some(t => mismoNumero(normalizarTelefono(t.numero, f.pais).numero, f.numeroActual)))
+    if (enAgenda && (f.parecido < 3 || !f.opciones.length || f.opciones.some(o => mismoNumero(o.numero, f.numeroActual)))) { r.iguales += 1; continue }
     if (!f.opciones.length) { if (!f.actual) r.sin.push(f); continue }
-    if (f.actual) { if (f.parecido >= 2) r.distintos.push(f); continue }
+    if (f.actual && f.parecido < 2) continue
     const [o] = f.opciones, otro = dueno.get(o.numero)
     const motivo = f.opciones.length > 1 ? 'Hay varios números: elige el correcto.'
-      : otro ? `Ese número ya es de ${otro.nombre}.`
+      : otro && otro.id !== f.id ? `Ese número ya es de ${otro.nombre}.`
         : veces.get(o.numero) > 1 ? 'El mismo contacto se parece a varios clientes.'
-          : f.parecido < 3 ? 'El nombre se parece, pero no es igual.'
-            : !o.seguro ? 'Confirma el indicativo del país.' : ''
-    ;(motivo ? r.revisar : r.listos).push({ ...f, motivo })
+          : f.parecido === 1 ? 'Solo coincide el nombre.'
+            : f.parecido === 2 ? 'El nombre se parece, pero no es igual.'
+              : !o.seguro ? 'Confirma el indicativo del país.'
+                : enAgenda ? `El número que tiene hoy está en tu celular como ${enAgenda.nombre}.` : ''
+    ;(f.actual ? r.distintos : motivo ? r.revisar : r.listos).push({ ...f, motivo, marcado: !motivo })
   }
-  const orden = (a, b) => b.activo - a.activo || a.nombre.localeCompare(b.nombre, 'es')
+  const orden = (a, b) => !!b.marcado - !!a.marcado || b.activo - a.activo || a.nombre.localeCompare(b.nombre, 'es')
   for (const k of ['listos', 'revisar', 'distintos', 'sin']) r[k].sort(orden)
   return r
 }

@@ -21,10 +21,9 @@ describe('leerVcf', () => {
 
 describe('cruzar', () => {
   const c = (clientes, tarjetas, cuentas) => cruzar(leerVcf(tarjetas.join('\r\n')), clientes, cuentas)
-  it('marca solo el nombre igual y único de un cliente sin teléfono', () => {
+  it('marca nombre y apellido aunque el contacto traiga palabras del negocio', () => {
     const r = c([cl('1', 'Ana', 'Pérez'), cl('2', 'Luis', 'Gómez', { movil: '+57 ' })], [tarjeta('ana perez', '3001234567'), tarjeta('Luis Gomez Magis', '3011234567')])
-    expect(r.listos.map(f => [f.id, f.opciones[0].formato])).toEqual([['1', '+57 300 123 4567']])
-    expect(r.revisar.map(f => [f.id, f.motivo])).toEqual([['2', 'El nombre se parece, pero no es igual.']])
+    expect(r.listos.map(f => [f.id, f.opciones[0].formato, f.marcado])).toEqual([['1', '+57 300 123 4567', true], ['2', '+57 301 123 4567', true]])
   })
   it('no marca nombres sueltos, varios números, números de otro cliente ni países dudosos', () => {
     const r = c([cl('1', 'Ana'), cl('2', 'Luis', 'Gómez'), cl('3', 'Eva', 'Ruiz'), cl('4', 'Dueño', 'Real', { movil: '3155555555' }), cl('5', 'Mar', 'Sol', { pais: 'España' })],
@@ -42,8 +41,35 @@ describe('cruzar', () => {
     const clientes = [cl('1', 'Ana', 'Ruiz', { movil: '3000000000' }), cl('2', 'Leo', 'Paz', { movil: '3009999999' }), cl('3', 'Iris', 'Mora')]
     const r = c(clientes, [tarjeta('Ana Ruiz', '+57 311 111 1111'), tarjeta('Leo Paz', '3112223344')], { 1: '3111111111' })
     expect(r.iguales).toBe(1)
-    expect(r.distintos.map(f => f.id)).toEqual(['2'])
+    expect(r.distintos.map(f => [f.id, f.marcado])).toEqual([['2', true]])
     expect(r.sin.map(f => f.id)).toEqual(['3'])
+  })
+  it('reconoce lo que se agrega al guardar, otra ortografía y un segundo nombre', () => {
+    for (const n of ['Abel Ramírez Magistc', 'Abel Ramirez FlujoTV', 'AbelRamirez Magistv 2', 'Magidtv Ramires Abel', 'Abel José Ramírez', 'Cliente Abel Ramírez España']) {
+      expect(c([cl('1', 'Abel', 'Ramírez')], [tarjeta(n, '3001234567')]).listos, n).toHaveLength(1)
+    }
+    expect(c([cl('1', 'Abel José', 'Ramírez Gómez')], [tarjeta('Abel Ramírez Magistv', '3001234567')]).listos).toHaveLength(1)
+    expect(c([cl('1', 'Abel Ramírez', null)], [tarjeta('Abel Ramírez Flujo TV', '3001234567')]).listos).toHaveLength(1)
+  })
+  it('lo que puede ser otra persona no se marca', () => {
+    const motivo = (cliente, n) => { const r = c([cliente], [tarjeta(n, '3001234567')]); expect(r.listos, n).toEqual([]); return r.revisar[0]?.motivo }
+    expect(motivo(cl('1', 'Abel', 'Ramírez'), 'Abel Magistv')).toBe('Solo coincide el nombre.')
+    expect(motivo(cl('1', 'Abel', 'Ramírez'), 'Esposa Abel Ramírez')).toContain('se parece')
+    expect(motivo(cl('1', 'Juan Carlos', 'Pérez'), 'Juan David Pérez')).toContain('se parece')
+    expect(motivo(cl('1', 'Mario', 'Ruiz'), 'María Ruiz')).toBeUndefined()
+    expect(motivo(cl('1', 'Abel', 'Ramírez'), 'Abel Torres')).toBeUndefined()
+    expect(motivo(cl('1', 'Abel', 'Ramírez'), 'Magistv')).toBeUndefined()
+  })
+  it('entre un celular y un fijo toma el celular; entre dos celulares pregunta', () => {
+    expect(c([cl('1', 'Ana', 'Ruiz')], [tarjeta('Ana Ruiz', '+57 601 123 4567', '3001234567')]).listos[0].opciones.map(o => o.numero)).toEqual(['573001234567'])
+    expect(c([cl('1', 'Ana', 'Ruiz')], [tarjeta('Ana Ruiz', '3001234567'), tarjeta('Ana Ruiz Magistv', '3101234567')]).revisar.map(f => f.opciones.map(o => o.contacto))).toEqual([['Ana Ruiz Magistv', 'Ana Ruiz']])
+  })
+  it('un reemplazo dudoso queda sin marcar', () => {
+    const uno = [cl('1', 'Ana', 'Ruiz', { movil: '3009999999' })]
+    const r = c(uno, [tarjeta('Ana Ruiz Magistv', '3001234567'), tarjeta('Tienda', '3009999999')])
+    expect(r.distintos[0]).toMatchObject({ marcado: false, motivo: 'El número que tiene hoy está en tu celular como Tienda.' })
+    expect(c(uno, [tarjeta('Ana Ruiz', '3001234567'), tarjeta('Ana Ruiz Magistv', '3009999999')]).iguales).toBe(1)
+    expect(c(uno, [tarjeta('Ana Magistv', '3001234567')]).distintos).toEqual([])
   })
   it('un número sin país reconocible no se propone', () => {
     expect(c([cl('1', 'Ana', 'Ruiz', { pais: '' })], [tarjeta('Ana Ruiz', '1234567')]).sin).toHaveLength(1)
