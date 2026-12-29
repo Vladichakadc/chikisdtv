@@ -169,10 +169,13 @@ const PENDIENTES = [
   [/\b(a como|cuanto|precio|valor)\b.*\b(dolar|trm)\b(?!.*\b(recarg\w*|promedio|compr\w*|pag\w*))(?<!\b(recarg\w*|promedio|compr\w*|pag\w*|deb\w*)\b.*)/, 'el precio del dólar de hoy', null],
   [/\bquien(es)?\b.*\b(inicio sesion|iniciaron sesion|se conecto|se conectaron)\b/, 'quién inició sesión', null],
   [/\b(ip|desde donde)\b.*\b(entraron|conectaron|sesion)\b/, 'desde dónde se conectan', null],
+  [/^(chiki )?(por favor )?(recuerdame|hazme acordar|acuerdame|ponme (un )?recordatorio|crea (un )?recordatorio)\b(?! (cuanto|cuando|cual|quien|que plan|como|donde|el telefono|los datos)\b)/, null, null, 'Todavía no pongo recordatorios. Mientras tanto, "Para hoy" te muestra a quién contactar cada día.'],
+  [/^(chiki )?(por favor )?(exporta\w*|descarga\w*|baja\w*|manda\w*|envia\w*|pasa\w*|comparte\w*)\b.*\b(excel|hoja de calculo|(por|al) whatsapp|al correo|por correo|pdf)\b(?!.*\bmensaje\b)/, null, null, 'Todavía no descargo ni envío listas. Te las puedo mostrar aquí.'],
 ];
 const pendiente = (t) => PENDIENTES.find(([re]) => re.test(t)) || null;
 function porAprender(texto) {
-  const [, que, enlaces] = pendiente(plano(texto)) || [null, 'eso', null];
+  const [, que, enlaces, frase] = pendiente(plano(texto)) || [null, 'eso', null];
+  if (frase) return { texto: frase, sugerencias: ['¿Qué tengo que hacer hoy?', '¿Quiénes están vencidos?'], enlaces: [] };
   return { texto: `Todavía no consulto ${que}, y prefiero decírtelo antes que darte otro dato.`, enlaces: enlaces || [] };
 }
 
@@ -195,4 +198,4 @@ function moduloDe(t) {
 }
 
 const consultasModulos = { equipos, recargas_hechas: recargasHechas, margen_planes: margenPlanes, margen, lineas, por_pantalla: porPantalla, por_aprender: porAprender };
-module.exports = { consultasModulos, moduloDe };
+module.exports = { pendiente, consultasModulos, moduloDe };

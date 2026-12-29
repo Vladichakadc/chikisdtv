@@ -9,8 +9,10 @@ const { enCache } = require('../utils/cacheDashboard');
 const { calcDias, varianteDe, esCortesia } = require('../utils/planificadorAlerta');
 const { filasPlanificador, unidades } = require('../services/filasPlanificador');
 const { buscarClientes, porCliente, conPantallas, nPantallas, nClientes } = require('./clientes');
-const { diasDe, rangoVence, umbralDias, umbralMonto, planDe, tipoFallaDe, nombreDe, periodoDe, enPeriodo } = require('./entidades');
+const { diasDe, ventanaVence, umbralDias, umbralMonto, planDe, tipoFallaDe, nombreDe, periodoDe, enPeriodo } = require('./entidades');
 const { consultasNegocio } = require('./consultasNegocio');
+const { consultasCalculo } = require('./consultasCalculo');
+const { deEsos } = require('./lista');
 const { consultasConsejo } = require('./consultasConsejo');
 const { consultasDetalle } = require('./consultasDetalle');
 const { consultasModulos } = require('./consultasModulos');
@@ -40,6 +42,7 @@ const PREGUNTA = { deuda: '¿Cuánto debe', vence: '¿Cuándo vence', pago: 'Úl
 const TAREA = { llamar: 'llamar, ya venció', recordar: 'recordar la renovación', cobrar: 'cobrar la deuda' };
 
 const consultas = {
+  ...consultasCalculo,
   ...consultasNegocio,
   ...consultasConsejo,
   ...consultasDetalle,
@@ -55,6 +58,7 @@ const consultas = {
     if (l.length > 1) return { texto: `Hay ${l.length} clientes que coinciden. ¿Cuál investigo?`, sugerencias: l.slice(0, 5).map(c => `Investiga a ${c.nombre || c.nicknames[0] || ''} ${c.customerId}`.replace(/ +/g, ' ')) };
     return l.length ? investigar(texto, { clienteId: l[0].customerId }) : { texto: `No encontré un cliente con "${nombre.join(' ')}".` };
   },
+  de_esos: (texto, ctx = {}) => deEsos(texto, ctx, consultas),
   mensaje: (texto, opciones) => mensaje(texto, { ...opciones, tareas }),
   saludo: async (texto) => ({ texto: `${{ dias: 'Buenos días', tardes: 'Buenas tardes', noches: 'Buenas noches' }[texto.match(/\bbuen[oa]s (dias|tardes|noches)\b/)?.[1]] || 'Hola'}. ¿Qué necesitas revisar?`, sugerencias: EJEMPLOS.slice(0, 4) }),
   gracias: async () => ({ texto: 'Con gusto.' }),
@@ -80,10 +84,7 @@ const consultas = {
   },
 
   async por_vencer(texto) {
-    const n = diasDe(texto), hoyMas = (k) => { const d = new Date(); d.setDate(d.getDate() + k); return d.toLocaleDateString('es-CO', { weekday: 'long' }); };
-    // Un día puntual ("mañana", "el viernes") no es lo mismo que "en 3 días"
-    const puntual = /\b(manana|lunes|martes|miercoles|jueves|viernes|sabado|domingo)\b/.test(palabras(texto).join(' ')) && !/\b(hasta|aqui al?|antes del?)\b/.test(palabras(texto).join(' ')), plan = planDe(texto);
-    const r = rangoVence(texto) || { min: puntual ? n : 0, max: n, cuando: n === 0 ? 'hoy' : n === 1 && puntual ? 'mañana' : puntual ? `el ${hoyMas(n)}` : `en los próximos ${dias(n)}` };
+    const plan = planDe(texto), r = ventanaVence(texto);
     if (r.max < 0) return { texto: `Esa fecha ya pasó. Los que siguen sin renovar están en los vencidos.`, sugerencias: ['¿Quiénes están vencidos?'] };
     const todas = (await filasPlanificador(['idPantalla', 'customerId', 'nombre', 'apellido', 'nickname', 'pantallas', 'duracionReal', 'cortesia', 'alertaReal']))
       .filter(p => varianteDe(p) !== 'libre')

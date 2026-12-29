@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, it, expect } from 'vitest'
-import { INICIO, MAX_TEXTO, mensajeError, preguntaDe, presentacion, reducir, seOpina, sinLeer } from './conversacion'
+import { INICIO, MAX_TEXTO, mensajeError, preguntaDe, presentacion, reducir, seOpina, sinLeer, resumenGrafico } from './conversacion'
 import { frasesDe } from './voz'
 
 describe('conversación del asistente', () => {
@@ -37,5 +37,13 @@ describe('conversación del asistente', () => {
   })
   it('usa el mismo máximo de letras que el servidor', () => {
     expect(readFileSync('../server/bot/limites.js', 'utf8')).toContain(`MAX_TEXTO = ${MAX_TEXTO};`)
+  })
+})
+
+describe('resumenGrafico', () => {
+  it('dice los extremos con su cifra completa', () => {
+    const d = (titulo, texto, alto) => ({ titulo, texto, alto })
+    expect(resumenGrafico({ datos: [d('octubre', '$10', 0.5), d('noviembre', '$20', 1), d('diciembre', '$5', 0.25)] }))
+      .toBe('Gráfico de 3 columnas, de octubre a diciembre. La más alta es noviembre, con $20, y la más baja diciembre, con $5.')
   })
 })

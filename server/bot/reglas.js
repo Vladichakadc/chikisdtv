@@ -6,7 +6,8 @@ const { fechaDe, mesesDe, aniosDe, rangoVence, umbralDias, umbralMonto, planDe, 
 const { guia } = require('./guia');
 const { puedeExplorar } = require('./explorar');
 const { temaDe } = require('./investigar');
-const { moduloDe } = require('./consultasModulos');
+const { calculoDe } = require('./consultasCalculo');
+const { moduloDe, pendiente } = require('./consultasModulos');
 const { registroDe } = require('./consultasRegistro');
 const { analisisDe } = require('./consultasAnalisis');
 const { medioDicho } = require('./medios');
@@ -58,6 +59,12 @@ async function regla(texto, { esCliente = false, ruta } = {}) {
   const t = limpio(texto), dice = (re) => re.test(t);
   const tipo = tipoFallaDe(t);
   if (dice(/\b(redact\w*|escrib\w*|prepar\w*|arm(a|ame|ar)|haz(me)?|dame|necesito|quiero|hacer(me)?|crea(me)?)\b.*\bmensajes?\b|^mensaje (de|para)\b|^(y )?que le (escribo|digo|mando|pongo) a\b/)) return 'mensaje';
+  if (pendiente(t)) return 'por_aprender';
+  // Una cuenta por hacer: precio, cuánto falta, una semana contra otra
+  const cuenta = esCliente ? null : calculoDe(t);
+  if (cuenta) return cuenta;
+  if (!esCliente && dice(/\b(ventas?|ingresos|vendi(mos|do)?|vendo|entro|entraron|facture|gane|ganancias?)\b.*\b(por|cada|de cada) mes\b|\b(ventas?|ingresos|ganancias?) (mensuales|mes a mes|de los ultimos (\d+|tres|seis) meses)\b/) && !dice(/\b(plan(es)?|equipos?|fire\w*|ciudad|pais|promedio|mas|mejor|peor|menos|por (nequi|\w*bank|daviplata|bancolombia|paypal)|de clientes)\b/) && !(await puedeExplorar(t))) return 'ventas_mes';
+  if (!esCliente && dice(/\bvencen?\b.*\by? ?(cuanto|cuanta plata) (suman?|es|seria|entra\w*|recib\w*|da|dan)\b/)) return 'por_cobrar';
   if (!esCliente && dice(PODRIAN_IRSE)) return 'riesgo';
   if (!esCliente && dice(/^(y |chiki )?(ponme al dia|que hay de nuevo|que novedades (hay|tienes)|novedades|alertas|que alertas (hay|tienes)|(que es )?lo mas importante( de)? hoy|resumen de hoy|que paso (hoy|esta semana)|hay algo (raro|urgente|importante|fuera de lo normal)( hoy)?)$/)) return 'al_dia';
   if (!esCliente && dice(/\b(mis calificaciones|como he calificado|(has|he) (acertado|fallado)|que tal (tus|han sido tus) respuestas|en que (temas )?(fallas|te equivocas) mas)\b/)) return 'opiniones';
@@ -148,8 +155,8 @@ async function regla(texto, { esCliente = false, ruta } = {}) {
 
 // Lo que se pidió y la respuesta no separó. Es mejor decirlo que dejar creer que
 // la cifra ya viene filtrada.
-const CON_FECHA = new Set(['bajas_analisis', 'bajas_tras_falla', 'fallas_quien', 'fallas_de', 'costos', 'queda', 'resultados', 'historial', 'contactos', 'accesos_claves', 'ofertas', 'bajas_detalle', 'fallas_detalle', 'pagos_detalle', 'equipos', 'recargas_hechas', 'margen', 'lineas', 'por_aprender', 'por_vencer', 'vencidas', 'cuentas_padre', 'finanzas', 'bajas', 'motivos_baja', 'explicar', 'mejores_clientes', 'planes_vendidos', 'medios_pago', 'mejor_mes', 'nuevos', 'por_cobrar', 'ventas_equipos', 'comparar', 'cliente', 'pagos_lista', 'fallas_resumen', 'deudas', 'tareas', 'recargas', 'caja', 'cuenta', 'fecha', 'pronostico', 'correccion', 'como_se_hace', 'guia_falla', 'equipos_lista', 'diagnostico', 'promedio', 'saludo', 'gracias', 'ayuda', 'ganancia_cuenta', 'metas', 'gastos', 'no_entendidas', 'mensaje', 'explorar', 'investigar']);
-const CON_PLAN = new Set(['fallas_de', 'margen_planes', 'por_aprender', 'pagos_detalle', 'historial', 'contactos', 'por_vencer', 'vencidas', 'planes', 'planes_vendidos', 'por_plan', 'pagos_lista', 'cliente', 'cuenta', 'mensaje', 'explorar', 'investigar', 'como_se_hace', 'correccion', 'pronostico', 'guia_falla']);
+const CON_FECHA = new Set(['comparar_fechas', 'falta_para', 'precio', 'ventas_mes', 'de_esos', 'grafico', 'bajas_analisis', 'bajas_tras_falla', 'fallas_quien', 'fallas_de', 'costos', 'queda', 'resultados', 'historial', 'contactos', 'accesos_claves', 'ofertas', 'bajas_detalle', 'fallas_detalle', 'pagos_detalle', 'equipos', 'recargas_hechas', 'margen', 'lineas', 'por_aprender', 'por_vencer', 'vencidas', 'cuentas_padre', 'finanzas', 'bajas', 'motivos_baja', 'explicar', 'mejores_clientes', 'planes_vendidos', 'medios_pago', 'mejor_mes', 'nuevos', 'por_cobrar', 'ventas_equipos', 'comparar', 'cliente', 'pagos_lista', 'fallas_resumen', 'deudas', 'tareas', 'recargas', 'caja', 'cuenta', 'fecha', 'pronostico', 'correccion', 'como_se_hace', 'guia_falla', 'equipos_lista', 'diagnostico', 'promedio', 'saludo', 'gracias', 'ayuda', 'ganancia_cuenta', 'metas', 'gastos', 'no_entendidas', 'mensaje', 'explorar', 'investigar']);
+const CON_PLAN = new Set(['precio', 'de_esos', 'fallas_de', 'margen_planes', 'por_aprender', 'pagos_detalle', 'historial', 'contactos', 'por_vencer', 'vencidas', 'planes', 'planes_vendidos', 'por_plan', 'pagos_lista', 'cliente', 'cuenta', 'mensaje', 'explorar', 'investigar', 'como_se_hace', 'correccion', 'pronostico', 'guia_falla']);
 function avisos(texto, intencion) {
   const p = periodoDe(texto), partes = [];
   if (p.dicho && !p.enCurso && p.tipo !== 'todo' && p.nombre !== 'hoy' && !CON_FECHA.has(intencion)) partes.push('no separé por la fecha que dijiste, es la situación de hoy');
