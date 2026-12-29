@@ -166,6 +166,7 @@ async function porPantalla() {
 // ── Lo que todavía no consulta ── Es mejor decirlo que contestar otra cosa.
 // Cuando se agregue la consulta, se quita de aquí. [patrón, qué es, enlace]
 const PENDIENTES = [
+  [/\b(a como|cuanto|precio|valor)\b.*\b(dolar|trm)\b(?!.*\b(recarg\w*|promedio|compr\w*|pag\w*))(?<!\b(recarg\w*|promedio|compr\w*|pag\w*|deb\w*)\b.*)/, 'el precio del dólar de hoy', null],
   [/\bquien(es)?\b.*\b(inicio sesion|iniciaron sesion|se conecto|se conectaron)\b/, 'quién inició sesión', null],
   [/\b(ip|desde donde)\b.*\b(entraron|conectaron|sesion)\b/, 'desde dónde se conectan', null],
 ];

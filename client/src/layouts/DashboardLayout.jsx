@@ -52,6 +52,11 @@ export default function DashboardLayout() {
   const abrir = (extra) => { if (leerPreferencia()) prepararVoz(); setAsistente({ abierto: true, usado: true, ...extra }) }
   const abrirAsistente = () => abrir()
   const preguntarAChiki = (texto) => abrir({ pedido: { texto } })
+  // Al cerrar, el teclado vuelve al botón que lo abre y no al inicio de la página
+  useEffect(() => {
+    if (!asistente.usado || asistente.abierto || document.activeElement !== document.body) return
+    ;[...document.querySelectorAll('[data-abrir-chiki]')].find(b => b.getClientRects().length)?.focus({ preventScroll: true })
+  }, [asistente])
   const [expanded, setExpanded] = useState({})    // submenús abiertos, por ruta del padre
 
   const pagina = paginaDe(location.pathname)
@@ -337,7 +342,7 @@ export default function DashboardLayout() {
             {pagina && <p className="text-[10px] font-medium text-slate-500 leading-tight">ChikidsTV · Admin</p>}
           </div>
           <button
-            onClick={abrirAsistente}
+            data-abrir-chiki onClick={abrirAsistente}
             className="flex h-10 items-center gap-1.5 rounded-xl px-3 text-[13px] font-semibold transition-colors
                        hover:bg-white/10 active:bg-white/15 touch-manipulation"
           >
@@ -364,7 +369,7 @@ export default function DashboardLayout() {
       {/* Asistente: en el celular se abre desde el encabezado, para no tapar la página */}
       {!asistente.abierto && (
         <button
-          onClick={abrirAsistente}
+          data-abrir-chiki onClick={abrirAsistente}
           className="fixed bottom-5 right-5 z-30 hidden md:flex h-11 items-center gap-2 rounded-full bg-brand-accent px-4
                      text-sm font-semibold text-white shadow-lg transition-colors hover:bg-slate-700
                      focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary"

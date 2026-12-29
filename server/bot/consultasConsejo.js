@@ -74,7 +74,7 @@ const consultasConsejo = {
     if (previo && contra(t.ingresos, previo.ingresos)) cierre = ` Son ${contra(t.ingresos, previo.ingresos)} ingresos que en ${nombreMes(previo.mes)}.`;
     else if (parcial && p.tipo === 'mes') {
       const c = (await analisisPagos()).resumen.enCurso;
-      cierre = ` El mes aún no cierra.${c.mismaAlturaMesAnterior ? ` A esta fecha del mes pasado llevabas ${cop(c.mismaAlturaMesAnterior)} en licencias y ahora ${cop(c.ingresos)}.` : ''}`;
+      cierre = ` El mes aún no cierra.${c.mismaAlturaMesAnterior ? ` Por fecha de pago, en licencias llevas ${cop(c.ingresos)}; a esta altura del mes pasado ibas en ${cop(c.mismaAlturaMesAnterior)}.` : ''}`;
     } else if (parcial) cierre = ' Incluye el mes en curso, que aún no cierra.';
     // Finanzas usa el mes facturado; Pagos, la fecha en que entró la plata
     const porFecha = (await pagos()).filter(v => v.fecha && enPeriodo(p, v.fecha)).reduce((s, v) => s + num(v.precioVenta), 0);

@@ -20,6 +20,7 @@ describe('la cara de Chiki', () => {
   it('baila o se duerme solo si no está haciendo otra cosa', () => {
     expect(estadoChiki({ saludando: true })).toBe('baila')
     expect(estadoChiki({ sonando: 0 })).toBe('baila')
+    expect(estadoChiki({ ultimo: bot({ intencion: 'baila' }) })).toBe('baila')
     expect(estadoChiki({ sonando: 0, oyendo: 'espera' })).toBe('oye')
     expect(estadoChiki({ dormido: true, ultimo: bot({}) })).toBe('duerme')
     expect(estadoChiki({ saludando: true, dormido: true, ocupado: true })).toBe('piensa')

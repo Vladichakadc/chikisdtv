@@ -88,6 +88,7 @@ function Mensaje({ m, ocupado, onPreguntar, onResolver, onNavegar, onEscuchar, s
   )
 }
 
+const EN_CELULAR = '(max-width: 767px)'
 const SALUDO_MS = 5000, SUENO_MS = 90000
 
 // `pedido`: { texto } con lo que se preguntó desde el saludo
@@ -111,6 +112,7 @@ export default function Asistente({ abierto, pedido, onCerrar }) {
   const [toques, setToques] = useState(0) // tocar el panel despierta a Chiki
   const frases = useRef(null)
   const escucha = useRef(null), porVoz = useRef(false) // la última pregunta se hizo hablando
+  const panel = useRef(null)
   const campo = useRef(null), final = useRef(null)
 
   useEffect(() => { if (abierto) campo.current?.focus() }, [abierto])
@@ -176,7 +178,14 @@ export default function Asistente({ abierto, pedido, onCerrar }) {
   // En la ventana: al confirmar, el botón desaparece y el panel pierde el foco
   useEffect(() => {
     if (!abierto) return undefined
-    const tecla = (e) => { if (e.key === 'Escape') onCerrar() }
+    const tecla = (e) => {
+      if (e.key === 'Escape') onCerrar()
+      // En el celular tapa la página: Tab no debe irse a lo que está detrás
+      if (e.key !== 'Tab' || !window.matchMedia(EN_CELULAR).matches) return
+      const l = [...panel.current.querySelectorAll('a[href],button:not(:disabled),input,textarea')].filter(x => x.getClientRects().length), dentro = panel.current.contains(document.activeElement)
+      const borde = e.shiftKey ? l[0] : l.at(-1)
+      if (!dentro || document.activeElement === borde) { e.preventDefault(); (e.shiftKey ? l.at(-1) : l[0])?.focus() }
+    }
     window.addEventListener('keydown', tecla)
     return () => window.removeEventListener('keydown', tecla)
   }, [abierto, onCerrar])
@@ -257,7 +266,7 @@ export default function Asistente({ abierto, pedido, onCerrar }) {
   }
 
   // En el celular tapa toda la pantalla: al abrir un enlace hay que cerrarlo
-  const alNavegar = () => { if (window.matchMedia('(max-width: 767px)').matches) onCerrar() }
+  const alNavegar = () => { if (window.matchMedia(EN_CELULAR).matches) onCerrar() }
 
   // Lo que se tocó en el saludo de la página, una sola vez
   const atendido = useRef(null)
@@ -281,26 +290,26 @@ export default function Asistente({ abierto, pedido, onCerrar }) {
 
   if (!abierto) return null
   return (
-    <section role="dialog" aria-label="Chiki, asistente" onPointerDown={() => setToques(n => n + 1)}
+    <section ref={panel} role="dialog" aria-label="Chiki, asistente" onPointerDown={() => setToques(n => n + 1)}
       className="fixed inset-0 z-[60] flex flex-col bg-ui-background md:inset-auto md:bottom-5 md:right-5 md:h-[min(620px,calc(100dvh-2.5rem))] md:w-[390px] md:overflow-hidden md:rounded-2xl md:border md:border-ui-border md:shadow-2xl">
-      <header className="flex h-14 flex-shrink-0 items-center justify-between bg-brand-accent pl-4 pr-2 text-white">
+      <div className="flex h-14 flex-shrink-0 items-center justify-between bg-brand-accent pl-4 pr-2 text-white">
         {conChiki ? <h2 className="text-[15px] font-bold">Chiki</h2> : (
           <button type="button" onClick={() => mostrarChiki(true)} aria-label="Mostrar a Chiki" className="-ml-2 flex h-10 items-center gap-2 rounded-xl px-2 text-[15px] font-bold hover:bg-white/10"><Chiki soloCabeza className="h-7 w-8" /> Chiki</button>
         )}
         <div className="flex items-center">
-          <button type="button" onClick={cambiarVoz} aria-pressed={leer && voz === 'lista'} aria-label="Leer respuestas en voz alta"
+          <button type="button" onClick={cambiarVoz} aria-pressed={leer && voz === 'lista'} title="Leer respuestas en voz alta"
             className="flex h-10 items-center gap-1.5 rounded-xl px-3 text-[13px] font-medium hover:bg-white/10">
             {voz !== 'lista' ? <><VolumeX size={18} className="text-brand-primary" /> Activar voz</>
               : leer ? <><Volume2 size={18} className="text-brand-primary" /> Voz activa</> : <><VolumeX size={18} /> Voz apagada</>}
           </button>
           <button type="button" onClick={onCerrar} aria-label="Cerrar asistente" className="grid h-10 w-10 place-items-center rounded-xl hover:bg-white/10"><X size={20} /></button>
         </div>
-      </header>
+      </div>
       {aviso && <AvisoVoz motivo={aviso} onReintentar={encender} onCerrar={() => setAviso(null)} onAceptar={() => { aceptarInternet(); encender() }} />}
 
       {conChiki && (
         <div className="flex flex-shrink-0 items-center border-b border-ui-border bg-ui-surface pr-2">
-          <button type="button" onClick={tocarMicrofono} disabled={ocupado || oyendo === 'entendiendo'} aria-label={oyendo ? 'Terminar de hablar' : 'Hablar con Chiki'}
+          <button type="button" onClick={tocarMicrofono} disabled={ocupado || oyendo === 'entendiendo'} aria-label={oyendo ? 'Terminar de hablar' : `Hablar con Chiki. ${LEYENDA[cara]}`}
             className="flex min-w-0 flex-1 items-center gap-3 px-4 pt-2 text-left touch-manipulation transition-transform duration-150 active:scale-[.97] motion-reduce:transform-none focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-primary">
             <Chiki viva estado={cara} className="h-[92px] w-[98px] flex-shrink-0" />
             <span className="text-[13px] font-medium leading-snug text-slate-600">{LEYENDA[cara]}</span>

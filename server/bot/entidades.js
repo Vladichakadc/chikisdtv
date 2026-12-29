@@ -24,6 +24,28 @@ function diasDe(texto) {
   return DIAS_ALERTA;
 }
 
+// "diciembre del año pasado" → "diciembre de 2025": así todas las consultas
+// entienden el año, en vez de contestar con el de este
+function conAnio(texto, hoy = new Date()) {
+  const previo = hoy.getFullYear() - 1, meses = MESES.join('|');
+  return plano(texto)
+    .replace(new RegExp(`\\b(${meses})(?: de| del)?(?: el)? ano (?:pasado|anterior)\\b`, 'g'), `$1 de ${previo}`)
+    .replace(new RegExp(`\\b(${meses}) (?:de|del|en) este ano\\b`, 'g'), `$1 de ${previo + 1}`)
+    .replace(/\b(?:el |este )?(?:mismo )?mes (?:de|del) (?:el )?ano (?:pasado|anterior)\b/g, `${MESES[hoy.getMonth()]} de ${previo}`);
+}
+
+// "el 31", sin mes: el más cercano hacia el `lado` que se busca
+function diaSuelto(t, hoy, lado) {
+  const n = Number(t.match(/\bel (?:dia )?(\d{1,2})$/)?.[1]);
+  if (!n || n > 31) return null;
+  const cero = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate()), paso = lado === 'futura' ? 1 : -1;
+  for (let i = 0; i < 3; i++) {
+    const d = new Date(hoy.getFullYear(), hoy.getMonth() + i * paso, n);
+    if (d.getDate() === n && (d - cero) * paso >= 0) return { fecha: d, nombre: `el ${n} de ${MESES[d.getMonth()]}` };
+  }
+  return null;
+}
+
 // Un mes que aún no llega este año se entiende como el del año pasado
 function mesDe(texto, hoy = new Date()) {
   const t = plano(texto);
@@ -62,6 +84,12 @@ function rangoVence(texto, hoy = new Date()) {
   const t = plano(texto), en = (d) => Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate())) / 86400000);
   const f = fechaDe(t, hoy, 'futura');
   if (f) { const [a, b] = [f.desde, f.hasta].map(x => en(new Date(`${x}T12:00`))); return { preciso: true, min: a, max: b, cuando: f.nombre }; }
+  const suelto = diaSuelto(t.replace(/[?¿!.\s]+$/, ''), hoy, 'futura');
+  if (suelto) return { preciso: true, min: en(suelto.fecha), max: en(suelto.fecha), cuando: suelto.nombre };
+  if (/\bfin(es)? de semana\b/.test(t)) {
+    const dow = hoy.getDay(), min = dow === 0 ? 0 : 6 - dow;
+    return { preciso: true, min, max: dow === 0 ? 0 : min + 1, cuando: 'el fin de semana, sábado y domingo' };
+  }
   if (/\b(proxima|otra|siguiente) semana\b|\bsemana (que viene|entrante|siguiente|proxima)\b/.test(t)) {
     const lunes = 7 - ((hoy.getDay() + 6) % 7);
     return { preciso: true, min: lunes, max: lunes + 6, cuando: 'la próxima semana, de lunes a domingo' };
@@ -120,6 +148,12 @@ function periodoDe(texto, hoy = new Date()) {
   const rango = (desde, hasta, nombre) => ({ dicho: true, tipo: 'dias', desde, hasta, nombre });
   const fecha = fechaDe(t, hoy, 'pasada');
   if (fecha) return rango(fecha.desde, fecha.hasta, fecha.nombre);
+  const suelto = diaSuelto(t.replace(/[?¿!.\s]+$/, ''), hoy, 'pasada');
+  if (suelto) { const f = suelto.fecha.toLocaleDateString('en-CA'); return rango(f, f, suelto.nombre); }
+  if (/\bfin(es)? de semana\b/.test(t)) {
+    const dow = hoy.getDay(), sabado = dow === 6 ? 0 : -(dow + 1);
+    return rango(dia(sabado), dia(Math.min(0, sabado + 1)), dow === 0 || dow === 6 ? 'este fin de semana' : 'el fin de semana pasado');
+  }
   if (/\banteayer\b|\bantes de ayer\b/.test(t)) return rango(dia(-2), dia(-2), 'anteayer');
   if (/\bayer\b/.test(t)) return rango(dia(-1), dia(-1), 'ayer');
   if (/\bhoy\b/.test(t)) return rango(dia(0), dia(0), 'hoy');
@@ -189,7 +223,7 @@ const COMUNES = new Set([
   ...'con por para su sus le les me mi tu si ya este esta estos ese esa es son fue ha he hay al que cual cuales quien quienes cuando cuanto cuantos donde como dame dime ver veo mira muestra muestrame busca buscame buscar encuentra consulta quiero necesito saber favor señor senor senora don doña dona cliente clienta clientes nickname id codigo numero registra registrar registrale reporta reportar anota anotar crea abre falla fallas problema tiene presenta reporto cuenta cuentas pantalla pantallas llame llamar escribi contacte contactar contactado contactada hable cobre marca marcar como hecho hecha lista listo hoy ayer manana debe pago vence plan telefono movil celular whatsapp nombre ultimo ultima vez cuanta cuantas dias quedan le lo ella deuda saldo garantia equipo equipos lleva desde hace tiempo nosotros conmigo total pagado renovo vencio vencen deben sobre dato algo ahora tambien entonces decir contarme cuentame hablame hablar pasame pasa regalame regala enviame facilitame explicame confirma confirmame averigua revisa revisame mirame dinos sabes puedes podrias quisiera gustaria necesitamos veces renovado renovada renovar renueve renueva renovaciones escribo escribir escribirle digo decirle llamo pagarme pagara siempre verdad cierto ciudad pais vive perfil persona llamado llamada senala dia mas menos todavia sigue activo activa redacta redactar redactame redactale mensaje mensajes cobrar cobrarle cobro recordar recordarle recordatorio prepara preparame preparar arma armame haz hazme mando mandar mandarle pongo escribe escribele escribeme digale nuevo investiga investigar investigame investigalo investigala averiguame analiza analizar analizame analisis fondo detalle detalladamente examina estudia profundiza cruza cruzar filtra filtrar muestreme tengan tienen tenido hayan compraron comprado pagan pagado gastado llevan llegaron llegan trae traen deja dejan sea sean estan vienen trajeron junto ademas pierde pierden pierdo perdemos pagan tengo unos entre'.split(' ').flatMap(palabras),
 ]);
 // Un número suelto puede ser un ID; "5 días" y "2026" no lo son
-const NO_ES_ID = new RegExp(`\\b\\d{1,3} dias?\\b|\\b20\\d\\d\\b|\\b\\d{1,2} (?:de (?:${MESES.join('|')})|al|hasta)\\b|\\$ ?\\d[\\d.,]*|\\b\\d[\\d.,]* ?(?:mil|millon|millones|pesos|dolares|pantallas?)\\b|\\b(?:mas|menos) de \\d[\\d.,]*`, 'g');
+const NO_ES_ID = new RegExp(`\\b\\d{1,3} dias?\\b|\\b20\\d\\d\\b|\\b\\d{1,2} (?:de (?:${MESES.join('|')})|al|hasta)\\b|\\bel (?:dia )?\\d{1,2}(?=[?!. ]*$)|\\$ ?\\d[\\d.,]*|\\b\\d[\\d.,]* ?(?:mil|millon|millones|pesos|dolares|pantallas?)\\b|\\b(?:mas|menos) de \\d[\\d.,]*`, 'g');
 const nombreDe = (texto) => palabras(plano(texto).replace(NO_ES_ID, ' ')).filter(w => /^\d+$/.test(w) || !COMUNES.has(w));
 
-module.exports = { diasDe, mesDe, fechaDe, rangoVence, umbralDias, umbralMonto, planDe, porCodigo, cifra, periodoDe, enPeriodo, mesesDe, aniosDe, mencionaMes, nombreMes, tipoFallaDe, nombreDe, palabras };
+module.exports = { conAnio, diasDe, mesDe, fechaDe, rangoVence, umbralDias, umbralMonto, planDe, porCodigo, cifra, periodoDe, enPeriodo, mesesDe, aniosDe, mencionaMes, nombreMes, tipoFallaDe, nombreDe, palabras };
