@@ -6,13 +6,22 @@ const { TIPOS_FALLA } = require('../utils/catalogoFallas');
 const { DIAS_ALERTA } = require('../utils/planificadorAlerta');
 const { MESES, plano, palabras, raiz } = require('./texto');
 
-const MAX_DIAS = 60;
 const DIAS_SEMANA = ['domingo', 'lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado'];
 
+// "90 días", "tres meses", "2 semanas", "medio año" → cuántos días son. null: no lo dijo.
+// Antes había un tope de 60 que cambiaba la pregunta sin avisar: no lo pongas de nuevo.
+const EN_LETRAS = { un: 1, una: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9, diez: 10, doce: 12, quince: 15, veinte: 20, treinta: 30, cuarenta: 40, cincuenta: 50, sesenta: 60, setenta: 70, ochenta: 80, noventa: 90, cien: 100 };
+const DICHOS = new RegExp(`\\b(\\d{1,3}|${Object.keys(EN_LETRAS).join('|')}) (dia|semana|quincena|mes|ano)(?:e?s)?\\b`);
+function diasDichos(texto) {
+  const t = plano(texto).replace(/\bplan(es)? de \w+ mes(es)?\b/g, ' '); // "plan de 6 meses" es el plan, no el plazo
+  if (/\bmedio ano\b/.test(t)) return 180;
+  const m = t.match(DICHOS);
+  if (!m) return null;
+  return (EN_LETRAS[m[1]] || Number(m[1])) * { dia: 1, semana: 7, quincena: 15, mes: 30, ano: 365 }[m[2]];
+}
 function diasDe(texto) {
-  const t = plano(texto);
-  const n = t.match(/\b(\d{1,3}) dias?\b/);
-  if (n) return Math.min(MAX_DIAS, Number(n[1]));
+  const t = plano(texto), n = diasDichos(t);
+  if (n != null) return n;
   if (/\bpasado manana\b/.test(t)) return 2;
   if (/\bmanana\b/.test(t)) return 1;
   if (/\bhoy\b/.test(t)) return 0;
@@ -94,6 +103,11 @@ function rangoVence(texto, hoy = new Date()) {
   if (/\b(proxima|otra|siguiente) semana\b|\bsemana (que viene|entrante|siguiente|proxima)\b/.test(t)) {
     const lunes = 7 - ((hoy.getDay() + 6) % 7);
     return { preciso: true, min: lunes, max: lunes + 6, cuando: 'la próxima semana, de lunes a domingo' };
+  }
+  const otroAnio = /\b(proximo|otro|siguiente) ano\b|\bano (que viene|entrante|siguiente|proximo)\b/.test(t);
+  if (otroAnio || (/\b(este|del|el|fin de) ano\b/.test(t) && !/\bano (pasado|anterior)\b/.test(t))) {
+    const a = hoy.getFullYear() + (otroAnio ? 1 : 0);
+    return { preciso: true, min: otroAnio ? en(new Date(a, 0, 1)) : 0, max: en(new Date(a, 11, 31)), cuando: otroAnio ? `en ${a}` : `en lo que queda de ${a}` };
   }
   const nombrado = MESES.findIndex(m => new RegExp(`\\b${m}\\b`).test(t)), siguiente = /\b(proximo|otro|siguiente) mes\b|\bmes (que viene|entrante|siguiente|proximo)\b/.test(t);
   if (nombrado >= 0 || siguiente || /\b(este|del|el|fin de) mes\b/.test(t)) {
@@ -240,4 +254,4 @@ const COMUNES = new Set([
 const NO_ES_ID = new RegExp(`\\b\\d{1,3} dias?\\b|\\b20\\d\\d\\b|\\b\\d{1,2} (?:de (?:${MESES.join('|')})|al|hasta)\\b|\\bel (?:dia )?\\d{1,2}(?=[?!. ]*$)|\\$ ?\\d[\\d.,]*|\\b\\d[\\d.,]* ?(?:mil|millon|millones|pesos|dolares|pantallas?)\\b|\\b(?:mas|menos) de \\d[\\d.,]*`, 'g');
 const nombreDe = (texto) => palabras(plano(texto).replace(NO_ES_ID, ' ')).filter(w => /^\d+$/.test(w) || !COMUNES.has(w));
 
-module.exports = { conAnio, diasDe, mesDe, fechaDe, rangoVence, ventanaVence, umbralDias, umbralMonto, planDe, porCodigo, cifra, periodoDe, mesesHastaHoy, anioHastaHoy, enPeriodo, mesesDe, aniosDe, mencionaMes, nombreMes, tipoFallaDe, nombreDe, palabras };
+module.exports = { conAnio, diasDe, diasDichos, mesDe, fechaDe, rangoVence, ventanaVence, umbralDias, umbralMonto, planDe, porCodigo, cifra, periodoDe, mesesHastaHoy, anioHastaHoy, enPeriodo, mesesDe, aniosDe, mencionaMes, nombreMes, tipoFallaDe, nombreDe, palabras };

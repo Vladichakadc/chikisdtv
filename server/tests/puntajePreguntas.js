@@ -200,4 +200,5 @@ module.exports = [
   // De la lista real "¿qué preguntas no entendiste?" (dic. 2026) y sus parecidas
   ['quien es el que mas me debe', 'deudas'], ['quien tiene la deuda mas grande', 'deudas'], ['cual cliente me debe mas', 'deudas'], ['control desconfigurado', 'guia_falla'],
   ['se desconfiguro el control', 'guia_falla'], ['como emparejo el control', 'guia_falla'], ['el mando perdio la conexion', 'guia_falla'],
+  ['en los proximos 90 dias que cuentas padre vencen', 'cuentas_padre'], ['que cuentas padre vencen en tres meses', 'cuentas_padre'], ['quien vence en los proximos 90 dias', 'por_vencer'], ['clientes que vencen en dos meses', 'por_vencer'],
 ];

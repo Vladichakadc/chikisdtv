@@ -74,7 +74,7 @@ describe('entender', () => {
   });
 
   test('días, mes, tipo de falla y nombre', () => {
-    assert.deepEqual(['vence hoy', 'vence mañana', 'en 3 días', 'esta semana', 'en 900 días'].map(diasDe), [0, 1, 3, 7, 60]);
+    assert.deepEqual(['vence hoy', 'vence mañana', 'en 3 días', 'esta semana', 'en 900 días'].map(diasDe), [0, 1, 3, 7, 900]);
     const hoy = new Date(2026, 0, 15);
     assert.deepEqual([mesDe('mes pasado', hoy), mesDe('ventas de marzo', hoy), mesDe('este mes', hoy)].map(m => `${m.anio}-${m.mes}`), ['2025-12', '2025-3', '2026-1']);
     assert.deepEqual(mesesDe('marzo de 2025 contra abril', hoy).map(m => `${m.anio}-${m.mes}`), ['2025-3', '2025-4']);

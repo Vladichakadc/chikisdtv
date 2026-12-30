@@ -9,7 +9,7 @@ const { analisisFinanciero, claveMes } = require('../services/finanzas');
 const { enCache } = require('../utils/cacheDashboard');
 const { computeGarantia } = require('../utils/garantia');
 const { getPeriodoActual } = require('../utils/dateUtils');
-const { mesDe, mesesDe, aniosDe, mencionaMes, nombreMes } = require('./entidades');
+const { diasDichos, mesDe, mesesDe, aniosDe, mencionaMes, nombreMes } = require('./entidades');
 const { notaMes } = require('./consultasCalculo');
 const { festejoDe } = require('./superados');
 const { avance, columnas, conBarras, indicador, mesCorto } = require('./graficos');
@@ -40,6 +40,9 @@ const resumenCosto = (filas) => ({
   recargas: filas.length, gasto: filas.reduce((s, f) => s + num(f.costoCOP) + num(f.impuesto4x100COP), 0),
   pantalla: ponderado(filas, 'costoPantallaCOP', 'itemQuantity'), cuenta: ponderado(filas, 'costoUnitarioCuentaCOP', 'itemQuantity'), trm: ponderado(filas, 'trm', 'costoUSD'),
 });
+
+// Estas dos cuentas siempre miran el mismo plazo: si pidieron otro, se dice
+const otroPlazo = (texto, dias) => { const n = diasDichos(texto || ''); return n != null && n !== dias ? ` Pediste ${plural(n, 'día', 'días')}, pero esta cuenta siempre mira los próximos ${dias}.` : ''; };
 
 const consultasNegocio = {
   async retencion() {
@@ -90,11 +93,11 @@ const consultasNegocio = {
     };
   },
 
-  async recargas() {
-    const { caja: c } = await plan();
+  async recargas(texto) {
+    const { caja: c } = await plan(), nota = otroPlazo(texto, c.dias);
     const r = c.recargas, compras = c.salidas.filter(s => s.tipo === 'recarga');
     return {
-      texto: r.cuentas ? `En los próximos ${dias(c.dias)} ${r.cuentas === 1 ? 'vence' : 'vencen'} ${plural(r.cuentas, 'cuenta padre', 'cuentas padre')}. ${r.packs ? `Tendrás que comprar ${plural(r.packs, 'pack', 'packs')} de 100 créditos${r.pack ? `, por ${cop(r.pack * r.packs)}` : ''}.` : 'Te alcanzan los créditos que tienes.'}` : `Ninguna cuenta padre vence en los próximos ${dias(c.dias)}.`,
+      texto: (r.cuentas ? `En los próximos ${dias(c.dias)} ${r.cuentas === 1 ? 'vence' : 'vencen'} ${plural(r.cuentas, 'cuenta padre', 'cuentas padre')}. ${r.packs ? `Tendrás que comprar ${plural(r.packs, 'pack', 'packs')} de 100 créditos${r.pack ? `, por ${cop(r.pack * r.packs)}` : ''}.` : 'Te alcanzan los créditos que tienes.'}` : `Ninguna cuenta padre vence en los próximos ${dias(c.dias)}.`) + nota,
       ...recortar(compras.map(s => fila(`Comprar antes del ${s.fecha}`, s.monto ? cop(s.monto) : 'sin precio registrado'))),
       enlaces: [{ texto: 'Abrir Proyección de Recargas', a: '/admin/proyeccion-recargas' }],
     };
@@ -124,14 +127,14 @@ const consultasNegocio = {
     };
   },
 
-  async caja() {
-    const { caja: c } = await plan();
+  async caja(texto) {
+    const { caja: c } = await plan(), nota = otroPlazo(texto, c.dias);
     const t = c.totales, enlaces = [{ texto: 'Abrir Gastos y Metas', a: '/admin/gastos-y-metas' }];
     const filas = [fila('Entra por renovaciones', cop(t.entra)), fila('Sale en gastos', cop(t.gastos)), fila('Sale en recargas', cop(t.recargas))];
     // Sin saldo inicial no se sabe cuánta plata hay: solo el movimiento
-    if (!c.saldo) return { texto: `No has registrado cuánto tienes en caja. En ${dias(c.dias)} el movimiento estimado es de ${signo(t.entra - t.sale)}.`, filas, enlaces };
+    if (!c.saldo) return { texto: `No has registrado cuánto tienes en caja. En ${dias(c.dias)} el movimiento estimado es de ${signo(t.entra - t.sale)}.${nota}`, filas, enlaces };
     return {
-      texto: `Con ${cop(c.saldo.monto)} en caja, en ${dias(c.dias)} quedarían ${signo(t.queda)}, sin contar ventas nuevas.${c.primeraEnRojo ? ` Ojo: la semana del ${c.primeraEnRojo} quedaría en rojo.` : ' No se ve ninguna semana en rojo.'}`,
+      texto: `Con ${cop(c.saldo.monto)} en caja, en ${dias(c.dias)} quedarían ${signo(t.queda)}, sin contar ventas nuevas.${c.primeraEnRojo ? ` Ojo: la semana del ${c.primeraEnRojo} quedaría en rojo.` : ' No se ve ninguna semana en rojo.'}${nota}`,
       filas, enlaces,
     };
   },
