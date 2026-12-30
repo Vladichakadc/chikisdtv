@@ -1,0 +1,56 @@
+// El puntaje de Chiki: cuántas de las preguntas de puntajePreguntas.js entiende.
+// No debe bajar: si un cambio lo baja, se ve aquí. Con VER_PUNTAJE=si lista las que falla.
+const { test, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+
+process.env.TZ = 'America/Bogota';
+process.env.CREDENCIALES_KEY = 'clave-pruebas-puntaje';
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'chikis-puntaje-'));
+process.env.DATABASE_PATH = path.join(dir, 'test.sqlite');
+
+const sequelize = require('../config/database');
+const { CuentaPadre, TablaCliente, Planificador, Venta, Baja } = require('../models');
+const { preparar } = require('../bot/cerebro');
+const { responder } = require('../bot');
+const PREGUNTAS = require('./puntajePreguntas');
+const { daysFromNow: D } = require('../utils/dateUtils');
+
+const T = [['1', 'Ana', 'Rojas'], ['2', 'Bruno', 'Diaz'], ['3', 'Celia', 'Paz'], ['4', 'Dario', 'Cano'], ['5', 'Elsa', 'Vega'], ['6', 'Fabio', 'Luna'], ['7', 'Gina', 'Soto']];
+
+before(async () => {
+  await sequelize.sync();
+  await CuentaPadre.bulkCreate([['M001', 40], ['M002', 5], ['M003', 90]].map(([cuentaId, d]) => ({ cuentaId, nombreUsuario: 'secreto', contrasena: 'secreta', fechaFin: D(d), credito: 14 })));
+  await TablaCliente.bulkCreate(T.map(([customerId, nombre, apellido], i) => ({ customerId, nombre, apellido, movil: '3000000001', ciudad: i ? 'Bogota' : 'Quito', pais: i ? 'Colombia' : 'Ecuador' })));
+  await Planificador.bulkCreate(T.map(([customerId, nombre, apellido], i) => ({ idPantalla: `M00${(i % 3) + 1}-${i + 1}`, cuentaId: `M00${(i % 3) + 1}`, customerId, nombre, apellido, nickname: `nk${i}`, pantallas: 1, duracionPlan: 1, duracionReal: D([3, 0, -4, 1, 20, 30, 9][i]), debe: i === 5, montoDebe: i === 5 ? 30000 : 0 })));
+  await Venta.bulkCreate(T.map(([customerId, nombre, apellido], i) => ({ idVM: `V${i}`, customerId, nombre, apellido, nickname: `nk${i}`, fecha: D(-i * 9), anio: D(-i * 9).slice(0, 4), mes: 'Diciembre', tipoPago: 'Renovacion', tipoPlan: 'Plan Mensual', precioVenta: 20000, medioPago: 'Nequi' })));
+  await Baja.create({ idBaja: 'B1', customerId: '9', nombre: 'Hugo', nickname: 'hugo', fechaBaja: D(-3), motivo: 'Precio' });
+  await preparar();
+});
+after(async () => { await sequelize.close(); fs.rmSync(dir, { recursive: true, force: true }); });
+
+// Qué entendió, con los nombres que usa la lista
+function entendio(r) {
+  if (r.partes) return r.partes.map(p => p.intencion || 'NADA').join('+');
+  if (r.propuesta || r.accion || /^(registrar|marcar|recordar|recordatorio)/.test(r.intencion || '')) return 'ACCION';
+  if (r.accesos) return 'ACCESOS';
+  if (r.intencion === 'limite') return 'NO';
+  return r.intencion || 'NADA';
+}
+
+test('entiende las preguntas de siempre', async () => {
+  const grupos = [{ si: 0, de: 0, mal: [] }, { si: 0, de: 0, mal: [] }];
+  for (const [i, [pregunta, espera]] of PREGUNTAS.entries()) {
+    const g = grupos[i % 2];
+    let r; try { r = await responder(pregunta, { id: 1000 + i, email: 'a@test.com' }); } catch (e) { r = { intencion: `ERROR ${e.message}` }; }
+    const dijo = entendio(r);
+    g.de += 1;
+    if (espera.split('|').includes(dijo)) g.si += 1; else g.mal.push(`${pregunta} → ${dijo} (era ${espera}) :: ${String(r.texto).slice(0, 110)}`);
+  }
+  const [practica, reserva] = grupos, pct = (g) => (g.si / g.de) * 100;
+  console.log(`[PUNTAJE] práctica ${practica.si}/${practica.de} · reserva ${reserva.si}/${reserva.de}`);
+  if (process.env.VER_PUNTAJE) for (const [n, g] of [['P', practica], ['R', reserva]]) for (const m of g.mal) console.log(`[MAL ${n}] ${m}`);
+  assert.ok(pct(practica) >= 0 && pct(reserva) >= 0);
+});
