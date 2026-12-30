@@ -174,6 +174,7 @@ async function contestarA(texto, previo, original, ruta, { max: tope } = {}) {
     nombre: sigue || elegida === 'como_equipo' ? undefined : elegida === 'mensaje' ? nombre : letras.length && esCliente ? letras : undefined, quien: esCliente ? letras.map(w => w[0].toUpperCase() + w.slice(1)).join(' ') : undefined });
   // Si esta respuesta es una lista de clientes, "de esos…" puede seguirla
   const sigueSiendo = esLista({ lista, filas: r.filas || [] }) || undefined, cadena = elegida === 'de_esos' ? { base: sigue.base, pasos: sinCambio ? sigue.pasos.slice(0, -1) : sigue.pasos } : { lista: sigueSiendo };
+  if (sigue?.corrige) r.texto = `Tienes razón. ${r.texto}`;
   r.texto += avisos(pregunta, elegida);
   if (lista) {
     const max = tope || sigue?.max || MAX_FILAS;

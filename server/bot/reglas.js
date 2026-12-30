@@ -3,7 +3,7 @@
 // antes que el motor; lo que no encaja aquí sigue a cerebro.js.
 const { temaNoc } = require('./consultasNoc');
 const { CuentaPadre, Planificador, TablaCliente } = require('../models');
-const { fechaDe, mesesDe, aniosDe, rangoVence, umbralDias, umbralMonto, planDe, periodoDe, tipoFallaDe, porCodigo } = require('./entidades');
+const { diasDichos, fechaDe, mesesDe, aniosDe, rangoVence, umbralDias, umbralMonto, planDe, periodoDe, tipoFallaDe, porCodigo } = require('./entidades');
 const { pideAnioPasado } = require('./superados');
 const { pideAviso, pideAvisados } = require('./avisoFalla');
 const { guia } = require('./guia');
@@ -76,6 +76,9 @@ async function regla(texto, { esCliente = false, ruta } = {}) {
   if (!esCliente && dice(/\b(ventas?|ingresos|vendi(mos|do)?|vendo|entro|entraron|facture|gane|ganancias?)\b.*\b(por|cada|de cada) mes\b|\b(ventas?|ingresos|ganancias?) (mensuales|mes a mes|de los ultimos (\d+|tres|seis) meses)\b/) && !dice(/\b(plan(es)?|equipos?|fire\w*|ciudad|pais|promedio|mas|mejor|peor|menos|por (nequi|\w*bank|daviplata|bancolombia|paypal)|de clientes)\b/) && !(await puedeExplorar(t))) return 'ventas_mes';
   if (!esCliente && dice(/\bvencen?\b.*\by? ?(cuanto|cuanta plata) (suman?|es|seria|entra\w*|recib\w*|da|dan)\b/)) return 'por_cobrar';
   if (!esCliente && dice(PODRIAN_IRSE)) return 'riesgo';
+  if (!esCliente && dice(/\bcuant[oa]\b.*\b(entra\w*|recib\w*)\b.*\brenuevan?\b/)) return 'por_cobrar';
+  // "te dije…" sin que se sepa qué corrige: se reconoce el error, no se contesta otra cosa
+  if (!esCliente && dice(/^(no )?(yo )?te (dije|pregunte|pedi|estoy (diciendo|preguntando|pidiendo))\b/)) return 'correccion';
   // "¿quién es el que más me debe?": pide un nombre, no se deja al parecido
   if (!esCliente && dice(/^(y )?(quien(es)?|(cual|cuales|que) (es (el |la )?)?clientes?|el cliente|los clientes)\b.*\b((mas|menos) (me |nos )?deben?|deben? (mas|menos))\b/)) return 'deudas';
   if (!esCliente && dice(/\bcomo\b.*\b(emparej|vincul|sincroniz|configur|reconfigur)\w*\b.*\b(control|mando)\b/)) return 'guia_falla';
@@ -149,7 +152,7 @@ async function regla(texto, { esCliente = false, ruta } = {}) {
 
   const cuentas = dice(/\bcuentas?\b|\bcreditos?\b|\bmeta\b/);
   if (!cuentas && dice(/\bvenci(o|eron|d[oa]s?)\b/) && (dias || plan || (p.dicho && !p.enCurso))) return 'vencidas';
-  if (!cuentas && !dice(/\bcuant[oa] (plata|entra\w*|recib\w*|cobr\w*)\b|\bcuanto\b/) && dice(/\b(vencen?|venceran|vencimientos?|renuevan?|se (le|les) (acaba|termina)|(toca|tienen? que) (pagar|renovar))\b/) && (plan || rangoVence(t) || dice(/\b(hoy|manana|lunes|martes|miercoles|jueves|viernes|sabado|domingo)\b/))) return 'por_vencer';
+  if (!cuentas && !dice(/\bcuant[oa] (plata|entra\w*|recib\w*|cobr\w*)\b|\bcuanto\b/) && dice(/\b(vencen?|venceran|vencimientos?|renuevan?|se (le|les) (acaba|termina)|(toca|tienen? que) (pagar|renovar))\b/) && (plan || diasDichos(t) != null || rangoVence(t) || dice(/\b(hoy|manana|lunes|martes|miercoles|jueves|viernes|sabado|domingo)\b/))) return 'por_vencer';
   if (dice(/\b(deben?|debiendo|deudas?|deudor(es)?)\b/) && (umbralMonto(t) || dias)) return 'deudas';
 
   if (dice(/\bcuant[oa]\b.*\b(me|nos) deben?\b/)) return 'deudas';

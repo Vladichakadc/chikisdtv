@@ -53,7 +53,7 @@ const raiz = (w) => w.match(ENTERAS)?.[1] || verboDe(w) || (/\d/.test(w) || w.le
 const VACIAS = new Set('que quien quienes cual cuales como cuanto cuanta cuantos cuantas hay tengo tiene tienen a al el la los las un una de del en este esta estan estoy hubo soy nos ya cada tanto cosa algo va van fue ser hacer hago puedo se me mi mis he ha han lo le les es son por para con dame dime muestra muestrame y o si mucho mucha muchos muchas todo toda todos todas casi alguien algo alguno alguna algunos tan poco otro otra'.split(' '));
 const vector = (frase) => {
   // "marzo" vale como "mes": cuál es lo lee entidades.js
-  const ws = palabras(conSinonimos(frase)).map(w => (MESES.includes(w) ? 'mes' : w)), utiles = ws.filter(w => !VACIAS.has(w));
+  const ws = palabras(conSinonimos(frase)).map(w => (MESES.includes(w) ? 'mes' : w)), utiles = ws.filter(w => !VACIAS.has(w) && !/^\d+$/.test(w)); // un número no dice de qué se habla
   return [...new Set((utiles.length ? utiles : ws).map(raiz))];
 };
 const FRASES = ENSENADAS.flatMap(([intencion, frases]) => frases.map(f => ({ intencion, raices: vector(f) })));
