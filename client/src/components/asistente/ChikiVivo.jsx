@@ -11,6 +11,7 @@ import { temporadaDe } from './temporada'
 import { avisoColombia, nombreGuardado, pendientesDe, saludoDe, tocaSaludar, yaSaludo } from './saludo'
 import { callar, comoSeDice, decir, estadoVoz, leerPreferencia, prepararVoz } from './voz'
 
+const FESTEJO_MS = 5000   // al abrir, después del saludo, mira si hay algo que celebrar
 const ESPERA = 1500       // para que los pendientes salgan junto con el saludo
 const GLOBO_MS = 14000    // después se va solo, si nadie lo está mirando
 const VUELVE_MS = 1800    // al dejar de desplazar o escribir se vuelve a asomar
@@ -252,10 +253,15 @@ export default function ChikiVivo({ onAbrir, onPreguntar }) {
         if (!puede()) c = null
       }
       if (!sigue) return
+      // La primera vez solo habla si hay fiesta; lo demás espera su turno
+      const primera = c && !vivo.current.miro
+      if (c) vivo.current.miro = true
+      if (primera && !c.festeja) { reloj = setTimeout(hablar, turnoDeHablar()); return }
       if (!c) { reloj = setTimeout(hablar, REINTENTO_MS); return }
       comentar(c)
     }
-    reloj = setTimeout(hablar, cuando({ hablo: vivo.current.hablo, cierres: vivo.current.cierres, paginaNueva: !leerDichos().includes(`pagina_${ruta}`) }))
+    const turnoDeHablar = () => cuando({ hablo: vivo.current.hablo, cierres: vivo.current.cierres, paginaNueva: !leerDichos().includes(`pagina_${ruta}`) })
+    reloj = setTimeout(hablar, vivo.current.miro ? turnoDeHablar() : FESTEJO_MS)
     return () => { sigue = false; clearTimeout(reloj) }
   }, [globo, ruta, buscar, comentar])
 

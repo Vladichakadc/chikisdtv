@@ -23,6 +23,9 @@ describe('un gesto por respuesta', () => {
     const malas = [{ error: true }, { intencion: 'comparar', indicador: { cambio: '5%', buena: false } }, { intencion: 'x', texto: 'Hay 7 fallas abiertas.' }, { intencion: 'x', texto: 'Bajaron 12%.' }, { intencion: null, texto: 'No entendí' }]
     for (const m of malas) for (const g of todos(m)) expect(SOBRIOS).toContain(g)
   })
+  it('que nadie deba no lo pone nervioso', () => {
+    for (const g of todos({ intencion: 'deudas', texto: 'Ningún cliente tiene deuda de licencias.' })) expect(['asiente', 'curioso']).toContain(g)
+  })
   it('la fiesta es solo para lo que supera el año pasado', () => {
     expect(todos({ festejo: { texto: 'x' }, indicador: { cambio: '5%', buena: true } })).toEqual(AZAR.map(() => 'fiesta'))
     expect(todos({ indicador: { cambio: '5%', buena: true } })).not.toContain('fiesta')

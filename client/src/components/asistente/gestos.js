@@ -26,6 +26,7 @@ export function gestoDe(m, anterior, azar = Math.random) {
   if (m.indicador?.cambio) return elegir(m.indicador.buena ? BUENO : MAL)
   if (DE[m.intencion]) return elegir(DE[m.intencion])
   if (m.intencion === null) return elegir(DUDA)    // no lo entendió
+  if (/^(No hay|No tienes|Ning)/.test(m.texto || '')) return elegir(['asiente', 'curioso']) // "Ningún cliente debe" no es un problema
   if (PROBLEMA.test(m.texto || '')) return elegir([...MAL, 'alerta'])
   return elegir(m.grafico ? ['senala', 'calcula'] : DATOS)
 }
