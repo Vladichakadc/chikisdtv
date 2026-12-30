@@ -34,7 +34,8 @@ async function indiceBuscador() {
     const c = cliente(id || `pantalla:${txt(p.idPantalla)}`, p);
     if (!id) c.sinFicha = true;
     c.nombre ||= nombre(p);
-    if (!c.nicks.includes(txt(p.nickname))) c.nicks.push(txt(p.nickname));
+    // Por el nickname, y por el nombre del Planificador si está escrito distinto
+    for (const otro of [txt(p.nickname), nombre(p)]) if (otro && otro !== c.nombre && !c.nicks.includes(otro)) c.nicks.push(otro);
     c.pantallas.push(txt(p.idPantalla));
     const dias = p.duracionReal ? calcDias(p.duracionReal) : null;
     if (dias != null && (c.dias == null || dias < c.dias)) c.dias = dias; // la que vence primero
