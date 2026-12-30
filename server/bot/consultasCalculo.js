@@ -28,7 +28,7 @@ async function notaMes(meses) {
 }
 
 // ── Semanas, quincenas y días ──
-const COMPARA = /\b(compar\w*|contra|versus|vs|frente a|(mejor|peor|mas|menos)( est[ae] \w+)? que)\b/;
+const COMPARA = /\b(compar\w*|contra|versus|vs|frente a|(mejor|peor|mas|menos) que)\b/;
 const pideFechas = (t) => COMPARA.test(t) && /\b(semanas?|quincenas?|hoy|ayer)\b/.test(t) && !/\b(vencen?|venceran|plan(es)?|cuentas?|renuevan)\b/.test(t);
 
 // Los dos períodos. Si el de ahora no ha terminado, el anterior se corta en el

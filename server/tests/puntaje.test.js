@@ -21,6 +21,7 @@ const { daysFromNow: D } = require('../utils/dateUtils');
 
 const T = [['1', 'Ana', 'Rojas'], ['2', 'Bruno', 'Diaz'], ['3', 'Celia', 'Paz'], ['4', 'Dario', 'Cano'], ['5', 'Elsa', 'Vega'], ['6', 'Fabio', 'Luna'], ['7', 'Gina', 'Soto']];
 
+let conNlp = false;
 before(async () => {
   await sequelize.sync();
   await CuentaPadre.bulkCreate([['M001', 40], ['M002', 5], ['M003', 90]].map(([cuentaId, d]) => ({ cuentaId, nombreUsuario: 'secreto', contrasena: 'secreta', fechaFin: D(d), credito: 14 })));
@@ -28,7 +29,7 @@ before(async () => {
   await Planificador.bulkCreate(T.map(([customerId, nombre, apellido], i) => ({ idPantalla: `M00${(i % 3) + 1}-${i + 1}`, cuentaId: `M00${(i % 3) + 1}`, customerId, nombre, apellido, nickname: `nk${i}`, pantallas: 1, duracionPlan: 1, duracionReal: D([3, 0, -4, 1, 20, 30, 9][i]), debe: i === 5, montoDebe: i === 5 ? 30000 : 0 })));
   await Venta.bulkCreate(T.map(([customerId, nombre, apellido], i) => ({ idVM: `V${i}`, customerId, nombre, apellido, nickname: `nk${i}`, fecha: D(-i * 9), anio: D(-i * 9).slice(0, 4), mes: 'Diciembre', tipoPago: 'Renovacion', tipoPlan: 'Plan Mensual', precioVenta: 20000, medioPago: 'Nequi' })));
   await Baja.create({ idBaja: 'B1', customerId: '9', nombre: 'Hugo', nickname: 'hugo', fechaBaja: D(-3), motivo: 'Precio' });
-  await preparar();
+  conNlp = await preparar();
 });
 after(async () => { await sequelize.close(); fs.rmSync(dir, { recursive: true, force: true }); });
 
@@ -55,5 +56,9 @@ test('entiende las preguntas de siempre', async () => {
   const [practica, reserva] = grupos, pct = (g) => (g.si / g.de) * 100;
   console.log(`[PUNTAJE] práctica ${practica.si}/${practica.de} (otra cosa: ${practica.inventa}) · reserva ${reserva.si}/${reserva.de} (otra cosa: ${reserva.inventa})`);
   if (process.env.VER_PUNTAJE) for (const [n, g] of [['P', practica], ['R', reserva]]) for (const m of g.mal) console.log(`[MAL ${n}] ${m}`);
-  assert.ok(pct(practica) >= 0 && pct(reserva) >= 0);
+  // Con los dos motores (así corre en el servidor). Si un cambio lo sube, sube también el mínimo
+  if (!conNlp) return;
+  assert.ok(pct(practica) >= 98, `la práctica bajó a ${pct(practica).toFixed(1)}%`);
+  assert.ok(pct(reserva) >= 77, `la reserva bajó a ${pct(reserva).toFixed(1)}%`);
+  assert.ok(reserva.inventa <= 10, `contesta otra cosa en ${reserva.inventa} de la reserva`);
 });

@@ -1,6 +1,5 @@
 // Datos que vienen dentro de la pregunta: días, mes, código de error, tipo de
 // falla y nombre del cliente.
-const CORRIENTES = require('./corrientes');
 const { INTENCIONES } = require('./intenciones');
 const { TIPOS_FALLA } = require('../utils/catalogoFallas');
 const { DIAS_ALERTA } = require('../utils/planificadorAlerta');
@@ -232,7 +231,6 @@ function tipoFallaDe(texto) {
 
 // Lo que sobra al quitar las palabras del oficio es el nombre del cliente
 const COMUNES = new Set([
-  ...CORRIENTES,
   ...Object.values(INTENCIONES).flat().flatMap(palabras), ...TIPOS_FALLA.flatMap(palabras), ...MESES, ...DIAS_SEMANA, ...MENUDAS,
   ...'con por para su sus le les me mi tu si ya este esta estos ese esa es son fue ha he hay al que cual cuales quien quienes cuando cuanto cuantos donde como dame dime ver veo mira muestra muestrame busca buscame buscar encuentra consulta quiero necesito saber favor señor senor senora don doña dona cliente clienta clientes nickname id codigo numero registra registrar registrale reporta reportar anota anotar crea abre falla fallas problema tiene presenta reporto cuenta cuentas pantalla pantallas llame llamar escribi contacte contactar contactado contactada hable cobre marca marcar como hecho hecha lista listo hoy ayer manana debe pago vence plan telefono movil celular whatsapp nombre ultimo ultima vez cuanta cuantas dias quedan le lo ella deuda saldo garantia equipo equipos lleva desde hace tiempo nosotros conmigo total pagado renovo vencio vencen deben sobre dato algo ahora tambien entonces decir contarme cuentame hablame hablar pasame pasa regalame regala enviame facilitame explicame confirma confirmame averigua revisa revisame mirame dinos sabes puedes podrias quisiera gustaria necesitamos veces renovado renovada renovar renueve renueva renovaciones escribo escribir escribirle digo decirle llamo pagarme pagara siempre verdad cierto ciudad pais vive perfil persona llamado llamada senala dia mas menos todavia sigue activo activa redacta redactar redactame redactale mensaje mensajes cobrar cobrarle cobro recordar recordarle recordatorio prepara preparame preparar arma armame haz hazme mando mandar mandarle pongo escribe escribele escribeme digale nuevo investiga investigar investigame investigalo investigala averiguame analiza analizar analizame analisis fondo detalle detalladamente examina estudia profundiza cruza cruzar filtra filtrar muestreme tengan tienen tenido hayan compraron comprado pagan pagado gastado llevan llegaron llegan trae traen deja dejan sea sean estan vienen trajeron junto ademas pierde pierden pierdo perdemos pagan tengo unos entre recuerdame suman suma sumarian ordenalos ordenalas grafica graficas grafico esos esas ellos ellas'.split(' ').flatMap(palabras),
 ]);

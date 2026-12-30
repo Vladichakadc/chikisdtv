@@ -35,7 +35,7 @@ const HERRAMIENTAS = {
 function cual(texto) {
   const t = plano(texto);
   // "¿a quién llamé?" es una pregunta, no una orden
-  if (/\b(quien|quienes|cuantos|cuantas|cuando)\b|^\W*(y |oye |chiki )*como\b/.test(t)) return null;
+  if (/\b(quien|quienes|cuantos|cuantas|cuando|como)\b/.test(t)) return null;
   if (/\b(registra|registrar|registrale|reporta|reportar|anota|anotar)\b/.test(t)) return 'registrar_falla';
   if (/\b(ya (lo |la |le )?(llame|escribi|contacte|cobre|hable)|marca\w* .*(contactad[oa]|hech[oa]|list[oa]))\b/.test(t)) return 'marcar_contacto';
   return null;
