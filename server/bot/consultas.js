@@ -145,7 +145,10 @@ const consultas = {
     if (!d.clientes) return { texto: 'Ningún cliente tiene deuda de licencias.' };
     const filas = await Planificador.findAll({ where: { debe: true }, attributes: ['idPantalla', 'customerId', 'nombre', 'apellido', 'nickname', 'montoDebe', 'montoDebeUSD', 'debeDesde'], raw: true });
     const suma = (ps, k) => ps.reduce((s, p) => s + (Number(p[k]) || 0), 0);
-    filas.sort((a, b) => (b.montoDebe || 0) - (a.montoDebe || 0) || (b.montoDebeUSD || 0) - (a.montoDebeUSD || 0));
+    // Por lo que debe el cliente entre todas sus pantallas, no por cada una
+    const de = (p) => String(p.customerId || p.nickname || p.idPantalla).trim(), totales = new Map();
+    for (const p of filas) { const x = totales.get(de(p)) || { cop: 0, usd: 0 }; x.cop += Number(p.montoDebe) || 0; x.usd += Number(p.montoDebeUSD) || 0; totales.set(de(p), x); }
+    filas.sort((a, b) => totales.get(de(b)).cop - totales.get(de(a)).cop || totales.get(de(b)).usd - totales.get(de(a)).usd);
     const m = umbralMonto(texto), u = umbralDias(texto), enlaces = [{ texto: 'Abrir Planificador', a: '/admin/planificador' }];
     const detalle = ps => deuda(suma(ps, 'montoDebe'), suma(ps, 'montoDebeUSD')) || 'sin monto registrado';
     if (m || u) {
@@ -155,11 +158,17 @@ const consultas = {
         const total = suma(ps, m?.usd ? 'montoDebeUSD' : 'montoDebe'), hace = llevan(ps);
         return (!m || (total > 0 && (m.mas ? total > m.n : total < m.n))) && (!u || (hace >= 0 && (u.mas ? hace > u.n : hace < u.n)));
       });
-      const de = [m && `${m.mas ? 'más' : 'menos'} de ${m.usd ? `US$${m.n}` : cop(m.n)}`, u && `desde hace ${u.nombre}`].filter(Boolean).join(', ');
-      return { texto: `${l.length ? `${nClientes(l.length)} ${l.length === 1 ? 'debe' : 'deben'}` : 'Nadie debe'} ${de}.${sinFecha ? ` ${nClientes(sinFecha)} con deuda no ${sinFecha === 1 ? 'tiene' : 'tienen'} la fecha registrada.` : ''}`, ...recortar(l), enlaces, sugerencias: ['¿Quién me debe?'] };
+      const cuales = [m && `${m.mas ? 'más' : 'menos'} de ${m.usd ? `US$${m.n}` : cop(m.n)}`, u && `desde hace ${u.nombre}`].filter(Boolean).join(', ');
+      return { texto: `${l.length ? `${nClientes(l.length)} ${l.length === 1 ? 'debe' : 'deben'}` : 'Nadie debe'} ${cuales}.${sinFecha ? ` ${nClientes(sinFecha)} con deuda no ${sinFecha === 1 ? 'tiene' : 'tienen'} la fecha registrada.` : ''}`, ...recortar(l), enlaces, sugerencias: ['¿Quién me debe?'] };
     }
+    // "¿quién es el que más me debe?" pide un nombre, no solo la lista
+    const pide = plano(texto).match(/\b(mas|menos)\b/)?.[1], lista = pide ? porCliente(filas.filter(p => totales.get(de(p)).cop > 0), detalle) : [];
+    const quien = !lista.length ? '' : lista.length === 1 ? `Quien te debe es ${lista[0].titulo}: ${lista[0].detalle}. ` : (() => {
+      const x = pide === 'mas' ? lista[0] : lista.at(-1);
+      return `Quien ${pide === 'mas' ? 'más' : 'menos'} te debe${d.usd > 0 ? ' en pesos' : ''} es ${x.titulo}: ${x.detalle}. `;
+    })();
     return {
-      texto: `${nClientes(d.clientes)} con deuda de licencias, por ${deuda(d.cop, d.usd) || 'un monto sin registrar'}.`,
+      texto: `${quien}${quien ? 'En total son ' : ''}${nClientes(d.clientes)} con deuda de licencias, por ${deuda(d.cop, d.usd) || 'un monto sin registrar'}.`,
       ...recortar(porCliente(filas, detalle)), enlaces,
     };
   },
