@@ -38,7 +38,7 @@ body {
   to   { transform: translateY(0);    opacity: 1; }
 }
 .animate-sheet-up {
-  animation: sheet-up 0.22s ease-out;
+  animation: sheet-up 0.25s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* ── Ventanas en el celular ───────────────────────────────────────────────
