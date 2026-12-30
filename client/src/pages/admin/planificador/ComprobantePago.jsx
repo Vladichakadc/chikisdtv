@@ -5,7 +5,7 @@ import { Tv, Loader2, KeyRound, UserRound, CreditCard, Check, AlertTriangle, Pen
 import { cn } from '../../../utils/cn'
 import { formatDate, formatCurrency } from '../../../utils/excelUtils'
 import { MARCA_CLIENTE, PAGO_LLAVE, PAGO_NEQUI } from '../../../config/negocio'
-import { TIPOS, cuentasDe, seleccionable, seleccionInicial, atajos, armarComprobante, encabezadoAviso, fechaClara, mesesDeServicio, planParaCliente } from './comprobante'
+import { TIPOS, cuentasDe, conPago, seleccionInicial, atajos, armarComprobante, encabezadoAviso, encabezadoServicio, fechaClara, mesesDeServicio, planParaCliente } from './comprobante'
 import { planesParaRenovar } from './renovacion'
 
 const hoy = () => fechaClara(new Date().toLocaleDateString('en-CA'))
@@ -89,6 +89,7 @@ export function ComprobantePago({ row, datos, cargando, receiptRef, passwords, r
 
   const t = c.aviso ? ROJO : TIPOS[c.tipo]
   const aviso = c.aviso ? encabezadoAviso(c.incluidas) : null
+  const servicio = !aviso && c.sinPago ? encabezadoServicio(c.incluidas) : null
   const varias = cuentas.length > 1
   const revisar = c.incluidas.filter(x => x.periodo.calculada || !x.periodo.inicio || !x.periodo.fin)
   const vacio = !cargando && c.incluidas.length === 0
@@ -108,7 +109,7 @@ export function ComprobantePago({ row, datos, cargando, receiptRef, passwords, r
         <section className="rounded-xl bg-white border border-slate-200 p-3">
           <div className="flex items-baseline justify-between gap-2">
             <h3 className="text-sm font-bold text-slate-800">{varias ? `Cuentas del cliente (${cuentas.length})` : 'Cuenta'}</h3>
-            <p className="text-xs text-slate-500" aria-live="polite">{plural(c.incluidas.length, 'incluida', 'incluidas')} · <strong className="text-slate-800">{formatCurrency(c.total)}</strong></p>
+            <p className="text-xs text-slate-500" aria-live="polite">{plural(c.incluidas.length, 'incluida', 'incluidas')} · <strong className="text-slate-800">{c.sinPago ? 'sin pagos' : formatCurrency(c.total)}</strong></p>
           </div>
           {varias && !cargando && (
             <div className="flex flex-wrap gap-1.5 mt-2">
@@ -123,13 +124,13 @@ export function ComprobantePago({ row, datos, cargando, receiptRef, passwords, r
             : (
               <ul className="mt-2 space-y-1.5 md:max-h-[38vh] overflow-y-auto pr-0.5">
                 {cuentas.map(x => {
-                  const puede = seleccionable(x)
-                  const dentro = puede && seleccion.has(x.idPantalla)
+                  const pagada = conPago(x)
+                  const dentro = seleccion.has(x.idPantalla)
                   return (
                     <li key={x.idPantalla}>
                       <label className={cn('flex items-start gap-2.5 px-2.5 py-2 rounded-lg border transition-colors focus-within:ring-2 focus-within:ring-orange-300',
-                        dentro ? 'border-orange-300 bg-orange-50/60' : 'border-slate-200 bg-white', puede ? 'cursor-pointer hover:border-orange-300' : 'opacity-60')}>
-                        <input type="checkbox" className="sr-only" checked={dentro} disabled={!puede} onChange={() => alternar(x.idPantalla)} />
+                        dentro ? 'border-orange-300 bg-orange-50/60' : 'border-slate-200 bg-white', 'cursor-pointer hover:border-orange-300')}>
+                        <input type="checkbox" className="sr-only" checked={dentro} onChange={() => alternar(x.idPantalla)} />
                         <span aria-hidden="true" className={cn('mt-0.5 h-4 w-4 shrink-0 rounded border flex items-center justify-center', dentro ? 'bg-orange-500 border-orange-500 text-white' : 'border-slate-300 bg-white')}>{dentro && <Check size={12} strokeWidth={3} />}</span>
                         <span className="min-w-0 flex-1">
                           <span className="flex items-center gap-1.5">
@@ -137,12 +138,12 @@ export function ComprobantePago({ row, datos, cargando, receiptRef, passwords, r
                             {x.esta && varias && <span className="text-[10px] font-semibold text-orange-700 shrink-0">esta</span>}
                           </span>
                           <span className="block text-xs text-slate-500">
-                            {puede ? `${TIPOS[x.tipo].corto} · ${x.pago.tipoPlan || 'sin plan'} · pagó ${formatDate(x.pago.fecha) || 'sin fecha'}` : 'Sin pago registrado en Pagos'}
+                            {pagada ? `${TIPOS[x.tipo].corto} · ${x.pago.tipoPlan || 'sin plan'} · pagó ${formatDate(x.pago.fecha) || 'sin fecha'}` : 'Sin pago registrado: sale sin valor'}
                           </span>
                           {x.pago?.vinculo === 'nickname' && <span className="block text-[11px] text-amber-700">Pago encontrado por nickname: confirma que sea de esta cuenta.</span>}
                         </span>
                         <span className="text-right shrink-0">
-                          <span className="block text-[13px] font-bold text-slate-800 tabular-nums">{puede ? formatCurrency(x.pago.precioVenta) : '—'}</span>
+                          <span className="block text-[13px] font-bold text-slate-800 tabular-nums">{pagada ? formatCurrency(x.pago.precioVenta) : '—'}</span>
                           <span className="inline-block mt-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded-full" style={{ background: x.estado.bg, color: x.estado.color }}>{x.estado.texto}</span>
                         </span>
                       </label>
@@ -186,8 +187,8 @@ export function ComprobantePago({ row, datos, cargando, receiptRef, passwords, r
               <span className="flex items-center gap-2" style={{ fontSize: 13, fontWeight: 800 }}><Tv size={17} /> {MARCA_CLIENTE}</span>
               <span style={{ fontSize: 11, opacity: 0.9 }}>{hoy()}</span>
             </div>
-            <p style={{ fontSize: 19, fontWeight: 800, lineHeight: 1.2, marginTop: 14 }}>{aviso ? aviso.titulo : `Comprobante ${t.titulo}`}</p>
-            <p style={{ fontSize: aviso && c.incluidas.length > 1 ? 26 : 34, fontWeight: 800, lineHeight: 1.15, letterSpacing: '-0.02em', marginTop: 6 }}>{cargando ? '…' : aviso ? aviso.fecha : formatCurrency(c.total)}</p>
+            <p style={{ fontSize: 19, fontWeight: 800, lineHeight: 1.2, marginTop: 14 }}>{aviso ? aviso.titulo : servicio ? servicio.titulo : `Comprobante ${t.titulo}`}</p>
+            <p style={{ fontSize: servicio ? 20 : aviso && c.incluidas.length > 1 ? 26 : 34, fontWeight: 800, lineHeight: 1.15, letterSpacing: '-0.02em', marginTop: 6 }}>{cargando ? '…' : aviso ? aviso.fecha : servicio ? servicio.fecha : formatCurrency(c.total)}</p>
             <p style={{ fontSize: 12, opacity: 0.92 }}>
               {plural(c.incluidas.length, 'cuenta', 'cuentas')} · {plural(c.pantallas, 'pantalla', 'pantallas')}
             </p>
@@ -196,7 +197,7 @@ export function ComprobantePago({ row, datos, cargando, receiptRef, passwords, r
           <div style={{ padding: '14px 20px 0' }}>
             <div className="flex items-start justify-between gap-3">
               <Dato etiqueta="Cliente">{[row.nombre, row.apellido].filter(Boolean).join(' ') || row.nickname || '—'}</Dato>
-              {!aviso && <Dato etiqueta="Fecha de pago" derecha>{c.fechas.length === 0 ? '—' : c.fechas.length === 1 ? fechaClara(c.fechas[0]) : 'Ver cada cuenta'}</Dato>}
+              {!aviso && !servicio && <Dato etiqueta="Fecha de pago" derecha>{c.fechas.length === 0 ? '—' : c.fechas.length === 1 ? fechaClara(c.fechas[0]) : 'Ver cada cuenta'}</Dato>}
             </div>
             {verMedio && c.medios.length > 0 && <div style={{ marginTop: 8 }}><Dato etiqueta="Medio de pago">{c.medios.join(', ')}</Dato></div>}
           </div>
@@ -206,20 +207,20 @@ export function ComprobantePago({ row, datos, cargando, receiptRef, passwords, r
               const { inicio, fin } = x.periodo
               const meses = mesesDeServicio(inicio, fin)
               const color = x.vencida ? ROJO : t
-              const ultima = x.tipo === 'pago' ? TIPOS.pago.periodo : TIPOS[x.tipo].titulo
+              const ultima = ['pago', 'servicio'].includes(x.tipo) ? TIPOS.pago.periodo : TIPOS[x.tipo].titulo
               return (
                 <li key={x.idPantalla} style={{ border: `1px solid ${x.vencida ? '#fca5a5' : '#e2e8f0'}`, borderRadius: 12, marginBottom: 10, overflow: 'hidden' }}>
                   <div className="flex items-start justify-between gap-3" style={{ background: x.vencida ? '#fef2f2' : t.suave, padding: '9px 12px' }}>
                     <span style={{ fontSize: 14, fontWeight: 800, color: '#0f172a', overflowWrap: 'anywhere' }}>{x.nickname || x.idPantalla}</span>
-                    <span className="whitespace-nowrap" style={{ fontSize: 14, fontWeight: 800, color: color.acento }}>{x.vencida ? 'Vencida' : x.repetida ? 'Incluida' : formatCurrency(x.pago.precioVenta)}</span>
+                    <span className="whitespace-nowrap" style={{ fontSize: 14, fontWeight: 800, color: color.acento }}>{x.vencida ? 'Vencida' : !conPago(x) ? x.estado.clave === 'vigente' ? x.estado.texto : '' : x.repetida ? 'Incluida' : formatCurrency(x.pago.precioVenta)}</span>
                   </div>
                   <div style={{ padding: '8px 12px 10px' }}>
-                    {c.mixto && !x.vencida && <Renglon etiqueta="Concepto">{TIPOS[x.tipo].corto}</Renglon>}
-                    <Renglon etiqueta="Plan">{planParaCliente(x.pago.tipoPlan, meses)}</Renglon>
+                    {c.mixto && !x.vencida && conPago(x) && <Renglon etiqueta="Concepto">{TIPOS[x.tipo].corto}</Renglon>}
+                    {x.pago?.tipoPlan && <Renglon etiqueta="Plan">{planParaCliente(x.pago.tipoPlan, meses)}</Renglon>}
                     <Renglon etiqueta="Pantallas">{Number(x.pantallas) || 1}</Renglon>
-                    {x.vencida && <Renglon etiqueta="Último pago">{x.pago.fecha ? fechaClara(x.pago.fecha) : '—'}</Renglon>}
-                    {x.vencida && <Renglon etiqueta="Valor pagado">{x.repetida ? 'Incluido en el pago anterior' : formatCurrency(x.pago.precioVenta)}</Renglon>}
-                    {!x.vencida && c.fechas.length > 1 && x.pago.fecha && <Renglon etiqueta="Fecha de pago">{fechaClara(x.pago.fecha)}</Renglon>}
+                    {x.vencida && conPago(x) && <Renglon etiqueta="Último pago">{x.pago.fecha ? fechaClara(x.pago.fecha) : '—'}</Renglon>}
+                    {x.vencida && conPago(x) && <Renglon etiqueta="Valor pagado">{x.repetida ? 'Incluido en el pago anterior' : formatCurrency(x.pago.precioVenta)}</Renglon>}
+                    {!x.vencida && c.fechas.length > 1 && x.pago?.fecha && <Renglon etiqueta="Fecha de pago">{fechaClara(x.pago.fecha)}</Renglon>}
                     {x.vencida && <p style={{ fontSize: 12, fontWeight: 700, color: ROJO.acento, marginTop: 8 }}>Últimas fechas {ultima}</p>}
                     <div className="grid grid-cols-2" style={{ background: color.suave, border: x.vencida ? '1px solid #fca5a5' : undefined, borderRadius: 8, marginTop: x.vencida ? 4 : 8 }}>
                       {[[x.vencida ? 'Inició' : `Inicio ${TIPOS[x.tipo].periodo}`, inicio], [x.vencida ? 'Venció' : `Fin ${TIPOS[x.tipo].periodo}`, fin]].map(([titulo, fecha], i) => (
@@ -242,7 +243,7 @@ export function ComprobantePago({ row, datos, cargando, receiptRef, passwords, r
               )
             })}
           </ul>
-          {vacio && <p style={{ padding: '4px 20px 12px', fontSize: 12, color: '#92400e' }}>{rapidos.todas.length ? 'Elige al menos una cuenta para armar el comprobante.' : 'Este cliente no tiene pagos registrados en el módulo Pagos.'}</p>}
+          {vacio && <p style={{ padding: '4px 20px 12px', fontSize: 12, color: '#92400e' }}>Elige al menos una cuenta para armarlo.</p>}
 
           {nota.trim() && <p style={{ margin: '4px 20px 8px', fontSize: 12, color: '#334155', overflowWrap: 'anywhere' }}>{nota.trim()}</p>}
           {aviso ? (
