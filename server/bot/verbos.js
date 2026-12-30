@@ -15,6 +15,8 @@ const FORMAS = Object.entries(VERBOS).map(([verbo, raices]) => [verbo, new RegEx
 const sabidas = new Map();
 // El infinitivo, o null si no es una forma de estos verbos
 function verboDe(w) {
+  // Lo que ya venció no es lo que está por vencer
+  if (/^venc(id[oa]s?|io|ieron)$/.test(w)) return 'vencido';
   if (!sabidas.has(w)) {
     if (sabidas.size > 5000) sabidas.clear();
     sabidas.set(w, Object.hasOwn(FAMILIA, w) ? FAMILIA[w] : FORMAS.find(([, re]) => re.test(w))?.[0] || null);

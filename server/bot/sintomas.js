@@ -29,7 +29,7 @@ const SINTOMAS = [
   ['La aplicación no abre', re('APP\\b.*NO_(?:abre|entra|inicia|carga|funciona|sirve)|NO_(?:quiere |da )?(?:abrir|abre|entrar|entra|cargar|carga|iniciar|inicia|coger|coge|cojer|da) (?:a )?(?:la |el )?APP')],
   ['Sonido desfasado de la imagen', re('\\bdesfasad|\\b(?:sonido|audio|voz|voces)\\b.*(?:adelantad|atrasad|no coincid|no cuadra|descuadrad|despues|antes)')],
   ['Sin sonido', re('\\bsin (?:sonido|audio|volumen)\\b|NO_(?:oye|escucha|suena|tiene (?:sonido|audio))|\\bse (?:le |me )?(?:va|fue|pierde) (?:el )?(?:audio|sonido)|\\bmud[oa]\\b')],
-  ['Audio o subtítulos en otro idioma', re('\\botro idioma\\b|\\ben (?:ingles|portugues|otro lenguaje)\\b|\\bsubtitul|\\bidioma\\b')],
+  ['Audio o subtítulos en otro idioma', re('\\botro idioma\\b|\\ben (?:ingles|portugues|otro lenguaje|otro idioma)\\b|\\bsubtitul|\\bidioma\\b')],
   ['Guía de programación vacía', re('\\b(?:guia|programacion|parrilla)\\b.*(?:vaci|\\bno\\b|\\bmal\\b)|\\bno\\b.*\\b(?:guia de|programacion)\\b')],
   ['Películas o series no abren', re('\\b(?:peliculas?|series?|novelas?)\\b.*\\bno\\b|\\bno\\b.*\\b(?:peliculas?|series?|novelas?)\\b')],
   ['Pantalla negra', re('\\bpantalla (?:se (?:le )?(?:pone|queda) )?(?:en )?(?:negr[oa]|oscura|azul|blanca)|\\b(?:todo|se ve|queda|quedo|pone|puso) (?:en )?negr[oa]\\b')],

@@ -49,6 +49,9 @@ const vector = (frase) => {
   return [...new Set((utiles.length ? utiles : ws).map(raiz))];
 };
 const FRASES = Object.entries(INTENCIONES).flatMap(([intencion, frases]) => frases.map(f => ({ intencion, raices: vector(f) })));
+// Una frase que ya se le enseñó tal cual no necesita parecido
+const SABIDAS = new Map();
+for (const [intencion, frases] of Object.entries(INTENCIONES)) for (const f of frases) SABIDAS.set(conSinonimos(f), intencion);
 const enCuantas = new Map();
 for (const frases of Object.values(INTENCIONES)) {
   for (const r of new Set(frases.flatMap(vector))) enCuantas.set(r, (enCuantas.get(r) || 0) + 1);
@@ -71,7 +74,7 @@ function clasificarRespaldo(texto) {
   }
   const orden = [...mejores].sort((a, b) => b[1] - a[1]), [intencion, confianza] = orden[0] || [null, 0];
   const ajenas = todas.length - suyas.length;
-  return { ajenas, comunes: apoyo.get(intencion) || 0, conocidas: suyas.length, intencion: confianza >= CONFIANZA_RESPALDO ? intencion : null, confianza, motor: 'respaldo', parecidas: orden.slice(0, 3).filter(([, c]) => c >= 0.25).map(([i]) => i) };
+  return { ajenas, comunes: apoyo.get(intencion) || 0, conocidas: suyas.length, intencion: confianza >= CONFIANZA_RESPALDO ? intencion : null, confianza, motor: 'respaldo', orden: orden.slice(0, 4), parecidas: orden.slice(0, 3).filter(([, c]) => c >= 0.25).map(([i]) => i) };
 }
 
 // ── NLP.js ──────────────────────────────────────────────────────────────────
@@ -103,6 +106,8 @@ function preparar() {
 // conoce, así que por sí solo no basta: si no coinciden y ninguno está muy
 // seguro, es mejor preguntar que contestar otra cosa.
 async function clasificar(texto) {
+  const sabida = SABIDAS.get(conSinonimos(texto));
+  if (sabida) return { intencion: sabida, confianza: 1, motor: 'frase', parecidas: [sabida] };
   const respaldo = clasificarRespaldo(texto);
   if (!nlp) return respaldo;
   let r;
@@ -110,6 +115,7 @@ async function clasificar(texto) {
     console.warn(`[ASISTENTE] NLP.js no pudo leer el mensaje: ${e.message}`);
     return respaldo;
   }
+  if (process.env.VER_MOTORES) console.log(`[MOTOR] ${JSON.stringify([texto, (r.classifications || []).slice(0, 4).map(c => [c.intent, +c.score.toFixed(3)]), respaldo.confianza.toFixed(3), respaldo.comunes, respaldo.ajenas, respaldo.conocidas, respaldo.orden])}`);
   const suya = INTENCIONES[r.intent] ? r.intent : null, [otra] = respaldo.parecidas;
   // Con palabras que no conoce ("¿quién ganó el partido?") se exige más
   // y más aún si son la mitad o más de la pregunta
