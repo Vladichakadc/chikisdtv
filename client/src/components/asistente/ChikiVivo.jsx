@@ -56,7 +56,7 @@ export default function ChikiVivo({ onAbrir, onPreguntar }) {
   // El piso va del menú al borde derecho
   const piso = useCallback(() => {
     const m = document.querySelector('main')?.getBoundingClientRect(), w = caja.current?.offsetWidth || 90
-    return [(m?.left || 0) + 6, (m?.right || window.innerWidth) - w * 1.36]
+    return [(m?.left || 0) + 6, (m?.right || window.innerWidth) - w * 1.46]
   }, [])
   const poner = useCallback((nuevo, ms = 0, y = 0) => {
     x.current = nuevo
@@ -149,8 +149,8 @@ export default function ChikiVivo({ onAbrir, onPreguntar }) {
   // y para los botones de la página; con estos descansa entre uno y otro
   useEffect(() => {
     let t = 0, ultimo = null, libre = 0
-    const hacer = (tipo, ms) => {
-      const cara = gestoDeAviso(tipo, ultimo)
+    const hacer = (tipo, ms, texto) => {
+      const cara = gestoDeAviso(tipo, ultimo, undefined, String(texto || ''))
       if (!cara) return
       ultimo = cara
       libre = Date.now() + ms + ENTRE_BOTONES_MS
@@ -158,7 +158,7 @@ export default function ChikiVivo({ onAbrir, onPreguntar }) {
       clearTimeout(t)
       t = setTimeout(() => { setEstado(x => (x === cara ? 'reposo' : x)); setTurno(n => n + 1) }, ms)
     }
-    const aviso = (e) => hacer(e.detail, GESTO_MS)
+    const aviso = (e) => hacer(e.detail?.tipo, GESTO_MS, e.detail?.texto)
     const fiesta = () => hacer('fiesta', FIESTA_MS)
     const boton = (e) => { if (Date.now() > libre && !arrastre.current && e.target.closest?.('main button, main [role="tab"], main a')) hacer('boton', REACCION_MS) }
     window.addEventListener('chikisdtv:aviso', aviso)

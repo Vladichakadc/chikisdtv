@@ -26,6 +26,17 @@ describe('un gesto por respuesta', () => {
   it('que nadie deba no lo pone nervioso', () => {
     for (const g of todos({ intencion: 'deudas', texto: 'Ningún cliente tiene deuda de licencias.' })) expect(['asiente', 'curioso']).toContain(g)
   })
+  it('soporte y NOC: sirena si hay incidentes, resuelto solo si es cierto', () => {
+    const hay = { intencion: 'fallas_abiertas', texto: '7 fallas sin solucionar.' }
+    expect(todos(hay)).toContain('sirena'); expect(todos(hay)).not.toContain('resuelto')
+    expect(todos({ intencion: 'noc', texto: 'Hay 1 cuenta caída. Hay 3 fallas abiertas y 5 de 80 pantallas sin servicio.' })).toContain('sirena')
+    expect(todos({ intencion: 'fallas_abiertas', texto: 'No hay fallas abiertas.' })).toEqual(AZAR.map(() => 'resuelto'))
+    expect(todos({ intencion: 'guia_falla', texto: 'Qué bueno. ¿Con qué se arregló?' })).toEqual(AZAR.map(() => 'resuelto'))
+    for (const texto of ['Qué bueno. La falla de Ana sigue abierta: ciérrala en Fallas y Soporte.', 'No hay fallas abiertas de "Sin señal". De otros tipos hay 4.']) for (const g of todos({ intencion: 'guia_falla', texto })) expect(['resuelto', 'sirena']).not.toContain(g)
+    expect(gestoDeAviso('success', null, Math.random, 'Falla arreglada.')).toBe('resuelto')
+    expect(gestoDeAviso('success', null, Math.random, 'Falla registrada.')).toBe('tiquete')
+    expect(['orgulloso', 'bien']).toContain(gestoDeAviso('success', null, () => 0, 'Falla borrada.'))
+  })
   it('la fiesta es solo para lo que supera el año pasado', () => {
     expect(todos({ festejo: { texto: 'x' }, indicador: { cambio: '5%', buena: true } })).toEqual(AZAR.map(() => 'fiesta'))
     expect(todos({ indicador: { cambio: '5%', buena: true } })).not.toContain('fiesta')
