@@ -76,6 +76,9 @@ async function regla(texto, { esCliente = false, ruta } = {}) {
   if (!esCliente && dice(/\b(ventas?|ingresos|vendi(mos|do)?|vendo|entro|entraron|facture|gane|ganancias?)\b.*\b(por|cada|de cada) mes\b|\b(ventas?|ingresos|ganancias?) (mensuales|mes a mes|de los ultimos (\d+|tres|seis) meses)\b/) && !dice(/\b(plan(es)?|equipos?|fire\w*|ciudad|pais|promedio|mas|mejor|peor|menos|por (nequi|\w*bank|daviplata|bancolombia|paypal)|de clientes)\b/) && !(await puedeExplorar(t))) return 'ventas_mes';
   if (!esCliente && dice(/\bvencen?\b.*\by? ?(cuanto|cuanta plata) (suman?|es|seria|entra\w*|recib\w*|da|dan)\b/)) return 'por_cobrar';
   if (!esCliente && dice(PODRIAN_IRSE)) return 'riesgo';
+  // "¿quién es el que más me debe?": pide un nombre, no se deja al parecido
+  if (!esCliente && dice(/^(y )?(quien(es)?|(cual|cuales|que) (es (el |la )?)?clientes?|el cliente|los clientes)\b.*\b((mas|menos) (me |nos )?deben?|deben? (mas|menos))\b/)) return 'deudas';
+  if (!esCliente && dice(/\bcomo\b.*\b(emparej|vincul|sincroniz|configur|reconfigur)\w*\b.*\b(control|mando)\b/)) return 'guia_falla';
   if (!esCliente && dice(/^(quien(es)?|que clientes|cuantos clientes|clientes|cuantos)( que)? (estan?|van?|siguen?) al dia$/)) return 'explorar';
   if (!esCliente && dice(/\b(mejor|peor|mas|menos)( \w+)? que (el|la|en el|en la|lo del) (mes|ano|semana|quincena|anterior|pasad[oa])\b/) && !dice(/\b(semana|quincena|client\w*|fallas?|bajas?)\b/)) return 'comparar';
   // "¿en qué mes me fue mejor?" no reparte clientes por mes
