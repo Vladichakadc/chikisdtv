@@ -14,7 +14,8 @@ function comprimir() {
     name: 'chikisdtv-comprimir',
     apply: 'build',
     configResolved(c) { dir = path.resolve(c.root, c.build.outDir, c.build.assetsDir) },
-    async closeBundle() {
+    async closeBundle(error) {
+      if (error) return // que se vea por qué falló, y no que falta dist
       const archivos = (await readdir(dir)).filter(f => /\.(js|css)$/.test(f))
       await Promise.all(archivos.map(async (f) => {
         const datos = await readFile(path.join(dir, f))
