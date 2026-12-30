@@ -27,7 +27,8 @@ describe('clientes', () => {
 describe('cuentas y páginas', () => {
   it('"m12" encuentra M012 primero, también por su pantalla', () => {
     expect(buscar('m12', datos).cuentas.map(x => x.id)).toEqual(['M012', 'M121'])
-    expect(buscar('M12-3', datos).cuentas[0].id).toBe('M012')
+    expect(buscar('M12-3', datos).cuentas.map(x => x.id)).toEqual(['M012'])
+    expect(buscar('m012', datos).cuentas.map(x => x.id)).toEqual(['M012'])
     expect(buscar('m 2', datos).cuentas.map(x => x.id)).toEqual(['M002'])
   })
   it('una página por su nombre o por lo que hay en ella', () => {

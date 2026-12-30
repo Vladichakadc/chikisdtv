@@ -35,7 +35,7 @@ export default function Buscador({ onCerrar, onPreguntar }) {
     const pagina = (p) => ({ clave: `p${p.to}`, icono: p.icon, titulo: p.label, ir: ir(p.to) })
     const r = q ? buscar(q, datos || {}) : null
     const grupos = !q ? [{ nombre: 'Ir a', filas: FRECUENTES.map(pagina) }] : [
-      { nombre: 'Clientes', filas: r.clientes.map(c => ({ clave: `c${c.id}`, icono: User, titulo: c.nombre || c.nicks[0], detalle: detalleCliente(c), tono: tono(c.dias), ir: ir(rutaFicha(c.id)) })) },
+      { nombre: 'Clientes', filas: r.clientes.map(c => ({ clave: `c${c.id}`, icono: User, titulo: c.nombre || c.nicks[0], detalle: detalleCliente(c), tono: tono(c.dias), ir: c.sinFicha ? ir('/admin/planificador', { buscar: c.pantallas[0] }) : ir(rutaFicha(c.id)) })) },
       { nombre: 'Cuentas padre', filas: r.cuentas.map(c => ({ clave: `k${c.id}`, icono: KeyRound, titulo: c.id, detalle: detalleCuenta(c), tono: tono(c.dias), ir: ir('/admin/planificador', { buscar: c.id }) })) },
       { nombre: 'Páginas', filas: r.paginas.map(pagina) },
       { nombre: 'Chiki', filas: [{ clave: 'chiki', icono: MessageCircle, titulo: `Preguntarle a Chiki: “${q}”`, ir: () => { onCerrar(); onPreguntar(q) } }] },

@@ -52,8 +52,9 @@ function puntos(pedidas, suyas) {
 const mejores = (l, puntua, max, nombre) => l.map(x => ({ x, n: puntua(x) })).filter(r => r.n)
   .sort((a, b) => b.n - a.n || nombre(a.x).localeCompare(nombre(b.x), 'es', { numeric: true })).slice(0, max).map(r => r.x)
 
-// "m12" es M12 y M012, y "m12-3" la cuenta de esa pantalla
-const codigo = (s) => { const m = plano(s).replace(/\s+/g, '').match(/^([a-z]{1,4})-?0*(\d+)(?:-(\d+))?$/); return m && { cuenta: `${m[1]}${m[2]}` } }
+// "m12" es M12 y M012, y "m12-3" la cuenta de esa pantalla. Mientras se escribe
+// "m1" también ofrece M10; con el cero o la pantalla ya se dijo cuál es
+const codigo = (s) => { const m = plano(s).replace(/\s+/g, '').match(/^([a-z]{1,4})-?0*(\d+)(?:-(\d+))?$/); return m && { cuenta: `${m[1]}${m[2]}`, exacta: !!m[3] || /^[a-z]+-?0/.test(plano(s)) } }
 
 export function buscar(texto, { clientes = [], cuentas = [] } = {}) {
   const pedidas = palabras(texto)
@@ -68,7 +69,7 @@ export function buscar(texto, { clientes = [], cuentas = [] } = {}) {
       return propio ? propio + 5 : puntos(pedidas, [...palabras(c.nombre), ...c.nicks.flatMap(palabras)])
     }, MAX.clientes, c => c.nombre),
     cuentas: mejores(cuentas, c => {
-      if (pide) return codigo(c.id)?.cuenta === pide.cuenta ? 10 : (codigo(c.id)?.cuenta || '').startsWith(pide.cuenta) ? 3 : 0
+      if (pide) return codigo(c.id)?.cuenta === pide.cuenta ? 10 : !pide.exacta && (codigo(c.id)?.cuenta || '').startsWith(pide.cuenta) ? 3 : 0
       return pedidas.length === 1 && plano(c.id).startsWith(pedidas[0]) && /\d|^[a-z]{1,2}$/.test(pedidas[0]) ? 2 : 0
     }, MAX.cuentas, c => c.id),
   }
