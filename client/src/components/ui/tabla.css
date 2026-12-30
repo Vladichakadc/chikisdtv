@@ -64,7 +64,7 @@
    es cada dato; si ya hay botones fijos a la derecha no cabrían las dos */
 @media (max-width: 767px) {
   .tabla:not(:has(> tbody > tr > .right-0)) > * > tr > :first-child:not([colspan]) {
-    position: sticky; left: 0; z-index: 6; min-width: 5.5rem; max-width: 44vw;
+    position: sticky; left: 0; z-index: 6; min-width: 6.75rem; max-width: 44vw;
     box-shadow: inset 4px 0 0 var(--orilla, transparent), 6px 0 8px -7px rgb(15 23 42 / .45);
   }
   .tabla:not(:has(> tbody > tr > .right-0)) > thead > tr > :first-child:not([colspan]) { z-index: 21; }
