@@ -6,6 +6,8 @@ import api from '../../../config/api'
 import { cn } from '../../../utils/cn'
 import { useUi } from '../../../context/UiContext'
 import { formatDate, formatCurrency } from '../../../utils/excelUtils'
+import { usePorPartes } from '../../../hooks/usePorPartes'
+import { VerMas } from '../../../components/ui/VerMas'
 
 export const ACCIONES = {
   editar:      { label: 'Edición',        cls: 'bg-sky-100 text-sky-700' },
@@ -94,12 +96,13 @@ export function HistorialPanel({ onClose, onCambio }) {
       filas.push(grupo)
     } else filas.push(c)
   }
+  const partes = usePorPartes(filas)
 
   return (
     <div className="fixed inset-0 z-[70] flex items-start justify-center bg-black/40 backdrop-blur-sm overflow-y-auto py-8"
       onClick={e => { if (e.target === e.currentTarget) onClose() }}>
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-3xl mx-4" role="dialog" aria-label="Historial de cambios">
-        <div className="rounded-t-2xl px-6 py-4 flex items-center justify-between text-white" style={{ background: 'linear-gradient(90deg,#334155,#475569)' }}>
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-3xl mx-4" role="dialog" aria-modal="true" aria-label="Historial de cambios">
+        <div className="max-md:sticky top-0 z-10 rounded-t-2xl px-6 py-4 flex items-center justify-between text-white" style={{ background: 'linear-gradient(90deg,#334155,#475569)' }}>
           <div className="flex items-center gap-3">
             <div className="bg-white/15 rounded-lg p-2"><History size={20} /></div>
             <div>
@@ -115,8 +118,9 @@ export function HistorialPanel({ onClose, onCambio }) {
         ) : filas.length === 0 ? (
           <div className="py-16 text-center text-gray-400 text-sm">Aún no hay cambios registrados.</div>
         ) : (
-          <ul className="max-h-[65dvh] overflow-y-auto divide-y divide-gray-100">
-            {filas.map(c => {
+          <>
+          <ul className="md:max-h-[65dvh] overflow-y-auto divide-y divide-gray-100">
+            {partes.filas.map(c => {
               const a = ACCIONES[c.accion] || { label: c.accion, cls: 'bg-gray-100 text-gray-600' }
               return (
                 <li key={c.id} className={cn('px-6 py-3', c.deshecho && 'opacity-60')}>
@@ -156,6 +160,8 @@ export function HistorialPanel({ onClose, onCambio }) {
               )
             })}
           </ul>
+          <VerMas {...partes} />
+          </>
         )}
         <div className="px-6 py-3 border-t border-gray-100 flex items-center gap-2 text-[11px] text-slate-400">
           <AlertTriangle size={12} /> Las contraseñas no se guardan en el historial; un cambio de contraseña no se puede deshacer desde aquí.

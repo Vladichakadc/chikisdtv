@@ -121,7 +121,7 @@ export function ComprobantePago({ row, datos, cargando, receiptRef, passwords, r
           {cargando
             ? <p className="flex items-center gap-2 text-sm text-slate-500 py-6 justify-center"><Loader2 size={15} className="animate-spin" /> Buscando los últimos pagos…</p>
             : (
-              <ul className="mt-2 space-y-1.5 max-h-[38vh] overflow-y-auto pr-0.5">
+              <ul className="mt-2 space-y-1.5 md:max-h-[38vh] overflow-y-auto pr-0.5">
                 {cuentas.map(x => {
                   const puede = seleccionable(x)
                   const dentro = puede && seleccion.has(x.idPantalla)

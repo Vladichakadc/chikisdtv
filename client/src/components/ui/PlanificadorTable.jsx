@@ -22,6 +22,8 @@
 import { Eye, EyeOff, Pencil, Trash2, UserMinus } from 'lucide-react'
 import { EnlaceCliente } from './EnlaceCliente'
 import { Badge } from './Badge'
+import { usePorPartes } from '../../hooks/usePorPartes'
+import { VerMas } from './VerMas'
 import { SortTh, DaysChip, MonthsChip } from '../../pages/admin/planificador/TableBits'
 import {
   calcDias, getRowVariant, TONO_FILA, estadoBadgeVariant, DIAS_ALERTA_DEFAULT,
@@ -43,9 +45,12 @@ export function PlanificadorTable({
 }) {
   const diasAlerta = stats.diasAlerta ?? DIAS_ALERTA_DEFAULT
 
+  const partes = usePorPartes(rows)
+
   return (
+    <>
     <div
-      className="overflow-auto max-h-[38rem] [&::-webkit-scrollbar]:h-2.5 [&::-webkit-scrollbar]:w-2.5
+      className="overflow-auto md:max-h-[38rem] [&::-webkit-scrollbar]:h-2.5 [&::-webkit-scrollbar]:w-2.5
                  [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full
                  [&::-webkit-scrollbar-thumb]:bg-slate-200 hover:[&::-webkit-scrollbar-thumb]:bg-slate-300"
     >
@@ -101,7 +106,7 @@ export function PlanificadorTable({
 
         {/* ── Body ── */}
         <tbody>
-          {rows.map((row, i) => {
+          {partes.filas.map((row, i) => {
             const rv        = getRowVariant(row, diasAlerta)
 
             const tipoPlanLabel = (() => {
@@ -269,5 +274,7 @@ export function PlanificadorTable({
         </tbody>
       </table>
     </div>
+    <VerMas {...partes} />
+    </>
   )
 }

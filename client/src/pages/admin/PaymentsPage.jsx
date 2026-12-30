@@ -25,6 +25,7 @@ import { RenombrarClienteModal } from './pagos/RenombrarClienteModal'
 import { resumenPagos, mesEnCurso, tipoDe, medioDe, mesBonito, etiquetaTipoPago, TIPOS } from './pagos/resumenPagos'
 import { GuardarFiltros } from '../../components/ui/GuardarFiltros'
 import { alternar, filtrosIniciales } from '../../utils/filtrosGuardados'
+import { useEsMovil } from '../../hooks/useEsMovil'
 
 
 // ─── Icono de orden ───────────────────────────────────────────────────────────
@@ -655,7 +656,7 @@ export default function PaymentsPage() {
   // Render paginado: con ~2.500 ventas, pintar TODAS las filas congela la pestaña
   // (cada tecla del formulario o un guardado re-renderiza la tabla completa).
   // Se muestran de a PAGE_SIZE filas y el resto se carga bajo demanda.
-  const PAGE_SIZE = 150
+  const PAGE_SIZE = useEsMovil(767) ? 40 : 150
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE)
   useEffect(() => { setVisibleCount(PAGE_SIZE) }, [search, selectedYears, selectedMonths, tipoFiltro, mediosFiltro, planesFiltro, estadosFiltro, valorFiltro, fechaDesde, fechaHasta, sortCol, sortDir])
   const visible = filtered.slice(0, visibleCount)
@@ -883,7 +884,7 @@ export default function PaymentsPage() {
           ) : error ? (
             <p className="p-8 text-center text-red-500">{error}</p>
           ) : (
-              <div className="overflow-auto max-h-[34rem] [&::-webkit-scrollbar]:h-2.5 [&::-webkit-scrollbar]:w-2.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-emerald-200 hover:[&::-webkit-scrollbar-thumb]:bg-emerald-300">
+              <div className="overflow-auto md:max-h-[34rem] [&::-webkit-scrollbar]:h-2.5 [&::-webkit-scrollbar]:w-2.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-emerald-200 hover:[&::-webkit-scrollbar-thumb]:bg-emerald-300">
                 <table className="tabla w-full text-sm border-separate border-spacing-0">
                   <thead>
                     <tr className="text-left text-white">

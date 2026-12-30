@@ -2,7 +2,7 @@
 // WhatsApp solo lleva texto: en el celular se comparten todas juntas y en el
 // computador se copian una por una para pegarlas en el chat.
 import { useEffect, useMemo, useRef, useState } from 'react'
-import * as htmlToImage from 'html-to-image'
+import { aImagen } from '../../../utils/imagen'
 import { Check, Copy, Download, Share2 } from 'lucide-react'
 import { MARCA_CLIENTE } from '../../../config/negocio'
 import { useUi } from '../../../context/UiContext'
@@ -69,8 +69,8 @@ export function GuiaImagenes({ tipo, equipo, control }) {
       try {
         const listas = []
         for (const el of [...cont.current.children]) {
-          if (SAFARI) await htmlToImage.toBlob(el, { pixelRatio: 1 })
-          const blob = await htmlToImage.toBlob(el, { pixelRatio: 2, backgroundColor: '#f1f5f9' })
+          if (SAFARI) await aImagen(el, { pixelRatio: 1 })
+          const blob = await aImagen(el, { pixelRatio: 2, backgroundColor: '#f1f5f9' })
           if (!blob) throw new Error('imagen vacía')
           if (!vivo) return
           const url = URL.createObjectURL(blob)

@@ -33,6 +33,8 @@ import { CurrencyInput } from '../../components/ui/CurrencyInput'
 import { KpiExplainModal } from '../../components/ui/KpiExplainModal'
 import { KpiCard } from '../../components/ui/KpiCard'
 import { formatDate, formatCurrency } from '../../utils/excelUtils'
+import { usePorPartes } from '../../hooks/usePorPartes'
+import { VerMas } from '../../components/ui/VerMas'
 
 /* ══════════════════════════════════════════════════════════════
    DESIGN TOKENS (Huashu — brand violet/indigo para equipos)
@@ -822,6 +824,7 @@ export default function VentaDispositivosPage() {
       return 0
     })
   }, [searched, sortCol, sortDir])
+  const partes = usePorPartes(filtered)
 
   /* ── Cell renderer (inline, branded) ── */
   const renderCell = (row, key) => {
@@ -1056,7 +1059,7 @@ export default function VentaDispositivosPage() {
                     : <EmptyState onNew={openNew} />)
                   : (
                     <>
-                      <div className="overflow-auto max-h-[36rem] [&::-webkit-scrollbar]:h-2.5 [&::-webkit-scrollbar]:w-2.5
+                      <div className="overflow-auto md:max-h-[36rem] [&::-webkit-scrollbar]:h-2.5 [&::-webkit-scrollbar]:w-2.5
                                       [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full
                                       [&::-webkit-scrollbar-thumb]:bg-slate-200 hover:[&::-webkit-scrollbar-thumb]:bg-slate-300">
                         <table className="tabla w-full text-sm border-separate border-spacing-0">
@@ -1081,7 +1084,7 @@ export default function VentaDispositivosPage() {
                             </tr>
                           </thead>
                           <tbody>
-                            {filtered.map(row => (
+                            {partes.filas.map(row => (
                               <tr key={row.idVM}
                                   data-tono={row.debe === 'SI' && Number(row.saldoDebe) > 0 ? 'ojo' : undefined}>
                                 {COLS.map(col => (
@@ -1114,6 +1117,7 @@ export default function VentaDispositivosPage() {
                           </tbody>
                         </table>
                       </div>
+                      <VerMas {...partes} />
 
                       {/* Table footer */}
                       <div className="flex items-center justify-between px-5 py-2.5 border-t border-slate-100 bg-slate-50/60">

@@ -6,6 +6,8 @@ import { descargarExcel } from '../../../utils/descargarExcel'
 import { useUi } from '../../../context/UiContext'
 import { Badge } from '../../../components/ui/Badge'
 import { cn } from '../../../utils/cn'
+import { usePorPartes } from '../../../hooks/usePorPartes'
+import { VerMas } from '../../../components/ui/VerMas'
 
 // Variante visual del badge según el tipo de pago de la venta.
 function tipoPagoBadgeVariant(tipoPago) {
@@ -44,6 +46,7 @@ export function IngresoPorClientePanel({ onClose }) {
       (c.nickname || '').toLowerCase().includes(q)
     )
   }, [data, search])
+  const partes = usePorPartes(clientesFiltrados)
 
   const toggleExpand = (customerId) => {
     if (expandedId === customerId) {
@@ -73,7 +76,7 @@ export function IngresoPorClientePanel({ onClose }) {
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/40 backdrop-blur-sm overflow-y-auto py-8">
       <div className="bg-white rounded-2xl shadow-2xl w-full max-w-4xl mx-4">
-        <div className="bg-gradient-to-r from-orange-500 to-orange-600 rounded-t-2xl px-6 py-4 flex items-center justify-between">
+        <div className="max-md:sticky top-0 z-20 bg-gradient-to-r from-orange-500 to-orange-600 rounded-t-2xl px-6 py-4 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="bg-white/20 rounded-lg p-2.5"><UserCheck size={22} className="text-white" /></div>
             <div>
@@ -113,7 +116,7 @@ export function IngresoPorClientePanel({ onClose }) {
                 <p className="text-sm">No se encontraron clientes para esa búsqueda.</p>
               </div>
             ) : (
-              <div className="max-h-[50dvh] overflow-y-auto">
+              <div className="md:max-h-[50dvh] overflow-y-auto">
                 <table className="tabla w-full text-sm">
                   <thead className="bg-gray-50 sticky top-0 z-10">
                     <tr className="text-left text-[11px] uppercase tracking-wide text-gray-500">
@@ -127,7 +130,7 @@ export function IngresoPorClientePanel({ onClose }) {
                     </tr>
                   </thead>
                   <tbody>
-                    {clientesFiltrados.map(c => {
+                    {partes.filas.map(c => {
                       const isOpen = expandedId === c.customerId
                       const detalle = detalles[c.customerId]
                       return (
@@ -206,6 +209,7 @@ export function IngresoPorClientePanel({ onClose }) {
                     })}
                   </tbody>
                 </table>
+                <VerMas {...partes} />
               </div>
             )}
           </>

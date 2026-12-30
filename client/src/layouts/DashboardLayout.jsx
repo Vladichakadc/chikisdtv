@@ -79,6 +79,17 @@ export default function DashboardLayout() {
     if (!asistente.usado || asistente.abierto || document.activeElement !== document.body) return
     ;[...document.querySelectorAll('[data-abrir-chiki]')].find(b => b.getClientRects().length)?.focus({ preventScroll: true })
   }, [asistente])
+  // En el iPhone el teclado corre toda la página hacia arriba y a veces no la devuelve:
+  // quedaba la barra fuera de la vista y la pantalla parecía trabada
+  useEffect(() => {
+    let t
+    const vuelve = () => {
+      clearTimeout(t)
+      t = setTimeout(() => { if (!/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '') && window.scrollY > 0) window.scrollTo(0, 0) }, 120)
+    }
+    document.addEventListener('focusout', vuelve)
+    return () => { clearTimeout(t); document.removeEventListener('focusout', vuelve) }
+  }, [])
   // Bajar con el dedo vuelve a montar la página abierta: pide sus datos otra vez
   const area = useRef(null), caja = useRef(null)
   const [vez, setVez] = useState(0)
@@ -391,7 +402,7 @@ export default function DashboardLayout() {
           )}
         </header>
 
-        <main ref={caja} className="flex-1 overflow-y-auto overscroll-y-contain">
+        <main ref={caja} className="flex-1 overflow-y-auto overscroll-y-none">
           {/* Espacio al final para que Chiki no tape lo último de la página */}
           <div className={cn('p-3 md:p-6', chikiVisible() && 'pb-24 md:pb-36')}>
             {/* Suspense local: al navegar entre páginas el shell (sidebar/header)
