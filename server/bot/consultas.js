@@ -9,7 +9,7 @@ const { enCache } = require('../utils/cacheDashboard');
 const { calcDias, varianteDe, esCortesia } = require('../utils/planificadorAlerta');
 const { filasPlanificador, unidades } = require('../services/filasPlanificador');
 const { buscarClientes, porCliente, conPantallas, nPantallas, nClientes } = require('./clientes');
-const { diasDe, ventanaVence, umbralDias, umbralMonto, planDe, tipoFallaDe, nombreDe, periodoDe, enPeriodo } = require('./entidades');
+const { diasDichos, ventanaVence, rangoVence, umbralDias, umbralMonto, planDe, tipoFallaDe, nombreDe, periodoDe, enPeriodo } = require('./entidades');
 const { consultasNegocio } = require('./consultasNegocio');
 const { consultasCalculo } = require('./consultasCalculo');
 const { graficar } = require('./graficar');
@@ -186,15 +186,22 @@ const consultas = {
   },
 
   async cuentas_padre(texto) {
-    const tope = /\b(hoy|manana|semana|quincena|dias?)\b/.test(palabras(texto).join(' ')) ? diasDe(texto) : 30, total = await CuentaPadre.count();
+    const t = plano(texto), dicho = diasDichos(t) != null || !!rangoVence(t) || /\b(hoy|manana|semana|quincena|lunes|martes|miercoles|jueves|viernes|sabado|domingo)\b/.test(t), total = await CuentaPadre.count();
+    // Sin decir hasta cuándo, un mes. "Vencidas" son solo las que ya se pasaron
+    const soloVencidas = !dicho && /\bvencid[oa]s?\b|\bvenci(o|eron)\b/.test(t), r = dicho ? ventanaVence(t) : ventanaVence('30 dias');
     // Solo código y fecha: el usuario y la contraseña no se leen
-    const filas = (await CuentaPadre.findAll({ attributes: ['cuentaId', 'fechaFin'], raw: true }))
-      .map(c => ({ ...c, dias: calcDias(c.fechaFin) })).filter(c => c.dias != null && c.dias <= tope).sort((a, b) => a.dias - b.dias);
-    const ya = filas.filter(c => c.dias <= 0).length;
+    const todas = (await CuentaPadre.findAll({ attributes: ['cuentaId', 'fechaFin'], raw: true })).map(c => ({ ...c, dias: calcDias(c.fechaFin) })).filter(c => c.dias != null).sort((a, b) => a.dias - b.dias);
+    const enlaces = [{ texto: 'Abrir Cuentas Padre', a: '/admin/cuentas-padre' }], fila = (c) => ({ titulo: `Cuenta ${c.cuentaId}`, detalle: vence(c.dias), a: null }), cuantas = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
+    const ya = todas.filter(c => c.dias < 0), pedidas = todas.filter(c => c.dias >= Math.max(0, r.min) && c.dias <= r.max);
+    if (soloVencidas) return { texto: ya.length ? `${cuantas(ya.length, 'cuenta padre está vencida', 'cuentas padre están vencidas')}, de ${total}.` : `Ninguna de tus ${total} cuentas padre está vencida.`, ...recortar([...ya].reverse().map(fila)), enlaces, sugerencias: ['¿Qué cuentas padre vencen este mes?'] };
+    if (r.max < 0) return { texto: `Esa fecha ya pasó. Hoy hay ${cuantas(ya.length, 'cuenta padre vencida', 'cuentas padre vencidas')}.`, ...recortar([...ya].reverse().map(fila)), enlaces };
+    // Si en ese plazo no hay ninguna, se dice cuál es la próxima
+    const proxima = todas.find(c => c.dias >= 0);
     return {
-      texto: filas.length ? `De ${total} cuentas padre, ${ya} ${ya === 1 ? 'tiene' : 'tienen'} la fecha cumplida y ${filas.length - ya} ${filas.length - ya === 1 ? 'vence' : 'vencen'} ${tope ? `en los próximos ${dias(tope)}` : 'hoy'}.` : `Tienes ${total} cuentas padre y ninguna vence ${tope ? `en los próximos ${dias(tope)}` : 'hoy'}.`,
-      ...recortar(filas.map(c => ({ titulo: `Cuenta ${c.cuentaId}`, detalle: vence(c.dias), a: null }))),
-      enlaces: [{ texto: 'Abrir Cuentas Padre', a: '/admin/cuentas-padre' }],
+      texto: (pedidas.length ? `${cuantas(pedidas.length, 'cuenta padre vence', 'cuentas padre vencen')} ${r.cuando}, de ${total} que tienes.` : `Tienes ${total} cuentas padre y ninguna vence ${r.cuando}.${proxima ? ` La próxima es la ${proxima.cuentaId}, que ${vence(proxima.dias)}, el ${String(proxima.fechaFin).slice(0, 10)}.` : ''}`)
+        + (ya.length ? ` Aparte ${cuantas(ya.length, 'ya está vencida', 'ya están vencidas')}.` : ''),
+      ...recortar([...pedidas, ...(r.min > 0 ? [] : ya)].map(fila)),
+      enlaces,
     };
   },
 

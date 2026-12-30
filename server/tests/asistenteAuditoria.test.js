@@ -16,7 +16,7 @@ const sequelize = require('../config/database');
 const { CuentaPadre, TablaCliente, Planificador } = require('../models');
 const { responder } = require('../bot');
 const { bloqueo } = require('../bot/limites');
-const { conAnio, periodoDe, rangoVence } = require('../bot/entidades');
+const { conAnio, diasDichos, periodoDe, rangoVence } = require('../bot/entidades');
 const { daysFromNow: D } = require('../utils/dateUtils');
 
 const lunes = new Date(2026, 11, 28), sabado = new Date(2027, 0, 2), domingo = new Date(2027, 0, 3);
@@ -70,4 +70,30 @@ test('lo que no sabe lo dice, y la charla corta no busca clientes', async () => 
   assert.match((await pedir('Buenas noches')).texto, /^Buenas noches\./);
   assert.equal((await pedir('ok')).intencion, 'entendido');
   assert.equal((await pedir('Chiki, baila')).intencion, 'baila');
+});
+
+// Caso real (30 dic. 2026): pidió 90 días, contestó con 60 sin decirlo y no entendió "te dije 90 días"
+test('responde con el plazo que se pidió, sin topes callados', async () => {
+  assert.deepEqual(['90 días', 'tres meses', 'dos semanas', 'un año', 'medio año', 'noventa días', 'este mes', 'plan de 6 meses'].map(diasDichos), [90, 90, 14, 365, 180, 90, null, null]);
+  await CuentaPadre.bulkCreate([['M075', 75], ['M200', 200], ['M900', -4]].map(([cuentaId, d]) => ({ cuentaId, nombreUsuario: 'secreto', contrasena: 'secreta', fechaFin: D(d), credito: 14 })));
+  const cuentas = async (t) => { const r = await pedir(t); assert.equal(r.intencion, 'cuentas_padre', t); return r.filas.map(f => f.titulo.replace('Cuenta ', '')); };
+  assert.deepEqual(await cuentas('En los próximos 90 días que cuentas padre vencen'), ['M001', 'M075', 'M900']);
+  assert.deepEqual(await cuentas('qué cuentas padre vencen en 3 meses'), ['M001', 'M075', 'M900']);
+  assert.deepEqual(await cuentas('qué cuentas padre vencen en un año'), ['M001', 'M075', 'M200', 'M900']);
+  assert.deepEqual(await cuentas('cuentas padre vencidas'), ['M900']);
+  // Si en ese plazo no hay ninguna, dice cuál sigue
+  assert.match((await pedir('qué cuentas padre vencen esta semana')).texto, /ninguna vence en los próximos 7 días\. La próxima es la M001, que vence en 40 días/);
+  assert.equal((await pedir('quién vence en los próximos 90 días')).intencion, 'por_vencer');
+  assert.match((await pedir('cómo está la caja en 30 días')).texto, /Pediste 30 días, pero esta cuenta siempre mira los próximos 90/);
+});
+test('"te dije 90 días" corrige la pregunta anterior', async () => {
+  const seguido = async (primera, segunda) => responder(segunda, { id: 1, email: 'a@test.com' }, (await pedir(primera)).contexto);
+  for (const t of ['Te dije 90 dias', 'no, 90 días', 'te pregunté por 90 días', 'eran 90 días', 'no, te estoy diciendo 90 días']) {
+    const r = await seguido('qué cuentas padre vencen esta semana', t);
+    assert.equal(r.intencion, 'cuentas_padre', t); assert.match(r.texto, /^Tienes razón\. .*en los próximos 90 días/, t);
+  }
+  assert.match((await seguido('cuánto vendí este mes', 'te dije noviembre')).texto, /^Tienes razón\. .*noviembre/);
+  assert.match((await seguido('quién vence esta semana', 'y en 90 días')).texto, /en los próximos 90 días/);
+  // Sin nada que corregir no inventa otro tema
+  assert.equal((await pedir('te dije 90 días')).intencion, 'correccion');
 });

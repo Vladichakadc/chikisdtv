@@ -44,9 +44,12 @@ function leerContexto(c, consultas) {
 }
 
 // Las que cambian de respuesta con otro período
-const CON_PERIODO = new Set(['por_vencer', 'por_cobrar', 'finanzas', 'bajas', 'motivos_baja', 'ventas_equipos', 'nuevos', 'medios_pago', 'planes_vendidos', 'mejores_clientes', 'explicar', 'pagos_lista', 'fallas_resumen', 'investigar', 'recargas_hechas', 'margen', 'lineas', 'historial', 'contactos', 'accesos_claves', 'ofertas']);
+const CON_PERIODO = new Set(['por_vencer', 'cuentas_padre', 'por_cobrar', 'finanzas', 'bajas', 'motivos_baja', 'ventas_equipos', 'nuevos', 'medios_pago', 'planes_vendidos', 'mejores_clientes', 'explicar', 'pagos_lista', 'fallas_resumen', 'investigar', 'recargas_hechas', 'margen', 'lineas', 'historial', 'contactos', 'accesos_claves', 'ofertas']);
 const RELLENO = new Set('y e a al de del el la los las en para por entonces que tal pero ahora solo tambien fue es era son este esta ese esa cuanto cuantos como mejor'.split(' '));
-const PERIODO = new Set([...MESES, ...'hoy ayer manana pasado anterior semana quincena mes meses ano anos dia dias proximo proxima proximos proximas ultimo ultimos ultimas antes total siempre dos tres seis'.split(' ')]);
+const PERIODO = new Set([...MESES, ...'hoy ayer manana pasado anterior semana quincena mes meses ano anos dia dias proximo proxima proximos proximas ultimo ultimos ultimas antes total siempre dos tres cuatro cinco seis quince treinta sesenta noventa semanas anos quincenas viene entrante siguiente lunes martes miercoles jueves viernes sabado domingo'.split(' ')]);
+// "te dije 90 días", "no, era noviembre": corrige lo anterior; lo que queda es el dato
+const CORRIGE = /^(?:no,? |pero |oye |chiki )*(?:(?:yo )?te (?:dije|pregunte|pedi|hable|estoy (?:diciendo|preguntando|pidiendo)|digo|pregunto)|(?:yo )?(?:dije|pregunte|pedi|quise decir|queria decir|quiero|digo)|era|eran|es|son)\b(?: (?:que|por|de|los|las|el|la|en|son|eran|era|a))*\s+/;
+const corregido = (t) => (CORRIGE.test(t) ? t.replace(CORRIGE, '').trim() : /^no,? /.test(t) ? t.replace(/^no,? /, '') : null);
 const soloPeriodo = (texto) => {
   const ws = palabras(texto).filter(w => !RELLENO.has(w));
   return ws.length > 0 && ws.every(w => PERIODO.has(w) || /^\d{1,4}$/.test(w)) && ws.some(w => PERIODO.has(w) || /^20\d\d$/.test(w));
@@ -71,7 +74,12 @@ function seguir(texto, previo, { nombre, esCliente, propia }) {
       : /^(no,? ?)?(todavia |aun )?(le |me )?(sigue|siguio|continua|esta) (igual|mal|fallando|lo mismo)$|^(todavia |aun )?no (le |me )?(funciono|funciona|sirvio|sirve|se arreglo)( nada)?$|^(2|dos)$/.test(t) ? 'igual' : null;
     if (paso) return { intencion: 'guia_falla', texto: previo.texto, clienteId: previo.clienteId, paso };
   }
-  if (CON_PERIODO.has(previo.intencion) && soloPeriodo(t)) return { intencion: previo.intencion, texto };
+  const otro = corregido(t);
+  if (CON_PERIODO.has(previo.intencion) && (soloPeriodo(t) || (otro && soloPeriodo(otro)))) {
+    // "vencidas" o "con plan anual" de antes siguen valiendo; cambia solo la fecha
+    const plan = previo.texto?.match(/\bplan(?:es)? (?:mensual|semestral|anual)(?:es)?\b/)?.[0];
+    return { intencion: previo.intencion, texto: `${otro && soloPeriodo(otro) ? otro : texto}${plan && previo.intencion === 'por_vencer' ? ` ${plan}` : ''}`, corrige: !!(otro && soloPeriodo(otro)) };
+  }
   if (!previo.clienteId) return null;
   // "se le congela" después de hablar de Ana es lo que le pasa a Ana
   if (propia === 'guia_falla' && !nombre.length && (previo.intencion === 'guia_falla' || /\b(le|lo|la|el|ella)\b/.test(t))) return { intencion: 'guia_falla', texto, clienteId: previo.clienteId };
@@ -84,4 +92,4 @@ function seguir(texto, previo, { nombre, esCliente, propia }) {
   return null;
 }
 
-module.exports = { aspectoDe, leerContexto, seguir };
+module.exports = { CORRIGE, aspectoDe, leerContexto, seguir };
