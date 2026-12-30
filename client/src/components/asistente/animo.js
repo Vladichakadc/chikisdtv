@@ -28,25 +28,29 @@ const HACE = {
   cansado: ['cansado', 'estira', 'bosteza', 'cafe', 'cansado'],
 }
 // Dibujadas en herramientasChiki.jsx (animo.test.js comprueba que estén todas)
-export const OFICIOS = ['martilla', 'aprieta', 'pinta', 'barre', 'busca', 'llama', 'cuenta', 'calcula', 'cafe', 'riega', 'escribe', 'lee', 'carga', 'toca', 'pesas', 'salta', 'escala']
+// De TI y de centro de operaciones (tiChiki.jsx)
+export const TI = ['monitorea', 'consola', 'servidor', 'conecta', 'antena', 'atiende', 'tiquete', 'reinicia', 'respaldo', 'escudo']
+// Dicen algo que tiene que ser cierto: no salen porque sí
+export const CON_MOTIVO = ['sirena', 'resuelto']
+export const OFICIOS = [...TI, 'martilla', 'aprieta', 'pinta', 'barre', 'busca', 'llama', 'cuenta', 'calcula', 'cafe', 'riega', 'escribe', 'lee', 'carga', 'toca', 'pesas', 'salta', 'escala']
 export const SIENTE = ['enamorado', 'sorprendido', 'risa', 'orgulloso', 'triste', 'nervioso', 'curioso']
 const RATOS = ['juega', 'piensa', 'baila', 'estira', 'escala', 'salta', 'risa', 'curioso']
 // Según la página trabaja en algo parecido; los análisis se miran con lupa
 const DE_PAGINA = [
-  [/fallas/, ['martilla', 'aprieta']], [/analisis|retencion/, ['busca', 'calcula']], [/payments/, ['cuenta', 'calcula']], [/clients/, ['llama', 'escribe']],
-  [/planificador|subscriptions/, ['escribe', 'llama']], [/devices|ventas-dispositivos/, ['carga', 'aprieta']], [/cuentas-padre/, ['aprieta', 'busca']],
+  [/fallas/, ['monitorea', 'consola', 'atiende', 'tiquete', 'conecta', 'antena', 'reinicia', 'servidor']], [/password/, ['escudo']], [/analisis|retencion/, ['busca', 'calcula']], [/payments/, ['cuenta', 'calcula']], [/clients/, ['llama', 'escribe']],
+  [/planificador|subscriptions/, ['escribe', 'llama']], [/devices|ventas-dispositivos/, ['carga', 'reinicia', 'conecta']], [/cuentas-padre/, ['servidor', 'monitorea', 'escudo']],
   [/costo-pantalla|recargas|gastos/, ['calcula', 'cuenta']], [/bajas/, ['llama', 'riega']], [/plans/, ['pinta', 'calcula']],
 ]
 export const oficiosDe = (ruta = '') => DE_PAGINA.find(([re]) => re.test(ruta))?.[1] || ['escribe', 'busca']
 // La mitad de las veces trabaja en lo de la página; el resto, cualquier cosa
 export const actividad = (animo, anterior, ruta, azar = Math.random) => {
-  const de = HACE[animo] || (azar() < 0.5 ? [...oficiosDe(ruta), 'martilla'] : [...OFICIOS, ...RATOS]), l = de.filter(x => x !== anterior)
+  const de = HACE[animo] || (azar() < 0.5 ? [...oficiosDe(ruta), 'consola'] : [...OFICIOS, ...RATOS]), l = de.filter(x => x !== anterior)
   return l[Math.floor(azar() * l.length)]
 }
 // Con qué cara recibe el puntero
 export const alSaludar = (azar = Math.random) => ['saluda', 'enamorado', 'risa', 'sorprendido'][Math.floor(azar() * 4)]
 // Cómo cuenta un dato: orgulloso si es bueno, nervioso si es un problema
-export const caraDeDato = (c) => (c?.buena ? 'orgulloso' : /baja|falla|vencid|deud|riesgo/i.test(`${c?.clave} ${c?.texto}`) ? 'nervioso' : undefined)
+export const caraDeDato = (c) => (c?.buena ? 'orgulloso' : /^hoy_fallas/.test(c?.clave) ? 'sirena' : /baja|falla|vencid|deud|riesgo/i.test(`${c?.clave} ${c?.texto}`) ? 'nervioso' : undefined)
 const DURA = { duerme: 14000, juega: 6500, baila: 5200, escala: 9000, salta: 6000, reposo: 1500 }
 export const cuantoDura = (que) => DURA[que] || (OFICIOS.includes(que) ? 7000 : 4000)
 // Con sueño, hambre o cansancio camina más despacio

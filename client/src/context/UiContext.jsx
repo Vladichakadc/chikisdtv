@@ -20,7 +20,7 @@ export function UiProvider({ children }) {
   const showToast = (message, type = 'info') => {
     setToast({ message, type })
     // Chiki reacciona: celebra lo que salió bien y se preocupa por los errores
-    window.dispatchEvent(new CustomEvent('chikisdtv:aviso', { detail: type }))
+    window.dispatchEvent(new CustomEvent('chikisdtv:aviso', { detail: { tipo: type, texto: message } }))
     setTimeout(() => setToast(null), 3500)
   }
 

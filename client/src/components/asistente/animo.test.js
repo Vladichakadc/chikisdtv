@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CANSA_MIN, OFICIOS, PAUSA_MS, SIENTE, actividad, alSaludar, animoDe, caraDeDato, oficiosDe, sentir, sumarRato } from './animo'
+import { CANSA_MIN, CON_MOTIVO, OFICIOS, PAUSA_MS, SIENTE, actividad, alSaludar, animoDe, caraDeDato, oficiosDe, sentir, sumarRato } from './animo'
 import { CARAS } from './Chiki'
 import { CARAS_TRABAJO, EMOCIONES, HERRAMIENTAS } from './herramientasChiki'
 
@@ -32,21 +32,23 @@ describe('el ánimo de Chiki', () => {
     }
   })
   it('todo lo que hace está dibujado', () => {
-    expect(Object.keys(HERRAMIENTAS).sort()).toEqual([...OFICIOS].sort())
+    expect(Object.keys(HERRAMIENTAS).sort()).toEqual([...OFICIOS, ...CON_MOTIVO].sort())
     expect(Object.keys(EMOCIONES).sort()).toEqual([...SIENTE].sort())
     for (const h of Object.values(HERRAMIENTAS)) expect(CARAS[h.cara] || CARAS_TRABAJO[h.cara]).toBeTruthy()
     const hace = new Set()
     for (const animo of ['normal', 'hambre', 'sueno', 'cansado']) for (const ruta of ['/admin', '/admin/fallas', '/admin/payments']) for (let i = 0; i < 400; i++) hace.add(actividad(animo, null, ruta))
     for (let i = 0; i < 40; i++) hace.add(alSaludar())
     expect([...hace].filter(x => !CARAS[x] && !HERRAMIENTAS[x])).toEqual([])
+    for (const x of CON_MOTIVO) expect(hace.has(x)).toBe(false)
     expect(hace.size).toBeGreaterThan(25)
   })
   it('trabaja en lo de la página, y no celebra un problema', () => {
-    expect(oficiosDe('/admin/fallas')).toContain('martilla')
+    expect(oficiosDe('/admin/fallas')).toContain('monitorea')
     expect(oficiosDe('/admin/payments')).toContain('cuenta')
     expect(oficiosDe('/admin/analisis-bajas')).toContain('busca')
     expect(caraDeDato({ clave: 'hoy_ventas_altas', texto: 'x', buena: true })).toBe('orgulloso')
-    expect(caraDeDato({ clave: 'hoy_fallas', texto: 'Resolver fallas: 7 abiertas.' })).toBe('nervioso')
+    expect(caraDeDato({ clave: 'hoy_fallas', texto: 'Resolver fallas: 7 abiertas.' })).toBe('sirena')
+    expect(caraDeDato({ clave: 'hoy_bajas', texto: 'Más bajas de lo normal.' })).toBe('nervioso')
     expect(caraDeDato({ clave: 'dato_libres', texto: 'Hay 3 libres.' })).toBeUndefined()
   })
   it('lo cuenta con algo para hacer', () => {

@@ -1,13 +1,16 @@
 // Las herramientas de Chiki, dibujadas en su mismo lienzo (0 0 160 200, los pies
 // en y=194). La mano derecha levantada queda en (148, 97) y la izquierda en
 // (12, 97). El movimiento está en chiki.css, por data-estado; los nombres, en
-// animo.js. `cara`: con qué cara la usa. `manos`: cuáles levanta ('der' o 'dos').
+// animo.js. `cara`: con qué cara la usa. `manos`: cuáles levanta ('der', 'izq' o 'dos'). Las de TI y NOC, en tiChiki.jsx.
+import { TI } from './tiChiki'
+
 const T = { fill: 'none', strokeLinecap: 'round', strokeLinejoin: 'round' }
 const palo = (d, clase = 'stroke-amber-700', ancho = 6) => <path d={d} {...T} className={clase} strokeWidth={ancho} />
 const nota = (x, y, i) => <g key={i} className="chiki-nota" style={{ animationDelay: `${i * 0.45}s` }}><circle cx={x} cy={y} r="5" className="fill-brand-primary" /><path d={`M${x + 5} ${y}v-17l8 3`} {...T} className="stroke-brand-primary" strokeWidth="3" /></g>
 const billete = (giro) => <g key={giro} transform={`rotate(${giro} 148 100)`}><rect x="137" y="62" width="22" height="38" rx="3" className="fill-emerald-400 stroke-emerald-700" strokeWidth="2.5" /><circle cx="148" cy="81" r="5.5" className="fill-emerald-100" /></g>
 
 export const HERRAMIENTAS = {
+  ...TI,
   martilla: { cara: 'concentrado', manos: 'der', dibujo: <>
     <rect x="177" y="108" width="20" height="86" rx="3" className="fill-amber-600" /><path d="M187 95v14M181 95h12" {...T} className="stroke-slate-500" strokeWidth="4" />
     <path className="chiki-chispa stroke-amber-400" d="M200 90l9-7M202 99h10M176 84l-5-8" {...T} strokeWidth="3.5" />
