@@ -4,8 +4,10 @@ import { X } from 'lucide-react'
 import api from '../../config/api'
 import { cn } from '../../utils/cn'
 import Chiki from './Chiki'
+import { FIESTA_MS, GESTO_MS, celebrar, gestoDeAviso, porCelebrar, yaCelebro } from './gestos'
 import { actividad, alSaludar, animoDe, caraDeDato, cosaDe, cuantoDura, guardarComio, guardarRato, leerComio, leerRato, paso, sentir, sumarRato } from './animo'
 import { REINTENTO_MS, SUENO_MS, acotar, anotarGusto, callarHoy, calladoHoy, cosaPara, cuando, descanso, destino, duracion, guardarDicho, lanzar, leerDichos, leerGustos, puedeHablar, siguiente } from './paseo'
+import { temporadaDe } from './temporada'
 import { avisoColombia, nombreGuardado, pendientesDe, saludoDe, tocaSaludar, yaSaludo } from './saludo'
 import { callar, comoSeDice, decir, estadoVoz, leerPreferencia, prepararVoz } from './voz'
 
@@ -14,7 +16,7 @@ const GLOBO_MS = 14000    // después se va solo, si nadie lo está mirando
 const VUELVE_MS = 1800    // al dejar de desplazar o escribir se vuelve a asomar
 const ARRASTRE = 6        // menos que esto es un toque
 const SE_RECOGE_MS = 6000 // en el celular, quieto un rato, solo asoma la cabeza
-const REACCION_MS = 2400
+const REACCION_MS = 2400, ENTRE_BOTONES_MS = 5000
 const ALTO_MAREO = 150    // soltarlo desde más arriba lo marea
 const esCelular = () => window.innerWidth < 768
 const CAMPO = 'input:not([type=checkbox]):not([type=radio]):not([type=button]),textarea,select,[contenteditable=true]'
@@ -142,18 +144,26 @@ export default function ChikiVivo({ onAbrir, onPreguntar }) {
     return () => clearInterval(t)
   }, [])
 
-  // Celebra lo que se guardó y se preocupa si algo falló
+  // Un gesto para cada aviso (celebra lo que se guardó, se preocupa si algo falló)
+  // y para los botones de la página; con estos descansa entre uno y otro
   useEffect(() => {
-    let t = 0
-    const reaccionar = (e) => {
-      const cara = { success: Math.random() < 0.5 ? 'bien' : 'orgulloso', error: Math.random() < 0.5 ? 'alerta' : 'triste', baila: 'baila' }[e.detail]
+    let t = 0, ultimo = null, libre = 0
+    const hacer = (tipo, ms) => {
+      const cara = gestoDeAviso(tipo, ultimo)
       if (!cara) return
+      ultimo = cara
+      libre = Date.now() + ms + ENTRE_BOTONES_MS
       parar(); setEstado(cara)
       clearTimeout(t)
-      t = setTimeout(() => { setEstado(x => (x === cara ? 'reposo' : x)); setTurno(n => n + 1) }, cara === 'baila' ? 3 * REACCION_MS : REACCION_MS)
+      t = setTimeout(() => { setEstado(x => (x === cara ? 'reposo' : x)); setTurno(n => n + 1) }, ms)
     }
-    window.addEventListener('chikisdtv:aviso', reaccionar)
-    return () => { clearTimeout(t); window.removeEventListener('chikisdtv:aviso', reaccionar) }
+    const aviso = (e) => hacer(e.detail, GESTO_MS)
+    const fiesta = () => hacer('fiesta', FIESTA_MS)
+    const boton = (e) => { if (Date.now() > libre && !arrastre.current && e.target.closest?.('main button, main [role="tab"], main a')) hacer('boton', REACCION_MS) }
+    window.addEventListener('chikisdtv:aviso', aviso)
+    window.addEventListener('chikisdtv:fiesta', fiesta)
+    document.addEventListener('click', boton)
+    return () => { clearTimeout(t); window.removeEventListener('chikisdtv:aviso', aviso); window.removeEventListener('chikisdtv:fiesta', fiesta); document.removeEventListener('click', boton) }
   }, [parar])
 
   const mostrar = useCallback((g) => {
@@ -197,12 +207,14 @@ export default function ChikiVivo({ onAbrir, onPreguntar }) {
   // Lo próximo que puede decir, empezando por lo de la página abierta
   const buscar = useCallback(async () => {
     const lista = await api.get('/admin/asistente/comentarios', { silent: true, params: { zona: Intl.DateTimeFormat().resolvedOptions().timeZone, ruta } }).then(r => r.data?.comentarios || []).catch(() => null)
-    return lista && siguiente([...lista, comentarioHora(), sentir(animo(), { minutos: leerRato()?.minutos })], leerDichos(), vivo.current.tipo, leerGustos())
+    return lista && siguiente([...lista.map(c => (c.claves && porCelebrar(c.claves) ? { ...c, festeja: true } : c)), comentarioHora(), sentir(animo(), { minutos: leerRato()?.minutos })], leerDichos(), vivo.current.tipo, leerGustos())
   }, [ruta])
   const comentar = useCallback((c) => {
     vivo.current.tipo = c.tipo
     guardarDicho(c.clave)
-    mostrar({ boton: 'Cuéntame más', cara: caraDeDato(c), ...c })
+    mostrar({ boton: 'Cuéntame más', cara: c.festeja ? 'fiesta' : caraDeDato(c), ...c })
+    // El globo ya dice qué se superó: la fiesta va sin letrero
+    if (c.festeja) { yaCelebro(c.claves); celebrar() }
   }, [mostrar])
   // Lo que se le puede dar o pedir según cómo se siente
   const atender = (accion) => {
@@ -319,7 +331,7 @@ export default function ChikiVivo({ onAbrir, onPreguntar }) {
       <div ref={caja} className="fixed bottom-0 left-0 z-30 h-[80px] w-[64px] will-change-transform md:h-[130px] md:w-[104px]">
         <button type="button" data-abrir-chiki aria-label="Hablar con Chiki" title="Hablar con Chiki" onPointerDown={bajar} onPointerMove={mover} onPointerUp={soltar} onPointerCancel={soltar} onClick={tocar}
           className={cn('block h-full w-full cursor-pointer select-none rounded-2xl transition-transform duration-300 touch-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-primary', !globo && (agachado ? 'translate-y-[58%]' : recogido && 'translate-y-[46%] md:translate-y-0'))}>
-          <Chiki viva estado={cara} cosa={cosaPara(globo) || cosaDe(cara)} className="pointer-events-none h-full w-full drop-shadow-md" />
+          <Chiki viva estado={cara} traje={temporadaDe()} cosa={cosaPara(globo) || cosaDe(cara)} className="pointer-events-none h-full w-full drop-shadow-md" />
         </button>
       </div>
     </aside>

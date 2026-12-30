@@ -1,17 +1,20 @@
 import {chromium} from 'playwright'
+const B='http://localhost:4000'
+const {token}=await (await fetch(B+'/api/auth/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:'admin@chikisdtv.com',password:'admin123'})})).json()
 const b=await chromium.launch({channel:'chrome'})
-const CEL={viewport:{width:390,height:844},isMobile:true,hasTouch:true,locale:'es-CO',timezoneId:'America/Tegucigalpa'}
-const med=l=>l.sort((a,b)=>a-b)[Math.floor(l.length/2)]
-const red=async p=>{const c=await p.context().newCDPSession(p);await c.send('Network.enable');await c.send('Network.emulateNetworkConditions',{offline:false,latency:150,downloadThroughput:1.6e6/8,uploadThroughput:75e4/8});await c.send('Emulation.setCPUThrottlingRate',{rate:4});let bytes=0;c.on('Network.loadingFinished',e=>bytes+=e.encodedDataLength);return ()=>bytes}
-const visible=(p,fn)=>p.waitForFunction(fn,null,{timeout:60000,polling:50})
-for(const [n,P] of [['ANTES',4001],['AHORA',4000]]){const B='http://localhost:'+P,r={formulario:[],entrar:[],volver:[],frio:[],kb:[]}
-for(let i=0;i<3;i++){const c=await b.newContext(CEL),p=await c.newPage();p.on('pageerror',e=>console.log('ERR',n,e.message));await p.route(/fonts\.g/,x=>x.abort());const bytes=await red(p)
-let t=Date.now();p.goto(B+'/admin',{waitUntil:'commit'});await visible(p,()=>{const i=document.querySelector('input[type=password]');if(!i)return false;for(let e=i;e;e=e.parentElement)if(Number(getComputedStyle(e).opacity)<.95)return false;return true});r.formulario.push(Date.now()-t);r.kb.push(bytes()/1024)
-await p.fill('input[type=email]','admin@chikisdtv.com');await p.fill('input[type=password]','admin123');await p.waitForTimeout(6000)
-if(i===0&&n==='AHORA'&&false)0
-const tok=await p.evaluate(()=>1);t=Date.now();await p.keyboard.press('Enter');await visible(p,()=>/Cierre proyectado/.test(document.body.innerText));r.entrar.push(Date.now()-t)
-const token=await p.evaluate(()=>localStorage.getItem('token'))
-const q=await c.newPage();await q.route(/fonts\.g/,x=>x.abort());await red(q);t=Date.now();q.goto(B+'/admin',{waitUntil:'commit'});await visible(q,()=>/Cierre proyectado/.test(document.body.innerText));r.volver.push(Date.now()-t);await c.close()
-const d=await b.newContext(CEL),f=await d.newPage();await f.addInitScript(x=>localStorage.setItem('token',x),token);await f.route(/fonts\.g/,x=>x.abort());const by=await red(f);t=Date.now();f.goto(B+'/admin',{waitUntil:'commit'});await visible(f,()=>/Cierre proyectado/.test(document.body.innerText));r.frio.push(Date.now()-t);if(i===2){await f.waitForTimeout(2500);console.log('RESP',n,'total Dashboard primera vez KB',Math.round(by()/1024));if(P===4000)console.log('FOTO dash',(await f.screenshot({type:'jpeg',quality:60})).toString('base64'))}await d.close()}
-console.log('RESP',n,Object.entries(r).map(([k,l])=>k+' '+Math.round(med(l))).join(' | '))}
+const PC={viewport:{width:1288,height:720}},CEL={viewport:{width:390,height:844},isMobile:true,hasTouch:true}
+const abre=async(extra,ruta='/admin/payments')=>{const c=await b.newContext({locale:'es-CO',timezoneId:'America/Tegucigalpa',...extra});const p=await c.newPage();p.on('pageerror',e=>console.log('ERR',e.message));await p.route(/fonts\.g/,x=>x.abort());await p.addInitScript(t=>{localStorage.setItem('token',t);localStorage.setItem('name','Administrador');localStorage.setItem('chikisdtv:asistente-voz','no')},token);await p.goto(B+ruta);await p.waitForSelector('[data-abrir-chiki]');await p.waitForTimeout(2500);return [c,p]}
+const foto=async(p,n)=>console.log('FOTO',n,(await p.screenshot({type:'jpeg',quality:62})).toString('base64'))
+const estados=p=>p.evaluate(()=>[...document.querySelectorAll('.chiki')].filter(x=>x.getClientRects().length).map(x=>x.dataset.estado).join(','))
+for(const [n,V] of [['pc',PC],['cel',CEL]]){
+const [c,p]=await abre(V);console.log('RESP',n,'al abrir',await estados(p));await foto(p,n+'-pagina')
+await p.evaluate(()=>document.querySelector('[data-abrir-chiki]').click());await p.waitForSelector('[role=dialog]');await p.waitForTimeout(1200);await foto(p,n+'-chat')
+const di=async(t)=>{const k=await p.locator('[data-pregunta]').count();await p.fill('[aria-label="Escribe tu pregunta"]',t);await p.keyboard.press('Enter');await p.waitForFunction(k=>document.querySelectorAll('[data-pregunta]').length>k&&!/Consultando…/.test(document.querySelector('[role=dialog]').innerText),k,{timeout:20000});await p.waitForTimeout(900);console.log('RESP',n,t,'->',await estados(p),'fiesta',await p.locator('[data-fiesta]').count(),'|',(await p.locator('[aria-live] ').first().innerText()).split('\n').slice(-14).join(' / ').slice(0,420))}
+await di('hola');await foto(p,n+'-hola');await di('¿Qué fallas hay abiertas?');await di('¿Quién me debe?');await p.waitForTimeout(4200);console.log('RESP',n,'al rato',await estados(p));await foto(p,n+'-rato')
+await di('¿En qué superamos el año pasado?');await p.waitForTimeout(1300);await foto(p,n+'-fiesta');await p.waitForTimeout(6500);console.log('RESP',n,'terminó la fiesta',await p.locator('[data-fiesta]').count())
+await di('compara este año con el año pasado');await di('¿cuánto vendí este mes?')
+console.log('RESP desborde',n,await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth));await c.close()}
+{const [c,p]=await abre(PC,'/admin/analisis-pagos');await p.keyboard.press('Escape');let vio=0;for(let i=0;i<70&&!vio;i++){vio=await p.locator('[data-fiesta]').count();await p.waitForTimeout(1000)}console.log('RESP fiesta sola',vio,await estados(p),(await p.locator('.chiki-globo').innerText().catch(()=>'')).replace(/\n/g,' / '));await p.waitForTimeout(1600);await foto(p,'sola')
+await p.keyboard.press('Escape');await p.waitForTimeout(1500);await p.locator('main button').first().click();await p.waitForTimeout(300);console.log('RESP botón de la página',await estados(p));await c.close()}
+{const [c,p]=await abre(CEL,'/admin/analisis-pagos');await p.waitForTimeout(9000);await foto(p,'cel-sola');await c.close()}
 await b.close()

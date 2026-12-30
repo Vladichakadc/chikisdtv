@@ -78,4 +78,9 @@ describe('cuándo habla', () => {
     expect(cosaPara({ tipo: 'clima', cielo: 'nubes' })).toBeUndefined()
     expect(cosaPara({ tipo: 'hora' })).toBe('reloj')
   })
+  it('superar el año pasado va antes que lo de la página', () => {
+    const l = [{ clave: 'p', tipo: 'pagina' }, { clave: 'f', tipo: 'dato', festeja: true }]
+    expect(siguiente(l, []).clave).toBe('f')
+    expect(siguiente(l, ['f']).clave).toBe('p')
+  })
 })

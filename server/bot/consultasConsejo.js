@@ -14,6 +14,7 @@ const { enCache } = require('../utils/cacheDashboard');
 const { ventanaVence, periodoDe, mesesHastaHoy, enPeriodo, nombreMes } = require('./entidades');
 const { medioDicho } = require('./medios');
 const { notaMes } = require('./consultasCalculo');
+const { festejoDe, mesesComunes } = require('./superados');
 const { columnas, conBarras, mesCorto } = require('./graficos');
 const { plano, dias, cop, deuda, recortar, ruta } = require('./texto');
 
@@ -78,13 +79,18 @@ const consultasConsejo = {
       const c = (await analisisPagos()).resumen.enCurso;
       cierre = ` El mes aún no cierra.${c.mismaAlturaMesAnterior ? ` Por fecha de pago, en licencias llevas ${cop(c.ingresos)}; a esta altura del mes pasado ibas en ${cop(c.mismaAlturaMesAnterior)}.` : ''}`;
     } else if (parcial) cierre = ' Incluye el mes en curso, que aún no cierra.';
+    // Contra el año pasado. Un mes abierto solo se menciona si ya lo pasó
+    const anio = Number(l[0].anio), unMes = p.tipo === 'mes', van = unMes ? l : p.tipo === 'anio' ? l.filter(m => mesesComunes(serie, anio).includes(m.mes.slice(5))) : [];
+    const antes = van.map(m => serie.find(x => x.mes === `${anio - 1}-${m.mes.slice(5)}`)), a = sumar(van).ingresos, b = van.length && antes.every(Boolean) ? sumar(antes).ingresos : 0;
+    const festejo = festejoDe(unMes ? `mes_${l[0].mes}` : `ingresos_${anio}`, `ingresos de ${p.nombre}`, a, b, unMes ? `en ${nombreMes(antes[0]?.mes || l[0].mes)}` : `en ${anio - 1}, en los mismos meses cerrados`);
+    if (b > 0 && a !== b && (a > b || !(unMes && parcial))) cierre += ` ${unMes ? `Frente a ${nombreMes(antes[0].mes)}` : `En los mismos meses cerrados, frente a ${anio - 1}`}, los ingresos ${a > b ? 'subieron' : 'bajaron'} ${pct(Math.abs((a - b) / b) * 100)}.`;
     // Finanzas usa el mes facturado; Pagos, la fecha en que entró la plata
     const porFecha = (await pagos()).filter(v => v.fecha && enPeriodo(p, v.fecha)).reduce((s, v) => s + num(v.precioVenta), 0);
     return {
       texto: `En ${p.nombre} entraron ${cop(t.ingresos)} y la ganancia fue ${signo(t.ganancia)}, antes de gastos fijos.${cierre}`,
       grafico: columnas(l.map(m => ({ nombre: mesCorto(m.mes), titulo: mayus(nombreMes(m.mes)), valor: m.ingresos, parcial: m.parcial }))),
       filas: [fila('Licencias', cop(t.ingLicencias)), ...(Math.round(porFecha) === Math.round(t.ingLicencias) ? [] : [fila('Licencias por fecha de pago', `${cop(porFecha)}, como en Pagos`)]), fila('Equipos', cop(t.ingEquipos)), fila('Costos', cop(t.costos)), fila('Margen', t.ingresos > 0 ? pct((t.ganancia / t.ingresos) * 100) : 'sin ingresos')],
-      enlaces, sugerencias: p.tipo === 'mes' ? ['¿Y el mes pasado?', '¿Qué cambió frente al mes anterior?'] : undefined,
+      festejo, enlaces, sugerencias: p.tipo === 'mes' ? ['¿Y el mes pasado?', '¿Qué cambió frente al mes anterior?'] : undefined,
     };
   },
 

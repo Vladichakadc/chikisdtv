@@ -44,6 +44,9 @@ export function siguiente(lista, dichos, ultimoTipo, gustos = {}) {
   // Hambre, sueño o cansancio no esperan turno; jugar sí
   const siente = ultimoTipo !== 'animo' && libres.find(c => c.tipo === 'animo' && c.accion !== 'jugar')
   if (siente) return siente
+  // Superar el año pasado se celebra apenas se sabe
+  const fiesta = libres.find(c => c.festeja)
+  if (fiesta) return fiesta
   const pagina = libres.find(c => c.tipo === 'pagina')
   if (pagina) return pagina
   const desde = TIPOS.indexOf(ultimoTipo) + 1
