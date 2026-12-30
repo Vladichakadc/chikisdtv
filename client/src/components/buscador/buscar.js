@@ -60,7 +60,7 @@ export function buscar(texto, { clientes = [], cuentas = [] } = {}) {
   if (!pedidas.length) return { paginas: [], clientes: [], cuentas: [] }
   const pide = codigo(texto), numero = /^[\d\s+()-]+$/.test(texto) ? texto.replace(/\D/g, '') : ''
   return {
-    paginas: numero || pide ? [] : mejores(PAGINAS, p => { const n = puntos(pedidas, p.nombre); return n ? n + 10 : pedidas.some(w => w.length >= 3) ? puntos(pedidas, [...p.nombre, ...p.otras]) : 0 }, MAX.paginas, p => p.label),
+    paginas: numero || pide ? [] : mejores(PAGINAS, p => { const n = puntos(pedidas, p.nombre); return n ? n + (p.nombre.length === pedidas.length ? 15 : 10) : pedidas.some(w => w.length >= 3) ? puntos(pedidas, [...p.nombre, ...p.otras]) : 0 }, MAX.paginas, p => p.label),
     clientes: mejores(clientes, c => {
       if (numero) return c.id === numero ? 20 : numero.length >= 4 && c.telefono.includes(numero) ? 5 : 0
       if (plano(c.id) === plano(texto)) return 20
