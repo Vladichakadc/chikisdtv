@@ -25,8 +25,8 @@ const PREGUNTA = /\b(como|donde|en que parte|por donde|que hago para|pasos|quier
 // [título de la guía, de qué habla, qué quiere hacer]. Va de lo más específico
 // a lo más general; el título es el mismo de COMO en el navegador.
 const COMO = [
-  ['Quitar o activar las actualizaciones automáticas', /\bactuali(?:za(?:r|cion|ciones|d[oa]s?|n)?|cen?)\b/, /\b(?:des)?(?:activ|habilit|conect)\w*|\b(?:quit|apag|parar|bloque|deten|fren|evit|cancel|prend|encend)\w*|\bautomatic\w*|\bno se actualice\b/],
-  ['Buscar actualizaciones', /\bactuali(?:za(?:r|cion|ciones|d[oa]s?|n)?|cen?)\b/, /./],
+  ['Quitar o activar las actualizaciones automáticas', /\bactuali(?:za(?:r|cion|ciones|d[oa]s?|n)?|zo|cen?)\b/, /\b(?:des)?(?:activ|habilit|conect)\w*|\b(?:quit|apag|parar|bloque|deten|fren|evit|cancel|prend|encend)\w*|\bautomatic\w*|\bno se actualice\b/],
+  ['Buscar actualizaciones', /\bactuali(?:za(?:r|cion|ciones|d[oa]s?|n)?|zo|cen?)\b/, /./],
   ['Borrar la caché de la aplicación', /\b(?:cache|memoria|basura|temporales)\b/, /\b(?:borr|limpi|quit|elimin|vaci|liber)\w*/],
   ['Desinstalar una aplicación', /\b(?:aplicacion(?:es)?|app|apps|programas?|youtube|netflix)\b/, /\b(?:desinstal|borr|elimin)\w*|\bquit(?:o|a|ar|arle)\b/],
   ['Instalar una aplicación con Downloader', /\b(?:downloader|daunlo\w*|aplicacion(?:es)?|app|apps|programas?|flujo\w*|apk)\b/, /\b(?:re)?instal\w*|\bdescarg\w*|\bbaj(?:o|ar|arla|arlo)\b|\b(?:us|abr|funcion)\w*.*\bdownloader\b/],
@@ -67,7 +67,7 @@ const LO_QUE_PIDE = [
   ['pago', /\bya (?:le |les |te )?(?:consigne|transferi|pague|deposite|gire)\b|\bya (?:le |les |te )?(?:hice|mande|envie|realice|pase)\b.*\b(?:pago|consignacion|transferencia|plata|dinero|comprobante|giro|deposito|nequi)\b|\b(?:adjunto|envio|mando|ahi va|aqui (?:esta|va)) (?:el |mi )?(?:comprobante|soporte de pago|pago)\b/],
   ['deuda', /^\W*cuant[oa] (?:es lo que )?debo\W*$|\bcuant[oa] (?:es (?:que |lo que )?)?(?:le|les|te) (?:debo|estoy debiendo)\b|\bcuanto (?:me toca|tengo que|debo) (?:pagar|consignar|transferir)\w*/],
   ['vence', /\b(?:cuando|que dia|hasta cuando)\b.*\b(?:se )?me (?:vence|acaba|termina|toca|dura)\b|\bhasta (?:cuando|que dia) (?:tengo|voy|quedo|estoy)\b|\bcuando (?:tengo que|debo) (?:pagar|renovar)\b|\bcuant[oa]s? (?:dias )?me quedan?\b/],
-  ['retiro', /\b(?:quiero|deseo|quisiera|voy a|vamos a) (?:cancelar|retirar|suspender|terminar|quitar|dejar) (?:el |mi |ese |este |con el )?(?:servicio|plan|suscripcion)\b|\bme (?:quiero|voy a) (?:retirar|salir)\b|\b(?:ya )?no (?:quiero|voy a) (?:mas |a )?(?:seguir|continuar|renovar)\b|\bya no (?:quiero|voy a) (?:el |mi |mas )/],
+  ['retiro', /\b(?:quiero|deseo|quisiera|voy a|vamos a) (?:cancelar|retirar|suspender|terminar|quitar|dejar) (?:el |mi |ese |este |con el )?(?:servicio|plan|suscripcion)\b|\bme (?:quiero|voy a) (?:retirar|salir)\b|\b(?:quiero|deseo|quisiera|voy a) (?:retirarme|salirme|cancelar|cancelarlo|dejarlo)\W*$|\b(?:ya )?no (?:quiero|voy a) (?:mas |a )?(?:seguir|continuar|renovar)\b|\bya no (?:quiero|voy a) (?:el |mi |mas )/],
   ['varios', /\b(?:puedo|se puede|podemos|sirve|funciona)\b.*\b(?:dos|2|tres|3|varios|otro) (?:tv|tele\w*|equipos?|celulares|aparatos)\b|\b(?:puedo|se puede|podemos|sirve)\b.*\b(?:ver|verlo|usar|usarlo|poner|ponerlo|instalar|instalarlo)\b.*\b(?:celular|tablet|computador|tele\w*)\b|\b(?:puedo|se puede|podemos|sirve|puede)\b.*\b(?:ver|verlo|usar|usarlo|poner|ponerlo)\b.*\b(?:cuarto|sala|habitacion|cocina|pieza|otra casa|otro lado|dos partes)\b/],
 ];
 const LLAMADO = { donde: 'pregunta a dónde pagarte', pago: 'dice que ya pagó', deuda: 'pregunta cuánto debe', vence: 'pregunta cuándo vence', retiro: 'quiere retirarse', varios: 'pregunta si puede verlo en otro equipo' };

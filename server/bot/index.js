@@ -160,6 +160,8 @@ async function contestarA(texto, previo, original, ruta, { max: tope } = {}) {
     if (temas.length) return { texto: 'No me quedó claro qué necesita. Por lo que dice, puede ser algo de esto:', sugerencias: temas, intencion: null, motor };
     // No lo sabe contestar, pero sabe en qué página está
     const [visto] = buscar(texto);
+    // Es el nombre exacto de una sección: decir dónde está es la respuesta
+    if (visto?.parecido >= 0.99) return { texto: `Eso lo ves en ${donde(visto)}.`, enlaces: abrir([visto.pagina]), intencion: 'mapa', motor };
     if (visto?.parecido >= 0.6) return { texto: `Eso no lo sé contestar aquí. Lo más parecido está en ${donde(visto)}.`, enlaces: abrir([visto.pagina]), intencion: null, motor };
     const cerca = (parecidas.length ? parecidas : clasificarRespaldo(texto).parecidas).map(i => EJEMPLO_DE[i]).filter(Boolean);
     return { texto: cerca.length ? 'No estoy seguro de haber entendido. ¿Es algo de esto?' : 'Eso no lo sé responder. Puedo ayudarte con esto:', sugerencias: cerca.length ? cerca : EJEMPLOS, intencion: null, motor };
@@ -185,6 +187,9 @@ async function contestarA(texto, previo, original, ruta, { max: tope } = {}) {
   return { ...r, intencion: elegida, motor, contexto: { intencion: elegida, texto: pregunta.slice(0, 300), clienteId: clienteId || undefined, aspecto: aspecto || undefined, ...cadena } };
 }
 
+// "cuánto debe juan perez", "teléfono de marta": el nombre va al final, después de lo que se pide
+const DE_ALGUIEN = (t, nombre) => new RegExp(`\\b(?:debe|vence|pago|renovo|(?:telefono|numero|celular|plan|ficha|datos|pago) de|tiene) (?:a )?${nombre.join(' ')}\\W*$`).test(t);
+
 // Datos concretos del mensaje que pesan más que el parecido de las palabras
 function afinar(texto, intencion, { nombre, esCliente, seParece }) {
   const t = plano(texto);
@@ -207,8 +212,9 @@ function afinar(texto, intencion, { nombre, esCliente, seParece }) {
   if (esCliente && intencion !== 'cliente') return 'cliente';
   if (!intencion && reconocer(texto).tipo && !/\b(traduc\w*|dame|dime|haz\w*)\b/.test(t)) return 'guia_falla';
   // "¿cuánto debe Rogas?": sin otra lectura posible, se busca un nombre parecido
-  // "hemos crecido" o "pon música" no son de nadie: hace falta que se parezca a alguno
-  if (!intencion && nombre.length && nombre.length <= 3 && !/^(quien|que|como|donde|traduce)\b/.test(t) && (aspectoDe(texto) || (nombre.length === palabras(texto).length && seParece))) return 'cliente';
+  // "hemos crecido" o "pon música" no son de nadie: hace falta que se parezca a
+  // alguien, o que pregunte por una persona ("¿cuánto debe Juan Pérez?")
+  if (!intencion && nombre.length && nombre.length <= 3 && !/^(quien|que|como|donde|traduce)\b/.test(t) && (seParece || DE_ALGUIEN(t, nombre)) && (aspectoDe(texto) || nombre.length === palabras(texto).length)) return 'cliente';
   return intencion;
 }
 

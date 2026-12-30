@@ -32,7 +32,7 @@ const SINTOMAS = [
   ['Audio o subtítulos en otro idioma', re('\\botro idioma\\b|\\ben (?:ingles|portugues|otro lenguaje|otro idioma)\\b|\\bsubtitul|\\bidioma\\b')],
   ['Guía de programación vacía', re('\\b(?:guia|programacion|parrilla)\\b.*(?:vaci|\\bno\\b|\\bmal\\b)|\\bno\\b.*\\b(?:guia de|programacion)\\b')],
   ['Películas o series no abren', re('\\b(?:peliculas?|series?|novelas?)\\b.*\\bno\\b|\\bno\\b.*\\b(?:peliculas?|series?|novelas?)\\b')],
-  ['Pantalla negra', re('\\bpantalla (?:se (?:le )?(?:pone|queda) )?(?:en )?(?:negr[oa]|oscura|azul|blanca)|\\b(?:todo|se ve|queda|quedo|pone|puso) (?:en )?negr[oa]\\b')],
+  ['Pantalla negra', re('\\b(?:oye|escucha|suena)\\b.*\\bno se ve\\b|\\bno se ve\\b.*\\b(?:oye|escucha|suena)\\b|\\bpantalla (?:se (?:le )?(?:pone|queda) )?(?:en )?(?:negr[oa]|oscura|azul|blanca)|\\b(?:todo|se ve|queda|quedo|pone|puso) (?:en )?negr[oa]\\b')],
   ['Imagen borrosa o pixelada', re('\\bborros|\\bpixel|\\bcuadritos\\b|\\bmala (?:calidad|imagen)\\b|\\b(?:imagen|se (?:le )?ve) (?:muy )?(?:mal|fe[oa]|opac[oa])\\b')],
   ['El equipo no conecta al wifi', re('\\bcambi\\w* (?:de |el )?(?:internet|router|modem|operador)\\b.*\\bno\\b|\\bno\\b.*\\bwi-?fi\\b|\\bwi-?fi\\b.*\\bno\\b')],
   ['Internet lento o inestable', re('\\binternet\\b.*(?:lent|mal[oa]?\\b|inestable|se (?:le )?(?:cae|va))|\\bwi-?fi\\b.*lent')],
