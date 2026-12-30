@@ -13,6 +13,7 @@ router.use(require('./ingresos'));
 // Cualquier escritura exitosa invalida la caché de indicadores del Dashboard
 router.use(require('../../utils/cacheDashboard').invalidarTrasEscritura);
 
+router.use(require('./buscador'));
 router.use(require('./dashboard'));
 router.use(require('./clients'));
 router.use(require('./plans'));
