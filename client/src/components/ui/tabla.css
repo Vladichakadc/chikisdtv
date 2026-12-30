@@ -20,6 +20,8 @@
 
 .tabla { border-collapse: separate; border-spacing: 0; }
 
+/* Por encima de las columnas fijas del cuerpo */
+.tabla > thead.sticky, .tabla > thead > tr.sticky { z-index: 20; }
 /* Encabezado. `:hover` va aparte para ganarle a las clases de cada página */
 .tabla > thead > tr > th, .tabla > thead > tr > th:hover { background: var(--t-cab); color: #fff; border-bottom: 0; }
 .tabla > thead > tr > th * { color: inherit; }

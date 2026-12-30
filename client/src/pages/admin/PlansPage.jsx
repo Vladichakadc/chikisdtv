@@ -84,9 +84,7 @@ const CSS = `
 
   .pl-search:focus { outline: none; box-shadow: 0 0 0 3px rgba(14,165,233,.18) }
 
-
-
-  .pl-action-btn { transition: all .18s ease; opacity: 0 }
+  .pl-action-btn { transition: all .18s ease; opacity: .8 }
   tr:hover .pl-action-btn { opacity: 1 }
   .pl-action-btn:hover { transform: scale(1.15) }
 
