@@ -59,6 +59,7 @@ test('si superamos: lo dice con el porcentaje y lo celebra', async () => {
   assert.equal(r.intencion, 'anio_pasado');
   assert.match(r.texto, /superamos/);
   assert.ok(r.festejo?.texto);
+  assert.doesNotMatch(r.texto, /Ojo/);
   assert.match(r.filas.find(f => /^Ingresos/.test(f.titulo)).detalle, /20% más/);
   const c = (await comentarios({})).find(x => x.claves);
   assert.ok(c.buena && c.claves.includes(`ingresos_${anio}`));

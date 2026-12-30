@@ -71,7 +71,7 @@ const festejoDelAnio = async () => resumir(await superados());
 
 const fila = (r, x) => {
   const ver = (v) => (x.dinero ? signo(v) : String(v)), igual = x.ahora === x.antes;
-  return { titulo: `${mayus(x.nombre)}${x.supera ? '' : igual ? ' (igual)' : x === r.mes ? ' (aún no)' : ' (no)'}`, detalle: `${ver(x.ahora)}, antes ${ver(x.antes)}${igual ? '' : ` · ${pct(x.ahora, x.antes)} ${x.ahora > x.antes ? 'más' : 'menos'}`}` };
+  return { titulo: `${mayus(x.nombre)}${x === r.mes ? ', en curso' : ''}`, detalle: `${ver(x.ahora)}, antes ${ver(x.antes)}${igual ? '' : ` · ${pct(x.ahora, x.antes)} ${x.ahora > x.antes ? 'más' : 'menos'}`}` };
 };
 async function anioPasado() {
   const r = await superados(), todos = [...r.lista, ...(r.mes ? [r.mes] : [])], enlaces = [{ texto: 'Abrir Análisis Financiero', a: '/admin/analisis-financiero' }];
@@ -81,10 +81,10 @@ async function anioPasado() {
   if (r.lista.length) {
     const cuando = `${r.periodo} de ${r.anio} frente a ${r.contra}`.replace('en todo el año de', 'en todo');
     partes.push(gana.length ? `Comparando ${cuando}, superamos ${gana.length} de ${r.lista.length} indicadores: ${juntar(gana.map(x => (x.menos ? `menos ${x.nombre}` : x.nombre)))}.` : `Comparando ${cuando}, por ahora no superamos ninguno de los ${r.lista.length} indicadores.`);
-    if (gana.length && pierde.length) partes.push(`Falta en ${juntar(pierde.map(x => x.nombre))}.`);
+    if (gana.length && pierde.length) partes.push(`No en ${juntar(pierde.map(x => x.nombre))}.`);
   }
   if (r.mes?.supera) partes.push(`Los ${r.mes.nombre} ya pasaron a los de ${r.mes.frente}, y el mes no ha cerrado.`);
-  return { texto: partes.join(' ') || `Los ${r.mes.nombre} todavía no pasan a los de ${r.mes.frente}; el mes no ha cerrado.`, filas: todos.map(x => fila(r, x)), festejo: f ? { clave: f.claves[0], texto: f.texto } : undefined, enlaces, sugerencias: ['Compara este año con el año pasado', '¿Por qué se van los clientes?'] };
+  return { texto: partes.join(' ') || `Los ${r.mes.nombre} todavía no pasan a los de ${r.mes.frente}; el mes no ha cerrado.`, filas: [...gana, ...pierde, ...(r.mes ? [r.mes] : [])].map(x => fila(r, x)), festejo: f ? { clave: f.claves[0], texto: f.texto } : undefined, enlaces, sugerencias: ['Compara este año con el año pasado', '¿Por qué se van los clientes?'] };
 }
 
 const pideAnioPasado = (t) => /\b(super\w*|gan(amos|ando)|pas(amos|ado)) (al?|el) (ano (pasado|anterior))\b|\b(que|cuales|cuantos) indicadores\b.*\b(super\w*|mejor\w*|subi\w*|gan\w*|ano (pasado|anterior))\b|\ben que (vamos|estamos|voy|superamos|mejoramos|hemos mejorado)\b.*\bano (pasado|anterior)\b/.test(t);
