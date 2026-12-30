@@ -1,5 +1,5 @@
 const router = require('express').Router();
-const { asyncHandler } = require('../../middleware/asyncHandler');
+const asyncHandler = require('../../middleware/asyncHandler');
 const { indiceBuscador } = require('../../services/buscador');
 const { enCache } = require('../../utils/cacheDashboard');
 

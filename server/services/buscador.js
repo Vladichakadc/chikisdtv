@@ -4,7 +4,7 @@
 const { TablaCliente, CuentaPadre } = require('../models');
 const { esLibre } = require('./servicioClientes');
 const { filasPlanificador, unidades } = require('./filasPlanificador');
-const { calcDias } = require('../utils/dateUtils');
+const { calcDias } = require('../utils/planificadorAlerta');
 
 const txt = (v) => String(v ?? '').trim();
 const nombre = (x) => [x.nombre, x.apellido].map(txt).filter(Boolean).join(' ');

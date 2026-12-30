@@ -5,7 +5,7 @@ import { CornerDownLeft, KeyRound, MessageCircle, Search, User, X } from 'lucide
 import api from '../../config/api'
 import { cn } from '../../utils/cn'
 import { rutaFicha } from '../ui/EnlaceCliente'
-import { FRECUENTES, buscar, detalleCliente, detalleCuenta, tono } from './buscar'
+import { FRECUENTES, buscar, detalleCliente, detalleCuenta, plano, tono } from './buscar'
 
 // La última lista queda en memoria (nunca en el navegador: son datos de clientes)
 // para que al abrir otra vez ya haya qué mostrar mientras llega la nueva
@@ -41,7 +41,7 @@ export default function Buscador({ onCerrar, onPreguntar }) {
       { nombre: 'Chiki', filas: [{ clave: 'chiki', icono: MessageCircle, titulo: `Preguntarle a Chiki: “${q}”`, ir: () => { onCerrar(); onPreguntar(q) } }] },
     ].filter(g => g.filas.length)
     // "bajas" es una página antes que un apellido parecido
-    if (r?.paginas.length && !r.cuentas.length && r.paginas[0].label.toLowerCase().startsWith(q.toLowerCase())) grupos.unshift(...grupos.splice(grupos.findIndex(g => g.nombre === 'Páginas'), 1))
+    if (r?.paginas.length && plano(r.paginas[0].label).split(' ').includes(plano(q))) grupos.unshift(...grupos.splice(grupos.findIndex(g => g.nombre === 'Páginas'), 1))
     return { grupos, filas: grupos.flatMap(g => g.filas) }
   }, [q, datos, navigate, onCerrar, onPreguntar])
 
