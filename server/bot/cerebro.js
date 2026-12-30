@@ -7,9 +7,12 @@ const { MESES, plano, palabras } = require('./texto');
 const { verboDe } = require('./verbos');
 
 const CONFIANZA_RESPALDO = 0.5; // el respaldo solo
-const CONFIANZA_ACUERDO = 0.25; // los dos motores dicen lo mismo
-const CONFIANZA_AJENA = 0.15;  // lo que sube si hay palabras que no conoce
-const CONFIANZA_SOLA = 0.62;    // no coinciden: manda uno solo si está muy seguro
+// Los dos motores juntos. Calibrado con tests/puntajePreguntas.js: si se cambian,
+// se vuelve a medir con tests/puntaje.test.js.
+const PESO_NLP = 0.3;    // cuánto vale NLP.js; el resto, el propio
+const CONFIANZA = 0.5;   // con menos, es mejor preguntar
+const VENTAJA = 0.1;     // sobre el segundo tema
+const RESTA_AJENA = 0.16; // por cada palabra que no conoce
 
 // Distintas maneras de decir lo mismo. Se aplica a las frases que enseñan y a la
 // pregunta, así una palabra nueva sirve en todas las intenciones a la vez.
@@ -103,8 +106,8 @@ function preparar() {
 }
 
 // Los dos motores se contrastan. NLP.js da seguridades altas también a lo que no
-// conoce, así que por sí solo no basta: si no coinciden y ninguno está muy
-// seguro, es mejor preguntar que contestar otra cosa.
+// conoce, así que por sí solo no basta: si juntos no están seguros, es mejor
+// preguntar que contestar otra cosa.
 async function clasificar(texto) {
   const sabida = SABIDAS.get(conSinonimos(texto));
   if (sabida) return { intencion: sabida, confianza: 1, motor: 'frase', parecidas: [sabida] };
@@ -115,17 +118,16 @@ async function clasificar(texto) {
     console.warn(`[ASISTENTE] NLP.js no pudo leer el mensaje: ${e.message}`);
     return respaldo;
   }
+  // El puntaje de cada tema junta los dos motores; lo que no conocen resta, y
+  // más si es la mitad o más de la pregunta ("¿quién ganó el partido?")
+  const puntos = new Map(), sumar = (i, x) => INTENCIONES[i] && puntos.set(i, (puntos.get(i) || 0) + x);
+  for (const c of r.classifications || []) sumar(c.intent, PESO_NLP * c.score);
+  for (const [i, c] of respaldo.orden || []) sumar(i, (1 - PESO_NLP) * Math.min(1, c));
+  const orden = [...puntos].sort((a, b) => b[1] - a[1]), [mejor, segundo] = orden, parecidas = respaldo.confianza ? orden.slice(0, 3).map(([i]) => i) : [];
   if (process.env.VER_MOTORES) console.log(`[MOTOR] ${JSON.stringify([texto, (r.classifications || []).slice(0, 4).map(c => [c.intent, +c.score.toFixed(3)]), respaldo.confianza.toFixed(3), respaldo.comunes, respaldo.ajenas, respaldo.conocidas, respaldo.orden])}`);
-  const suya = INTENCIONES[r.intent] ? r.intent : null, [otra] = respaldo.parecidas;
-  // Con palabras que no conoce ("¿quién ganó el partido?") se exige más
-  // y más aún si son la mitad o más de la pregunta
-  const extra = !respaldo.ajenas ? 0 : respaldo.ajenas >= respaldo.conocidas ? CONFIANZA_SOLA - CONFIANZA_ACUERDO : CONFIANZA_AJENA;
-  if (suya && suya === otra && respaldo.confianza >= CONFIANZA_ACUERDO + extra) return { intencion: suya, confianza: r.score, motor: 'nlp.js', parecidas: respaldo.parecidas };
-  const parecidas = [...new Set([suya, ...respaldo.parecidas].filter(Boolean))].slice(0, 3);
-  // Una sola palabra en común no basta si el otro motor entendió otra cosa:
-  // "¿qué sigue?" no pregunta cuántos clientes siguen
-  if (respaldo.confianza >= CONFIANZA_SOLA + extra && (respaldo.comunes > 1 || !suya || suya === otra)) return { ...respaldo, parecidas };
-  return { intencion: null, confianza: 0, motor: 'nlp.js', parecidas: respaldo.confianza ? parecidas : [] };
+  const resta = RESTA_AJENA * Math.min(3, respaldo.ajenas || 0) * (respaldo.ajenas >= respaldo.conocidas ? 1.5 : 1);
+  const seguro = mejor && respaldo.confianza && mejor[1] - resta >= CONFIANZA && mejor[1] - (segundo?.[1] || 0) >= VENTAJA;
+  return { intencion: seguro ? mejor[0] : null, confianza: seguro ? mejor[1] : 0, motor: 'nlp.js', parecidas };
 }
 
 module.exports = { preparar, clasificar, clasificarRespaldo };

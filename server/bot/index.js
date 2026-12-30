@@ -188,6 +188,8 @@ async function contestarA(texto, previo, original, ruta, { max: tope } = {}) {
 // Datos concretos del mensaje que pesan más que el parecido de las palabras
 function afinar(texto, intencion, { nombre, esCliente, seParece }) {
   const t = plano(texto);
+  // "las películas salen en inglés" cuenta una falla aunque el motor vea otro tema
+  if (intencion !== 'guia_falla' && !/^(y |chiki )?(cuant|quien|que |cual|como|cuando|por que|a quien|donde|muestra|dame|dime|lista|hay )/.test(t) && !esCliente && reconocer(texto).tipo && !['fallas_abiertas', 'fallas_resumen', 'cliente'].includes(intencion)) return 'guia_falla';
   if (/\berror\D{0,12}\d{3}\b|\btime ?out\b/.test(t)) return 'guia_falla';
   if (/\bcuentas? padres?\b/.test(t) && !['fallas_abiertas', 'recargas', 'costo_pantalla'].includes(intencion)) return 'cuentas_padre';
   // "¿puedes imprimir facturas?" pide algo que no hace: no es "¿qué puedes hacer?"

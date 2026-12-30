@@ -6,7 +6,7 @@ const QUIEN = '(quien|quienes|que clientes|cuales clientes|cuantos|cuantos clien
 const PLAN = '(?:plan )?(mensual|trimestral|semestral|anual)';
 const re = (t) => new RegExp(t.replace(/QUIEN/g, QUIEN).replace(/PLAN/g, PLAN), 'g');
 const FRASES = [
-  [re('\\bcuanta clientes\\b'), 'cuantos clientes'], [re('\\bclientes nueva\\b'), 'clientes nuevos'], // "cuánta gente", ya corregida
+  [re('\\bcuantas? clientes\\b'), 'cuantos clientes'], [re('\\bclientes nueva\\b'), 'clientes nuevos'], // "cuánta gente", ya corregida
   [re('^(?:y )?(?:hay|habra|tengo) (?:alguien|algun cliente|alguno|clientes) que\\b'), 'quien'],
   [re('\\b(?:se )?(?:venza|venzan|venceria|vencera|venceran)\\b'), 'vence'],
   [re('\\bquien(es)? (?:se )?(?:vencen?|sale|se acaba) (?:de )?primero\\b'), 'proximos vencimientos'],

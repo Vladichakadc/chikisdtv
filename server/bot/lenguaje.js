@@ -36,6 +36,8 @@ function corregir(texto, nombres = new Set()) {
     if (ABREVIADAS[w]) return ABREVIADAS[w];
     if (!nombres.has(w) && jerga(w)) return jerga(w);
     if (VOCABULARIO.has(w) || nombres.has(w) || w.length < 4 || /\d/.test(w)) return w;
+    // "aparato" está bien escrito aunque solo se le haya enseñado "aparatos"
+    if (VOCABULARIO.has(`${w}s`) || VOCABULARIO.has(`${w}es`) || VOCABULARIO.has(w.replace(/e?s$/, ''))) return w;
     if (POR_SONIDO.has(sonido(w))) return POR_SONIDO.get(sonido(w));
     // Un género ("pasada", "pasado"), un plural o un tiempo verbal no es un error de escritura
     return w.length >= 6 ? LARGAS.find(v => v[0] === w[0] && v.slice(0, -1) !== w.slice(0, -1) && parecida(w, v)) || w : w;
