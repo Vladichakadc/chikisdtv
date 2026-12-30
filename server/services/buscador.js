@@ -29,8 +29,10 @@ async function indiceBuscador() {
   for (const p of filas) {
     const libre = esLibre(p.nickname), id = txt(p.customerId), de = txt(p.cuentaId);
     if (de) cuenta(de, p.finalizacion)[libre ? 'libres' : 'ocupadas'] += unidades(p);
-    if (libre || !id) continue;
-    const c = cliente(id, p);
+    if (libre) continue;
+    // Sin ID no hay ficha: se encuentra igual y abre su pantalla
+    const c = cliente(id || `pantalla:${txt(p.idPantalla)}`, p);
+    if (!id) c.sinFicha = true;
     c.nombre ||= nombre(p);
     if (!c.nicks.includes(txt(p.nickname))) c.nicks.push(txt(p.nickname));
     c.pantallas.push(txt(p.idPantalla));
