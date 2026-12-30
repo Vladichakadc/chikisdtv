@@ -1,13 +1,13 @@
 name: tmp-chiki
-on: {push: {branches: [feat/chiki-voz-mensajes]}}
+on: { push: { branches: [feat/chiki-voz-mensajes] } }
+permissions: { contents: read }
 jobs:
-  p:
+  ver:
     runs-on: ubuntu-latest
-    defaults: {run: {working-directory: server}}
+    timeout-minutes: 12
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with: {node-version: 22}
-      - run: npm install --no-audit --ignore-scripts=false
-      - run: VER_PUNTAJE=si node --test tests/puntaje.test.js || true
-      - run: node --test 2>&1 | grep -E "^# (pass|fail)|^not ok|^    not ok" || true
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: bash .github/tmp/ui.sh
+        env: { GH_TOKEN: "${{ github.token }}" }
