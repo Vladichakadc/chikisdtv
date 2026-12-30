@@ -26,12 +26,12 @@ const opciones = (lista, etiqueta = (v) => v) => lista.map(v => ({ value: v, lab
 
 const COLUMNAS = [
   { key: 'referencia', label: 'Referencia', render: (r) => <span className="font-medium text-brand-accent whitespace-nowrap">{r.referencia}</span> },
-  { key: 'unidades', label: 'Unidades' },
-  { key: 'En Bodega', label: 'En bodega' },
-  { key: 'Vendido', label: 'Vendidas' },
-  { key: 'inversion', label: 'Inversión', render: (r) => formatCurrency(r.inversion) },
-  { key: 'capital', label: 'Capital bodega', render: (r) => formatCurrency(r.capital) },
-  { key: 'ganancia', label: 'Ganancia', render: (r) => formatCurrency(r.ganancia) },
+  { key: 'unidades', suma: true, label: 'Unidades' },
+  { key: 'En Bodega', suma: true, label: 'En bodega' },
+  { key: 'Vendido', suma: true, label: 'Vendidas' },
+  { key: 'inversion', suma: true, barra: true, label: 'Inversión', render: (r) => formatCurrency(r.inversion) },
+  { key: 'capital', suma: true, label: 'Capital bodega', render: (r) => formatCurrency(r.capital) },
+  { key: 'ganancia', suma: true, barra: true, label: 'Ganancia', render: (r) => formatCurrency(r.ganancia) },
   { key: 'margenPct', label: 'Utilidad', render: (r) => fmtPct(r.margenPct, 1) },
 ].map((c, i) => (i === 0 ? c : { ...c, className: 'text-right', cellClassName: 'text-right tabular-nums whitespace-nowrap' }))
 

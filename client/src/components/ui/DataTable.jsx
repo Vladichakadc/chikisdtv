@@ -1,8 +1,16 @@
 import { useState, useMemo } from 'react'
 import { ChevronUp, ChevronDown, ChevronsUpDown } from 'lucide-react'
 import { cn } from '../../utils/cn'
+import { mayorDe, parteDe, propsOrden, sumar } from '../../utils/tabla'
 
-export function DataTable({ columns, data, emptyMessage = 'Sin datos para mostrar', defaultSortKey = null, defaultSortDir = 'asc', maxHeight = '34rem' }) {
+const FIJA = 'sticky right-0 z-[5] shadow-[-8px_0_10px_-8px_rgba(15,23,42,0.25)]'
+const esFija = (col) => col.key === 'actions' || col.sticky === 'right'
+const COLOR_TONO = { mal: 'bg-red-600', ojo: 'bg-amber-600', bien: 'bg-green-600', naranja: 'bg-orange-600', libre: 'bg-slate-400' }
+
+// Los colores están en tabla.css. En una columna: `suma` la totaliza al final y
+// `barra` compara cada valor con el mayor. `tono(fila)`: 'mal', 'ojo', 'bien'… para
+// pintar la fila; `leyenda`: [[tono, qué quiere decir]].
+export function DataTable({ columns, data, emptyMessage = 'Sin datos para mostrar', defaultSortKey = null, defaultSortDir = 'asc', maxHeight = '34rem', tono, leyenda }) {
   const [sortKey, setSortKey] = useState(defaultSortKey)
   const [sortDir, setSortDir] = useState(defaultSortDir)
 
@@ -40,41 +48,37 @@ export function DataTable({ columns, data, emptyMessage = 'Sin datos para mostra
     )
   }
 
+  const mayor = Object.fromEntries(columns.filter(c => c.barra).map(c => [c.key, mayorDe(data, c.key)]))
+  const conTotal = data.length > 1 && columns.some(c => c.suma)
+  // Solo se explican los colores que de verdad salen
+  const usados = tono && leyenda ? leyenda.filter(([t]) => data.some(r => tono(r) === t)) : []
+
   return (
     <div className="flex flex-col">
       <div
-        className="overflow-auto rounded-b-xl [&::-webkit-scrollbar]:h-2.5 [&::-webkit-scrollbar]:w-2.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-ui-border hover:[&::-webkit-scrollbar-thumb]:bg-brand-light"
+        className="overflow-auto rounded-t-xl [&::-webkit-scrollbar]:h-2.5 [&::-webkit-scrollbar]:w-2.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-ui-border hover:[&::-webkit-scrollbar-thumb]:bg-brand-light"
         style={{ maxHeight }}
       >
-        <table className="min-w-full border-separate border-spacing-0 text-sm">
+        <table className="tabla min-w-full text-sm">
           <thead>
             <tr>
               {columns.map((col) => {
-                const noSort = col.key === 'actions' || col.sortable === false
-                // Acciones fijas a la derecha: en móvil no quedan fuera de la pantalla
-                const fija = col.key === 'actions' || col.sticky === 'right'
-                const isActive = sortKey === col.key
+                const noSort = col.key === 'actions' || col.sortable === false, isActive = sortKey === col.key
+                const Icono = !isActive ? ChevronsUpDown : sortDir === 'asc' ? ChevronUp : ChevronDown
                 return (
                   <th
                     key={col.key}
-                    scope="col"
-                    onClick={noSort ? undefined : () => handleSort(col.key)}
+                    {...(noSort ? { scope: 'col' } : propsOrden(isActive, sortDir, () => handleSort(col.key)))}
                     className={cn(
-                      'sticky top-0 z-10 whitespace-nowrap border-b border-ui-border bg-slate-50/95 px-2 py-2 md:px-4 md:py-3 text-left text-xs font-semibold uppercase tracking-wider text-brand-accent shadow-[0_1px_0_0_theme(colors.ui.border)] backdrop-blur-sm',
-                      !noSort && 'cursor-pointer select-none hover:bg-slate-100',
-                      isActive && 'text-brand-dark',
-                      fija && 'right-0 z-20',
+                      'sticky top-0 z-10 whitespace-nowrap px-2 py-2 md:px-4 md:py-3 text-left text-[13px] font-semibold',
+                      !noSort && 'cursor-pointer select-none',
+                      esFija(col) && 'right-0 z-20',
                       col.className
                     )}
                   >
                     {noSort ? col.label : (
-                      <div className="flex items-center gap-1.5">
-                        {col.label}
-                        {isActive
-                          ? sortDir === 'asc'
-                            ? <ChevronUp size={12} className="text-brand-primary flex-shrink-0" />
-                            : <ChevronDown size={12} className="text-brand-primary flex-shrink-0" />
-                          : <ChevronsUpDown size={12} className="text-gray-300 flex-shrink-0 opacity-0 transition-opacity group-hover:opacity-100" />}
+                      <div className={cn('flex items-center gap-1.5', /text-right/.test(col.className) && 'justify-end', /text-center/.test(col.className) && 'justify-center')}>
+                        {col.label}<Icono size={13} className="flex-shrink-0" />
                       </div>
                     )}
                   </th>
@@ -84,25 +88,31 @@ export function DataTable({ columns, data, emptyMessage = 'Sin datos para mostra
           </thead>
           <tbody>
             {sorted.map((row, idx) => (
-              <tr
-                key={row.id ?? idx}
-                className={cn(
-                  'group transition-colors hover:bg-orange-50/70',
-                  idx % 2 === 1 && 'bg-ui-background/60'
-                )}
-              >
+              <tr key={row.id ?? idx} data-tono={tono?.(row) || undefined} className="group">
                 {columns.map((col) => (
-                  <td key={col.key} className={cn('border-b border-ui-border/70 px-2 py-2 md:px-4 md:py-3 text-sm text-brand-accent', (col.key === 'actions' || col.sticky === 'right') && 'sticky right-0 z-[5] bg-white shadow-[-8px_0_10px_-8px_rgba(15,23,42,0.25)]', col.cellClassName)}>
+                  <td key={col.key} className={cn('px-2 py-2 md:px-4 md:py-3 text-sm text-brand-accent', esFija(col) && FIJA, col.cellClassName)}>
                     {col.render ? col.render(row) : row[col.key]}
+                    {col.barra && <span aria-hidden="true" className="tabla-barra" data-baja={Number(row[col.key]) < 0 || undefined} style={{ '--parte': parteDe(row[col.key], mayor[col.key]) }} />}
                   </td>
                 ))}
               </tr>
             ))}
           </tbody>
+          {conTotal && (
+            <tfoot>
+              <tr>
+                {columns.map((col, i) => {
+                  const total = col.suma ? sumar(data, col.key) : null
+                  return <td key={col.key} className={cn('px-2 py-2 md:px-4 md:py-2.5 text-sm', col.cellClassName)}>{i === 0 ? 'Total' : total == null ? '' : col.render ? col.render({ [col.key]: total }) : total.toLocaleString('es-CO')}</td>
+                })}
+              </tr>
+            </tfoot>
+          )}
         </table>
       </div>
-      <div className="flex items-center justify-between rounded-b-xl border-t border-ui-border bg-ui-background/50 px-4 py-2 text-xs text-gray-400">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-b-xl border-t border-ui-border bg-ui-background/50 px-4 py-2 text-xs text-slate-500">
         <span>{sorted.length} registro{sorted.length === 1 ? '' : 's'}</span>
+        {usados.map(([t, texto]) => <span key={t} className="inline-flex items-center gap-1.5"><span className={cn('h-3 w-1 rounded-sm', COLOR_TONO[t])} />{texto}</span>)}
         <span className="sm:hidden">← Desliza para ver más</span>
         <span className="hidden sm:inline">Haz clic en un encabezado para ordenar</span>
       </div>

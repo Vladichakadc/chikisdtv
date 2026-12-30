@@ -5,6 +5,7 @@ import App from './App.jsx'
 import { UiProvider } from './context/UiContext.jsx'
 import Protegido from './components/ui/Protegido.jsx'
 import './index.css'
+import './components/ui/tabla.css'
 
 // TODO: cuando corras "npm install" en client/, descomentar estos imports
 // y quitar los <link> de Google Fonts del index.html:

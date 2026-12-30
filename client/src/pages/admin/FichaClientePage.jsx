@@ -63,6 +63,7 @@ const COLUMNAS = {
     o('nickname', 'Nickname'), o('tipoPlan', 'Plan'), { key: 'pantallas', label: 'Pantallas', ...derecha },
   ],
 }
+const TONO = { fallas: (f) => (f.solucionada ? undefined : 'mal'), equipos: (v) => (v.saldoDebe ? 'ojo' : undefined) }
 const VISTAS = [['pagos', 'Pagos'], ['equipos', 'Equipos'], ['fallas', 'Fallas'], ['mensajes', 'Mensajes'], ['bajas', 'Bajas']]
 const SIN_REGISTROS = {
   pagos: 'No tiene pagos registrados.', equipos: 'No ha comprado equipos.', fallas: 'No ha tenido fallas registradas.',
@@ -227,7 +228,7 @@ function Ficha({ customerId }) {
           ))}
         </div>
         {vista === 'fallas' && abiertas > 0 && <p className="mb-3 text-sm text-red-800">{plural(abiertas, 'falla sin arreglar', 'fallas sin arreglar')}. Ciérralas en <Link to="/admin/fallas" className="font-semibold underline">Fallas y Soporte</Link>.</p>}
-        {d[vista].length ? <DataTable key={vista} columns={COLUMNAS[vista]} data={d[vista]} maxHeight="28rem" /> : <p className="py-6 text-center text-sm text-slate-500">{SIN_REGISTROS[vista]}</p>}
+        {d[vista].length ? <DataTable key={vista} columns={COLUMNAS[vista]} data={d[vista]} maxHeight="28rem" tono={TONO[vista]} leyenda={[['mal', 'Falla sin arreglar'], ['ojo', 'Equipo con saldo pendiente']]} /> : <p className="py-6 text-center text-sm text-slate-500">{SIN_REGISTROS[vista]}</p>}
         {vista === 'equipos' && d.registrados.length > 0 && (
           <p className="mt-3 text-sm text-slate-600"><strong>Dispositivos registrados:</strong> {d.registrados.map(x => `${x.nombre} (${x.tipo}${x.activo ? '' : ', inactivo'})`).join(', ')}.</p>
         )}

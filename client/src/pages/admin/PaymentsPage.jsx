@@ -1,3 +1,4 @@
+import { propsOrden } from '../../utils/tabla'
 import { useEffect, useState, useMemo, useRef } from 'react'
 import { todayStr } from '../../utils/dateUtils'
 import { useLocation, useNavigate } from 'react-router-dom'
@@ -883,14 +884,13 @@ export default function PaymentsPage() {
             <p className="p-8 text-center text-red-500">{error}</p>
           ) : (
               <div className="overflow-auto max-h-[34rem] [&::-webkit-scrollbar]:h-2.5 [&::-webkit-scrollbar]:w-2.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-emerald-200 hover:[&::-webkit-scrollbar-thumb]:bg-emerald-300">
-                <table className="w-full text-sm border-separate border-spacing-0">
+                <table className="tabla w-full text-sm border-separate border-spacing-0">
                   <thead>
                     <tr className="text-left text-white">
                       {COLS.map(col => (
                         <th
                           key={col.key}
-                          scope="col"
-                          onClick={() => handleSort(col.key)}
+                          {...(col.key === 'acciones' ? {} : propsOrden(sortCol === col.key, sortDir, () => handleSort(col.key)))}
                           className={`sticky top-0 z-10 bg-emerald-600 px-3 py-3 font-semibold whitespace-nowrap transition-colors select-none shadow-[0_1px_0_0_rgba(0,0,0,0.08)] ${col.key !== 'acciones' ? 'cursor-pointer hover:bg-emerald-700' : 'right-0 z-20'}`}
                         >
                           {col.key !== 'acciones' ? (

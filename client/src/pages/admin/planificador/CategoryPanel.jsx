@@ -253,7 +253,7 @@ export function CategoryPanel({ catKey, screens, onClose, onGenerate, onEdit, on
         ) : (
           <div className="max-h-[62dvh] sm:max-h-[50dvh] overflow-y-auto">
             {/* Escritorio / tablet: tabla */}
-            <table className="w-full text-sm hidden sm:table">
+            <table className="tabla w-full text-sm hidden sm:table">
               <thead className="bg-gray-50 sticky top-0 z-10">
                 <tr className="text-left text-[11px] uppercase tracking-wide text-gray-500">
                   <th className="px-4 py-2.5">Cliente</th>

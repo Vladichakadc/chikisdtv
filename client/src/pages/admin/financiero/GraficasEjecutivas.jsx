@@ -114,18 +114,18 @@ export function PorPantalla({ economia: e }) {
 export function EstadoResultados({ columnas }) {
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[560px] text-sm">
+      <table className="tabla w-full min-w-[560px] text-sm">
         <thead>
           <tr className="border-b border-slate-300 text-right text-[13px] text-slate-600">
-            <th scope="col" className="py-2 pr-3 text-left font-semibold">Concepto</th>
-            {columnas.map(c => <th key={c.clave} scope="col" className={cn('px-3 py-2 font-semibold whitespace-nowrap', c.clave === '12m' && 'bg-orange-50 text-brand-accent')}>{c.titulo}</th>)}
+            <th scope="col" className="py-2 px-3 text-left font-semibold">Concepto</th>
+            {columnas.map(c => <th key={c.clave} scope="col" data-marca={c.clave === '12m' || undefined} className="px-3 py-2 font-semibold whitespace-nowrap">{c.titulo}</th>)}
           </tr>
         </thead>
         <tbody>
           {FILAS_RESULTADOS.map(([k, nombre, total]) => (
             <tr key={k} className={cn('border-b border-slate-100', total && 'border-slate-300 font-semibold text-brand-accent')}>
-              <th scope="row" className={cn('py-2 pr-3 text-left', total ? 'font-semibold' : 'pl-3 font-normal text-slate-600')}>{nombre}</th>
-              {columnas.map(c => <td key={c.clave} className={cn('px-3 py-2 text-right tabular-nums whitespace-nowrap', c.clave === '12m' && 'bg-orange-50', k === 'ganancia' && c[k] < 0 && 'text-red-700')}>{k === 'margen' ? fmtPct(c[k], 1) : fmtPesos(c[k])}</td>)}
+              <th scope="row" className={cn('py-2 px-3 text-left', total ? 'font-semibold' : 'pl-5 font-normal text-slate-600')}>{nombre}</th>
+              {columnas.map(c => <td key={c.clave} data-marca={c.clave === '12m' || undefined} className={cn('px-3 py-2 text-right tabular-nums whitespace-nowrap', k === 'ganancia' && c[k] < 0 && 'text-red-700')}>{k === 'margen' ? fmtPct(c[k], 1) : fmtPesos(c[k])}</td>)}
             </tr>
           ))}
         </tbody>

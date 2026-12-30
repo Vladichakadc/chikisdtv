@@ -365,7 +365,7 @@ export default function DashboardHome() {
                   </CardHeader>
                   <CardBody className="p-0">
                     <div className="overflow-auto max-h-64">
-                      <table className="w-full text-xs">
+                      <table className="tabla w-full text-xs">
                         <thead>
                           <tr className="sticky top-0 bg-slate-50 text-gray-500">
                             <th className="px-4 py-2 text-left font-semibold">Cuenta</th>
@@ -438,7 +438,7 @@ export default function DashboardHome() {
                   </CardHeader>
                   <CardBody className="p-0">
                     <div className="overflow-auto max-h-72">
-                      <table className="w-full text-xs">
+                      <table className="tabla w-full text-xs">
                         <thead>
                           <tr className="sticky top-0 bg-red-50 text-gray-500">
                             <th className="px-4 py-2 text-left font-semibold">Cliente</th>
@@ -645,7 +645,7 @@ export default function DashboardHome() {
                 <p className="text-sm text-gray-400 mt-0.5">{t.de[0].toUpperCase() + t.de.slice(1)} · {periodo}. Bajo cada cifra, cuánto creció frente a los mismos meses del año anterior, ya cerrados. En costos, verde es que bajaron.</p>
               </CardHeader>
               <CardBody className="p-0 overflow-x-auto">
-                <table className="w-full text-[13px]">
+                <table className="tabla w-full text-[13px]">
                   <thead>
                     <tr className="border-b border-ui-border bg-slate-50 text-left text-slate-600">
                       <th className="px-2 first:pl-4 last:pr-4 py-2.5 whitespace-nowrap font-semibold">Año</th>

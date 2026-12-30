@@ -44,11 +44,11 @@ const FILTROS = [
 
 const COLUMNAS = [
   { key: 'nombre', label: 'País', render: (r) => <span className="font-medium text-brand-accent whitespace-nowrap">{r.nombre}</span> },
-  { key: 'clientes', label: 'Clientes' },
-  { key: 'conServicio', label: 'Con servicio' },
-  { key: 'Vencidos', label: 'Vencidos' },
-  { key: 'pantallas', label: 'Pantallas' },
-  { key: 'recaudo', label: 'Recaudo 12 meses', render: (r) => formatCurrency(r.recaudo) },
+  { key: 'clientes', suma: true, barra: true, label: 'Clientes' },
+  { key: 'conServicio', suma: true, label: 'Con servicio' },
+  { key: 'Vencidos', suma: true, label: 'Vencidos' },
+  { key: 'pantallas', suma: true, label: 'Pantallas' },
+  { key: 'recaudo', suma: true, barra: true, label: 'Recaudo 12 meses', render: (r) => formatCurrency(r.recaudo) },
 ].map((c, i) => (i === 0 ? c : { ...c, className: 'text-right', cellClassName: 'text-right tabular-nums whitespace-nowrap' }))
 
 // Qué mide cada botón de "¿De dónde llegan tus clientes?"

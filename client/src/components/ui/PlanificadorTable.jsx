@@ -24,7 +24,7 @@ import { EnlaceCliente } from './EnlaceCliente'
 import { Badge } from './Badge'
 import { SortTh, DaysChip, MonthsChip } from '../../pages/admin/planificador/TableBits'
 import {
-  calcDias, getRowVariant, ROW_BG, estadoBadgeVariant, DIAS_ALERTA_DEFAULT,
+  calcDias, getRowVariant, TONO, estadoBadgeVariant, DIAS_ALERTA_DEFAULT,
 } from '../../pages/admin/planificador/rowHelpers'
 import { formatDate, formatCurrency } from '../../utils/excelUtils'
 
@@ -49,53 +49,53 @@ export function PlanificadorTable({
                  [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full
                  [&::-webkit-scrollbar-thumb]:bg-slate-200 hover:[&::-webkit-scrollbar-thumb]:bg-slate-300"
     >
-      <table className="w-full text-sm border-collapse">
+      <table className="tabla w-full text-sm">
         {/* ── Column group headers (CUENTA / CLIENTE / PLAN) ── */}
         <thead className="sticky top-0 z-20 shadow-[0_2px_4px_-2px_rgba(0,0,0,0.2)]">
           <tr className="text-center text-white text-xs font-bold">
             {!readOnly && (
-              <th colSpan={9} className="py-1.5 bg-blue-700 border-r-2 border-blue-500 tracking-wider">
+              <th data-grupo="cuenta" colSpan={9} className="py-1.5 tracking-wider">
                 CUENTA
               </th>
             )}
-            <th colSpan={5} className="py-1.5 bg-emerald-700 border-r-2 border-emerald-500 tracking-wider">
+            <th data-grupo="cliente" colSpan={5} className="py-1.5 tracking-wider">
               CLIENTE
             </th>
-            <th colSpan={8} className="py-1.5 bg-purple-700 tracking-wider">
+            <th data-grupo="plan" colSpan={8} className="py-1.5 tracking-wider">
               PLAN
             </th>
             {!readOnly && (
               <th rowSpan={2} className="px-2 py-2 bg-gray-700 w-20 sticky right-0 z-10" />
             )}
           </tr>
-          <tr className="bg-gray-100 text-gray-600 text-left border-b-2 border-gray-300">
+          <tr className="text-left">
             {!readOnly && (
               <>
-                <SortTh colKey="cuentaId"    label="ID"         sortConfig={sortConfig} onSort={onSort} />
-                <SortTh colKey="cuenta"      label="Cuenta"     sortConfig={sortConfig} onSort={onSort} />
-                <th className="px-2 py-2 font-semibold whitespace-nowrap">Contraseña</th>
-                <SortTh colKey="credito"     label="Crédito"    sortConfig={sortConfig} onSort={onSort} className="text-right" />
-                <SortTh colKey="inicio"      label="Inicio"     sortConfig={sortConfig} onSort={onSort} />
-                <SortTh colKey="finalizacion" label="Fin"       sortConfig={sortConfig} onSort={onSort} />
-                <SortTh colKey="dias"        label="Días"       sortConfig={sortConfig} onSort={onSort} />
-                <SortTh colKey="estado"      label="Estado"     sortConfig={sortConfig} onSort={onSort} />
-                <SortTh colKey="alerta"      label="Alerta"     sortConfig={sortConfig} onSort={onSort} className="border-r-2 border-gray-300" />
+                <SortTh colKey="cuentaId"    label="ID"         grupo="cuenta" sortConfig={sortConfig} onSort={onSort} />
+                <SortTh colKey="cuenta"      label="Cuenta"     grupo="cuenta" sortConfig={sortConfig} onSort={onSort} />
+                <th data-grupo="cuenta" className="px-2 py-2 font-semibold whitespace-nowrap">Contraseña</th>
+                <SortTh colKey="credito"     label="Crédito"    grupo="cuenta" sortConfig={sortConfig} onSort={onSort} className="text-right" />
+                <SortTh colKey="inicio"      label="Inicio"     grupo="cuenta" sortConfig={sortConfig} onSort={onSort} />
+                <SortTh colKey="finalizacion" label="Fin"       grupo="cuenta" sortConfig={sortConfig} onSort={onSort} />
+                <SortTh colKey="dias"        label="Días"       grupo="cuenta" sortConfig={sortConfig} onSort={onSort} />
+                <SortTh colKey="estado"      label="Estado"     grupo="cuenta" sortConfig={sortConfig} onSort={onSort} />
+                <SortTh colKey="alerta"      label="Alerta"     grupo="cuenta" sortConfig={sortConfig} onSort={onSort} className="" />
               </>
             )}
-            <SortTh colKey="nombre"      label="Nombre"     sortConfig={sortConfig} onSort={onSort} />
-            <SortTh colKey="apellido"    label="Apellido"   sortConfig={sortConfig} onSort={onSort} />
-            <SortTh colKey="idPantalla"  label="Pantalla"   sortConfig={sortConfig} onSort={onSort} />
-            <SortTh colKey="customerId"  label="Customer ID" sortConfig={sortConfig} onSort={onSort} />
-            <SortTh colKey="nickname"    label="Nickname"   sortConfig={sortConfig} onSort={onSort} className="border-r-2 border-gray-300" />
-            <SortTh colKey="pantallas"   label="#"          sortConfig={sortConfig} onSort={onSort} className="text-center" />
-            <SortTh colKey="duracionPlan" label="Duración"  sortConfig={sortConfig} onSort={onSort} className="text-center" />
-            <SortTh colKey="tipoPlan"    label="Tipo Plan"  sortConfig={sortConfig} onSort={onSort} />
-            <SortTh colKey="inicioReal"  label="Ini. Real"  sortConfig={sortConfig} onSort={onSort} />
-            <SortTh colKey="duracionReal" label="Fin Real"  sortConfig={sortConfig} onSort={onSort} />
-            <SortTh colKey="diasReal"    label="Mes R."     sortConfig={sortConfig} onSort={onSort} />
-            <SortTh colKey="estadoReal"  label="Estado R."  sortConfig={sortConfig} onSort={onSort} />
-            <SortTh colKey="alertaReal"  label="Alerta R."  sortConfig={sortConfig} onSort={onSort} />
-            <SortTh colKey="debe"        label="Debe"       sortConfig={sortConfig} onSort={onSort} className="text-center" />
+            <SortTh colKey="nombre"      label="Nombre"     grupo="cliente" sortConfig={sortConfig} onSort={onSort} />
+            <SortTh colKey="apellido"    label="Apellido"   grupo="cliente" sortConfig={sortConfig} onSort={onSort} />
+            <SortTh colKey="idPantalla"  label="Pantalla"   grupo="cliente" sortConfig={sortConfig} onSort={onSort} />
+            <SortTh colKey="customerId"  label="Customer ID" grupo="cliente" sortConfig={sortConfig} onSort={onSort} />
+            <SortTh colKey="nickname"    label="Nickname"   grupo="cliente" sortConfig={sortConfig} onSort={onSort} className="" />
+            <SortTh colKey="pantallas"   label="#"          grupo="plan" sortConfig={sortConfig} onSort={onSort} className="text-center" />
+            <SortTh colKey="duracionPlan" label="Duración"  grupo="plan" sortConfig={sortConfig} onSort={onSort} className="text-center" />
+            <SortTh colKey="tipoPlan"    label="Tipo Plan"  grupo="plan" sortConfig={sortConfig} onSort={onSort} />
+            <SortTh colKey="inicioReal"  label="Ini. Real"  grupo="plan" sortConfig={sortConfig} onSort={onSort} />
+            <SortTh colKey="duracionReal" label="Fin Real"  grupo="plan" sortConfig={sortConfig} onSort={onSort} />
+            <SortTh colKey="diasReal"    label="Mes R."     grupo="plan" sortConfig={sortConfig} onSort={onSort} />
+            <SortTh colKey="estadoReal"  label="Estado R."  grupo="plan" sortConfig={sortConfig} onSort={onSort} />
+            <SortTh colKey="alertaReal"  label="Alerta R."  grupo="plan" sortConfig={sortConfig} onSort={onSort} />
+            <SortTh colKey="debe"        label="Debe"       grupo="plan" sortConfig={sortConfig} onSort={onSort} className="text-center" />
           </tr>
         </thead>
 
@@ -103,10 +103,6 @@ export function PlanificadorTable({
         <tbody>
           {rows.map((row, i) => {
             const rv        = getRowVariant(row, diasAlerta)
-            const rowBg     = ROW_BG[rv]
-            const borderTop = row.isGroupStart
-              ? 'border-t-2 border-gray-300'
-              : 'border-t border-gray-100'
 
             const tipoPlanLabel = (() => {
               if (row.tipoPlan) return <Badge variant="orange">{row.tipoPlan}</Badge>
@@ -120,7 +116,8 @@ export function PlanificadorTable({
             return (
               <tr
                 key={`plt-${row.idPantalla}-${i}`}
-                className={`${rowBg} ${borderTop} transition-colors`}
+                data-tono={TONO[rv]}
+                data-corte={row.isGroupStart || undefined}
               >
                 {/* CUENTA */}
                 {!readOnly && (
