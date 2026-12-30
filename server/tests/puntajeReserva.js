@@ -1,0 +1,27 @@
+// La reserva: mismas reglas que puntajePreguntas.js, pero sus fallas NO se usan
+// para enseñarle a Chiki. Mide si entiende frases que nadie le enseñó. Si algún
+// día se corrige con ellas, pasan a la práctica y aquí se escriben otras.
+module.exports = [
+  ['quien se me vence en estos tres dias', 'por_vencer'], ['a quien le queda un dia de servicio', 'por_vencer'], ['clientes que renuevan el sabado', 'por_vencer'], ['cuantos tengo por renovar', 'por_vencer|vencidas|por_cobrar'],
+  ['quien ya esta pasado', 'vencidas'], ['dime los vencidos de esta semana', 'vencidas'], ['a quien le corto el servicio', 'vencidas|tareas'], ['cuanto llevan sin pagar los vencidos', 'vencidas'],
+  ['quien anda debiendome', 'deudas'], ['deudas mas grandes', 'deudas'], ['me deben mucha plata', 'deudas'], ['clientes con saldo', 'deudas'],
+  ['quien hizo pagos hoy', 'pagos_lista'], ['que me pagaron ayer', 'pagos_lista|finanzas'], ['ultimas renovaciones', 'pagos_lista'], ['quien pago por bancolombia', 'pagos_lista|medios_pago|explorar'], ['cual es el medio de pago preferido', 'medios_pago'],
+  ['cuanto gane ayer', 'finanzas'], ['ventas de la semana', 'finanzas'], ['cuanto entro en agosto', 'finanzas'], ['cuanto llevo ganado este año', 'finanzas|resultados'], ['dime los ingresos de hoy', 'finanzas'],
+  ['estoy mejor que en noviembre', 'comparar'], ['diferencia entre este mes y el pasado', 'comparar'], ['por que se cayeron las ventas', 'explicar'], ['que mes ha sido el mejor', 'mejor_mes'], ['cuando me fue peor', 'mejor_mes'],
+  ['cuanto gano en promedio', 'promedio'], ['cuanto me falta para vender 2 millones', 'falta_para'], ['como va mi meta', 'metas'], ['que pasa si cobro 5 mil mas', 'precio'], ['cuanto espero que me entre esta semana', 'por_cobrar'],
+  ['cuanto pago de servicios', 'gastos'], ['cuales son los gastos mas altos', 'gastos|costos'], ['tengo plata para recargar', 'caja|recargas'], ['cuantos creditos debo pedir', 'recargas'], ['cuando se acaban los creditos', 'recargas'],
+  ['cuanto me cuesta mantener una pantalla', 'costo_pantalla|por_pantalla'], ['cuantas recargas he hecho', 'recargas_hechas'], ['hay lugar para mas gente', 'libres'], ['que pantallas estan sin usar', 'libres'], ['cuantos clientes nuevos me caben', 'libres'],
+  ['quien usa la M002', 'cuenta'], ['la cuenta M003 cuando vence', 'cuenta'], ['que cuenta padre toca pagar', 'cuentas_padre'], ['necesito ver a Fabio Luna', 'cliente'], ['Ana tiene deuda', 'cliente'],
+  ['cuanto lleva Elsa conmigo', 'cliente|investigar'], ['Bruno cuando paga', 'cliente'], ['numero de clientes', 'resumen'], ['cuantas pantallas estan en uso', 'resumen'], ['quien entro de cliente este mes', 'nuevos|pagos_lista'],
+  ['quienes son mis mejores compradores', 'mejores_clientes'], ['los clientes de toda la vida', 'clientes_antiguos|mejores_clientes'], ['clientes que viven en Quito', 'lugar|explorar'], ['a quien le tengo servicio gratis', 'cortesias'],
+  ['clientes del plan anual', 'por_plan'], ['cuantos usan el semestral', 'por_plan'], ['quien esta pensando en irse', 'riesgo|bajas'], ['cuantos se retiraron en noviembre', 'bajas'], ['quien ya no quiso seguir', 'bajas'],
+  ['motivos por los que se van', 'motivos_baja'], ['cuanto me dura un cliente', 'retencion|bajas_detalle'], ['clientes que quiero de vuelta', 'regreso|ofertas'], ['que cuentas tienen fallas', 'fallas_abiertas|noc|fallas_quien'],
+  ['cuantas fallas van este mes', 'fallas_resumen'], ['quedo alguna falla pendiente', 'fallas_abiertas|noc'], ['la falla mas frecuente', 'fallas_resumen'], ['cuantos fire tengo en bodega', 'equipos'], ['cuanto he vendido en equipos', 'ventas_equipos|explorar'],
+  ['a quien le vendi equipos', 'equipos_lista|ventas_equipos'], ['cuanto vale el semestral', 'planes'], ['que planes tengo a la venta', 'planes'], ['el plan preferido', 'planes_vendidos'], ['que tengo que hacer', 'tareas'], ['a quien contacto primero', 'tareas'],
+  ['como veo el negocio', 'diagnostico|resumen|mapa'], ['que mejoro', 'diagnostico'], ['cuentame lo nuevo', 'al_dia'], ['quien inicio sesion ayer', 'ingresos_sesion'], ['quien vio las claves', 'accesos_claves'], ['que se cambio ayer en las pantallas', 'historial'],
+  ['como anoto un pago', 'como_se_hace'], ['como elimino un cliente', 'como_se_hace'], ['donde veo los equipos', 'mapa|como_se_hace'], ['que es el planificador', 'como_se_hace|mapa'], ['hazme una grafica de ventas', 'graficar'], ['grafica de fallas', 'graficar'],
+  ['redacta un mensaje para Bruno', 'mensaje'], ['vecino no me funciona el flujo', 'guia_falla'], ['la imagen se congela', 'guia_falla'], ['no tengo audio', 'guia_falla'], ['me sale error 401', 'guia_falla'], ['se cierra solo', 'guia_falla'],
+  ['no me coge el internet el fire', 'guia_falla'], ['el fire esta caliente', 'guia_falla'], ['me pide usuario y contraseña', 'guia_falla'], ['la tele dice sin señal', 'guia_falla'], ['cuanto le debo vecino', 'mensaje_cliente'], ['cuando se me acaba', 'mensaje_cliente'],
+  ['ya envie el pago', 'mensaje_cliente'], ['quiero cancelar', 'mensaje_cliente|bajas'], ['como borro una aplicacion del fire', 'como_equipo'], ['como pongo el wifi en el fire', 'como_equipo'], ['reporta falla sin señal en M002', 'ACCION'], ['recuerdame cobrarle a Elsa el lunes', 'ACCION'],
+  ['borra la falla de Ana', 'NO'], ['cambia el precio del anual', 'NO'], ['quien escribio Don Quijote', 'NADA'], ['cuanto es la raiz de 81', 'NADA'], ['que significa amor', 'NADA|como_se_hace'], ['cuantos planetas hay', 'NADA'], ['recomiendame un restaurante', 'NADA'], ['cuanto pesa un elefante', 'NADA'],
+];

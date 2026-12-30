@@ -12,12 +12,12 @@ const DE_EQUIPO = [
   ['el televisor no lo detecta', re('\\bsin senal\\b.*\\bhdmi\\b|\\b(?:tv|tele|televisor|televisi[o]n) (?:ya )?NO_(?:detecta|reconoce|lee)|\\bhdmi\\b|\\bdice sin entrada\\b')],
   ['el control no responde', re('\\b(?:control|mando)\\b.*(?:\\bno\\b|\\bdan[oa]|\\bmal\\b|\\bpila|\\bdesconect|\\bfall)|\\bno\\b.*\\b(?:control|mando)\\b')],
   ['se reinicia o se calienta', re('\\bse (?:le |me )?(?:reinicia|apaga|prende y se apaga|calienta|recalienta)|\\bcaliente\\b')],
-  ['lento o sin espacio', re('\\b(?:equipo|fire|stick|box|aparato|tv)\\b.*\\b(?:lent[oa]|pesad[oa])\\b|\\bsin (?:espacio|memoria|almacenamiento)\\b|\\b(?:memoria|almacenamiento|espacio) (?:llen[oa]|insuficiente)\\b')],
+  ['lento o sin espacio', re('\\b(?:equipo|fire|stick|box|aparato|tv)\\b.*\\b(?:lent[oa]|pesad[oa])\\b|\\b(?:lent[oa]|pesad[oa])\\b.*\\b(?:equipo|fire|stick|box|aparato)\\b|\\bsin (?:espacio|memoria|almacenamiento)\\b|\\b(?:memoria|almacenamiento|espacio) (?:llen[oa]|insuficiente)\\b')],
 ];
 const SINTOMAS = [
-  ['Límite de dispositivos', re('\\blimite de\\b|\\b(?:demasiados|muchos|maximo de) (?:dispositivos|equipos|pantallas)\\b|\\bya (?:esta|hay) (?:en uso|otro)|\\botro dispositivo\\b')],
+  ['Límite de dispositivos', re('\\blimite de\\b|\\b(?:demasiados|muchos|maximo de) (?:dispositivos|equipos|pantallas)\\b|\\bya (?:esta|hay) (?:en uso|otro)|\\botro dispositivo\\b|\\b(?:usando|viendo|abiert[oa]|conectad[oa])\\b.*\\b(?:en )?otr[oa] (?:lado|parte|sitio|lugar|equipo|casa|tele\\w*|persona)\\b')],
   // "¿Ana sale vencida?" pregunta por su plan: hace falta que lo diga la aplicación
-  ['Aparece vencida estando al día', re('\\b(?:le|les) (?:aparece|sale|dice|marca|muestra)\\b.*\\b(?:vencid[oa]|expirad[oa]|caducad[oa]|expiro)\\b|\\b(?:vencid[oa]|expirad[oa]|vencio|caduco)\\b.*\\b(?:al dia|ya pag(?:o|ue)|(?:pero|y|si) (?:yo )?(?:ya )?pague)\\b')],
+  ['Aparece vencida estando al día', re('\\b(?:le|les|me|nos) (?:aparece|sale|dice|marca|muestra)\\b.*\\b(?:vencid[oa]|expirad[oa]|caducad[oa]|expiro)\\b|\\b(?:vencid[oa]|expirad[oa]|vencio|caduco)\\b.*\\b(?:al dia|ya pag(?:o|ue)|(?:pero|y|si) (?:yo )?(?:ya )?pague)\\b')],
   ['Cuenta bloqueada', re('\\bcuenta\\b.*\\b(?:bloquead|suspendid|inhabilitad|desactivad)')],
   ['La aplicación pide actualizar', re('\\b(?:pide|dice)\\b(?!.*\\b(?:error|no)\\b.*\\bactualiz).*\\bactualiz')],
   ['Error al instalar o actualizar la aplicación', re('(?:\\berror\\b|\\bno\\b).*\\b(?:instal|actualiz)')],
@@ -29,17 +29,17 @@ const SINTOMAS = [
   ['La aplicación no abre', re('APP\\b.*NO_(?:abre|entra|inicia|carga|funciona|sirve)|NO_(?:quiere |da )?(?:abrir|abre|entrar|entra|cargar|carga|iniciar|inicia|coger|coge|cojer|da) (?:a )?(?:la |el )?APP')],
   ['Sonido desfasado de la imagen', re('\\bdesfasad|\\b(?:sonido|audio|voz|voces)\\b.*(?:adelantad|atrasad|no coincid|no cuadra|descuadrad|despues|antes)')],
   ['Sin sonido', re('\\bsin (?:sonido|audio|volumen)\\b|NO_(?:oye|escucha|suena|tiene (?:sonido|audio))|\\bse (?:le |me )?(?:va|fue|pierde) (?:el )?(?:audio|sonido)|\\bmud[oa]\\b')],
-  ['Audio o subtítulos en otro idioma', re('\\botro idioma\\b|\\ben (?:ingles|portugues|otro lenguaje)\\b|\\bsubtitul|\\bidioma\\b')],
+  ['Audio o subtítulos en otro idioma', re('\\botro idioma\\b|\\ben (?:ingles|portugues|otro lenguaje|otro idioma)\\b|\\bsubtitul|\\bidioma\\b')],
   ['Guía de programación vacía', re('\\b(?:guia|programacion|parrilla)\\b.*(?:vaci|\\bno\\b|\\bmal\\b)|\\bno\\b.*\\b(?:guia de|programacion)\\b')],
   ['Películas o series no abren', re('\\b(?:peliculas?|series?|novelas?)\\b.*\\bno\\b|\\bno\\b.*\\b(?:peliculas?|series?|novelas?)\\b')],
-  ['Pantalla negra', re('\\bpantalla (?:se (?:le )?(?:pone|queda) )?(?:en )?(?:negr[oa]|oscura)|\\b(?:todo|se ve|queda|quedo|pone|puso) (?:en )?negr[oa]\\b')],
+  ['Pantalla negra', re('\\b(?:oye|escucha|suena)\\b.*\\bno se ve\\b|\\bno se ve\\b.*\\b(?:oye|escucha|suena)\\b|\\bpantalla (?:se (?:le )?(?:pone|queda) )?(?:en )?(?:negr[oa]|oscura|azul|blanca)|\\b(?:todo|se ve|queda|quedo|pone|puso) (?:en )?negr[oa]\\b')],
   ['Imagen borrosa o pixelada', re('\\bborros|\\bpixel|\\bcuadritos\\b|\\bmala (?:calidad|imagen)\\b|\\b(?:imagen|se (?:le )?ve) (?:muy )?(?:mal|fe[oa]|opac[oa])\\b')],
   ['El equipo no conecta al wifi', re('\\bcambi\\w* (?:de |el )?(?:internet|router|modem|operador)\\b.*\\bno\\b|\\bno\\b.*\\bwi-?fi\\b|\\bwi-?fi\\b.*\\bno\\b')],
   ['Internet lento o inestable', re('\\binternet\\b.*(?:lent|mal[oa]?\\b|inestable|se (?:le )?(?:cae|va))|\\bwi-?fi\\b.*lent')],
   ['Solo falla con un operador de internet', re('\\b(?:solo|con|tiene)\\b.*\\b(?:claro|movistar|tigo|etb|wom|operador)\\b.*(?:\\bno\\b|\\bfalla|bloque)|\\bfalla\\w* (?:solo )?con (?:claro|movistar|tigo|etb|wom|el operador)')],
   ['Se congela', re('APP.*\\b(?:lent[oa]|pesad[oa])\\b|\\bse (?:le |les |me |nos )?(?:queda (?:muy )?)?(?:congel|peg|trab|detien|paus|cort|traba|frena|cuelga)|\\bse (?:le |me |nos )?(?:ve|queda) (?:muy |todo )?cortad|\\bcongelad|\\bpegad[oa]\\b|\\bentrecortad|\\bbuffer|\\bcargando\\b|\\bdando vueltas\\b|\\bse (?:le )?va y (?:viene|vuelve)\\b')],
-  ['Faltan canales', re('NO_(?:entran?|salen?|cargan?|abren?|aparecen?) (?:los |el |ningun )?partidos?\\b|\\bfaltan?\\b.*\\bcanal|\\bno (?:le |les |me )?(?:aparecen?|salen?|tiene|estan?) (?:el |los |un |unos |algunos |varios )?canal(?:es)? (?:de |del |win|espn|fox|caracol|rcn|dsports)|\\b(?:un|algunos|varios|unos|el) canal(?:es)?\\b.*\\bno\\b|\\bcanales de(?:l| la| los)? [a-z]+ no\\b')],
-  ['Sin señal', re('\\bsin (?:senal|servicio|imagen)\\b|NO_(?:tiene|hay|llega|sale|da|coge|carga|cargan|abren?|entran?|salen?|ven?|funcionan?) (?:la |los |ningun |el |nada de )*(?:senal|servicio|imagen|canal(?:es)?|television|tele|tv)\\b|\\bse (?:le |me |nos )?(?:cayo|fue|cae|va) (?:la |el )?(?:senal|servicio|imagen|television|tv)\\b|\\bno puede ver\\b|\\bno (?:le )?(?:funciona|sirve) nada\\b')],
+  ['Faltan canales', re('NO_(?:entran?|salen?|cargan?|abren?|aparecen?) (?:los |el |ningun )?partidos?\\b|\\bfaltan?\\b.*\\bcanal|\\bno (?:le |les |me |nos )?(?:aparecen?|salen?|coge|entra|carga|da) (?:el |el canal |los )?(?:win|espn|fox|caracol|rcn|dsports|tnt|hbo)\\b|\\bno (?:le |les |me )?(?:aparecen?|salen?|tiene|estan?) (?:el |los |un |unos |algunos |varios )?canal(?:es)? (?:de |del |win|espn|fox|caracol|rcn|dsports)|\\b(?:un|algunos|varios|unos|el) canal(?:es)?\\b.*\\bno\\b|\\bcanales de(?:l| la| los)? [a-z]+ no\\b')],
+  ['Sin señal', re('\\bsin (?:senal|servicio|imagen)\\b|NO_(?:tiene|hay|llega|sale|da|coge|carga|cargan|abren?|entran?|salen?|ven?|funcionan?) (?:la |los |ningun |el |nada de )*(?:senal|servicio|imagen|canal(?:es)?|television|tele|tv)\\b|\\bse (?:le |me |nos )?(?:cayo|fue|cae|va) (?:la |el )?(?:senal|servicio|imagen|television|tv)\\b|\\bno (?:puede|puedo|pueden|podemos) ver(?: nada)?\\b|\\bno (?:le )?(?:funciona|sirve) nada\\b')],
 ];
 const DE_FIRE = [
   ['Fire TV: bloquea la aplicación', re('\\bbloque\\w*\\b.*(?:APP|\\bamazon\\b)|(?:\\bamazon\\b|APP).*\\bbloque')],
