@@ -63,7 +63,7 @@ export function Caja90({ caja, movil, onCambio }) {
       <button type="button" onClick={() => setTabla(x => !x)} aria-expanded={tabla} className="mt-3 text-sm font-semibold text-emerald-700 hover:underline">{tabla ? 'Ocultar detalle' : 'Ver detalle por semana y próximos pagos'}</button>
       {tabla && (
         <div className="mt-3 grid gap-5 lg:grid-cols-[3fr_2fr]">
-          <DataTable columns={columnas} data={caja.semanas.map(s => ({ ...s, id: s.desde }))} />
+          <DataTable columns={columnas} data={caja.semanas.map(s => ({ ...s, id: s.desde }))} tono={s => (s.saldo < 0 ? 'mal' : undefined)} leyenda={[['mal', 'Semana en rojo']]} />
           <div>
             <h3 className="text-sm font-semibold text-slate-700 mb-1">Próximos pagos</h3>
             {caja.salidas.length ? (

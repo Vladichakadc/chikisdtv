@@ -84,13 +84,7 @@ const CSS = `
 
   .pl-search:focus { outline: none; box-shadow: 0 0 0 3px rgba(14,165,233,.18) }
 
-  .pl-row { transition: background .15s ease }
-  .pl-row:hover td { background: rgba(14,165,233,.04) }
-
-  .pl-th-sort { transition: background .15s ease }
-  .pl-th-sort:hover { background: rgba(255,255,255,.12) }
-
-  .pl-action-btn { transition: all .18s ease; opacity: 0 }
+  .pl-action-btn { transition: all .18s ease; opacity: .8 }
   tr:hover .pl-action-btn { opacity: 1 }
   .pl-action-btn:hover { transform: scale(1.15) }
 
@@ -861,27 +855,27 @@ export default function PlansPage() {
               Con pocas ventas registradas — costo estimado con el costo por pantalla-mes del año de cada venta (módulo Costo Pantalla)
             </p>
             <div className="overflow-x-auto">
-              <table className="w-full text-sm">
+              <table className="tabla w-full text-sm">
                 <thead>
-                  <tr className="text-left text-xs uppercase tracking-wider text-slate-400 border-b border-slate-100">
-                    <th className="py-2 pr-4 font-semibold">Plan</th>
-                    <th className="py-2 pr-4 font-semibold text-right">Ventas</th>
-                    <th className="py-2 pr-4 font-semibold text-right">Ingresos</th>
-                    <th className="py-2 pr-4 font-semibold text-right">Costo pantallas</th>
-                    <th className="py-2 pr-4 font-semibold text-right">Rentabilidad</th>
-                    <th className="py-2 font-semibold text-right">Pantallas vigentes</th>
+                  <tr className="text-left text-xs uppercase tracking-wider ">
+                    <th className="py-2 px-3 font-semibold">Plan</th>
+                    <th className="py-2 px-3 font-semibold text-right">Ventas</th>
+                    <th className="py-2 px-3 font-semibold text-right">Ingresos</th>
+                    <th className="py-2 px-3 font-semibold text-right">Costo pantallas</th>
+                    <th className="py-2 px-3 font-semibold text-right">Rentabilidad</th>
+                    <th className="py-2 px-3 font-semibold text-right">Pantallas vigentes</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-50">
                   {planesMenores.map(p => (
                     <tr key={p.plan}>
-                      <td className="py-2.5 pr-4 font-medium text-slate-700">{p.plan}</td>
-                      <td className="py-2.5 pr-4 text-right tabular-nums text-slate-600">{p.ventas}</td>
-                      <td className="py-2.5 pr-4 text-right tabular-nums text-slate-600">{formatCurrency(p.ingresos)}</td>
-                      <td className="py-2.5 pr-4 text-right tabular-nums text-slate-600">
+                      <td className="py-2.5 px-3 font-medium text-slate-700">{p.plan}</td>
+                      <td className="py-2.5 px-3 text-right tabular-nums text-slate-600">{p.ventas}</td>
+                      <td className="py-2.5 px-3 text-right tabular-nums text-slate-600">{formatCurrency(p.ingresos)}</td>
+                      <td className="py-2.5 px-3 text-right tabular-nums text-slate-600">
                         {p.costoEstimado != null ? formatCurrency(p.costoEstimado) : '—'}
                       </td>
-                      <td className="py-2.5 pr-4 text-right">
+                      <td className="py-2.5 px-3 text-right">
                         {p.margenEstimado != null ? (
                           <span className="inline-flex items-center gap-2">
                             <span className={`font-semibold tabular-nums ${p.margenEstimado >= 0 ? 'text-slate-700' : 'text-red-600'}`}>
@@ -891,7 +885,7 @@ export default function PlansPage() {
                           </span>
                         ) : '—'}
                       </td>
-                      <td className="py-2.5 text-right tabular-nums text-slate-600">{p.pantallasVigentes}</td>
+                      <td className="py-2.5 px-3 text-right tabular-nums text-slate-600">{p.pantallasVigentes}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -938,7 +932,7 @@ export default function PlansPage() {
                 ? <EmptyState onNew={openNew} hasSearch={search.trim().length > 0} />
                 : (
                   <div className="overflow-x-auto">
-                    <table className="w-full text-sm">
+                    <table className="tabla w-full text-sm">
                       <thead>
                         <tr className="bg-slate-50 border-b border-slate-100 text-left text-xs uppercase tracking-wider text-slate-500 font-semibold">
                           <th className="px-6 py-4">Nombre del Plan</th>
@@ -955,7 +949,7 @@ export default function PlansPage() {
                         {filtered.map(p => {
                           const eco = costoCatalogo(p)
                           return (
-                          <tr key={p.id} className="pl-row hover:bg-slate-50/50">
+                          <tr key={p.id} className="hover:bg-slate-50/50">
                             <td className="px-6 py-4">
                               <p className="font-semibold text-slate-800">{p.nombre}</p>
                               {p.descripcion && <p className="text-xs text-slate-400 mt-0.5 max-w-xs truncate">{p.descripcion}</p>}

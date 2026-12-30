@@ -12,6 +12,7 @@
  *  – Tabla con scroll horizontal y acciones hover
  */
 
+import { propsOrden } from '../../utils/tabla'
 import { Valor } from '../../components/ui/Valor'
 import { useState, useMemo, useEffect } from 'react'
 import {
@@ -97,15 +98,8 @@ const CSS = `
 
   .cp-search:focus { outline: none; box-shadow: 0 0 0 3px rgba(79,70,229,.18) }
 
-  .cp-row { transition: background .15s ease }
-  .cp-row:hover td { background: rgba(79,70,229,.04) }
-
-  .cp-th-sort { transition: background .15s ease }
-  .cp-th-sort:hover { background: rgba(255,255,255,.12) }
-
-  .cp-action-btn { transition: all .18s ease; opacity: 0 }
+  .cp-action-btn { transition: all .18s ease; opacity: .8 }
   tr:hover .cp-action-btn { opacity: 1 }
-  @media (hover: none) { .cp-action-btn { opacity: 1 } }
   .cp-action-btn:hover { transform: scale(1.15) }
 
   @media (prefers-reduced-motion: reduce) {
@@ -136,12 +130,7 @@ function getVariante(row) {
   return 'valida'
 }
 
-const ROW_BG = {
-  valida:    'hover:bg-emerald-50/50',
-  alerta:    'bg-amber-50 hover:bg-amber-100/60',
-  vencida:   'bg-red-50 hover:bg-red-100/60',
-  sin_fecha: 'hover:bg-slate-50',
-}
+const TONO = { alerta: 'ojo', vencida: 'mal' }
 
 const COLS = [
   { key: 'cuentaId',      label: 'ID Cuenta' },
@@ -354,7 +343,7 @@ function ImportDiffModal({ diff, canUndo, onUndo, onClose, undoing }) {
         </div>
 
         <div className="overflow-auto flex-1 p-0">
-          <table className="w-full text-sm">
+          <table className="tabla w-full text-sm">
             <thead className="bg-slate-50 sticky top-0 z-10 shadow-[0_1px_0_0_rgba(0,0,0,0.05)]">
               <tr className="text-left text-xs uppercase tracking-wider text-slate-500 font-semibold">
                 <th className="px-6 py-3">ID Cuenta</th>
@@ -365,7 +354,7 @@ function ImportDiffModal({ diff, canUndo, onUndo, onClose, undoing }) {
             </thead>
             <tbody className="divide-y divide-slate-100">
               {sorted.map((item, i) => (
-                <tr key={i} className={`hover:bg-slate-50/50 ${item.status === 'nueva' ? 'bg-emerald-50/20' : item.status === 'actualizada' ? 'bg-amber-50/20' : ''}`}>
+                <tr key={i} data-tono={{ nueva: 'bien', actualizada: 'ojo' }[item.status]}>
                   <td className="px-6 py-3 font-mono font-bold text-indigo-700">{item.cuentaId}</td>
                   <td className="px-6 py-3 text-slate-700 font-medium max-w-[180px] truncate">{item.nombreUsuario}</td>
                   <td className="px-6 py-3 text-center">
@@ -723,11 +712,11 @@ export default function CuentasPadrePage() {
               ) : (
                 <>
                   <div className="overflow-x-auto max-h-[36rem] [&::-webkit-scrollbar]:h-2.5 [&::-webkit-scrollbar]:w-2.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-slate-200 hover:[&::-webkit-scrollbar-thumb]:bg-slate-300">
-                    <table className="w-full text-sm">
+                    <table className="tabla w-full text-sm">
                       <thead>
                         <tr className="bg-slate-50 border-b border-slate-100 text-left text-xs uppercase tracking-wider text-slate-500 font-semibold sticky top-0 z-10 shadow-[0_1px_0_0_rgba(0,0,0,0.05)]">
                           {COLS.map(col => (
-                            <th key={col.key} onClick={() => handleSort(col.key)} className={`px-4 py-3.5 whitespace-nowrap ${col.sinOrden ? '' : 'cp-th-sort cursor-pointer'}`}>
+                            <th key={col.key} {...(col.sinOrden ? {} : propsOrden(sortCol === col.key, sortDir, () => handleSort(col.key)))} className={`px-4 py-3.5 whitespace-nowrap ${col.sinOrden ? '' : 'cursor-pointer'}`}>
                               <div className="flex items-center gap-1">
                                 {col.label} {!col.sinOrden && <SortIcon colKey={col.key} sortCol={sortCol} sortDir={sortDir} />}
                               </div>
@@ -738,9 +727,9 @@ export default function CuentasPadrePage() {
                       </thead>
                       <tbody className="divide-y divide-slate-100">
                         {filtered.map(row => (
-                          <tr key={row.cuentaId} className={`cp-row group ${ROW_BG[getVariante(row)]}`}>
+                          <tr key={row.cuentaId} data-tono={TONO[getVariante(row)]} className="group">
                             {COLS.map(col => <td key={col.key} className="px-4 py-3 whitespace-nowrap">{renderCell(row, col.key)}</td>)}
-                            <td className="px-2 py-3 whitespace-nowrap text-center sticky right-0 bg-white shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.05)] z-10 group-hover:bg-slate-50/50 transition-colors">
+                            <td className="px-2 py-3 whitespace-nowrap text-center sticky right-0 bg-white shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.05)] z-10 transition-colors">
                               <div className="flex items-center justify-center gap-1">
                                 {fallas && <button onClick={() => setFalla({ cuentaId: row.cuentaId })} className="cp-action-btn w-7 h-7 rounded-lg flex items-center justify-center text-red-600 hover:bg-red-50" title="Registrar falla" aria-label={`Registrar falla de ${row.cuentaId}`}><Unplug size={13} /></button>}
                                 <button onClick={() => setAvisoCuenta(row.cuentaId)} className="cp-action-btn w-7 h-7 rounded-lg flex items-center justify-center text-amber-600 hover:bg-amber-50" title="Avisar cambio de credenciales (WhatsApp)" aria-label={`Avisar cambio de credenciales de ${row.cuentaId}`}><Megaphone size={13} /></button>

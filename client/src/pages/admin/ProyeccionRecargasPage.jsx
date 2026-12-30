@@ -122,7 +122,7 @@ function CpMesDetalleModal({ data, onClose }) {
           </button>
         </div>
         <div className="overflow-auto flex-1 min-h-0">
-          <table className="w-full text-sm border-separate border-spacing-0">
+          <table className="tabla w-full text-sm border-separate border-spacing-0">
             <thead>
               <tr className="text-left text-xs text-gray-500 bg-gray-50">
                 {['ID Cuenta','Usuario IPTV','Crédito','Inicio','Vencimiento','Días','SmartTV','Estado'].map(h => (
@@ -137,7 +137,7 @@ function CpMesDetalleModal({ data, onClose }) {
                 const alerta  = dias != null && dias > 0 && dias <= DIAS_ALERTA_CP
                 return (
                   <tr key={cp.cuentaId}
-                    className={`border-b border-gray-50 hover:bg-indigo-50 transition-colors ${vencida ? 'bg-red-50' : alerta ? 'bg-amber-50' : ''}`}
+                    data-tono={vencida ? 'mal' : alerta ? 'ojo' : undefined}
                   >
                     <td className="px-4 py-2.5 font-mono font-bold text-orange-700">{cp.cuentaId}</td>
                     <td className="px-4 py-2.5 text-center text-gray-700">{cp.nombreUsuario || <span className="text-gray-400 italic">—</span>}</td>
@@ -629,7 +629,7 @@ export default function ProyeccionRecargasPage() {
               </div>
             </CardHeader>
             <div className="overflow-x-auto">
-              <table className="w-full text-sm border-separate border-spacing-0">
+              <table className="tabla w-full text-sm border-separate border-spacing-0">
                 <thead>
                   <tr className="text-left text-xs text-gray-500 bg-indigo-50">
                     {['Mes','CPs que vencen','% del período','Créditos (×6)','Packs de 100 Cr','Saldo Cr'].concat(hayCost ? ['Costo estimado COP'] : []).map((h, i) => (
@@ -640,12 +640,8 @@ export default function ProyeccionRecargasPage() {
                 <tbody>
                   {proyeccionFiltrada.map((m, i) => (
                     <tr key={m.key}
-                      className={`border-b border-gray-50 transition-colors ${
-                        m.cuentas === 0  ? 'opacity-40' :
-                        m.packs100 > 0   ? 'bg-orange-50 hover:bg-orange-100' :
-                        m.creditos > 0   ? 'bg-emerald-50 hover:bg-emerald-100' :
-                        'hover:bg-indigo-50'
-                      }`}
+                      data-tono={m.cuentas === 0 ? undefined : m.packs100 > 0 ? 'naranja' : m.creditos > 0 ? 'bien' : undefined}
+                      className={m.cuentas === 0 ? 'opacity-50' : undefined}
                     >
                       <td className="px-4 py-2.5 font-semibold text-brand-accent whitespace-nowrap">
                         {m.key === proyeccion[0]?.key && <span className="mr-1.5 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-indigo-100 text-indigo-700">HOY</span>}
@@ -690,7 +686,7 @@ export default function ProyeccionRecargasPage() {
                       )}
                     </tr>
                   ))}
-                  <tr className="bg-indigo-50 border-t-2 border-indigo-200 font-bold">
+                  <tr data-tono="total">
                     <td className="px-4 py-3 text-indigo-800">Total {textoAnios}</td>
                     <td className="px-4 py-3 text-center text-indigo-800">{totalCuentas}</td>
                     <td className="px-4 py-3 text-center text-indigo-500 text-sm">

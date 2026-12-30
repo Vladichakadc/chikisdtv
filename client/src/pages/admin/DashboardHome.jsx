@@ -365,7 +365,7 @@ export default function DashboardHome() {
                   </CardHeader>
                   <CardBody className="p-0">
                     <div className="overflow-auto max-h-64">
-                      <table className="w-full text-xs">
+                      <table className="tabla w-full text-xs">
                         <thead>
                           <tr className="sticky top-0 bg-slate-50 text-gray-500">
                             <th className="px-4 py-2 text-left font-semibold">Cuenta</th>
@@ -438,25 +438,25 @@ export default function DashboardHome() {
                   </CardHeader>
                   <CardBody className="p-0">
                     <div className="overflow-auto max-h-72">
-                      <table className="w-full text-xs">
+                      <table className="tabla w-full text-xs">
                         <thead>
                           <tr className="sticky top-0 bg-red-50 text-gray-500">
-                            <th className="px-4 py-2 text-left font-semibold">Cliente</th>
-                            <th className="px-4 py-2 text-left font-semibold">Nickname</th>
-                            <th className="px-4 py-2 text-right font-semibold">Ha pagado</th>
-                            <th className="px-4 py-2 text-center font-semibold">Vence</th>
-                            <th className="px-4 py-2 text-center font-semibold">Estado</th>
+                            <th className="px-2.5 py-2 text-left font-semibold">Cliente</th>
+                            <th className="px-2.5 py-2 text-left font-semibold">Nickname</th>
+                            <th className="px-2.5 py-2 text-right font-semibold">Ha pagado</th>
+                            <th className="px-2.5 py-2 text-center font-semibold">Vence</th>
+                            <th className="px-2.5 py-2 text-center font-semibold">Estado</th>
                           </tr>
                         </thead>
                         <tbody>
                           {bi.clientesEnRiesgo.map((c, i) => (
                             <tr key={c.customerId || i} className={cn('border-t border-gray-50', i % 2 === 1 && 'bg-gray-50/50')}>
-                              <td className="px-4 py-2 font-medium text-brand-accent">{c.nombre}</td>
-                              <td className="px-4 py-2 font-mono text-gray-500">{c.nickname || '—'}</td>
-                              <td className="px-4 py-2 text-right font-semibold text-brand-accent tabular-nums">
+                              <td className="px-2.5 py-2 font-medium text-brand-accent">{c.nombre}</td>
+                              <td className="px-2.5 py-2 font-mono text-gray-500">{c.nickname || '—'}</td>
+                              <td className="px-2.5 py-2 text-right font-semibold text-brand-accent tabular-nums">
                                 {c.ltvHistorico > 0 ? formatCurrency(c.ltvHistorico) : <span className="text-gray-300">—</span>}
                               </td>
-                              <td className="px-4 py-2 text-center whitespace-nowrap tabular-nums">
+                              <td className="px-2.5 py-2 text-center whitespace-nowrap tabular-nums">
                                 {c.venceEl ? (
                                   <>
                                     <span className="text-gray-600">{c.venceEl}</span>
@@ -466,7 +466,7 @@ export default function DashboardHome() {
                                   </>
                                 ) : <span className="text-gray-300">—</span>}
                               </td>
-                              <td className="px-4 py-2 text-center">
+                              <td className="px-2.5 py-2 text-center">
                                 {c.alerta === 'VENCIDO'
                                   ? <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-red-100 text-red-700 font-semibold whitespace-nowrap"><AlertCircle size={9} /> Vencido</span>
                                   : <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 font-semibold whitespace-nowrap"><Clock size={9} /> Por vencer</span>
@@ -645,7 +645,7 @@ export default function DashboardHome() {
                 <p className="text-sm text-gray-400 mt-0.5">{t.de[0].toUpperCase() + t.de.slice(1)} · {periodo}. Bajo cada cifra, cuánto creció frente a los mismos meses del año anterior, ya cerrados. En costos, verde es que bajaron.</p>
               </CardHeader>
               <CardBody className="p-0 overflow-x-auto">
-                <table className="w-full text-[13px]">
+                <table className="tabla w-full text-[13px]">
                   <thead>
                     <tr className="border-b border-ui-border bg-slate-50 text-left text-slate-600">
                       <th className="px-2 first:pl-4 last:pr-4 py-2.5 whitespace-nowrap font-semibold">Año</th>

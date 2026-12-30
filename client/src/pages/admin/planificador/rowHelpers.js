@@ -43,13 +43,8 @@ export function getRowVariant(screen, diasAlerta = DIAS_ALERTA_DEFAULT) {
   return 'vigente'
 }
 
-export const ROW_BG = {
-  vigente:  'hover:bg-green-50',
-  alerta:   'bg-amber-50 hover:bg-amber-100',
-  vencido:  'bg-red-50 hover:bg-red-100',
-  cortesia: 'bg-orange-50 hover:bg-orange-100',
-  libre:    'bg-gray-50 hover:bg-gray-100',
-}
+// El color de cada fila (components/ui/tabla.css); vigente va sin color
+export const TONO_FILA = { alerta: 'ojo', vencido: 'mal', cortesia: 'naranja', libre: 'libre' }
 
 export function estadoBadgeVariant(estado) {
   switch ((estado || '').toUpperCase()) {

@@ -85,8 +85,6 @@ export const CSS = `
   }
 
   /* ── Tabla filas ── */
-  .pl-row { transition: background .15s ease }
-  .pl-row:hover td { background: rgba(168,85,247,0.04) }
 
   /* ── Overlays y modales ── */
   .pl-overlay { animation: pl-fade-in .2s ease both }

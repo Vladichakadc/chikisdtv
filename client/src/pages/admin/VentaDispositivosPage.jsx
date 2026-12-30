@@ -12,6 +12,7 @@
  *  – Tabla con scroll horizontal y acciones hover
  */
 
+import { propsOrden } from '../../utils/tabla'
 import { useEffect, useState, useMemo } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { todayStr } from '../../utils/dateUtils'
@@ -90,11 +91,7 @@ const CSS = `
 
   .iv-search:focus { outline: none; box-shadow: 0 0 0 3px rgba(99,102,241,.18) }
 
-  .iv-row { transition: background .15s ease }
-  .iv-row:hover td { background: rgba(99,102,241,.04) }
 
-  .iv-th-sort { transition: background .15s ease }
-  .iv-th-sort:hover { background: rgba(255,255,255,.12) }
 
   .iv-action-btn { transition: all .18s ease }
   .iv-action-btn:hover { transform: scale(1.15) }
@@ -1061,17 +1058,16 @@ export default function VentaDispositivosPage() {
                       <div className="overflow-auto max-h-[36rem] [&::-webkit-scrollbar]:h-2.5 [&::-webkit-scrollbar]:w-2.5
                                       [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full
                                       [&::-webkit-scrollbar-thumb]:bg-slate-200 hover:[&::-webkit-scrollbar-thumb]:bg-slate-300">
-                        <table className="w-full text-sm border-separate border-spacing-0">
+                        <table className="tabla w-full text-sm border-separate border-spacing-0">
                           <thead>
                             <tr className="text-white text-xs">
                               {COLS.map(col => (
                                 <th
                                   key={col.key}
-                                  onClick={() => handleSort(col.key)}
-                                  className="iv-th-sort sticky top-0 z-10 px-3 py-3 font-semibold whitespace-nowrap
+                                  {...propsOrden(sortCol === col.key, sortDir, () => handleSort(col.key))}
+                                  className="sticky top-0 z-10 px-3 py-3 font-semibold whitespace-nowrap
                                              text-left cursor-pointer select-none
                                              shadow-[0_1px_0_0_rgba(0,0,0,0.08)]"
-                                  style={{ background: 'linear-gradient(135deg,#4f46e5,#6366f1)' }}
                                 >
                                   <div className="flex items-center gap-1">
                                     {col.label}
@@ -1080,14 +1076,13 @@ export default function VentaDispositivosPage() {
                                 </th>
                               ))}
                               {/* Acciones */}
-                              <th className="sticky top-0 z-10 px-3 py-3 w-20 shadow-[0_1px_0_0_rgba(0,0,0,0.08)]"
-                                  style={{ background: 'linear-gradient(135deg,#4338ca,#4f46e5)' }} />
+                              <th className="sticky top-0 right-0 z-20 px-3 py-3 w-20 shadow-[0_1px_0_0_rgba(0,0,0,0.08)]" />
                             </tr>
                           </thead>
                           <tbody>
-                            {filtered.map((row, i) => (
+                            {filtered.map(row => (
                               <tr key={row.idVM}
-                                  className={`iv-row border-b border-slate-100 ${i % 2 === 0 ? 'bg-white' : 'bg-slate-50/40'}`}>
+                                  data-tono={row.debe === 'SI' && Number(row.saldoDebe) > 0 ? 'ojo' : undefined}>
                                 {COLS.map(col => (
                                   <td key={col.key} className="px-3 py-2.5 whitespace-nowrap">
                                     {renderCell(row, col.key)}

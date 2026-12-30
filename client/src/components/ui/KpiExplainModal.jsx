@@ -49,7 +49,7 @@ function DetalleTabla({ detalle }) {
   return (
     <div className="mt-1 border border-orange-100 rounded-lg overflow-hidden">
       <div className="max-h-60 overflow-y-auto overflow-x-auto">
-        <table className="w-full text-xs">
+        <table className="tabla w-full text-xs">
           <thead>
             <tr className="bg-orange-50 text-orange-700 sticky top-0">
               {detalle.columnas.map((c, i) => (
@@ -61,9 +61,8 @@ function DetalleTabla({ detalle }) {
             {detalle.filas.map((fila, ri) => (
               <tr
                 key={ri}
-                className={`border-t border-orange-50 ${detalle.resaltarUltima && ri === detalle.filas.length - 1
-                  ? 'bg-orange-50/70 font-bold text-gray-800'
-                  : 'text-gray-600'}`}
+                data-tono={detalle.resaltarUltima && ri === detalle.filas.length - 1 ? 'total' : undefined}
+                className="text-gray-700"
               >
                 {fila.map((cell, ci) => (
                   <td key={ci} className={`px-2.5 py-1.5 whitespace-nowrap ${ci === 0 ? 'text-left font-medium' : 'text-right tabular-nums'}`}>{cell}</td>

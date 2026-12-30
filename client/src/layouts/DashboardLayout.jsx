@@ -1,7 +1,8 @@
 import { NavLink, Outlet, useNavigate, useLocation } from 'react-router-dom'
 import { Tv, LogOut, Menu, X, ChevronDown, ChevronsLeft, MessageCircle } from 'lucide-react'
-import { lazy, useState, useEffect, useRef, Suspense } from 'react'
+import { lazy, useState, useEffect, useRef, Suspense, useLayoutEffect } from 'react'
 import { cn } from '../utils/cn'
+import { moduloDe } from '../utils/tabla'
 import { grupoDe, navSections, paginaDe } from './navegacion'
 import { chikiVisible } from '../components/asistente/chikiVisible'
 import { olvidarSaludo } from '../components/asistente/saludo'
@@ -54,6 +55,8 @@ export default function DashboardLayout() {
   // El permiso para hablar en voz alta se pide dentro del toque que abre a Chiki
   const abrir = (extra) => { if (leerPreferencia()) prepararVoz(); setAsistente({ abierto: true, usado: true, ...extra }) }
   const abrirAsistente = () => abrir()
+  // El color de las tablas depende del módulo abierto (components/ui/tabla.css)
+  useLayoutEffect(() => { document.documentElement.dataset.modulo = moduloDe(location.pathname) }, [location.pathname])
   const preguntarAChiki = (texto) => abrir({ pedido: { texto } })
   // Al cerrar, el teclado vuelve al botón que lo abre y no al inicio de la página
   useEffect(() => {

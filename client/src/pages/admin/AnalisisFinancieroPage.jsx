@@ -39,8 +39,8 @@ const pct1 = (v) => fmtPct(v, 1)
 
 const COLUMNAS = [
   { key: 'mes', label: 'Mes', render: (r) => <span className="font-medium text-slate-800 whitespace-nowrap capitalize">{nombreMes(r.mes)}{r.parcial ? ' *' : ''}</span> },
-  { key: 'ingLicencias', label: 'Licencias' }, { key: 'ingEquipos', label: 'Equipos' }, { key: 'ingresos', label: 'Ingresos' }, { key: 'costos', label: 'Costos' },
-  { key: 'ganancia', label: 'Ganancia', render: (r) => <span className={cn('font-semibold', r.ganancia < 0 && 'text-red-700')}>{fmtPesos(r.ganancia)}</span> },
+  { key: 'ingLicencias', suma: true, label: 'Licencias' }, { key: 'ingEquipos', suma: true, label: 'Equipos' }, { key: 'ingresos', suma: true, barra: true, label: 'Ingresos' }, { key: 'costos', suma: true, label: 'Costos' },
+  { key: 'ganancia', suma: true, barra: true, label: 'Ganancia', render: (r) => <span className={cn('font-semibold', r.ganancia < 0 && 'text-red-700')}>{fmtPesos(r.ganancia)}</span> },
   { key: 'margen', label: 'Margen', render: (r) => pct1(r.margen) },
   { key: 'acumulado', label: 'Acumulado' },
 ].map((c, i) => (i === 0 ? c : { render: (r) => fmtPesos(r[c.key]), ...c, className: 'text-right', cellClassName: 'text-right tabular-nums whitespace-nowrap' }))
@@ -281,7 +281,7 @@ export default function AnalisisFinancieroPage() {
         {sinDatos || (
         <div className={cn('grid gap-5 lg:grid-cols-2 transition-opacity', cargando && 'opacity-60')}>
           <Panel titulo="Detalle por mes" detalle={`Toca un encabezado para ordenar${data.serie.some(m => m.parcial) ? '. * Mes en curso, incompleto' : ''}`} className="lg:col-span-2">
-            <DataTable columns={COLUMNAS} data={data.serie.map(m => ({ ...m, id: m.mes }))} defaultSortKey="mes" defaultSortDir="desc" />
+            <DataTable columns={COLUMNAS} data={data.serie.map(m => ({ ...m, id: m.mes }))} defaultSortKey="mes" defaultSortDir="desc" tono={m => (m.ganancia < 0 ? 'mal' : undefined)} leyenda={[['mal', 'Mes con pérdida']]} />
           </Panel>
         </div>
         )}

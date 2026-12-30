@@ -17,7 +17,7 @@ import { cn } from '../../../utils/cn'
 import { useUi } from '../../../context/UiContext'
 import { Badge } from '../../../components/ui/Badge'
 import { formatDate, formatCurrency } from '../../../utils/excelUtils'
-import { getPlanSortVal, diasLabel, diasLabelClass, ROW_BG, DIAS_ALERTA_DEFAULT } from './rowHelpers'
+import { getPlanSortVal, diasLabel, diasLabelClass, TONO_FILA, DIAS_ALERTA_DEFAULT } from './rowHelpers'
 import {
   ESTADOS_ESTATUS, ESTADO_INFO, VISTA_INICIAL, calcularEstatus, progresoPlan, siguienteOrden, nombreCompleto,
   ORDENES_MOVIL, claveOrden, ordenDesdeValor,
@@ -451,7 +451,7 @@ export function EstatusClientePanel({
             expandido ? 'max-h-[70dvh]' : 'max-h-[52dvh]',
           )}
         >
-          <table className="w-full text-xs border-separate border-spacing-0">
+          <table className="tabla w-full text-xs border-separate border-spacing-0">
             <thead>
               <tr>
                 {mostrarCuenta && (<>
@@ -471,7 +471,7 @@ export function EstatusClientePanel({
             </thead>
             <tbody>
               {filas.map(p => (
-                <tr key={p.idPantalla} className={cn('group transition-colors', ROW_BG[p._estado])}>
+                <tr key={p.idPantalla} data-tono={TONO_FILA[p._estado]} className="group">
                   {mostrarCuenta && (<>
                     <td className="px-3 py-2.5 font-mono font-bold text-brand-accent whitespace-nowrap border-b border-slate-100">{p.cuentaId}</td>
                     <td className="px-3 py-2.5 font-mono text-gray-700 whitespace-nowrap border-b border-slate-100">{p.cuenta}</td>
@@ -496,7 +496,7 @@ export function EstatusClientePanel({
                     <Badge variant={ESTADO_INFO[p._estado]?.badge}>{ESTADO_INFO[p._estado]?.label}</Badge>
                   </td>
                   <td className="px-3 py-2.5 whitespace-nowrap border-b border-slate-100"><Deuda p={p} /></td>
-                  <td data-nocapture className="px-3 py-2 whitespace-nowrap border-b border-slate-100 sticky right-0 z-[5] bg-white group-hover:bg-slate-50 shadow-[-8px_0_10px_-8px_rgba(15,23,42,0.2)]">
+                  <td data-nocapture className="px-3 py-2 whitespace-nowrap border-b border-slate-100 sticky right-0 z-[5] bg-white shadow-[-8px_0_10px_-8px_rgba(15,23,42,0.2)]">
                     <Acciones p={p} onComprobante={onComprobante} onRenovar={onRenovar} onEdit={onEdit} />
                   </td>
                 </tr>

@@ -67,6 +67,11 @@ jobs:
             npm test --if-present
           fi
 
+      # Un error que solo aparece al construir no lo ven las pruebas
+      - name: Construir la página
+        if: matrix.dir == 'client'
+        run: npx vite build
+
       - name: npm audit (falla en high/critical salvo excepciones declaradas)
         run: |
           if [ -f package.json ]; then
