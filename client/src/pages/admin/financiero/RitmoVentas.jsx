@@ -85,7 +85,8 @@ function Tablero({ r }) {
   return (
     <div className="mt-5">
       <h3 className="text-sm font-semibold text-brand-accent">Todas las variables: {nombreTramo(r.ultimos)}</h3>
-      <table className="tabla w-full text-[13px] mt-2">
+      <div className="mt-2 overflow-x-auto">
+      <table className="tabla w-full text-[13px]">
         <thead>
           <tr className="text-left text-slate-600 border-b border-ui-border">
             <th scope="col" className="py-2 px-2.5 font-semibold">Variable</th>
@@ -104,6 +105,7 @@ function Tablero({ r }) {
           ))}
         </tbody>
       </table>
+      </div>
       <p className="text-xs text-slate-500 mt-1.5">
         {r.previos && `3 anteriores: ${nombreTramo(r.previos)}.`}{r.anio && ` Año pasado: ${nombreTramo(r.anio)}.`} El margen cambia en puntos (pts). Costos: solo recargas de licencias.
       </p>
