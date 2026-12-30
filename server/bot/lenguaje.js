@@ -4,6 +4,8 @@ const { INTENCIONES } = require('./intenciones');
 const { TIPOS_FALLA } = require('../utils/catalogoFallas');
 const { jerga } = require('./mensajeCliente');
 const { MESES, plano, palabras } = require('./texto');
+const { verboDe } = require('./verbos');
+const CORRIENTES = new Set(require('./corrientes'));
 
 const ABREVIADAS = {
   q: 'que', k: 'que', ke: 'que', qe: 'que', xq: 'por que', pq: 'por que', porque: 'por que', pa: 'para', x: 'por', d: 'de', tb: 'tambien', bn: 'bien',
@@ -25,7 +27,7 @@ function parecida(a, b) {
 
 // Como cuentan una falla (sintomas.js)
 const FALLAS = 'empezo empezaron comenzo pegado pegada traba trabado borroso borrosa mudo atrasado atrasada coincide prende enciende calienta caliente lento lenta control bloqueada bloqueo bloqueado expirado expirada logo cuadritos actualizar instalar cierra cerro salen abren cargan cargando reinicia apaga conecta detecta soporte bodega proveedor margen utilidad dolar referencia recarga recargas suscripcion suscripciones copia copias cambio cambios cambiaron modifico edito contacte contactamos escribimos recordatorio recordatorios comprobante respondio respondieron acepto oferta ofertas ofreci ofrecimos duran duraron causa causas demora demoramos ticket promedio dolares respaldo consulto internet cable pilas corta cortando';
-const EXTRAS = 'marchando consigno consignaron transfirio transfirieron deposito depositaron giro giraron abono abonaron cumple cumplen huecos lata guerra cortado cortada actualizacion actualizaciones automaticas desinstalar desactivar comprobante consignacion transferencia televisor ganado solucion causa causas recurrente recurrentes adelantado riesgo dependo afectados devolvieron debe deben vence vencen vencio vencido pago pagos pagar renovar renovo cliente cuenta cuentas error registra registrar falla fallas llame contacte semana manana ayer quincena anterior pasado cuando cuanto quien quienes como donde porque telefono equipo garantia vende venden vendio vendieron vendimos gano ganaron tiempo partido pasada proxima siguiente entrante viene quincena viven ciudad pais canal canales redes traen llegan llegaron compraron revendedores investiga analiza patron comun';
+const EXTRAS = 'vendida vendidas vendidos marchando consigno consignaron transfirio transfirieron deposito depositaron giro giraron abono abonaron cumple cumplen huecos lata guerra cortado cortada actualizacion actualizaciones automaticas desinstalar desactivar comprobante consignacion transferencia televisor ganado solucion causa causas recurrente recurrentes adelantado riesgo dependo afectados devolvieron debe deben vence vencen vencio vencido pago pagos pagar renovar renovo cliente cuenta cuentas error registra registrar falla fallas llame contacte semana manana ayer quincena anterior pasado cuando cuanto quien quienes como donde porque telefono equipo garantia vende venden vendio vendieron vendimos gano ganaron tiempo partido pasada proxima siguiente entrante viene quincena viven ciudad pais canal canales redes traen llegan llegaron compraron revendedores investiga analiza patron comun';
 const VOCABULARIO = new Set([...Object.values(INTENCIONES).flat(), ...TIPOS_FALLA, EXTRAS, FALLAS, MESES.join(' ')].flatMap(palabras));
 const LARGAS = [...VOCABULARIO].filter(w => w.length >= 5);
 const POR_SONIDO = new Map([...VOCABULARIO].filter(w => w.length >= 4).map(w => [sonido(w), w]));
@@ -35,7 +37,7 @@ function corregir(texto, nombres = new Set()) {
   return plano(texto).replace(/[a-z0-9ñ-]+/g, (w) => {
     if (ABREVIADAS[w]) return ABREVIADAS[w];
     if (!nombres.has(w) && jerga(w)) return jerga(w);
-    if (VOCABULARIO.has(w) || nombres.has(w) || w.length < 4 || /\d/.test(w)) return w;
+    if (VOCABULARIO.has(w) || CORRIENTES.has(w) || verboDe(w) || nombres.has(w) || w.length < 4 || /\d/.test(w)) return w;
     // "aparato" está bien escrito aunque solo se le haya enseñado "aparatos"
     if (VOCABULARIO.has(`${w}s`) || VOCABULARIO.has(`${w}es`) || VOCABULARIO.has(w.replace(/e?s$/, ''))) return w;
     if (POR_SONIDO.has(sonido(w))) return POR_SONIDO.get(sonido(w));

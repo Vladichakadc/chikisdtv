@@ -16,6 +16,7 @@ const FRASES = [
   [re('\\bQUIEN (?:cumple|cumplen) (?:el |su |los )?(?:mes|plan|dias|tiempo)\\b'), '$1 vencen'],
   [re('\\b(?:sin servicio|cortad[oa]s?|suspendid[oa]s?) por (?:falta de |no )(?:pago|pagar|renovar)\\b'), 'vencidos'],
   // Deudas
+  [re('\\b(?:clientes que |los que |quienes )(?:me |nos )?(?:quedaron debiendo|deben|estan debiendo)(?=[?.! ]*$)'), 'clientes que me deben'],
   [re('\\ba quien(?:es)? (?:le |les )?(?:fie|fiamos|he fiado|preste|le preste)\\b'), 'quien me debe'],
   [re('\\bQUIEN (?:me |nos )(?:quedo|quedaron|sigue|siguen|anda|andan) debiendo(?: (?:plata|dinero|algo))?\\b'), '$1 me debe'],
   [re('\\bQUIEN no (?:me |nos )?(?:ha|han) (?:cancelado|pagado|abonado) (?:lo que (?:me )?deben?|la deuda|la plata)\\b'), '$1 me debe'],
@@ -33,6 +34,9 @@ const FRASES = [
   [re('\\bQUIEN (?:todavia |aun )?(?:siguen?|estan?|quedaron) sin (?:pagar|renovar)\\b'), '$1 no han renovado'],
   [re('\\bhasta cuando (?:tiene|va|le dura|le llega|esta pag[oa])\\b(?: (?:el |su )?(?:servicio|plan))?'), 'cuando vence'],
   // Ventas y dinero
+  [re('\\b(?:que fue |cual es |cual fue )?lo ultimo que (?:vendi|vendimos|se vendio)\\b'), 'cual fue la ultima venta'],
+  [re('\\bcuantas ventas (?:hice|hicimos|he hecho|llevo|hubo|tuve)\\b'), 'cuantos pagos hubo'],
+  [re('\\bcuanto (?:tengo|hay|falta|queda) por (?:recibir|entrar|cobrar)\\b'), 'cuanto espero recibir'],
   [re('\\bcuanto (?:llevo|llevamos|voy|vamos)(?= (?:este mes|hoy|esta semana|este ano|en el mes|en lo que va|hasta ahora|hasta hoy)\\b)'), 'cuanto he vendido'],
   [re('\\b(?:como|con cuanto|en cuanto) (?:cerre|cerramos|cerro|termine|terminamos|quede|quedamos) (?:en )?(?=el|la|este|esta|[a-z]+$)'), 'cuanto vendi '],
   [re('\\bcuant[oa](?: plata)? (?:me |nos )?(?:gano|ganamos|queda|quedo) (?:realmente|de verdad|en realidad|en limpio|ya limpio)\\b'), 'cuanto queda despues de gastos'],
@@ -50,6 +54,7 @@ const FRASES = [
   [re('\\b(?:me |nos )?alcanza(?: la plata| el dinero)? (?:para|pa) (?:pagar|cubrir|lo que|todo|los pagos|los gastos)\\b.*'), 'me alcanza la caja'],
   [re('\\bcuant[oa](?: plata| dinero)? (?:tengo|hay|tenemos|me queda) (?:guardad[oa]|ahorrad[oa]|en el banco|en efectivo|disponible|a la mano)\\b'), 'cuanta plata tengo en caja'],
   // Recargas
+  [re('\\bcuanto (?:llevo|he|hemos|llevamos) (?:gastad[oa]|gastando|invertid[oa]|pagad[oa]|metid[oa]) (?:en|de) (?:creditos|recargas|packs)\\b'), 'cuanto gaste en recargas'],
   [re('\\b(que|cuales|cual) cuentas? (?:padre )?(?:me |nos )?(?:toca|tocan|hay que|debo|tengo que) (?:recargar|pagar|renovar)\\b'), '$1 cuentas padre se vencen'],
   [re('\\bcuando (?:me |nos |le )?(?:toca|tocaria|debo|tengo que|hay que|va a tocar) (?:volver a )?(?:recargar|comprar creditos|hacer (?:la |otra |una )?recarga)\\b(?!.*\\b(?:cuenta|m\\d))'), 'cuando tengo que comprar creditos'],
   [re('\\ba (?:como|cuanto) (?:me |nos )?(?:sale|salen|esta saliendo|estan saliendo|queda|resulta) (?:la|cada|una) (pantalla|cuenta)\\b'), 'cuanto me cuesta una $1'],
@@ -63,7 +68,7 @@ const FRASES = [
   [re('\\bpantallas (?:tengo |hay |llevo |estan )?(?:vendidas|en servicio|trabajando|funcionando|alquiladas)\\b'), 'pantallas activas hay'],
   // Clientes
   [re('\\b(?:que tantos|como cuantos|cuantos) clientes (?:llevo|llevamos|tenemos ya|completo|sumo)\\b(?! nuev)'), 'cuantos clientes tengo'],
-  [re('\\b(?:mi |el |la )?primer (?:cliente|comprador|persona)\\b'), 'cliente mas antiguo'],
+  [re('^.*\\bprimer (?:cliente|comprador)\\b.*$'), 'cual es mi cliente mas antiguo'],
   [re('\\bclientes? mas (?:fiel|leal|constante|cumplido)(?:es|s)?\\b'), 'cliente que mas ha pagado'],
   [re('\\bde (?:donde|que parte|que ciudad|que pais) (?:son|vienen|es) (?:mis |los |la mayoria de )?(?:los )?clientes\\b'), 'clientes por ciudad'],
   [re('\\b(?:quien|quienes|clientes que) ya no (?:estan?|siguen?|compran?|quieren?)(?: conmigo| con nosotros| mas| aqui| seguir)*\\b'), 'quienes se fueron'],
@@ -75,6 +80,7 @@ const FRASES = [
   [re('\\bquien(?:es)? (?:gasta|gastan|invierte|invierten) mas(?: conmigo| en el negocio)?\\b'), 'quien compra mas'],
   [re('\\bclientes (?:he|hemos) (?:conseguido|ganado|captado|logrado|sumado|traido)\\b'), 'clientes nuevos entraron'],
   // Fallas
+  [re('^(?:y )?de que se quejan(?: mas)?(?: los clientes| la gente)?(?: mas)?(?=[?.! ]*$)'), 'que falla se repite mas'],
   [re('\\b(?:reportes?|casos|tickets?|quejas) (?:sin (?:atender|resolver|revisar|cerrar|solucionar)|pendientes|abiertos)\\b'), 'fallas pendientes'],
   [re('\\b(que|cual|cuales) cuentas? (?:estan?|andan?|tienen?|hay) (?:con )?(?:problemas?|fallas?|danos?|errores)\\b(?!.*\\bmas\\b)'), 'que cuentas estan caidas'],
   [re('\\b(que|cual) cuenta (?:es la que )?(?:se cae|se dana|falla|molesta|se bloquea) mas\\b'), 'que cuenta falla mas'],
@@ -86,6 +92,8 @@ const FRASES = [
   [re('^(?:y )?(?:que|cuales) (?:cosas? )?(?:esta|estan|anda|andan|sigue|siguen) (?:fallando|caid[oa]s?|danad[oa]s?)(?: (?:ahora|ahorita|hoy|en este momento))?(?=[?.! ]*$)'), 'que fallas hay'],
   [re('\\b(?:me |nos )?(?:dan?|ponen?|causan?|traen?) mas (?:lata|guerra|lidia|problemas?|trabajo|dolor(?:es)? de cabeza)\\b|\\b(?:me |nos )?molestan? mas\\b'), 'falla mas'],
   // Planes
+  [re('\\bplan(?:es)? (?:es el |es |son los )?que mas (?:se )?(?:piden?|compran?|venden?|vendo|sale|salen|llevan?|gusta)\\b'), 'plan mas vendido'],
+  [re('\\b(?:cuantos|quienes) (?:clientes )?(?:hay|tengo|estan|son|van) (?:con|en|del?) (?:el )?PLAN\\b'), 'cuantos clientes tienen plan $1'],
   [re('\\bplan(es)? (?:que )?(?:casi )?(?:no|menos|nadie|nunca) (?:se )?(?:vende|venden|compra|compran|piden|sale|salen|gusta)n?\\b'), 'plan se vende menos'],
   [re('^(?:y )?cuanto (?:es|sale|seria|vale|cuesta)(?: en)? (?:el |un |por el )?PLAN(?=[?.! ]*$)'), 'cuanto vale el plan $1'],
   [re('\\ba (?:como|cuanto) (?:esta|tengo|tienes|tenemos|sale|vendo|vendemos|dejo|damos) (?:el |los )?PLAN\\b'), 'cuanto vale el plan $1'],
@@ -93,12 +101,13 @@ const FRASES = [
   // Excel
   [re('\\bcomo (?:bajo|saco|paso|obtengo|consigo|guardo)\\b(?=.*\\bexcel\\b)'), 'como exporto'],
   // El negocio
+  [re('^(?:y )?(?:marchando|andando|caminando) (?:todo|el negocio|la cosa|esto)\\b'), 'como va el negocio'], // sin el "cómo está" del saludo
   [re('\\ben que (?:estoy|estamos|voy) (?:fallando|mal|equivocad[oa])\\b'), 'que deberia mejorar'],
   [re('\\bcomo (?:esta |va |viene )?(?:marchando|andando|caminando|funcionando) (?:todo|el negocio|la cosa|esto)\\b'), 'como va el negocio'],
   [re('^(?:y )?(?:hay |tienes )?(?:alguna |algunas )?(?:novedad|novedades|noticias?)(?=[?.! ]*$)'), 'novedades'],
   [re('^(?:y )?(?:y ahora que|que sigue|que mas hago|que hago ahora)(?=[?.! ]*$)'), 'que tengo que hacer hoy'],
   [re('^(?:y )?como (?:ando|andamos|voy|marcho|marchamos)(?=[?.! ]*$)'), 'como va el negocio'],
-  [re('^(?:y )?(?:que (?:ha pasado|paso|ha habido|hubo)|que me perdi|que me he perdido)(?: (?:estos dias|ultimamente|en estos dias|esta semana|en la semana|hoy|mientras no estaba))?(?=[?.! ]*$)'), 'que hay de nuevo'],
+  [re('^(?:y )?(?:que (?:ha pasado|paso|ha habido|hubo)|que me perdi|que me he perdido)(?: (?:ayer|estos dias|ultimamente|en estos dias|esta semana|en la semana|hoy|mientras no estaba))?(?=[?.! ]*$)'), 'que hay de nuevo'],
 ];
 const coloquial = (texto) => FRASES.reduce((t, [de, a]) => t.replace(de, a), texto);
 

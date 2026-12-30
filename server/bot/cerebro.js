@@ -3,6 +3,7 @@
 // de clientes a nadie. Si no está instalado, falla o duda, responde el motor de
 // respaldo de este archivo; el CRM nunca depende del asistente para arrancar.
 const { INTENCIONES } = require('./intenciones');
+const { corregir } = require('./lenguaje');
 const { MESES, plano, palabras } = require('./texto');
 const { verboDe } = require('./verbos');
 
@@ -40,6 +41,8 @@ const SINONIMOS = [
 ];
 // Sin signos: "¿cuántos clientes tengo?" y "cuantos clientes tengo" son lo mismo
 const conSinonimos = (t) => SINONIMOS.reduce((x, [de, a]) => x.replace(de, a), plano(t).replace(/[^a-z0-9ñ -]+/g, ' ').replace(/\s+/g, ' ').trim());
+// Lo que se le enseña pasa por lo mismo que la pregunta: "dinero" y "plata" son una sola
+const ENSENADAS = Object.entries(INTENCIONES).map(([i, frases]) => [i, frases.map(f => corregir(f))]);
 const raiz = (w) => verboDe(w) || (/\d/.test(w) || w.length < 4 ? w : w.replace(/(es|[oa]s?|s)$/, '').slice(0, 5));
 
 // ── Respaldo: parecido de cada frase con la pregunta (coseno con pesos: una
@@ -51,12 +54,12 @@ const vector = (frase) => {
   const ws = palabras(conSinonimos(frase)).map(w => (MESES.includes(w) ? 'mes' : w)), utiles = ws.filter(w => !VACIAS.has(w));
   return [...new Set((utiles.length ? utiles : ws).map(raiz))];
 };
-const FRASES = Object.entries(INTENCIONES).flatMap(([intencion, frases]) => frases.map(f => ({ intencion, raices: vector(f) })));
+const FRASES = ENSENADAS.flatMap(([intencion, frases]) => frases.map(f => ({ intencion, raices: vector(f) })));
 // Una frase que ya se le enseñó tal cual no necesita parecido
 const SABIDAS = new Map();
-for (const [intencion, frases] of Object.entries(INTENCIONES)) for (const f of frases) SABIDAS.set(conSinonimos(f), intencion);
+for (const [intencion, frases] of ENSENADAS) for (const f of frases) SABIDAS.set(conSinonimos(f), intencion);
 const enCuantas = new Map();
-for (const frases of Object.values(INTENCIONES)) {
+for (const frases of ENSENADAS.map(([, f]) => f)) {
   for (const r of new Set(frases.flatMap(vector))) enCuantas.set(r, (enCuantas.get(r) || 0) + 1);
 }
 const TOTAL = Object.keys(INTENCIONES).length;
@@ -94,7 +97,7 @@ function preparar() {
       // autoSave: no escribe el modelo en disco · log: sin una línea por vuelta
       const motor = new Nlp({ autoSave: false, nlu: { log: false } }, contenedor);
       motor.addLanguage('es');
-      for (const [intencion, frases] of Object.entries(INTENCIONES)) frases.forEach(f => motor.addDocument('es', conSinonimos(f), intencion));
+      for (const [intencion, frases] of ENSENADAS) frases.forEach(f => motor.addDocument('es', conSinonimos(f), intencion));
       await motor.train();
       nlp = motor;
     } catch (e) {
