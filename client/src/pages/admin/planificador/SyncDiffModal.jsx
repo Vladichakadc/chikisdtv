@@ -113,7 +113,7 @@ export function SyncDiffModal({ diff, canUndo, onUndo, onClose, undoing }) {
 
         {/* Tabla de diff */}
         <div className="overflow-auto flex-1 min-h-0">
-          <table className="w-full min-w-[860px] text-sm border-separate border-spacing-0">
+          <table className="tabla w-full min-w-[860px] text-sm border-separate border-spacing-0">
             <thead>
               <tr className="text-left text-gray-500 bg-gray-50">
                 <th className="sticky top-0 bg-gray-50 px-4 py-2.5 font-semibold border-b border-gray-200">ID Cuenta</th>
@@ -138,9 +138,7 @@ export function SyncDiffModal({ diff, canUndo, onUndo, onClose, undoing }) {
               {visible.map((item, i) => (
                 <tr
                   key={i}
-                  className={`border-b border-gray-50 ${
-                    item.status === 'actualizada' ? 'bg-orange-50 hover:bg-orange-100' : 'hover:bg-gray-50'
-                  }`}
+                  data-tono={item.status === 'actualizada' ? 'naranja' : undefined}
                 >
                   <td className="px-4 py-2.5 font-mono font-bold text-brand-accent whitespace-nowrap">
                     {item.cuentaId}

@@ -39,8 +39,8 @@ const FILTROS = [
 
 const COLUMNAS = [
   { key: 'nombre', label: 'Dispositivo', render: (r) => <span className="font-medium text-brand-accent whitespace-nowrap">{r.nombre}</span> },
-  { key: 'unidades', label: 'Vendidos' },
-  { key: 'ingresos', label: 'Ingresos', render: (r) => formatCurrency(r.ingresos) },
+  { key: 'unidades', suma: true, barra: true, label: 'Vendidos' },
+  { key: 'ingresos', suma: true, barra: true, label: 'Ingresos', render: (r) => formatCurrency(r.ingresos) },
   { key: 'ticket', label: 'Precio promedio', render: (r) => formatCurrency(r.ticket) },
   { key: 'costo', label: 'Costo', render: (r) => (r.conCosto ? formatCurrency(r.costo) : '—') },
   { key: 'utilidad', label: 'Utilidad', render: (r) => (r.utilidad == null ? '—' : formatCurrency(r.utilidad)) },

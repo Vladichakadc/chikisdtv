@@ -17,7 +17,7 @@ export function CuentasPadreAlertPanel({ cuentas, titulo, variante, onClose, nav
           </button>
         </div>
         <div className="overflow-auto flex-1 min-h-0">
-          <table className="w-full text-sm border-separate border-spacing-0">
+          <table className="tabla w-full text-sm border-separate border-spacing-0">
             <thead>
               <tr className="text-left text-gray-500 bg-gray-50">
                 <th className="sticky top-0 bg-gray-50 px-4 py-2.5 font-semibold border-b border-gray-200">ID Cuenta</th>
@@ -30,7 +30,7 @@ export function CuentasPadreAlertPanel({ cuentas, titulo, variante, onClose, nav
               {cuentas.length === 0 ? (
                 <tr><td colSpan={4} className="px-4 py-10 text-center text-gray-400">Sin registros en esta categoría</td></tr>
               ) : cuentas.map(cp => (
-                <tr key={cp.cuentaId} className={`border-b border-gray-50 ${isVencidas ? 'bg-red-50 hover:bg-red-100' : 'bg-amber-50 hover:bg-amber-100'}`}>
+                <tr key={cp.cuentaId} data-tono={isVencidas ? 'mal' : 'ojo'}>
                   <td className="px-4 py-2.5 font-mono font-bold text-brand-accent">{cp.cuentaId}</td>
                   <td className="px-4 py-2.5 text-gray-700">{cp.nombre || <span className="text-gray-400 italic">—</span>}</td>
                   <td className="px-4 py-2.5 text-center text-gray-600">{cp.fin ? formatDate(cp.fin) : <span className="text-gray-300">—</span>}</td>

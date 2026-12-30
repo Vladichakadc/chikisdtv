@@ -38,8 +38,8 @@ const fecha = (key, label) => ({ key, label, cellClassName: 'whitespace-nowrap',
 
 const POR_CUENTA = [
   { key: 'cuentaId', label: 'Cuenta', render: (c) => <span className="font-semibold whitespace-nowrap">{c.cuentaId}{c.problematica && <span className="ml-2 text-[11px] px-2 py-0.5 rounded-full bg-red-100 text-red-800">Da problemas</span>}</span> },
-  { key: 'recientes', label: `Últimos ${VENTANA} días`, ...derecha },
-  { key: 'total', label: 'Fallas', ...derecha },
+  { key: 'recientes', barra: true, label: `Últimos ${VENTANA} días`, ...derecha },
+  { key: 'total', barra: true, label: 'Fallas', ...derecha },
   { key: 'abiertas', label: 'Sin arreglar', ...derecha },
   { key: 'diasEnResolver', label: 'Días en arreglarse', ...derecha, render: (c) => decimal(c.diasEnResolver) },
   { key: 'tipoFrecuente', label: 'Lo más común', cellClassName: 'whitespace-nowrap' },
@@ -48,7 +48,7 @@ const POR_CUENTA = [
 ]
 const POR_CLIENTE = [
   { key: 'cliente', label: 'Cliente', cellClassName: 'font-semibold whitespace-nowrap', render: (r) => <EnlaceCliente id={r.customerId}>{r.cliente}</EnlaceCliente> },
-  { key: 'reportes', label: 'Reportes', ...derecha },
+  { key: 'reportes', barra: true, label: 'Reportes', ...derecha },
   { key: 'abiertas', label: 'Sin arreglar', ...derecha },
   { key: 'tipoFrecuente', label: 'Lo más común', cellClassName: 'whitespace-nowrap' },
   { key: 'cuentas', label: 'Cuentas' },
@@ -221,9 +221,9 @@ export default function FallasPage() {
       <Panel titulo="Registros" accion={<SelectorMedida opciones={[['historial', 'Historial'], ['cuentas', 'Por cuenta'], ['clientes', 'Por cliente']]} valor={vista} onChange={setVista} />}>
         {cargando ? <Vacio>Cargando…</Vacio>
           : d.fallas.length === 0 ? <Vacio>{data.fallas.length ? 'Ninguna falla coincide con los filtros.' : 'Aún no hay fallas registradas. Anota cada una cuando un cliente te avise que no tiene servicio.'}</Vacio>
-            : vista === 'historial' ? <DataTable key="h" columns={HISTORIAL} data={d.fallas} />
-              : vista === 'cuentas' ? (d.cuentas.length ? <DataTable key="c" columns={POR_CUENTA} data={d.cuentas} /> : <Vacio>Ninguna de las fallas filtradas fue por la cuenta padre.</Vacio>)
-                : d.clientes.length ? <DataTable key="p" columns={POR_CLIENTE} data={d.clientes} /> : <Vacio>Las fallas filtradas son de cuentas completas. Al registrar, elige &quot;A un cliente&quot; para ver quién reporta más.</Vacio>}
+            : vista === 'historial' ? <DataTable key="h" columns={HISTORIAL} data={d.fallas} tono={x => (x.solucionada ? undefined : 'mal')} leyenda={[['mal', 'Sin arreglar']]} />
+              : vista === 'cuentas' ? (d.cuentas.length ? <DataTable key="c" columns={POR_CUENTA} data={d.cuentas} tono={c => (c.abiertas ? 'mal' : c.problematica ? 'ojo' : undefined)} leyenda={[['mal', 'Con fallas sin arreglar'], ['ojo', 'Da problemas seguido']]} /> : <Vacio>Ninguna de las fallas filtradas fue por la cuenta padre.</Vacio>)
+                : d.clientes.length ? <DataTable key="p" columns={POR_CLIENTE} data={d.clientes} tono={c => (c.abiertas ? 'mal' : undefined)} leyenda={[['mal', 'Con fallas sin arreglar']]} /> : <Vacio>Las fallas filtradas son de cuentas completas. Al registrar, elige &quot;A un cliente&quot; para ver quién reporta más.</Vacio>}
       </Panel>
 
       {d.fallas.length > 0 && (

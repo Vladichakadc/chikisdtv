@@ -13,6 +13,7 @@
  *  – Tabla con scroll horizontal y acciones hover
  */
 
+import { propsOrden } from '../../utils/tabla'
 import { useState, useMemo, useEffect } from 'react'
 import { useLocation } from 'react-router-dom'
 import {
@@ -100,11 +101,7 @@ const CSS = `
 
   .cl-search:focus { outline: none; box-shadow: 0 0 0 3px rgba(20,184,166,.18) }
 
-  .cl-row { transition: background .15s ease }
-  .cl-row:hover td { background: rgba(20,184,166,.04) }
 
-  .cl-th-sort { transition: background .15s ease }
-  .cl-th-sort:hover { background: rgba(255,255,255,.12) }
 
   .cl-action-btn { transition: all .18s ease; opacity: 0 }
   tr:hover .cl-action-btn, .cl-action-btn:focus-visible { opacity: 1 }
@@ -757,12 +754,12 @@ export default function ClientsPage() {
                   : (
                     <>
                       <div className="overflow-x-auto max-h-[36rem] [&::-webkit-scrollbar]:h-2.5 [&::-webkit-scrollbar]:w-2.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-slate-200 hover:[&::-webkit-scrollbar-thumb]:bg-slate-300">
-                        <table className="w-full text-sm">
+                        <table className="tabla w-full text-sm">
                           <thead>
                             <tr className="bg-slate-50 border-b border-slate-100 text-left text-xs uppercase tracking-wider text-slate-500 font-semibold sticky top-0 z-10 shadow-[0_1px_0_0_rgba(0,0,0,0.05)]">
                               {COLS.map(col => (
-                                <th key={col.key} onClick={() => handleSort(col.key)}
-                                  className="cl-th-sort px-4 py-3.5 cursor-pointer whitespace-nowrap">
+                                <th key={col.key} {...propsOrden(sortCol === col.key, sortDir, () => handleSort(col.key))}
+                                  className="px-4 py-3.5 cursor-pointer whitespace-nowrap">
                                   <div className={cn('flex items-center gap-1', col.num && 'justify-end')}>
                                     {col.label}
                                     <SortIcon colKey={col.key} sortCol={sortCol} sortDir={sortDir} />
@@ -774,7 +771,7 @@ export default function ClientsPage() {
                           </thead>
                           <tbody className="divide-y divide-slate-100">
                             {filtered.map(row => (
-                              <tr key={row.customerId} className="cl-row hover:bg-slate-50/50 group">
+                              <tr key={row.customerId} className="hover:bg-slate-50/50 group">
                                 {COLS.map(col => (
                                   <td key={col.key} className="px-4 py-3 whitespace-nowrap">
                                     {renderCell(row, col.key)}

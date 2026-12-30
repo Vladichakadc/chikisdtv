@@ -1,12 +1,14 @@
 import { ChevronUp, ChevronDown, ChevronsUpDown } from 'lucide-react'
 import { cn } from '../../../utils/cn'
+import { propsOrden } from '../../../utils/tabla'
 
-export function SortTh({ colKey, label, sortConfig, onSort, className }) {
+export function SortTh({ colKey, label, sortConfig, onSort, className, grupo }) {
   const isActive = sortConfig.key === colKey
   return (
     <th
-      onClick={() => onSort(colKey)}
-      className={cn('px-2 py-2 font-semibold whitespace-nowrap cursor-pointer select-none hover:bg-gray-200 group', className)}
+      {...propsOrden(isActive, sortConfig.dir, () => onSort(colKey))}
+      data-grupo={grupo}
+      className={cn('px-2 py-2 font-semibold whitespace-nowrap cursor-pointer select-none group', className)}
     >
       <div className="flex items-center gap-0.5">
         {label}

@@ -22,8 +22,8 @@ import { RealPorMes } from './gastos/GraficasGastos'
 const derecha = { className: 'text-right', cellClassName: 'text-right tabular-nums whitespace-nowrap' }
 const COLUMNAS_MES = [
   { key: 'mes', label: 'Mes', render: (r) => <span className="font-medium text-slate-800 whitespace-nowrap capitalize">{nombreMes(r.mes)}{r.parcial ? ' *' : ''}</span> },
-  ...[['ingresos', 'Ingresos'], ['costos', 'Recargas y equipos'], ['gastos', 'Gastos']].map(([key, label]) => ({ key, label, ...derecha, render: (r) => fmtPesos(r[key]) })),
-  { key: 'real', label: 'Te queda', ...derecha, render: (r) => <strong className={cn(r.real < 0 && 'text-red-700')}>{fmtPesos(r.real)}</strong> },
+  ...[['ingresos', 'Ingresos'], ['costos', 'Recargas y equipos'], ['gastos', 'Gastos']].map(([key, label]) => ({ key, label, suma: true, barra: key === 'ingresos', ...derecha, render: (r) => fmtPesos(r[key]) })),
+  { key: 'real', label: 'Te queda', suma: true, barra: true, ...derecha, render: (r) => <strong className={cn(r.real < 0 && 'text-red-700')}>{fmtPesos(r.real)}</strong> },
 ]
 
 function ListaGastos({ data, onEditar, onBorrar, onNuevo }) {
@@ -141,7 +141,7 @@ export default function GastosMetasPage() {
         {data.meses.length > 0 && (
           <Panel titulo="¿Cuánto te quedó cada mes?" detalle="Después de recargas, equipos y gastos. Empieza en el primer mes con gastos registrados." className="lg:col-span-2">
             {data.meses.length > 1 && <RealPorMes meses={data.meses} movil={movil} />}
-            <div className="mt-3"><DataTable columns={COLUMNAS_MES} data={data.meses.map(m => ({ ...m, id: m.mes }))} defaultSortKey="mes" defaultSortDir="desc" /></div>
+            <div className="mt-3"><DataTable columns={COLUMNAS_MES} data={data.meses.map(m => ({ ...m, id: m.mes }))} defaultSortKey="mes" defaultSortDir="desc" tono={m => (m.real < 0 ? 'mal' : undefined)} leyenda={[['mal', 'Mes en rojo']]} /></div>
             <p className="text-[11px] text-slate-500 mt-1">* Mes en curso: ingresos hasta hoy y gastos del mes completo.</p>
           </Panel>
         )}

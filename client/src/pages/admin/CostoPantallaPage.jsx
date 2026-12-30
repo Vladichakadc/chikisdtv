@@ -1,3 +1,4 @@
+import { propsOrden } from '../../utils/tabla'
 import { useState, useMemo } from 'react'
 import { todayStr } from '../../utils/dateUtils'
 import {
@@ -85,11 +86,7 @@ const CSS = `
 
   .iv-search:focus { outline: none; box-shadow: 0 0 0 3px rgba(249,115,22,.18) }
 
-  .iv-row { transition: background .15s ease }
-  .iv-row:hover td { background: rgba(249,115,22,.04) }
 
-  .iv-th-sort { transition: background .15s ease }
-  .iv-th-sort:hover { background: rgba(255,255,255,.12) }
 
   .iv-action-btn { transition: all .18s ease; opacity: 0 }
   tr:hover .iv-action-btn { opacity: 1 }
@@ -511,14 +508,14 @@ export default function CostoPantallaPage() {
                   <div className="overflow-auto max-h-[36rem] [&::-webkit-scrollbar]:h-2.5 [&::-webkit-scrollbar]:w-2.5
                                   [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full
                                   [&::-webkit-scrollbar-thumb]:bg-slate-200 hover:[&::-webkit-scrollbar-thumb]:bg-slate-300">
-                    <table className="w-full text-sm border-separate border-spacing-0">
+                    <table className="tabla w-full text-sm border-separate border-spacing-0">
                       <thead>
                         <tr className="text-left text-slate-500 text-xs uppercase tracking-wider bg-slate-50">
                           {COLS.map(col => (
-                            <th key={col.key} onClick={() => handleSort(col.key)}
+                            <th key={col.key} {...(col.key === 'acciones' ? {} : propsOrden(sortCol === col.key, sortDir, () => handleSort(col.key)))}
                                 className={`sticky top-0 z-10 bg-slate-50 px-4 py-3 font-semibold whitespace-nowrap
                                           border-b border-slate-200 backdrop-blur-sm
-                                          ${col.key !== 'acciones' ? 'cursor-pointer iv-th-sort' : 'right-0 z-20'}`}>
+                                          ${col.key !== 'acciones' ? 'cursor-pointer ' : 'right-0 z-20'}`}>
                               {col.key !== 'acciones' ? (
                                 <div className="flex items-center gap-1.5">
                                   {col.label}
@@ -534,7 +531,7 @@ export default function CostoPantallaPage() {
                           <tr><td colSpan={COLS.length} className="px-4 py-16 text-center text-slate-400">No se encontraron registros.</td></tr>
                         ) : (
                           filtered.map(row => (
-                            <tr key={row.id} className="iv-row bg-white hover:bg-slate-50/50">
+                            <tr key={row.id} className="bg-white hover:bg-slate-50/50">
                               {COLS.map(col => (
                                 <td key={col.key} className={`px-4 py-2.5 whitespace-nowrap ${col.key === 'acciones' ? 'sticky right-0 z-[5] bg-white shadow-[-8px_0_10px_-8px_rgba(15,23,42,0.25)]' : ''}`}>
                                   {renderCell(row, col.key, openEdit, handleDelete)}

@@ -176,12 +176,12 @@ function tortaPlanes(porPlan) {
 
 const COLUMNAS = [
   { key: 'nombre', label: 'Motivo', render: (r) => <span className="inline-flex items-center gap-2 font-medium text-slate-800"><span className="w-2.5 h-2.5 rounded-sm shrink-0" style={{ background: COLORES_MOTIVO[r.clave] }} />{r.nombre}</span> },
-  { key: 'bajas', label: 'Bajas' },
+  { key: 'bajas', suma: true, barra: true, label: 'Bajas' },
   { key: 'pctTotal', label: '% del total', render: (r) => `${fmtNum(r.pctTotal, 1)}%` },
-  { key: 'pantallas', label: 'Pantallas' },
-  { key: 'ingresoMensual', label: 'Ingreso mensual', render: (r) => formatCurrency(r.ingresoMensual) },
+  { key: 'pantallas', suma: true, label: 'Pantallas' },
+  { key: 'ingresoMensual', suma: true, barra: true, label: 'Ingreso mensual', render: (r) => formatCurrency(r.ingresoMensual) },
   { key: 'vidaPromedio', label: 'Permanencia', render: (r) => (r.vidaPromedio == null ? '—' : `${fmtNum(r.vidaPromedio, 1)} m`) },
-  { key: 'recuperados', label: 'Volvieron' },
+  { key: 'recuperados', suma: true, label: 'Volvieron' },
 ].map((c, i) => (i === 0 ? c : { ...c, className: 'text-right', cellClassName: 'text-right tabular-nums whitespace-nowrap' }))
 
 const PESTANAS = [

@@ -12,7 +12,7 @@ import { PLANES_REPARTO, mesesDelReparto } from './lecturas'
 const COLUMNAS = [
   { key: 'mes', label: 'Mes', render: (r) => <span className="font-medium text-slate-800 whitespace-nowrap capitalize">{nombreMes(r.mes)}{r.parcial ? ' *' : r.futuro ? ' **' : ''}</span> },
   ...[['cobrado', 'Cobrado'], ['repartido', 'Repartido'], ...PLANES_REPARTO].map(([key, label]) => ({
-    key, label, className: 'text-right', cellClassName: 'text-right tabular-nums whitespace-nowrap',
+    key, label, suma: true, barra: key === 'repartido', className: 'text-right', cellClassName: 'text-right tabular-nums whitespace-nowrap',
     render: (r) => (key === 'cobrado' && r.futuro && !r.cobrado ? '—' : key === 'repartido' ? <strong>{fmtPesos(r[key])}</strong> : fmtPesos(r[key])),
   })),
 ]

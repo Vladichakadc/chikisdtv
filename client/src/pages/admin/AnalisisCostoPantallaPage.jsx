@@ -37,7 +37,7 @@ const COLUMNAS = [
   { key: 'fecha', label: 'Fecha', sortValue: (r) => r.fecha || r.mes, render: (r) => <span className="whitespace-nowrap">{r.fecha || `${NOMBRES_MES[r.m - 1]} ${r.anio}`}</span> },
   { key: 'accion', label: 'Acción' }, { key: 'medio', label: 'Medio de pago' },
   ...[['cuentas', 'Cuentas'], ['creditos', 'Créditos'], ['usd', 'Dólares'], ['trm', 'TRM', fmtPesos], ['gasto', 'Gasto', fmtPesos], ['porCuenta', 'Por cuenta', fmtPesos], ['porPantalla', 'Por pantalla', fmtPesos]]
-    .map(([key, label, f]) => ({ key, label, className: 'text-right', cellClassName: 'text-right tabular-nums whitespace-nowrap', render: (r) => (r[key] ? (f ? f(r[key]) : r[key].toLocaleString('es-CO')) : '—') })),
+    .map(([key, label, f]) => ({ key, label, suma: ['cuentas', 'creditos', 'usd', 'gasto'].includes(key), barra: key === 'gasto', className: 'text-right', cellClassName: 'text-right tabular-nums whitespace-nowrap', render: (r) => (r[key] ? (f ? f(r[key]) : r[key].toLocaleString('es-CO')) : '—') })),
 ]
 
 const METODOLOGIA = (

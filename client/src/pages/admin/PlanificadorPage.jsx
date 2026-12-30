@@ -480,7 +480,7 @@ export default function PlanificadorPage() {
             </button>
           </div>
           <div className="overflow-x-auto max-h-64 overflow-y-auto">
-            <table className="w-full text-xs border-separate border-spacing-0">
+            <table className="tabla w-full text-xs border-separate border-spacing-0">
               <thead>
                 <tr className="text-gray-500 bg-gray-50 text-left">
                   <th className="sticky top-0 bg-gray-50 px-3 py-2 font-semibold border-b border-gray-200">ID Cuenta</th>
@@ -500,7 +500,7 @@ export default function PlanificadorPage() {
                                  : c.varianteCp === 'alerta'  ? 'text-amber-600 font-semibold'
                                  : 'text-emerald-600'
                   return (
-                    <tr key={c.cuentaId} className={`border-b border-gray-50 hover:bg-gray-50 ${c.varianteCp === 'vencida' ? 'bg-red-50' : c.varianteCp === 'alerta' ? 'bg-amber-50' : ''}`}>
+                    <tr key={c.cuentaId} data-tono={{ vencida: 'mal', alerta: 'ojo' }[c.varianteCp]}>
                       <td className="px-3 py-2 font-mono font-bold text-brand-accent">{c.cuentaId}</td>
                       <td className="px-3 py-2 text-gray-700 max-w-[140px] truncate">{c.nombre || <span className="text-gray-400 italic">—</span>}</td>
                       <td className="px-3 py-2 text-center font-medium">{c.capacidad}</td>

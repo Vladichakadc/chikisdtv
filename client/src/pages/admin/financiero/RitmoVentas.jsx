@@ -85,21 +85,21 @@ function Tablero({ r }) {
   return (
     <div className="mt-5">
       <h3 className="text-sm font-semibold text-brand-accent">Todas las variables: {nombreTramo(r.ultimos)}</h3>
-      <table className="w-full text-[13px] mt-2">
+      <table className="tabla w-full text-[13px] mt-2">
         <thead>
           <tr className="text-left text-slate-600 border-b border-ui-border">
-            <th scope="col" className="py-2 pr-2 font-semibold">Variable</th>
-            <th scope="col" className="py-2 px-1 font-semibold text-right">3 meses</th>
-            <th scope="col" className="py-2 px-1 font-semibold text-right">vs. 3 anteriores</th>
-            <th scope="col" className="py-2 pl-1 font-semibold text-right">vs. año pasado</th>
+            <th scope="col" className="py-2 px-2.5 font-semibold">Variable</th>
+            <th scope="col" className="py-2 px-2 font-semibold text-right">3 meses</th>
+            <th scope="col" className="py-2 px-2 font-semibold text-right">vs. 3 anteriores</th>
+            <th scope="col" className="py-2 px-2.5 font-semibold text-right">vs. año pasado</th>
           </tr>
         </thead>
         <tbody>
           {r.tablero.map(v => (
             <tr key={v.clave} className="border-b border-slate-100">
-              <th scope="row" className="py-2 pr-2 text-left font-medium text-slate-800">{v.nombre}</th>
-              <td className="py-2 px-1 text-right tabular-nums font-semibold text-slate-900">{v.ahora == null ? '—' : v.formato(v.ahora)}</td>
-              {[v.reciente, v.anual].map((x, i) => <td key={i} className={cn('py-2 px-1 text-right tabular-nums font-semibold whitespace-nowrap', tono(v, x))}>{textoCambio(v, x)}</td>)}
+              <th scope="row" className="py-2 px-2.5 text-left font-medium text-slate-800">{v.nombre}</th>
+              <td className="py-2 px-2 text-right tabular-nums font-semibold text-slate-900">{v.ahora == null ? '—' : v.formato(v.ahora)}</td>
+              {[v.reciente, v.anual].map((x, i) => <td key={i} className={cn('py-2 px-2 text-right tabular-nums font-semibold whitespace-nowrap', tono(v, x))}>{textoCambio(v, x)}</td>)}
             </tr>
           ))}
         </tbody>

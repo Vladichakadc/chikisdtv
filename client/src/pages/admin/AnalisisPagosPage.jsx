@@ -32,11 +32,11 @@ const pagosTxt = (n) => `${n.toLocaleString('es-CO')} ${n === 1 ? 'pago' : 'pago
 
 const COLUMNAS = [
   { key: 'mes', label: 'Mes', render: (r) => <span className="font-medium text-slate-800 whitespace-nowrap capitalize">{nombreMes(r.mes)}{r.parcial ? ' *' : ''}</span> },
-  { key: 'ingresos', label: 'Recaudo', render: (r) => fmtPesos(r.ingresos) },
-  { key: 'ventas', label: 'Pagos' },
+  { key: 'ingresos', suma: true, barra: true, label: 'Recaudo', render: (r) => fmtPesos(r.ingresos) },
+  { key: 'ventas', suma: true, label: 'Pagos' },
   { key: 'ticket', label: 'Ticket', render: (r) => fmtPesos(r.ticket) },
-  { key: 'renovacion', label: 'Renovaciones', render: (r) => fmtPesos(r.renovacion) },
-  { key: 'activacion', label: 'Activaciones', render: (r) => fmtPesos(r.activacion) },
+  { key: 'renovacion', suma: true, label: 'Renovaciones', render: (r) => fmtPesos(r.renovacion) },
+  { key: 'activacion', suma: true, label: 'Activaciones', render: (r) => fmtPesos(r.activacion) },
 ].map((c, i) => (i === 0 ? c : { ...c, className: 'text-right', cellClassName: 'text-right tabular-nums whitespace-nowrap' }))
 
 function Titular({ data }) {

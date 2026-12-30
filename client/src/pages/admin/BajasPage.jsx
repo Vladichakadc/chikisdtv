@@ -1,3 +1,4 @@
+import { propsOrden } from '../../utils/tabla'
 import { useState, useMemo, useEffect } from 'react'
 import { MOTIVOS_BAJA, nombresMotivos } from '../../config/motivosBaja'
 import { useUi } from '../../context/UiContext'
@@ -420,14 +421,13 @@ export default function BajasPage() {
             <p className="p-8 text-center text-gray-400">No se encontraron registros</p>
           ) : (
             <div className="overflow-auto max-h-[34rem] [&::-webkit-scrollbar]:h-2.5 [&::-webkit-scrollbar]:w-2.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-orange-200 hover:[&::-webkit-scrollbar-thumb]:bg-orange-300">
-              <table className="w-full text-base border-separate border-spacing-0">
+              <table className="tabla w-full text-base border-separate border-spacing-0">
                 <thead>
                   <tr className="text-left text-white">
                     {TABLE_COLUMNS.map(col => (
                       <th
                         key={col.key}
-                        scope="col"
-                        onClick={() => handleSort(col.key)}
+                        {...propsOrden(sortCol === col.key, sortDir, () => handleSort(col.key))}
                         className="sticky top-0 z-10 bg-orange-600 px-3 py-3 font-semibold whitespace-nowrap cursor-pointer hover:bg-orange-700 transition-colors select-none shadow-[0_1px_0_0_rgba(0,0,0,0.08)]"
                       >
                         <div className="flex items-center gap-1">
