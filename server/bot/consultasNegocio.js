@@ -11,6 +11,7 @@ const { computeGarantia } = require('../utils/garantia');
 const { getPeriodoActual } = require('../utils/dateUtils');
 const { mesDe, mesesDe, aniosDe, mencionaMes, nombreMes } = require('./entidades');
 const { notaMes } = require('./consultasCalculo');
+const { festejoDe } = require('./superados');
 const { avance, columnas, conBarras, indicador, mesCorto } = require('./graficos');
 const { plano, dias, cop, recortar, ruta } = require('./texto');
 
@@ -175,7 +176,7 @@ const consultasNegocio = {
       if (!comunes.length) return { texto: `No hay meses cerrados con datos en ${y} y en ${x} para comparar.`, enlaces };
       const suma = (a) => de(a).filter(m => comunes.includes(Number(m.numMes))).reduce((s, m) => ({ ingresos: s.ingresos + m.ingresos, costos: s.costos + m.costos, ganancia: s.ganancia + m.ganancia }), { ingresos: 0, costos: 0, ganancia: 0 });
       const a = suma(y), b = suma(x);
-      return { texto: `El ingreso de ${y} ${frase(a, b)} frente a ${x}, comparando los ${comunes.length} meses cerrados que tienen datos en los dos años.`, indicador: indicador(`Ingresos de ${y}`, a.ingresos, b.ingresos, x), filas: filasDe(a, b, y, x), enlaces };
+      return { texto: `El ingreso de ${y} ${frase(a, b)} frente a ${x}, comparando los ${comunes.length} meses cerrados que tienen datos en los dos años.`, indicador: indicador(`Ingresos de ${y}`, a.ingresos, b.ingresos, x), filas: filasDe(a, b, y, x), festejo: Number(y) === Number(x) + 1 ? festejoDe(`ingresos_${y}`, `ingresos de ${y}`, a.ingresos, b.ingresos, `en ${x}, en los mismos meses`) : undefined, enlaces };
     }
 
     // Meses: los dos que diga; si dice uno o ninguno (el mes en curso), contra el
@@ -191,7 +192,7 @@ const consultasNegocio = {
     const [na, nb] = [a, b].map(m => nombreMes(clave(m)));
     if (!ma || !mb) return { texto: `No hay movimientos registrados en ${!ma ? na : nb}.`, enlaces };
     const abierto = ma.parcial ? ` ${na[0].toUpperCase()}${na.slice(1)} aún no cierra, así que la diferencia puede cambiar.` : '';
-    return { texto: `El ingreso de ${na} ${frase(ma, mb)} frente a ${nb}.${abierto}${await notaMes([ma, mb])}`, indicador: indicador(`Ingresos de ${na}`, ma.ingresos, mb.ingresos, nb), grafico: columnas(serie.slice(Math.max(0, serie.indexOf(ma) - 5), serie.indexOf(ma) + 1).map(m => ({ nombre: mesCorto(m.mes), titulo: nombreMes(m.mes), valor: m.ingresos, marcado: m === ma || m === mb, parcial: m.parcial }))), filas: filasDe(ma, mb, na, nb), enlaces };
+    return { texto: `El ingreso de ${na} ${frase(ma, mb)} frente a ${nb}.${abierto}${await notaMes([ma, mb])}`, indicador: indicador(`Ingresos de ${na}`, ma.ingresos, mb.ingresos, nb), festejo: Number(a.anio) === Number(b.anio) + 1 && Number(a.mes) === Number(b.mes) ? festejoDe(`mes_${clave(a)}`, `ingresos de ${na}`, ma.ingresos, mb.ingresos, `en ${nb}`) : undefined, grafico: columnas(serie.slice(Math.max(0, serie.indexOf(ma) - 5), serie.indexOf(ma) + 1).map(m => ({ nombre: mesCorto(m.mes), titulo: nombreMes(m.mes), valor: m.ingresos, marcado: m === ma || m === mb, parcial: m.parcial }))), filas: filasDe(ma, mb, na, nb), enlaces };
   },
 };
 

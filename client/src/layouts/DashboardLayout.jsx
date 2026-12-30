@@ -7,6 +7,7 @@ import { chikiVisible } from '../components/asistente/chikiVisible'
 import { olvidarSaludo } from '../components/asistente/saludo'
 import { leerPreferencia, prepararVoz } from '../components/asistente/voz'
 import ChikiVivo from '../components/asistente/ChikiVivo'
+import Fiesta from '../components/asistente/Fiesta'
 import Protegido from '../components/ui/Protegido'
 import BajarParaActualizar from '../components/ui/BajarParaActualizar'
 import AvisoRecordatorios from '../components/asistente/AvisoRecordatorios'
@@ -390,6 +391,7 @@ export default function DashboardLayout() {
         </button>
       )}
       <Protegido callado><AvisoRecordatorios /></Protegido>
+      <Protegido callado><Fiesta /></Protegido>
       <Protegido callado>{!asistente.abierto && chikiVisible() && <ChikiVivo onAbrir={abrirAsistente} onPreguntar={preguntarAChiki} />}</Protegido>
       {asistente.usado && (
         <Protegido callado>

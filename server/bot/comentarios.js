@@ -6,6 +6,7 @@ const { enCache } = require('../utils/cacheDashboard');
 const { buscarClientes } = require('./clientes');
 const { POR_PAGINA, preguntasDe } = require('./porPagina');
 const { puntosDeHoy } = require('./resumenDia');
+const { festejoDelAnio } = require('./superados');
 const { plano } = require('./texto');
 
 const TIPS = [
@@ -65,8 +66,10 @@ async function dePagina(ruta) {
 // `zona`: la del equipo, para saber de qué ciudad es el clima. `ruta`: la página abierta
 async function comentarios({ zona, ruta } = {}) {
   const propia = Object.hasOwn(POR_PAGINA, String(ruta)) ? enCache(`asistente-pagina-${ruta}`, () => dePagina(ruta)).catch(() => null) : null;
-  const [puntos, datos, c, pagina] = await Promise.all([puntosDeHoy().catch(() => []), enCache('asistente-cifras', cifras), clima(lugarDeZona(zona)), propia]);
+  const [f, puntos, datos, c, pagina] = await Promise.all([festejoDelAnio().catch(() => null), puntosDeHoy().catch(() => []), enCache('asistente-cifras', cifras), clima(lugarDeZona(zona)), propia]);
   return [
+    // `claves`: el equipo celebra si alguna no la ha celebrado hoy
+    ...(f ? [{ clave: `festejo_${f.claves.join('_')}`, tipo: 'dato', buena: true, claves: f.claves, texto: f.texto, pregunta: '¿En qué superamos el año pasado?' }] : []),
     ...(pagina ? [pagina] : []),
     ...(c ? [{ clave: 'clima', tipo: 'clima', cielo: c.tipo, texto: fraseClima(c), fuente: FUENTE, pregunta: null }] : []),
     ...puntos.map(p => ({ clave: `hoy_${p.clave}`, tipo: 'dato', texto: `${p.titulo}: ${p.detalle}.`, pregunta: p.pregunta, buena: p.buena || undefined })),

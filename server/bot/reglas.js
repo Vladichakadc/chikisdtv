@@ -4,6 +4,7 @@
 const { temaNoc } = require('./consultasNoc');
 const { CuentaPadre, Planificador, TablaCliente } = require('../models');
 const { fechaDe, mesesDe, aniosDe, rangoVence, umbralDias, umbralMonto, planDe, periodoDe, tipoFallaDe, porCodigo } = require('./entidades');
+const { pideAnioPasado } = require('./superados');
 const { pideAviso, pideAvisados } = require('./avisoFalla');
 const { guia } = require('./guia');
 const { puedeExplorar } = require('./explorar');
@@ -68,6 +69,7 @@ async function regla(texto, { esCliente = false, ruta } = {}) {
   if (pideAviso(t)) return 'aviso_falla';
   if (dice(/\b(redact\w*|escrib\w*|prepar\w*|arm(a|ame|ar)|haz(me)?|dame|necesito|quiero|hacer(me)?|crea(me)?)\b.*\bmensajes?\b|^mensaje (de|para)\b|^(y )?que le (escribo|digo|mando|pongo) a\b/)) return 'mensaje';
   if (pendiente(t)) return 'por_aprender';
+  if (!esCliente && pideAnioPasado(t)) return 'anio_pasado';
   // Una cuenta por hacer: precio, cuánto falta, una semana contra otra
   const cuenta = esCliente ? null : calculoDe(t);
   if (cuenta) return cuenta;
