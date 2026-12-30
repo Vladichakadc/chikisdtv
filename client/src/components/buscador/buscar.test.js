@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { paginas } from '../../layouts/navegacion'
-import { FRECUENTES, OTROS_NOMBRES, buscar, detalleCliente, detalleCuenta, tono } from './buscar'
+import { FRECUENTES, OTROS_NOMBRES, buscar, conGarantia, detalleCliente, detalleCuenta, detalleEquipo, tono } from './buscar'
 
 const c = (id, nombre, x) => ({ id, nombre, telefono: '', nicks: [], pantallas: [], dias: null, ...x })
 const datos = {
   clientes: [c('101', 'Abel Ramírez', { telefono: '573001112233', nicks: ['abelr'], pantallas: ['M12-1'], dias: 3 }), c('102', 'Ana Vélez'), c('103', 'Mariana Abello', { nicks: ['casa2'] }), c('104', 'Ana Ramírez')],
   cuentas: [{ id: 'M012', dias: -1, ocupadas: 4, libres: 0 }, { id: 'M002', dias: 9, ocupadas: 1, libres: 1 }, { id: 'M121', dias: null, ocupadas: 0, libres: 5 }],
+  equipos: [{ serial: 'G070-VM12 3456', equipo: 'Fire TV Stick 4K', estado: 'Vendido', customerId: '101', cliente: 'Abel Ramírez', fecha: '2026-03-12', garantia: '2027-03-12' }, { serial: 'G0709', equipo: 'Fire TV Stick HD', estado: 'En Bodega' }],
 }
 const nombres = (q) => buscar(q, datos).clientes.map(x => x.nombre)
 
@@ -41,7 +42,30 @@ describe('cuentas y páginas', () => {
     expect(Object.keys(OTROS_NOMBRES).sort()).toEqual(paginas.map(p => p.to).sort())
     expect(FRECUENTES.every(Boolean)).toBe(true)
   })
-  it('sin escribir nada no busca', () => expect(buscar('  ', datos)).toEqual({ paginas: [], clientes: [], cuentas: [] }))
+  it('sin escribir nada no busca', () => expect(buscar('  ', datos)).toEqual({ paginas: [], clientes: [], cuentas: [], equipos: [] }))
+})
+
+describe('equipos y clientes que se fueron', () => {
+  const seriales = (q) => buscar(q, datos).equipos.map(x => x.serial)
+  it('por el serial entero, su comienzo o un pedazo, con o sin guiones', () => {
+    expect(seriales('g070vm123456')).toEqual(['G070-VM12 3456'])
+    expect(seriales('G070')).toEqual(['G070-VM12 3456', 'G0709'])
+    expect(seriales('3456')).toEqual(['G070-VM12 3456'])
+    expect(seriales('g07')).toEqual([])
+    expect(seriales('bajas')).toEqual([])
+  })
+  it('dice a quién se vendió y si tiene garantía', () => {
+    const [vendido, bodega] = datos.equipos
+    expect(detalleEquipo(vendido, '2027-03-12')).toBe('Vendido a Abel Ramírez el 12 mar 2026 · garantía hasta el 12 mar 2027')
+    expect(detalleEquipo(vendido, '2027-03-13')).toBe('Vendido a Abel Ramírez el 12 mar 2026 · garantía vencida el 12 mar 2027')
+    expect(detalleEquipo(bodega)).toBe('En bodega, sin vender')
+    expect(conGarantia(bodega)).toBe(false)
+  })
+  it('primero quien tiene servicio, y dice cuándo se fue', () => {
+    const l = [c('1', 'Ana Ruiz', { baja: { fecha: '2026-10-05', motivo: 'Precio' } }), c('2', 'Ana Soto', { pantallas: ['M1-1'], dias: 4 })]
+    expect(buscar('ana', { clientes: l }).clientes.map(x => x.id)).toEqual(['2', '1'])
+    expect(detalleCliente(l[0])).toBe('Se fue el 5 oct 2026 · Precio')
+  })
 })
 
 it('dice el estado con palabras', () => {

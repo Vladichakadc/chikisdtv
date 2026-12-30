@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
-import { CornerDownLeft, KeyRound, MessageCircle, Search, User, X } from 'lucide-react'
+import { CornerDownLeft, KeyRound, MessageCircle, Search, Tv, User, UserX, X } from 'lucide-react'
 import api from '../../config/api'
 import { cn } from '../../utils/cn'
 import { rutaFicha } from '../ui/EnlaceCliente'
-import { FRECUENTES, buscar, detalleCliente, detalleCuenta, plano, tono } from './buscar'
+import { FRECUENTES, buscar, conGarantia, detalleCliente, detalleCuenta, detalleEquipo, plano, tono } from './buscar'
 
 // La última lista queda en memoria (nunca en el navegador: son datos de clientes)
 // para que al abrir otra vez ya haya qué mostrar mientras llega la nueva
@@ -35,8 +35,10 @@ export default function Buscador({ onCerrar, onPreguntar }) {
     const pagina = (p) => ({ clave: `p${p.to}`, icono: p.icon, titulo: p.label, ir: ir(p.to) })
     const r = q ? buscar(q, datos || {}) : null
     const grupos = !q ? [{ nombre: 'Ir a', filas: FRECUENTES.map(pagina) }] : [
-      { nombre: 'Clientes', filas: r.clientes.map(c => ({ clave: `c${c.id}`, icono: User, titulo: c.nombre || c.nicks[0], detalle: detalleCliente(c), tono: tono(c.dias), ir: c.sinFicha ? ir('/admin/planificador', { buscar: c.pantallas[0] }) : ir(rutaFicha(c.id)) })) },
+      { nombre: 'Clientes', filas: r.clientes.map(c => ({ clave: `c${c.id}`, icono: c.baja ? UserX : User, titulo: c.nombre || c.nicks[0], detalle: detalleCliente(c), tono: tono(c.dias), ir: c.sinFicha ? ir('/admin/planificador', { buscar: c.pantallas[0] }) : ir(rutaFicha(c.id)) })) },
       { nombre: 'Cuentas padre', filas: r.cuentas.map(c => ({ clave: `k${c.id}`, icono: KeyRound, titulo: c.id, detalle: detalleCuenta(c), tono: tono(c.dias), ir: ir('/admin/planificador', { buscar: c.id }) })) },
+      { nombre: 'Equipos', filas: r.equipos.map(e => ({ clave: `e${e.serial}`, icono: Tv, titulo: [e.equipo, e.serial].filter(Boolean).join(' · '), detalle: detalleEquipo(e), tono: e.garantia && !conGarantia(e) ? 'mal' : null,
+        ir: e.customerId ? ir(rutaFicha(e.customerId)) : ir(e.fecha ? '/admin/ventas-dispositivos' : '/admin/devices', { buscar: e.serial }) })) },
       { nombre: 'Páginas', filas: r.paginas.map(pagina) },
       { nombre: 'Chiki', filas: [{ clave: 'chiki', icono: MessageCircle, titulo: `Preguntarle a Chiki: “${q}”`, ir: () => { onCerrar(); onPreguntar(q) } }] },
     ].filter(g => g.filas.length)
@@ -64,8 +66,8 @@ export default function Buscador({ onCerrar, onPreguntar }) {
         <div className="flex flex-shrink-0 items-center gap-2.5 border-b border-ui-border px-4 pt-[env(safe-area-inset-top)]">
           <Search size={19} aria-hidden className="flex-shrink-0 text-brand-primary" />
           <input ref={caja} autoFocus type="text" inputMode="search" enterKeyHint="go" autoComplete="off" autoCorrect="off" spellCheck={false} maxLength={120}
-            role="combobox" aria-expanded="true" aria-controls="busca-lista" aria-activedescendant={filas.length ? `busca-${cual}` : undefined} aria-label="Buscar un cliente, una cuenta o una página"
-            value={texto} onChange={e => { setTexto(e.target.value); setMarcada(0) }} placeholder="Cliente, teléfono, cuenta o página"
+            role="combobox" aria-expanded="true" aria-controls="busca-lista" aria-activedescendant={filas.length ? `busca-${cual}` : undefined} aria-label="Buscar un cliente, un teléfono, un serial, una cuenta o una página"
+            value={texto} onChange={e => { setTexto(e.target.value); setMarcada(0) }} placeholder="Cliente, teléfono, serial, cuenta…"
             className="h-14 min-w-0 flex-1 bg-transparent text-base text-brand-accent placeholder:text-slate-500 focus:outline-none" />
           <button type="button" onClick={onCerrar} aria-label="Cerrar buscador" className="grid h-10 w-10 flex-shrink-0 place-items-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-brand-accent"><X size={18} /></button>
         </div>
@@ -73,7 +75,7 @@ export default function Buscador({ onCerrar, onPreguntar }) {
         <div id="busca-lista" role="listbox" aria-label="Resultados" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
           {falla && !datos && <p role="status" className="px-3 py-2 text-sm text-amber-800">No pude traer los clientes. Puedes ir a una página o preguntarle a Chiki.</p>}
           {!datos && !falla && q && <p role="status" className="px-3 py-2 text-sm text-slate-600">Trayendo los clientes…</p>}
-          {vacio && <p role="status" className="px-3 py-2 text-sm text-slate-600">No hay clientes, cuentas ni páginas con “{q}”.</p>}
+          {vacio && <p role="status" className="px-3 py-2 text-sm text-slate-600">No hay clientes, cuentas, equipos ni páginas con “{q}”.</p>}
           {grupos.map(g => (
             <div key={g.nombre} role="group" aria-label={g.nombre} className="pb-1.5">
               {g.nombre !== 'Chiki' && <p aria-hidden className="px-3 pb-1 pt-1.5 text-xs font-semibold text-slate-500">{g.nombre}</p>}
@@ -86,7 +88,7 @@ export default function Buscador({ onCerrar, onPreguntar }) {
                     <Icono size={17} aria-hidden className={cn('flex-shrink-0', activa ? 'text-brand-dark' : 'text-slate-500')} />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-semibold text-brand-accent">{f.titulo}</span>
-                      {f.detalle && <span className={cn('block truncate text-[12.5px] tabular-nums', TONO[f.tono] || 'text-slate-500')}>{f.detalle}</span>}
+                      {f.detalle && <span className={cn('block text-[12.5px] leading-snug tabular-nums', TONO[f.tono] || 'text-slate-500')}>{f.detalle}</span>}
                     </span>
                     {activa && <CornerDownLeft size={15} aria-hidden className="hidden flex-shrink-0 text-slate-500 sm:block" />}
                   </div>
