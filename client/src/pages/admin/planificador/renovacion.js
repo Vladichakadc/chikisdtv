@@ -132,7 +132,11 @@ export function construirMensaje({ row, pantallas, ofertas, combo, porPantalla, 
   }
 
   let intro
-  if (combo)            intro = `Como esta cuenta tiene ${pantallas} pantallas, te dejo los precios del combo para renovarla completa:`
+  if (ofertas.length === 1) {
+    if (combo)            intro = `Como esta cuenta tiene ${pantallas} pantallas, este es el precio del combo para renovarla completa:`
+    else if (porPantalla) intro = `Esta cuenta tiene ${pantallas} pantallas — este es el precio por cada pantalla:`
+    else                  intro = 'Este es el plan para renovar:'
+  } else if (combo)            intro = `Como esta cuenta tiene ${pantallas} pantallas, te dejo los precios del combo para renovarla completa:`
   else if (porPantalla) intro = `Esta cuenta tiene ${pantallas} pantallas — estos son los precios por cada pantalla:`
   else                  intro = 'Mira las opciones:'
 
@@ -160,14 +164,17 @@ export function construirMensaje({ row, pantallas, ofertas, combo, porPantalla, 
 }
 
 // Arma todo lo del mensaje de renovación de UNA cuenta a partir de la
-// respuesta de /planificador/comprobante (catálogo y nº de cuentas del cliente)
-export function prepararRenovacion(row, datos = {}, etapa) {
+// respuesta de /planificador/comprobante (catálogo y nº de cuentas del cliente).
+// `meses`: ofrecer solo el plan de 1, 6 o 12 meses; sin él (o si el catálogo no lo
+// tiene) van todos. `ofertas` siempre trae todas, para poder elegir otra.
+export function prepararRenovacion(row, datos = {}, etapa, meses = null) {
   const pantallas = Math.max(1, Math.floor(Number(row.pantallas)) || 1)
   const oferta = ofertasDe(datos.catalogo || [], pantallas)
   const identificarCuenta = (datos.pantallasCliente || 1) > 1
   const paso = ETAPAS_COBRO[etapa] ? etapa : etapaSugerida(diasRestantesDe(row))
-  const mensaje = construirMensaje({ row, pantallas, ...oferta, identificarCuenta, etapa: paso })
-  return { ...oferta, pantallas, identificarCuenta, etapa: paso, mensaje }
+  const unica = oferta.ofertas.find(o => o.mesesPago === meses)
+  const mensaje = construirMensaje({ row, pantallas, ...oferta, ofertas: unica ? [unica] : oferta.ofertas, identificarCuenta, etapa: paso })
+  return { ...oferta, meses: unica ? meses : null, pantallas, identificarCuenta, etapa: paso, mensaje }
 }
 
 // ── Registrar renovación (formulario del Planificador) ────────────────────

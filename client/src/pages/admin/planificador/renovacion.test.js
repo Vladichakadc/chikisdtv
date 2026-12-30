@@ -281,3 +281,28 @@ describe('plan actual y plan siguiente', () => {
     expect(tipoPlanDePagos('Anual', ['Plan Mensual'])).toBeNull()
   })
 })
+
+describe('elegir el plan que se ofrece', () => {
+  const datos = { catalogo: CATALOGO }
+  it('con un plan elegido el mensaje trae solo ese, y las opciones siguen completas', () => {
+    for (const [meses, va, precio] of [[1, 'Mensual', '$15.000'], [6, 'Semestral', '$80.000'], [12, 'Anual', '$150.000']]) {
+      const r = prepararRenovacion(fila(), datos, 'dia', meses)
+      expect(r.mensaje).toContain('Este es el plan para renovar:')
+      expect(r.mensaje).toContain(`*Plan ${va} 1 Pantalla*: ${precio}`)
+      expect(r.mensaje.match(/\*Plan /g)).toHaveLength(1)
+      expect(r.ofertas).toHaveLength(3)
+      expect(r.meses).toBe(meses)
+    }
+  })
+  it('respeta el combo de las pantallas y lo dice en singular', () => {
+    const r = prepararRenovacion(fila({ pantallas: 2 }), datos, 'dia', 6)
+    expect(r.mensaje).toContain('este es el precio del combo')
+    expect(r.mensaje).toContain('$140.000')
+  })
+  it('sin elegir, o si el catálogo no tiene ese plan, van todos', () => {
+    expect(prepararRenovacion(fila(), datos, 'dia').mensaje).toContain('Mira las opciones:')
+    const r = prepararRenovacion(fila(), { catalogo: CATALOGO.slice(0, 2) }, 'dia', 12)
+    expect(r.meses).toBe(null)
+    expect(r.mensaje.match(/\*Plan /g)).toHaveLength(2)
+  })
+})

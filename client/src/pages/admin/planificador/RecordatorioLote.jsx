@@ -11,6 +11,7 @@ import { useUi } from '../../../context/UiContext'
 import { normalizarTelefono, abrirWhatsApp, avisoWhatsApp } from '../../../utils/telefono'
 import { prepararRenovacion, etapaPendiente, etapaSugerida, ETAPAS_COBRO } from './renovacion'
 import { diasLabel } from './rowHelpers'
+import { SelectorPlan } from './SelectorPlan'
 
 const nombreDe = (p) => [p.nombre, p.apellido].filter(Boolean).join(' ').trim() || p.nickname || p.idPantalla
 
@@ -23,6 +24,7 @@ export function RecordatorioLote({ directo = false, titulo, screens, recordatori
   const [indice, setIndice] = useState(0)
   const [datos, setDatos] = useState({})          // idPantalla → respuesta de /comprobante
   const [etapas, setEtapas] = useState({})        // idPantalla → etapa elegida
+  const [planes, setPlanes] = useState({})        // idPantalla → meses del único plan que se ofrece
   const [resultado, setResultado] = useState({})  // idPantalla → 'enviado' | 'copiado' | 'saltado'
   const pedidos = useRef(new Set())
 
@@ -70,7 +72,7 @@ export function RecordatorioLote({ directo = false, titulo, screens, recordatori
   const actual = iniciado ? cola[indice] : null
   const d = actual ? datos[actual.idPantalla] : null
   const etapa = actual ? etapas[actual.idPantalla] : null
-  const prep = useMemo(() => (actual && d && !d.error ? prepararRenovacion(actual, d, etapa) : null), [actual, d, etapa])
+  const prep = useMemo(() => (actual && d && !d.error ? prepararRenovacion(actual, d, etapa, planes[actual.idPantalla]) : null), [actual, d, etapa, planes])
   const tel = useMemo(() => normalizarTelefono(d?.telefono, d?.pais), [d])
   const terminado = iniciado && indice >= cola.length
   const listo = !!prep && prep.ofertas.length > 0
@@ -195,8 +197,10 @@ export function RecordatorioLote({ directo = false, titulo, screens, recordatori
               ))}
             </div>
 
+            {prep && <SelectorPlan className="mb-2.5" ofertas={prep.ofertas} meses={prep.meses} onElegir={(m) => setPlanes(s => ({ ...s, [actual.idPantalla]: m }))} />}
+
             <div className="rounded-xl p-3 shadow-sm" style={{ background: '#ECE5DD' }}>
-              <div className="rounded-xl rounded-tl-sm px-3.5 py-3 shadow-sm text-[12.5px] leading-relaxed text-slate-800 whitespace-pre-wrap max-h-[38dvh] overflow-y-auto" style={{ background: '#DCF8C6' }}>
+              <div className="rounded-xl rounded-tl-sm px-3.5 py-3 shadow-sm text-[12.5px] leading-relaxed text-slate-800 whitespace-pre-wrap md:max-h-[38dvh] overflow-y-auto" style={{ background: '#DCF8C6' }}>
                 {!d
                   ? <span className="flex items-center gap-2 text-slate-500"><Loader2 size={14} className="animate-spin" /> Preparando el mensaje…</span>
                   : d.error ? <span className="text-red-600">No se pudo consultar este cliente. Sáltalo y sigue.</span>
