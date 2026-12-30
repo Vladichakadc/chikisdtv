@@ -44,7 +44,7 @@ export function getRowVariant(screen, diasAlerta = DIAS_ALERTA_DEFAULT) {
 }
 
 // El color de cada fila (components/ui/tabla.css); vigente va sin color
-export const TONO = { alerta: 'ojo', vencido: 'mal', cortesia: 'naranja', libre: 'libre' }
+export const TONO_FILA = { alerta: 'ojo', vencido: 'mal', cortesia: 'naranja', libre: 'libre' }
 
 export function estadoBadgeVariant(estado) {
   switch ((estado || '').toUpperCase()) {
