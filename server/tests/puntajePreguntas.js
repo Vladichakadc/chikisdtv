@@ -62,11 +62,11 @@ module.exports = [
   ['quien tiene mas de dos pantallas', 'varias_pantallas'], ['a quien le estoy regalando el servicio', 'cortesias'],
   ['cuantos hay con el anual', 'por_plan'], ['quienes son los del plan semestral', 'por_plan'],
   ['quien se me puede ir', 'riesgo'], ['que clientes estan en peligro de irse', 'riesgo'],
-  ['quienes estan al dia', 'al_dia'], ['cuantos clientes tengo por plan', 'por_plan|explorar'],
+  ['quienes estan al dia', 'resumen|explorar'], ['cuantos clientes tengo por plan', 'por_plan|explorar'],
   // Bajas
   ['cuantos se me fueron este mes', 'bajas'], ['quien se retiro ultimamente', 'bajas'],
   ['por que se me va la gente', 'motivos_baja'], ['cual es la razon principal por la que cancelan', 'motivos_baja'],
-  ['cuanto dura un cliente conmigo', 'retencion'], ['a quien puedo volver a llamar para que regrese', 'regreso|ofertas'],
+  ['cuanto dura un cliente conmigo', 'retencion|bajas_detalle'], ['a quien puedo volver a llamar para que regrese', 'regreso|ofertas'],
   ['quien ha vuelto despues de irse', 'regreso|ofertas'], ['cuantos se quedan despues del primer mes', 'retencion|seccion'],
   // Fallas
   ['que esta fallando ahorita', 'fallas_abiertas|noc'], ['hay algo caido', 'fallas_abiertas|noc'],

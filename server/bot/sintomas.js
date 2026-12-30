@@ -15,9 +15,9 @@ const DE_EQUIPO = [
   ['lento o sin espacio', re('\\b(?:equipo|fire|stick|box|aparato|tv)\\b.*\\b(?:lent[oa]|pesad[oa])\\b|\\bsin (?:espacio|memoria|almacenamiento)\\b|\\b(?:memoria|almacenamiento|espacio) (?:llen[oa]|insuficiente)\\b')],
 ];
 const SINTOMAS = [
-  ['Límite de dispositivos', re('\\blimite de\\b|\\b(?:demasiados|muchos|maximo de) (?:dispositivos|equipos|pantallas)\\b|\\bya (?:esta|hay) (?:en uso|otro)|\\botro dispositivo\\b')],
+  ['Límite de dispositivos', re('\\blimite de\\b|\\b(?:demasiados|muchos|maximo de) (?:dispositivos|equipos|pantallas)\\b|\\bya (?:esta|hay) (?:en uso|otro)|\\botro dispositivo\\b|\\b(?:usando|viendo|abiert[oa]|conectad[oa])\\b.*\\b(?:en )?otr[oa] (?:lado|parte|sitio|lugar|equipo|casa|tele\\w*|persona)\\b')],
   // "¿Ana sale vencida?" pregunta por su plan: hace falta que lo diga la aplicación
-  ['Aparece vencida estando al día', re('\\b(?:le|les) (?:aparece|sale|dice|marca|muestra)\\b.*\\b(?:vencid[oa]|expirad[oa]|caducad[oa]|expiro)\\b|\\b(?:vencid[oa]|expirad[oa]|vencio|caduco)\\b.*\\b(?:al dia|ya pag(?:o|ue)|(?:pero|y|si) (?:yo )?(?:ya )?pague)\\b')],
+  ['Aparece vencida estando al día', re('\\b(?:le|les|me|nos) (?:aparece|sale|dice|marca|muestra)\\b.*\\b(?:vencid[oa]|expirad[oa]|caducad[oa]|expiro)\\b|\\b(?:vencid[oa]|expirad[oa]|vencio|caduco)\\b.*\\b(?:al dia|ya pag(?:o|ue)|(?:pero|y|si) (?:yo )?(?:ya )?pague)\\b')],
   ['Cuenta bloqueada', re('\\bcuenta\\b.*\\b(?:bloquead|suspendid|inhabilitad|desactivad)')],
   ['La aplicación pide actualizar', re('\\b(?:pide|dice)\\b(?!.*\\b(?:error|no)\\b.*\\bactualiz).*\\bactualiz')],
   ['Error al instalar o actualizar la aplicación', re('(?:\\berror\\b|\\bno\\b).*\\b(?:instal|actualiz)')],

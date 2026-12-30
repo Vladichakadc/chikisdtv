@@ -67,7 +67,7 @@ const LO_QUE_PIDE = [
   ['deuda', /\bcuant[oa] (?:es (?:que |lo que )?)?(?:le|les|te) (?:debo|estoy debiendo)\b|\bcuanto (?:me toca|tengo que|debo) (?:pagar|consignar|transferir)\w*/],
   ['vence', /\b(?:cuando|que dia|hasta cuando)\b.*\b(?:se )?me (?:vence|acaba|termina|toca|dura)\b|\bcuando (?:tengo que|debo) (?:pagar|renovar)\b|\bcuant[oa]s? (?:dias )?me quedan?\b/],
   ['retiro', /\b(?:quiero|deseo|quisiera|voy a|vamos a) (?:cancelar|retirar|suspender|terminar|quitar|dejar) (?:el |mi |ese |este |con el )?(?:servicio|plan|suscripcion)\b|\bme (?:quiero|voy a) (?:retirar|salir)\b|\bya no (?:quiero|voy a) (?:el |mi |mas |seguir|continuar|renovar)/],
-  ['varios', /\b(?:puedo|se puede|podemos|sirve|funciona)\b.*\b(?:dos|2|tres|3|varios|otro) (?:tv|tele\w*|equipos?|celulares|aparatos)\b|\b(?:puedo|se puede|podemos|sirve)\b.*\b(?:ver|verlo|usar|usarlo|poner|ponerlo|instalar|instalarlo)\b.*\b(?:celular|tablet|computador|tele\w*)\b/],
+  ['varios', /\b(?:puedo|se puede|podemos|sirve|funciona)\b.*\b(?:dos|2|tres|3|varios|otro) (?:tv|tele\w*|equipos?|celulares|aparatos)\b|\b(?:puedo|se puede|podemos|sirve)\b.*\b(?:ver|verlo|usar|usarlo|poner|ponerlo|instalar|instalarlo)\b.*\b(?:celular|tablet|computador|tele\w*)\b|\b(?:puedo|se puede|podemos|sirve|puede)\b.*\b(?:ver|verlo|usar|usarlo|poner|ponerlo)\b.*\b(?:cuarto|sala|habitacion|cocina|pieza|otra casa|otro lado|dos partes)\b/],
 ];
 const LLAMADO = { pago: 'dice que ya pagó', deuda: 'pregunta cuánto debe', vence: 'pregunta cuándo vence', retiro: 'quiere retirarse', varios: 'pregunta si puede verlo en otro equipo' };
 const QUE_SIGUE = {
@@ -77,7 +77,7 @@ const QUE_SIGUE = {
 };
 const IR = { pago: [['Abrir Pagos', '/admin/payments'], ['Renovar en el Planificador', '/admin/planificador']], retiro: [['Abrir Bajas', '/admin/bajas']], varios: [['Abrir Planes', '/admin/plans']] };
 
-const pedidoDe = (texto) => { const t = plano(texto); return /\b(?:padres?|proveedor|mensaje|costos?|gastos?|impuestos?|creditos?|recargas?|vend\w*)\b|\b[a-z]\d{1,4}\b/.test(t) ? null : LO_QUE_PIDE.find(([, r]) => r.test(t))?.[0] || null; };
+const pedidoDe = (texto) => { const t = plano(texto); return /\b(?:padres?|proveedor|mensaje|costos?|gastos?|impuestos?|creditos?|recarg\w*|vend\w*)\b|\b[a-z]\d{1,4}\b/.test(t) ? null : LO_QUE_PIDE.find(([, r]) => r.test(t))?.[0] || null; };
 
 // `cliente`: la consulta que ya sabe cuánto debe y cuándo vence alguien
 async function mensajeCliente(texto, ctx, cliente) {
