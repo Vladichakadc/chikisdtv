@@ -729,7 +729,7 @@ export default function CuentasPadrePage() {
                         {filtered.map(row => (
                           <tr key={row.cuentaId} data-tono={TONO[getVariante(row)]} className="group">
                             {COLS.map(col => <td key={col.key} className="px-4 py-3 whitespace-nowrap">{renderCell(row, col.key)}</td>)}
-                            <td className="px-2 py-3 whitespace-nowrap text-center sticky right-0 bg-white shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.05)] z-10 group-hover:bg-slate-50/50 transition-colors">
+                            <td className="px-2 py-3 whitespace-nowrap text-center sticky right-0 bg-white shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.05)] z-10 transition-colors">
                               <div className="flex items-center justify-center gap-1">
                                 {fallas && <button onClick={() => setFalla({ cuentaId: row.cuentaId })} className="cp-action-btn w-7 h-7 rounded-lg flex items-center justify-center text-red-600 hover:bg-red-50" title="Registrar falla" aria-label={`Registrar falla de ${row.cuentaId}`}><Unplug size={13} /></button>}
                                 <button onClick={() => setAvisoCuenta(row.cuentaId)} className="cp-action-btn w-7 h-7 rounded-lg flex items-center justify-center text-amber-600 hover:bg-amber-50" title="Avisar cambio de credenciales (WhatsApp)" aria-label={`Avisar cambio de credenciales de ${row.cuentaId}`}><Megaphone size={13} /></button>
