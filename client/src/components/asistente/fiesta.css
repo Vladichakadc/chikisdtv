@@ -1,0 +1,7 @@
+/* La fiesta: solo transform y opacity */
+.fiesta-papel { animation: fiesta-cae linear both; }
+.fiesta-globo { animation: fiesta-sube ease-in both; }
+.fiesta-letrero { animation: fiesta-letrero 7s cubic-bezier(.22, 1, .36, 1) both; }
+@keyframes fiesta-cae { to { transform: translate(var(--va), 108vh) rotate(var(--gira)); } }
+@keyframes fiesta-sube { 30% { transform: translate(8px, -35vh); } 65% { transform: translate(-8px, -80vh); } to { transform: translate(4px, calc(-100vh - 9rem)); } }
+@keyframes fiesta-letrero { 0% { opacity: 0; transform: translateY(-16px) scale(.94); } 7%, 93% { opacity: 1; transform: none; } 100% { opacity: 0; } }

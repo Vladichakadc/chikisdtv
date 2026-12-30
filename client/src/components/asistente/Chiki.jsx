@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import './chiki.css'
 import { CARAS_TRABAJO, EMOCIONES, HERRAMIENTAS } from './herramientasChiki'
+import { TRAJES } from './trajesChiki'
 
 const LINEA = { fill: 'none', className: 'stroke-orange-300', strokeWidth: 4, strokeLinecap: 'round', strokeLinejoin: 'round' }
 const ojos = (y, alto) => <g className="chiki-ojos"><rect x="54" y={y} width="9" height={alto} rx="4.5" /><rect x="97" y={y} width="9" height={alto} rx="4.5" /></g>
@@ -24,11 +25,15 @@ export const CARAS = {
   bosteza: <><path d="M52 56q8 7 16 0M92 56q8 7 16 0" {...LINEA} /><ellipse className="chiki-bostezo" cx="80" cy="76" rx="9" ry="10" /></>,
   cansado: <><path d="M51 53h18M91 53h18" {...LINEA} /><path d="M54 55h12v3a6 6 0 0 1-12 0zM94 55h12v3a6 6 0 0 1-12 0zM71 77h18" {...LINEA} strokeWidth={3} /></>,
   estira: FELIZ,
+  asiente: FELIZ,
+  senala: <>{ojos(49, 16)}<path d="M69 73q11 10 22 0" {...LINEA} /></>,
+  niega: <><path d="M54 46h12M94 46h12M71 78h18" {...LINEA} /><circle cx="60" cy="59" r="5.5" /><circle cx="100" cy="59" r="5.5" /></>,
+  fiesta: <><path d="M52 60q8-12 16 0M92 60q8-12 16 0" {...LINEA} /><path className="chiki-boca" d="M66 71h28q-2 15-14 15T66 71z" /></>,
   juega: FELIZ,
   duerme: <path d="M52 58q8 8 16 0M92 58q8 8 16 0M74 77h12" {...LINEA} />,
 }
-const brazo = (d, x, lado) => <g className={`chiki-brazo chiki-brazo-${lado}`}><path d={d} fill="none" className="stroke-slate-400" strokeWidth="8" strokeLinecap="round" /><circle cx={x} cy="97" r="9" className="fill-brand-primary" /></g>
-const pierna = (x, lado) => <g className={`chiki-pierna chiki-pierna-${lado}`}><path d={`M${x} 160v24`} fill="none" className="stroke-slate-400" strokeWidth="10" strokeLinecap="round" /><rect x={x - 13} y="181" width="26" height="13" rx="6.5" className="fill-brand-primary" /></g>
+const brazo = (d, x, lado, manga = 'stroke-slate-400', mano = 'fill-brand-primary') => <g className={`chiki-brazo chiki-brazo-${lado}`}><path d={d} fill="none" className={manga} strokeWidth="8" strokeLinecap="round" /><circle cx={x} cy="97" r="9" className={mano} strokeWidth="2" /></g>
+const pierna = (x, lado, zapato = 'fill-brand-primary') => <g className={`chiki-pierna chiki-pierna-${lado}`}><path d={`M${x} 160v24`} fill="none" className="stroke-slate-400" strokeWidth="10" strokeLinecap="round" /><rect x={x - 13} y="181" width="26" height="13" rx="6.5" className={zapato} /></g>
 
 // Lo que saca según de qué habla. Va encima del cuerpo, sin tapar la cara
 const COSAS = {
@@ -41,6 +46,10 @@ const COSAS = {
   tabla: <g><rect x="126" y="72" width="40" height="50" rx="5" className="fill-white stroke-slate-500" strokeWidth="3.5" /><rect x="138" y="66" width="16" height="10" rx="3" className="fill-slate-500" /><path d="M134 112V101M146 112V92M158 112V84" className="stroke-brand-primary" strokeWidth="6" strokeLinecap="round" /></g>,
 }
 export const EN_LA_MANO = new Set(['paraguas', 'reloj', 'tabla', 'plato'])
+
+// Una maraca en cada mano, para la fiesta
+const maraca = (x, lado) => <g className={`chiki-maraca chiki-maraca-${lado}`}><path d={`M${x} 104V82`} className="stroke-amber-700" strokeWidth="6" strokeLinecap="round" /><ellipse cx={x} cy="66" rx="13" ry="17" className="fill-rose-500" /><path d={`M${x - 12} 62q12 6 24 0M${x - 12} 71q12 6 24 0`} fill="none" className="stroke-amber-300" strokeWidth="4" /></g>
+const FIESTA = { manos: 'dos', dibujo: <>{maraca(12, 'izq')}{maraca(148, 'der')}</> }
 
 // Sigue con la mirada el puntero o el último toque, y vuelve al frente
 function useMirada(ref, viva) {
@@ -67,20 +76,22 @@ function useMirada(ref, viva) {
 
 // Robot del asistente, de cuerpo completo. `soloCabeza`: para un botón pequeño.
 // `viva`: se mueve y mira; en el botón se queda quieto para no distraer.
-// `cosa`: lo que tiene en la mano o puesto (COSAS)
-export default function Chiki({ estado = 'reposo', cosa, soloCabeza = false, viva = false, className }) {
-  const ref = useRef(null), h = soloCabeza ? null : HERRAMIENTAS[estado]
+// `cosa`: lo que tiene en la mano o puesto (COSAS). `traje`: el de la temporada
+export default function Chiki({ estado = 'reposo', cosa, traje, soloCabeza = false, viva = false, className }) {
+  const ref = useRef(null), h = soloCabeza ? null : estado === 'fiesta' ? FIESTA : HERRAMIENTAS[estado], t = TRAJES[traje]
   useMirada(ref, viva && estado !== 'camina' && !h)
   return (
     <svg ref={ref} viewBox={soloCabeza ? '10 0 140 116' : '0 0 160 200'} className={`chiki ${viva ? 'chiki-viva' : ''} ${className || ''}`} data-estado={estado} data-mano={h?.manos || (EN_LA_MANO.has(cosa) ? 'der' : undefined)} aria-hidden="true" focusable="false">
       {h?.fondo}
       <g className="chiki-todo">
+      {!soloCabeza && t?.atras}
       {!soloCabeza && <>
-        {pierna(66, 'izq')}{pierna(94, 'der')}
-        {brazo('M48 132L14 99', 12, 'izq')}{brazo('M112 132L146 99', 148, 'der')}
+        {pierna(66, 'izq', t?.zapato)}{pierna(94, 'der', t?.zapato)}
+        {brazo('M48 132L14 99', 12, 'izq', t?.manga, t?.mano)}{brazo('M112 132L146 99', 148, 'der', t?.manga, t?.mano)}
         <g className="chiki-cuerpo">
           <rect x="70" y="98" width="20" height="18" className="fill-slate-500" />
           <path d="M44 158q-3-46 36-46t36 46q0 8-9 8H53q-9 0-9-8z" className="fill-brand-primary" />
+          {t?.cuerpo}
           <rect x="62" y="127" width="36" height="25" rx="7" className="fill-brand-accent" /><path d="M75 133.5v12l10-6z" className="fill-orange-300" />
         </g>
         <path className="chiki-onda stroke-brand-primary" d="M8 48q-8 17 0 34M152 48q8 17 0 34" fill="none" strokeWidth="4" strokeLinecap="round" />
@@ -93,6 +104,7 @@ export default function Chiki({ estado = 'reposo', cosa, soloCabeza = false, viv
         <path d="M26 58Q26 6 80 6T134 58" fill="none" className="stroke-brand-primary" strokeWidth="6" />
         <rect x="16" y="50" width="18" height="30" rx="8" className="fill-brand-primary" /><rect x="126" y="50" width="18" height="30" rx="8" className="fill-brand-primary" />
         <path d="M26 80Q28 106 56 107" fill="none" className="stroke-slate-400" strokeWidth="4" strokeLinecap="round" /><circle cx="59" cy="107" r="5" className="fill-slate-400" />
+        {t?.cabeza}
         <g className="chiki-mirada fill-orange-300">{(h && (CARAS_TRABAJO[h.cara] || CARAS[h.cara])) || CARAS[estado] || CARAS.reposo}</g>
         {cosa === 'gafas' && COSAS.gafas}
       </g>

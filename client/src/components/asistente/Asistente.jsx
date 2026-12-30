@@ -9,6 +9,7 @@ import AvisoVoz from './AvisoVoz'
 import AccesosCuenta from './AccesosCuenta'
 import BajarLista from './BajarLista'
 import { chikiVisible, guardarChiki } from './chikiVisible'
+import { ChikiAlLado, ChikiSeAsoma, useGesto } from './ChikiResponde'
 import Grafico, { Avance, Barra, Indicador } from './Grafico'
 import EnvioFalla from './EnvioFalla'
 import MensajeListo from './MensajeListo'
@@ -297,18 +298,14 @@ export default function Asistente({ abierto, pedido, onCerrar }) {
   // Lo que se tocó en el saludo de la página, una sola vez
   const atendido = useRef(null)
   useEffect(() => { if (abierto && pedido && atendido.current !== pedido) { atendido.current = pedido; preguntar(pedido.texto) } }, [abierto, pedido]) // eslint-disable-line react-hooks/exhaustive-deps
-  // Baila en la página, que es donde está: apenas cierran el chat
-  const pidioBaile = mensajes[ultimo]?.intencion === 'baila'
-  useEffect(() => {
-    if (abierto || !pidioBaile) return undefined
-    const t = setTimeout(() => window.dispatchEvent(new CustomEvent('chikisdtv:aviso', { detail: 'baila' })), 400)
-    return () => clearTimeout(t)
-  }, [abierto, pidioBaile])
+  // Chiki acompaña cada respuesta con un gesto, fuera de la conversación
+  const gesto = useGesto(abierto && ultimo > 0 && mensajes[ultimo].de === 'bot' ? sinLeer(mensajes) : [], ultimo)
 
   const mostrarChiki = (v) => { setConChiki(v); guardarChiki(v) }
 
   if (!abierto) return null
-  return (
+  return (<>
+    {conChiki && <ChikiAlLado gesto={gesto} haciendo={oyendo ? 'oye' : ocupado ? 'piensa' : sonando !== null ? 'habla' : 'reposo'} />}
     <section ref={panel} role="dialog" aria-label="Chiki, asistente"
       className="fixed inset-0 z-[60] flex flex-col bg-ui-background md:inset-auto md:bottom-5 md:right-5 md:h-[min(620px,calc(100dvh-2.5rem))] md:w-[390px] md:overflow-hidden md:rounded-2xl md:border md:border-ui-border md:shadow-2xl">
       <div className="flex h-14 flex-shrink-0 items-center justify-between bg-brand-accent pl-4 pr-2 text-white">
@@ -361,7 +358,8 @@ export default function Asistente({ abierto, pedido, onCerrar }) {
       )}
 
       <form onSubmit={(e) => { e.preventDefault(); preguntar(texto) }}
-        className="flex flex-shrink-0 items-center gap-2 border-t border-ui-border bg-ui-surface p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        className="relative flex flex-shrink-0 items-center gap-2 border-t border-ui-border bg-ui-surface p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        {conChiki && <ChikiSeAsoma gesto={gesto} />}
         <input ref={campo} value={texto} onChange={(e) => setTexto(e.target.value)} maxLength={MAX_TEXTO} readOnly={!!oyendo} aria-label="Escribe tu pregunta" placeholder={{ espera: 'Habla ahora', voz: 'Te escucho. Toca ■ al terminar', entendiendo: 'Entendiendo…' }[oyendo] || 'Escribe tu pregunta'}
           className="h-11 min-w-0 flex-1 rounded-xl border border-ui-border bg-ui-background px-3 text-base text-slate-800 outline-none placeholder:text-slate-500 focus:border-brand-primary md:text-sm" />
         {texto.trim() && !oyendo ? (
@@ -375,5 +373,5 @@ export default function Asistente({ abierto, pedido, onCerrar }) {
         )}
       </form>
     </section>
-  )
+  </>)
 }

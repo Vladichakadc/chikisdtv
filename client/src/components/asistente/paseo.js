@@ -41,6 +41,9 @@ export function siguiente(lista, dichos, ultimoTipo, gustos = {}) {
   const todos = lista.filter(c => !dichos.includes(c.clave)), gusta = todos.filter(c => !aburre(gustos[c.tipo]))
   const libres = gusta.length ? gusta : todos
   if (!libres.length) return null
+  // Superar el año pasado se celebra apenas se sabe
+  const fiesta = libres.find(c => c.festeja)
+  if (fiesta) return fiesta
   // Hambre, sueño o cansancio no esperan turno; jugar sí
   const siente = ultimoTipo !== 'animo' && libres.find(c => c.tipo === 'animo' && c.accion !== 'jugar')
   if (siente) return siente

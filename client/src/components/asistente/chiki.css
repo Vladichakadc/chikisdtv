@@ -113,12 +113,33 @@
 .chiki-viva[data-estado="sorprendido"] .chiki-todo { animation: chiki-salto .5s ease-in-out 1; }
 .chiki-viva[data-estado="enamorado"] .chiki-cabeza { animation: chiki-ladea .8s ease-in-out infinite alternate; }
 
+/* Gestos de cada respuesta */
+.chiki-viva[data-estado="asiente"] .chiki-cabeza { animation: chiki-asiente .55s ease-in-out 3; }
+.chiki-viva[data-estado="asiente"] .chiki-brazo-der { transform: rotate(-8deg) scale(.85); }
+.chiki-viva[data-estado="niega"] .chiki-cabeza { animation: chiki-no .45s ease-in-out 3; }
+.chiki-viva[data-estado="senala"] .chiki-brazo-der { animation: chiki-senala .6s ease-in-out infinite alternate; }
+.chiki-viva[data-estado="senala"] .chiki-cabeza { animation: chiki-ladea .9s ease-in-out infinite alternate; }
+/* La fiesta: baila con una maraca en cada mano */
+.chiki-viva[data-estado="fiesta"] .chiki-todo { animation: chiki-baile .9s ease-in-out infinite; }
+.chiki-viva[data-estado="fiesta"] .chiki-boca { animation: chiki-boca .25s ease-in-out infinite alternate; }
+.chiki .chiki-maraca { transform-box: view-box; transform-origin: 148px 97px; }
+.chiki .chiki-maraca-izq { transform-origin: 12px 97px; }
+.chiki-viva .chiki-maraca { animation: chiki-maraca .22s ease-in-out infinite alternate; }
+.chiki-viva .chiki-maraca-izq { animation-direction: alternate-reverse; }
+.chiki .chiki-cometa { transform-origin: 90% 100%; }
+.chiki-viva .chiki-cometa { animation: chiki-cometa 3.4s ease-in-out infinite alternate; }
+
 /* Lo que pasa al soltarlo desde arriba */
 .chiki-viva[data-estado="mareado"] .chiki-todo { animation: chiki-mareo .5s ease-in-out 3 alternate; }
 .chiki-viva[data-estado="mareado"] .chiki-giro { animation: chiki-giro .9s linear infinite; }
 .chiki-zeta { animation: chiki-zeta 3s ease-in-out infinite; }
 .chiki-saludo { animation: chiki-asoma .45s cubic-bezier(.22, 1, .36, 1) both; }
 
+@keyframes chiki-asiente { 50% { transform: translateY(6px) rotate(3deg); } }
+@keyframes chiki-no { 25% { transform: translateX(-5px) rotate(-4deg); } 75% { transform: translateX(5px) rotate(4deg); } }
+@keyframes chiki-senala { from { transform: rotate(38deg) scale(.95); } to { transform: rotate(30deg) scale(1.08); } }
+@keyframes chiki-maraca { from { transform: rotate(-16deg); } to { transform: rotate(16deg); } }
+@keyframes chiki-cometa { from { transform: rotate(-5deg); } to { transform: rotate(6deg); } }
 @keyframes chiki-paso { from { transform: rotate(20deg); } to { transform: rotate(-20deg); } }
 @keyframes chiki-andar { 0%, 100% { transform: rotate(-1.5deg); } 25%, 75% { transform: translateY(-3px); } 50% { transform: rotate(1.5deg); } }
 @keyframes chiki-brazo-anda-der { from { transform: rotate(78deg) scale(.55); } to { transform: rotate(52deg) scale(.6); } }
@@ -184,5 +205,5 @@
 @keyframes chiki-asoma { from { opacity: 0; transform: translateY(12px) scale(.96); } }
 
 /* Lo que comenta mientras anda por la página: el globo queda sobre su cabeza */
-.chiki-globo { bottom: 5.75rem; animation: chiki-asoma .3s cubic-bezier(.22, 1, .36, 1) both; }
-@media (min-width: 768px) { .chiki-globo { bottom: 9.25rem; } }
+.chiki-globo { bottom: 6.1rem; animation: chiki-asoma .3s cubic-bezier(.22, 1, .36, 1) both; }
+@media (min-width: 768px) { .chiki-globo { bottom: 9.75rem; } }
