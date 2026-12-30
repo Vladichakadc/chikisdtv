@@ -15,7 +15,7 @@ const { consultas, EJEMPLOS } = require('./consultas');
 const { EJEMPLO_DE } = require('./intenciones');
 const { conAnio, nombreDe, mesesDe, aniosDe } = require('./entidades');
 const { buscarClientes } = require('./clientes');
-const { corregir } = require('./lenguaje');
+const { corregir, parecida, sonido } = require('./lenguaje');
 const { coloquial } = require('./coloquial');
 const { pideExcel, tablaDe, tablaEntera } = require('./aExcel');
 const { recordar } = require('./recordar');
@@ -111,6 +111,13 @@ async function dosPreguntas(texto) {
   return a.intencion && b.intencion && a.intencion !== b.intencion ? [m[1], m[2]] : null;
 }
 
+// Alguna palabra suena o se escribe casi como el nombre de un cliente
+async function seParece(letras) {
+  if (!letras.length) return false;
+  const propios = [...new Set((await buscarClientes(null)).flatMap(c => palabras([c.nombre, ...c.nicknames].join(' '))))].filter(w => w.length > 2);
+  return letras.some(w => propios.some(p => sonido(p) === sonido(w) || (w.length > 3 && parecida(w, p))));
+}
+
 async function contestar(completo, previo, original, ruta) {
   // Pedir un dibujo no depende del parecido de las palabras (graficar.js)
   const resto = sinGrafica(completo) ?? sigueDibujo(completo, previo);
@@ -146,7 +153,7 @@ async function contestarA(texto, previo, original, ruta, { max: tope } = {}) {
   const sigue = clara ? null : seguir(texto, previo, { nombre, esCliente, propia });
   const directa = sigue ? null : propia;
   const { intencion, motor, parecidas = [] } = sigue ? { intencion: sigue.intencion, motor: 'contexto' } : directa ? { intencion: directa, motor: 'reglas' } : await clasificar(texto);
-  const elegida = sigue || directa ? intencion : afinar(texto, intencion, { nombre, esCliente });
+  const elegida = sigue || directa ? intencion : afinar(texto, intencion, { nombre, esCliente, seParece: await seParece(letras) });
   if (!elegida) {
     // Habla de un equipo o de la aplicación: mejor los temas de soporte que se parecen
     const temas = cercanos(texto);
@@ -179,7 +186,7 @@ async function contestarA(texto, previo, original, ruta, { max: tope } = {}) {
 }
 
 // Datos concretos del mensaje que pesan más que el parecido de las palabras
-function afinar(texto, intencion, { nombre, esCliente }) {
+function afinar(texto, intencion, { nombre, esCliente, seParece }) {
   const t = plano(texto);
   if (/\berror\D{0,12}\d{3}\b|\btime ?out\b/.test(t)) return 'guia_falla';
   if (/\bcuentas? padres?\b/.test(t) && !['fallas_abiertas', 'recargas', 'costo_pantalla'].includes(intencion)) return 'cuentas_padre';
@@ -198,7 +205,8 @@ function afinar(texto, intencion, { nombre, esCliente }) {
   if (esCliente && intencion !== 'cliente') return 'cliente';
   if (!intencion && reconocer(texto).tipo && !/\b(traduc\w*|dame|dime|haz\w*)\b/.test(t)) return 'guia_falla';
   // "¿cuánto debe Rogas?": sin otra lectura posible, se busca un nombre parecido
-  if (!intencion && nombre.length && nombre.length <= 3 && !/^(quien|que|como|donde|traduce)\b/.test(t) && (aspectoDe(texto) || nombre.length === palabras(texto).length)) return 'cliente';
+  // "hemos crecido" o "pon música" no son de nadie: hace falta que se parezca a alguno
+  if (!intencion && nombre.length && nombre.length <= 3 && !/^(quien|que|como|donde|traduce)\b/.test(t) && (aspectoDe(texto) || (nombre.length === palabras(texto).length && seParece))) return 'cliente';
   return intencion;
 }
 

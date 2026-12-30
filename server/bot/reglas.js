@@ -77,8 +77,10 @@ async function regla(texto, { esCliente = false, ruta } = {}) {
   if (!esCliente && dice(/\bvencen?\b.*\by? ?(cuanto|cuanta plata) (suman?|es|seria|entra\w*|recib\w*|da|dan)\b/)) return 'por_cobrar';
   if (!esCliente && dice(PODRIAN_IRSE)) return 'riesgo';
   if (!esCliente && dice(/^(quien(es)?|que clientes|cuantos clientes|clientes|cuantos)( que)? (estan?|van?|siguen?) al dia$/)) return 'explorar';
+  if (!esCliente && dice(/\b(mejor|peor|mas|menos)( \w+)? que (el|la|en el|en la|lo del) (mes|ano|semana|quincena)\b/) && !dice(/\b(semana|quincena|client\w*|fallas?|bajas?)\b/)) return 'comparar';
   // "¿en qué mes me fue mejor?" no reparte clientes por mes
   if (!esCliente && dice(/\b(en )?(que|cual) mes\b.*\b(mejor|peor|mas|menos)\b/) && !dice(/\b(client\w*|bajas?|fallas?|equipos?|recargas?|gast\w*|plan(es)?|que \w+)\b(?!.*\b(vend\w*|fue|gan\w*)\b)/)) return 'mejor_mes';
+  if (!esCliente && dice(/\b(que|cual) bancos?\b.*\bmas\b/)) return 'medios_pago';
   if (!esCliente && dice(/\bpag\w* mas (por|con) \w+ (o|que) (por |con )?\w+/)) return 'medios_pago';
   if (!esCliente && dice(/\ba quien(es)? (ya )?se les? (vencio|paso|acabo|termino)\b/) && !periodoDe(t).dicho) return 'vencidas';
   if (!esCliente && dice(/^(y |chiki )?(ponme al dia|que hay de nuevo|que novedades (hay|tienes)|novedades|alertas|que alertas (hay|tienes)|(que es )?lo mas importante( de)? hoy|resumen de hoy|que paso (hoy|esta semana)|hay algo (raro|urgente|importante|fuera de lo normal)( hoy)?)$/)) return 'al_dia';

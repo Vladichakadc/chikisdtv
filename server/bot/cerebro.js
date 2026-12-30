@@ -41,7 +41,7 @@ const raiz = (w) => (/\d/.test(w) || w.length < 4 ? w : w.replace(/(es|[oa]s?|s)
 // ── Respaldo: parecido de cada frase con la pregunta (coseno con pesos: una
 // palabra que está en todas las intenciones pesa poco) ──────────────────────
 // "que", "hay" o "este" están en cualquier pregunta: solo cuentan si no hay más
-const VACIAS = new Set('que quien quienes cual cuales como cuanto cuanta cuantos cuantas hay tengo tiene tienen a al el la los las un una de del en este esta estan estoy hubo soy nos ya cada tanto cosa algo va van fue ser hacer hago puedo se me mi mis he ha han lo le les es son por para con dame dime muestra muestrame y o si'.split(' '));
+const VACIAS = new Set('que quien quienes cual cuales como cuanto cuanta cuantos cuantas hay tengo tiene tienen a al el la los las un una de del en este esta estan estoy hubo soy nos ya cada tanto cosa algo va van fue ser hacer hago puedo se me mi mis he ha han lo le les es son por para con dame dime muestra muestrame y o si mucho mucha muchos muchas todo toda todos todas casi alguien algo alguno alguna algunos tan poco otro otra'.split(' '));
 const vector = (frase) => {
   // "marzo" vale como "mes": cuál es lo lee entidades.js
   const ws = palabras(conSinonimos(frase)).map(w => (MESES.includes(w) ? 'mes' : w)), utiles = ws.filter(w => !VACIAS.has(w));
@@ -62,15 +62,15 @@ function clasificarRespaldo(texto) {
   const todas = vector(texto), suyas = todas.filter(r => enCuantas.has(r));
   if (!suyas.length) return { intencion: null, confianza: 0, motor: 'respaldo', parecidas: [] };
   const n = Math.hypot(norma(suyas), AJENA * Math.sqrt(todas.length - suyas.length));
-  const mejores = new Map();
+  const mejores = new Map(), apoyo = new Map();
   for (const f of FRASES) {
     const comunes = f.raices.filter(r => suyas.includes(r));
     const confianza = comunes.reduce((s, r) => s + peso(r) ** 2, 0) / (n * norma(f.raices));
-    if (confianza > (mejores.get(f.intencion) || 0)) mejores.set(f.intencion, confianza);
+    if (confianza > (mejores.get(f.intencion) || 0)) { mejores.set(f.intencion, confianza); apoyo.set(f.intencion, comunes.length); }
   }
   const orden = [...mejores].sort((a, b) => b[1] - a[1]), [intencion, confianza] = orden[0] || [null, 0];
   const ajenas = todas.length - suyas.length;
-  return { ajenas, conocidas: suyas.length, intencion: confianza >= CONFIANZA_RESPALDO ? intencion : null, confianza, motor: 'respaldo', parecidas: orden.slice(0, 3).filter(([, c]) => c >= 0.25).map(([i]) => i) };
+  return { ajenas, comunes: apoyo.get(intencion) || 0, conocidas: suyas.length, intencion: confianza >= CONFIANZA_RESPALDO ? intencion : null, confianza, motor: 'respaldo', parecidas: orden.slice(0, 3).filter(([, c]) => c >= 0.25).map(([i]) => i) };
 }
 
 // ── NLP.js ──────────────────────────────────────────────────────────────────
@@ -115,7 +115,9 @@ async function clasificar(texto) {
   const extra = !respaldo.ajenas ? 0 : respaldo.ajenas >= respaldo.conocidas ? CONFIANZA_SOLA - CONFIANZA_ACUERDO : CONFIANZA_AJENA;
   if (suya && suya === otra && respaldo.confianza >= CONFIANZA_ACUERDO + extra) return { intencion: suya, confianza: r.score, motor: 'nlp.js', parecidas: respaldo.parecidas };
   const parecidas = [...new Set([suya, ...respaldo.parecidas].filter(Boolean))].slice(0, 3);
-  if (respaldo.confianza >= CONFIANZA_SOLA + extra) return { ...respaldo, parecidas };
+  // Una sola palabra en común no basta si el otro motor entendió otra cosa:
+  // "¿qué sigue?" no pregunta cuántos clientes siguen
+  if (respaldo.confianza >= CONFIANZA_SOLA + extra && (respaldo.comunes > 1 || !suya || suya === otra)) return { ...respaldo, parecidas };
   return { intencion: null, confianza: 0, motor: 'nlp.js', parecidas: respaldo.confianza ? parecidas : [] };
 }
 
