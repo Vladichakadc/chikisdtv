@@ -18,6 +18,7 @@ import { KpiCard } from '../../components/ui/KpiCard'
 import SubirExcelModal from './inventario/SubirExcelModal'
 import { GuardarFiltros } from '../../components/ui/GuardarFiltros'
 import { filtrosIniciales } from '../../utils/filtrosGuardados'
+import { useBusquedaInicial } from '../../hooks/useBusquedaInicial'
 
 // Paleta fija por referencia: el mismo color identifica a la referencia en las
 // gráficas y en el punto de color de la tabla (mapeo consistente en toda la vista)
@@ -101,6 +102,7 @@ export default function DevicesPage() {
   const [filterEstadoInv, setFilterEstadoInv] = useState(inicial.estados)
   const [filterRefInv, setFilterRefInv] = useState(inicial.referencias)
   const [search, setSearch] = useState('')
+  useBusquedaInicial(q => { setTab('inventario'); setFilterEstadoInv([]); setFilterRefInv([]); setSearch(q) })
 
   const estadosInv = useMemo(
     () => [...new Set(inventario.map(estadoVisible))],

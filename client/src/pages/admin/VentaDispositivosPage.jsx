@@ -14,7 +14,8 @@
 
 import { propsOrden } from '../../utils/tabla'
 import { useEffect, useState, useMemo } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
+import { useBusquedaInicial } from '../../hooks/useBusquedaInicial'
 import { todayStr } from '../../utils/dateUtils'
 import {
   Search, Plus, Pencil, Trash2, X,
@@ -538,7 +539,6 @@ const faltaCosto = (venta) => !(Number(venta.costo) > 0)
 
 export default function VentaDispositivosPage() {
   const { showToast } = useUi()
-  const location  = useLocation()
   const navigate  = useNavigate()
 
   const [rows, setRows]         = useState([])
@@ -546,6 +546,7 @@ export default function VentaDispositivosPage() {
   const [error, setError]       = useState(null)
   const [search, setSearch]     = useState('')
   const [soloSinCosto, setSoloSinCosto] = useState(false)
+  useBusquedaInicial(q => { setSoloSinCosto(false); setSearch(q) })
   const [sortCol, setSortCol]   = useState('fecha')
   const [sortDir, setSortDir]   = useState('desc')
   const [explain, setExplain]   = useState(null)
