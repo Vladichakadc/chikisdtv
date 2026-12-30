@@ -1080,9 +1080,9 @@ export default function VentaDispositivosPage() {
                             </tr>
                           </thead>
                           <tbody>
-                            {filtered.map((row, i) => (
+                            {filtered.map(row => (
                               <tr key={row.idVM}
-                                  className={`border-b border-slate-100 ${i % 2 === 0 ? 'bg-white' : 'bg-slate-50/40'}`}>
+                                  data-tono={row.debe === 'SI' && Number(row.saldoDebe) > 0 ? 'ojo' : undefined}>
                                 {COLS.map(col => (
                                   <td key={col.key} className="px-3 py-2.5 whitespace-nowrap">
                                     {renderCell(row, col.key)}

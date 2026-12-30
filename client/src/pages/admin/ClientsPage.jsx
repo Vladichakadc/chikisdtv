@@ -42,7 +42,6 @@ import { CANALES, SIN_CANAL } from '../../config/canales'
 import { GuardarFiltros } from '../../components/ui/GuardarFiltros'
 import { filtrosIniciales } from '../../utils/filtrosGuardados'
 
-
 /* ══════════════════════════════════════════════════════════════
    DESIGN TOKENS (Huashu — brand Teal/Emerald para Clientes)
 ══════════════════════════════════════════════════════════════ */
@@ -101,12 +100,9 @@ const CSS = `
 
   .cl-search:focus { outline: none; box-shadow: 0 0 0 3px rgba(20,184,166,.18) }
 
-
-
-  .cl-action-btn { transition: all .18s ease; opacity: 0 }
+  .cl-action-btn { transition: all .18s ease; opacity: .8 }
   tr:hover .cl-action-btn, .cl-action-btn:focus-visible { opacity: 1 }
   /* En pantallas táctiles no hay "hover": las acciones siempre visibles */
-  @media (hover: none) { .cl-action-btn { opacity: 1 } }
   .cl-action-btn:hover { transform: scale(1.15) }
 
   @media (prefers-reduced-motion: reduce) {

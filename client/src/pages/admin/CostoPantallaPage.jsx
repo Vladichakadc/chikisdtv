@@ -86,9 +86,7 @@ const CSS = `
 
   .iv-search:focus { outline: none; box-shadow: 0 0 0 3px rgba(249,115,22,.18) }
 
-
-
-  .iv-action-btn { transition: all .18s ease; opacity: 0 }
+  .iv-action-btn { transition: all .18s ease; opacity: .8 }
   tr:hover .iv-action-btn { opacity: 1 }
   .iv-action-btn:hover { transform: scale(1.15) }
 
@@ -98,7 +96,6 @@ const CSS = `
     .iv-orb-1,.iv-orb-2,.iv-skeleton { animation: none !important; transition: none !important }
   }
 `
-
 
 // ─── Columnas ─────────────────────────────────────────────────────────────────
 

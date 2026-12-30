@@ -98,11 +98,8 @@ const CSS = `
 
   .cp-search:focus { outline: none; box-shadow: 0 0 0 3px rgba(79,70,229,.18) }
 
-
-
-  .cp-action-btn { transition: all .18s ease; opacity: 0 }
+  .cp-action-btn { transition: all .18s ease; opacity: .8 }
   tr:hover .cp-action-btn { opacity: 1 }
-  @media (hover: none) { .cp-action-btn { opacity: 1 } }
   .cp-action-btn:hover { transform: scale(1.15) }
 
   @media (prefers-reduced-motion: reduce) {
