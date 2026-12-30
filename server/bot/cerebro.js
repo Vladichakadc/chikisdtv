@@ -4,6 +4,7 @@
 // respaldo de este archivo; el CRM nunca depende del asistente para arrancar.
 const { INTENCIONES } = require('./intenciones');
 const { MESES, plano, palabras } = require('./texto');
+const { verboDe } = require('./verbos');
 
 const CONFIANZA_RESPALDO = 0.5; // el respaldo solo
 const CONFIANZA_ACUERDO = 0.25; // los dos motores dicen lo mismo
@@ -36,7 +37,7 @@ const SINONIMOS = [
 ];
 // Sin signos: "¿cuántos clientes tengo?" y "cuantos clientes tengo" son lo mismo
 const conSinonimos = (t) => SINONIMOS.reduce((x, [de, a]) => x.replace(de, a), plano(t).replace(/[^a-z0-9ñ -]+/g, ' ').replace(/\s+/g, ' ').trim());
-const raiz = (w) => (/\d/.test(w) || w.length < 4 ? w : w.replace(/(es|[oa]s?|s)$/, '').slice(0, 5));
+const raiz = (w) => verboDe(w) || (/\d/.test(w) || w.length < 4 ? w : w.replace(/(es|[oa]s?|s)$/, '').slice(0, 5));
 
 // ── Respaldo: parecido de cada frase con la pregunta (coseno con pesos: una
 // palabra que está en todas las intenciones pesa poco) ──────────────────────
