@@ -1,6 +1,6 @@
 import { NavLink, Outlet, useNavigate, useLocation } from 'react-router-dom'
-import { Tv, LogOut, Menu, X, ChevronDown, ChevronsLeft, MessageCircle } from 'lucide-react'
-import { lazy, useState, useEffect, useRef, Suspense, useLayoutEffect } from 'react'
+import { Tv, LogOut, Menu, X, ChevronDown, ChevronsLeft, MessageCircle, Search } from 'lucide-react'
+import { lazy, useCallback, useState, useEffect, useRef, Suspense, useLayoutEffect } from 'react'
 import { cn } from '../utils/cn'
 import { moduloDe } from '../utils/tabla'
 import { grupoDe, navSections, paginaDe } from './navegacion'
@@ -11,6 +11,7 @@ import ChikiVivo from '../components/asistente/ChikiVivo'
 import Fiesta from '../components/asistente/Fiesta'
 import Protegido from '../components/ui/Protegido'
 import BajarParaActualizar from '../components/ui/BajarParaActualizar'
+import Buscador from '../components/buscador/Buscador'
 import AvisoRecordatorios from '../components/asistente/AvisoRecordatorios'
 
 /* ─── Estilos propios del shell: scrollbar fino, revelado del drawer,
@@ -45,6 +46,8 @@ const Asistente = lazy(() => import('../components/asistente/Asistente'))
 // Menú abierto o contraído (solo desktop): se recuerda en este navegador
 const CLAVE_MENU = 'chikisdtv:menu'
 
+const TECLA = /Mac|iPhone|iPad/.test(navigator.platform || '') ? '⌘K' : 'Ctrl K'
+
 export default function DashboardLayout() {
   const navigate = useNavigate()
   const location = useLocation()
@@ -58,6 +61,19 @@ export default function DashboardLayout() {
   // El color de las tablas depende del módulo abierto (components/ui/tabla.css)
   useLayoutEffect(() => { document.documentElement.dataset.modulo = moduloDe(location.pathname) }, [location.pathname])
   const preguntarAChiki = (texto) => abrir({ pedido: { texto } })
+  // Buscador rápido: la lupa del menú o Ctrl+K (⌘K). No se abre encima de otra ventana
+  const [buscando, setBuscando] = useState(false)
+  const abrirBuscador = () => { setMobileOpen(false); setBuscando(true) }
+  const cerrarBuscador = useCallback(() => setBuscando(false), [])
+  useEffect(() => {
+    const tecla = (e) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== 'k') return
+      e.preventDefault()
+      if (!document.querySelector('[aria-modal="true"]')) setBuscando(true)
+    }
+    window.addEventListener('keydown', tecla)
+    return () => window.removeEventListener('keydown', tecla)
+  }, [])
   // Al cerrar, el teclado vuelve al botón que lo abre y no al inicio de la página
   useEffect(() => {
     if (!asistente.usado || asistente.abierto || document.activeElement !== document.body) return
@@ -177,6 +193,14 @@ export default function DashboardLayout() {
         )}
 
         <div className="mx-4 h-px flex-shrink-0 bg-gradient-to-r from-transparent via-slate-700/80 to-transparent" />
+
+        <div className={cn('flex-shrink-0 px-3 pt-3', !showLabels && 'md:grid md:place-items-center')}>
+          <button type="button" onClick={abrirBuscador} aria-label="Buscar cliente, cuenta o página" title={showLabels ? undefined : `Buscar (${TECLA})`}
+            className={cn('flex min-h-[42px] items-center gap-3 rounded-xl bg-white/[.07] text-[13.5px] text-slate-300 ring-1 ring-white/10 transition-colors hover:bg-white/[.12] hover:text-white touch-manipulation md:min-h-[38px]', showLabels ? 'w-full px-3' : 'w-full px-3 md:w-11 md:justify-center md:px-0')}>
+            <Search size={17} className="flex-shrink-0" />
+            {showLabels && <><span className="flex-1 text-left">Buscar</span><kbd className="hidden font-sans text-[11px] text-slate-400 md:inline">{TECLA}</kbd></>}
+          </button>
+        </div>
 
         {/* ─── Navegación ──────────────────────────────────────────────────── */}
         <nav className={cn('cx-nav flex-1 overflow-y-auto overflow-x-hidden py-3', mobileOpen && 'cx-stagger')}>
@@ -351,6 +375,10 @@ export default function DashboardLayout() {
             </p>
             {pagina && <p className="text-[10px] font-medium text-slate-400 leading-tight">ChikidsTV · Admin</p>}
           </div>
+          <button type="button" onClick={abrirBuscador} aria-label="Buscar cliente, cuenta o página"
+            className="grid h-10 w-10 flex-shrink-0 place-items-center rounded-xl transition-colors hover:bg-white/10 active:bg-white/15 touch-manipulation">
+            <Search size={20} />
+          </button>
           {/* Con Chiki en la página se le toca a él; oculto, queda este botón */}
           {!chikiVisible() && (
             <button
@@ -393,6 +421,7 @@ export default function DashboardLayout() {
           <MessageCircle size={18} className="text-brand-primary" /> Preguntar
         </button>
       )}
+      {buscando && <Protegido callado><Buscador onCerrar={cerrarBuscador} onPreguntar={preguntarAChiki} /></Protegido>}
       <Protegido callado><AvisoRecordatorios /></Protegido>
       <Protegido callado><Fiesta /></Protegido>
       <Protegido callado>{!asistente.abierto && chikiVisible() && <ChikiVivo onAbrir={abrirAsistente} onPreguntar={preguntarAChiki} />}</Protegido>
