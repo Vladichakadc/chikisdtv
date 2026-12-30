@@ -22,6 +22,7 @@ import { compartirImagen, puedeCompartir } from '../../../utils/imagen'
 import { ImagenLista } from '../../../components/ui/ImagenLista'
 import { useImagenPrecargada } from '../../../hooks/useImagenPrecargada'
 import { PlanesRenovacion } from './PlanesRenovacion'
+import { SelectorPlan } from './SelectorPlan'
 import { ComprobantePago } from './ComprobantePago'
 
 const ESTADO_STYLE = {
@@ -82,10 +83,12 @@ export function ComprobanteModal({ row, onClose, onRegistrado, ultimoRecordatori
 
   // Secuencia de cobro: la etapa sugerida por los días; el admin puede elegir otra
   const [etapa, setEtapa] = useState(() => etapaSugerida(diasRestantesDe(row)))
+  // Plan que se ofrece: null = todos; 1, 6 o 12 = solo ese
+  const [meses, setMeses] = useState(null)
   // Pantallas de la cuenta que se renueva (la fila), no del cliente completo.
   const { ofertas, combo, porPantalla, pantallas: pantallasCuenta, identificarCuenta, mensaje } = useMemo(
-    () => prepararRenovacion(row, { catalogo, pantallasCliente }, etapa),
-    [row, catalogo, pantallasCliente, etapa],
+    () => prepararRenovacion(row, { catalogo, pantallasCliente }, etapa, meses),
+    [row, catalogo, pantallasCliente, etapa, meses],
   )
 
   // Número con indicativo (país del cliente; celular colombiano por defecto)
@@ -262,6 +265,7 @@ export function ComprobanteModal({ row, onClose, onRegistrado, ultimoRecordatori
             </div>
 
             {!cargando && <PlanesRenovacion className="mb-2" planes={planesParaRenovar(datos.pago, catalogo, pantallasCuenta)} />}
+            {!cargando && <SelectorPlan className="mb-2.5" ofertas={ofertas} meses={meses} onElegir={(m) => { setMeses(m); setCopiado(false) }} />}
 
             {/* Vista previa estilo WhatsApp */}
             <div className="rounded-xl p-3 shadow-sm" style={{ background: '#ECE5DD' }}>
