@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 import { useLocation, useSearchParams } from 'react-router-dom'
 import { cn } from '../../utils/cn'
 
@@ -22,7 +22,26 @@ export function Pestanas({ etiqueta, opciones, activa, onChange }) {
   // En celular la pestaña abierta puede quedar fuera de la vista: se corre solo la barra
   useEffect(() => {
     const b = botones.current[activa]
-    b?.parentElement.scrollTo({ left: b.offsetLeft - b.parentElement.offsetLeft - 48 })
+    b?.parentElement.scrollTo({ left: b.offsetLeft - 48 })
+  }, [activa])
+  // La raya se desliza hasta la pestaña abierta; la primera vez, y si cambia el
+  // tamaño de la barra, aparece en su sitio sin moverse
+  const raya = useRef(null)
+  useLayoutEffect(() => {
+    const poner = (quieta) => {
+      const b = botones.current[activa], r = raya.current
+      if (!b || !r) return
+      if (quieta) r.style.transition = 'none'
+      r.style.width = `${b.offsetWidth}px`
+      r.style.transform = `translateX(${b.offsetLeft}px)`
+      if (quieta) { void r.offsetWidth; r.style.transition = '' }
+    }
+    poner(!raya.current?.style.width)
+    if (typeof ResizeObserver === 'undefined' || !botones.current[activa]) return undefined
+    let primera = true
+    const o = new ResizeObserver(() => { if (primera) primera = false; else poner(true) })
+    o.observe(botones.current[activa])
+    return () => o.disconnect()
   }, [activa])
   const mover = (e) => {
     const i = opciones.findIndex(o => o.clave === activa)
@@ -35,20 +54,21 @@ export function Pestanas({ etiqueta, opciones, activa, onChange }) {
   }
   return (
     <div role="tablist" aria-label={etiqueta} onKeyDown={mover}
-      className="flex overflow-x-auto">
+      className="relative flex overflow-x-auto">
       {opciones.map(({ clave, texto, icon: Icon, cuenta }) => {
         const abierta = clave === activa
         return (
           <button key={clave} type="button" role="tab" id={`tab-${clave}`} aria-controls={`panel-${clave}`} aria-selected={abierta} tabIndex={abierta ? 0 : -1}
             ref={el => { botones.current[clave] = el }}
             onClick={() => onChange(clave)}
-            className={cn('flex items-center gap-2 min-h-[46px] px-3 sm:px-4 border-b-[3px] text-sm font-semibold whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:bg-slate-100',
-              abierta ? 'border-brand-primary text-brand-accent' : 'border-transparent text-slate-500 hover:text-brand-accent')}>
+            className={cn('flex items-center gap-2 min-h-[46px] px-3 sm:px-4 text-sm font-semibold whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:bg-slate-100',
+              abierta ? 'text-brand-accent' : 'text-slate-500 hover:text-brand-accent')}>
             {Icon && <Icon size={16} aria-hidden className="hidden sm:block" />}{texto}
             {cuenta > 0 && <span className="rounded-full bg-orange-100 px-2 py-0.5 text-[11.5px] font-bold tabular-nums text-brand-dark">{cuenta}</span>}
           </button>
         )
       })}
+      <span ref={raya} aria-hidden="true" className="t-raya pointer-events-none absolute bottom-0 left-0 h-[3px] bg-brand-primary" />
     </div>
   )
 }

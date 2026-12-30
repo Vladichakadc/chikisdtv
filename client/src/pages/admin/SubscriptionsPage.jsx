@@ -20,9 +20,9 @@ import { usePlanificadorVista } from './planificador/usePlanificadorVista'
    DESIGN TOKENS
 ══════════════════════════════════════════════════════════════ */
 const CSS = `
-  @keyframes sp-fade-up  { from { opacity:0; transform:translateY(18px) } to { opacity:1; transform:translateY(0) } }
+  @keyframes sp-fade-up  { from { opacity:0; transform:translateY(12px) } to { opacity:1; transform:translateY(0) } }
   @keyframes sp-fade-in  { from { opacity:0 }  to { opacity:1 } }
-  @keyframes sp-scale-in { from { opacity:0; transform:scale(.94) translateY(10px) } to { opacity:1; transform:scale(1) translateY(0) } }
+  @keyframes sp-scale-in { from { opacity:0; transform:scale(.96) translateY(8px) } to { opacity:1; transform:scale(1) translateY(0) } }
   @keyframes sp-slide-in { from { opacity:0; transform:translateX(100%) } to { opacity:1; transform:translateX(0) } }
   @keyframes sp-shimmer  { from { background-position:-200% 0 } to { background-position:200% 0 } }
   @keyframes sp-orb-1    { 0%,100% { transform:translate(0,0) scale(1) } 50% { transform:translate(30px,-20px) scale(1.08) } }
