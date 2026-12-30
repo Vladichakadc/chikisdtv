@@ -38,6 +38,7 @@ function entendio(r) {
   if (r.propuesta || r.accion || /^(registrar|marcar|recordar|recordatorio)/.test(r.intencion || '')) return 'ACCION';
   if (r.accesos) return 'ACCESOS';
   if (r.intencion === 'limite') return 'NO';
+  if (r.intencion === 'por_aprender') return 'NADA'; // dice que no lo hace
   return r.intencion || 'NADA';
 }
 

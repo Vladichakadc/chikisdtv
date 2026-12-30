@@ -12,12 +12,12 @@ const DE_EQUIPO = [
   ['el televisor no lo detecta', re('\\bsin senal\\b.*\\bhdmi\\b|\\b(?:tv|tele|televisor|televisi[o]n) (?:ya )?NO_(?:detecta|reconoce|lee)|\\bhdmi\\b|\\bdice sin entrada\\b')],
   ['el control no responde', re('\\b(?:control|mando)\\b.*(?:\\bno\\b|\\bdan[oa]|\\bmal\\b|\\bpila|\\bdesconect|\\bfall)|\\bno\\b.*\\b(?:control|mando)\\b')],
   ['se reinicia o se calienta', re('\\bse (?:le |me )?(?:reinicia|apaga|prende y se apaga|calienta|recalienta)|\\bcaliente\\b')],
-  ['lento o sin espacio', re('\\b(?:equipo|fire|stick|box|aparato|tv)\\b.*\\b(?:lent[oa]|pesad[oa])\\b|\\bsin (?:espacio|memoria|almacenamiento)\\b|\\b(?:memoria|almacenamiento|espacio) (?:llen[oa]|insuficiente)\\b')],
+  ['lento o sin espacio', re('\\b(?:equipo|fire|stick|box|aparato|tv)\\b.*\\b(?:lent[oa]|pesad[oa])\\b|\\b(?:lent[oa]|pesad[oa])\\b.*\\b(?:equipo|fire|stick|box|aparato)\\b|\\bsin (?:espacio|memoria|almacenamiento)\\b|\\b(?:memoria|almacenamiento|espacio) (?:llen[oa]|insuficiente)\\b')],
 ];
 const SINTOMAS = [
-  ['Límite de dispositivos', re('\\blimite de\\b|\\b(?:demasiados|muchos|maximo de) (?:dispositivos|equipos|pantallas)\\b|\\bya (?:esta|hay) (?:en uso|otro)|\\botro dispositivo\\b')],
+  ['Límite de dispositivos', re('\\blimite de\\b|\\b(?:demasiados|muchos|maximo de) (?:dispositivos|equipos|pantallas)\\b|\\bya (?:esta|hay) (?:en uso|otro)|\\botro dispositivo\\b|\\b(?:usando|viendo|abiert[oa]|conectad[oa])\\b.*\\b(?:en )?otr[oa] (?:lado|parte|sitio|lugar|equipo|casa|tele\\w*|persona)\\b')],
   // "¿Ana sale vencida?" pregunta por su plan: hace falta que lo diga la aplicación
-  ['Aparece vencida estando al día', re('\\b(?:le|les) (?:aparece|sale|dice|marca|muestra)\\b.*\\b(?:vencid[oa]|expirad[oa]|caducad[oa]|expiro)\\b|\\b(?:vencid[oa]|expirad[oa]|vencio|caduco)\\b.*\\b(?:al dia|ya pag(?:o|ue)|(?:pero|y|si) (?:yo )?(?:ya )?pague)\\b')],
+  ['Aparece vencida estando al día', re('\\b(?:le|les|me|nos) (?:aparece|sale|dice|marca|muestra)\\b.*\\b(?:vencid[oa]|expirad[oa]|caducad[oa]|expiro)\\b|\\b(?:vencid[oa]|expirad[oa]|vencio|caduco)\\b.*\\b(?:al dia|ya pag(?:o|ue)|(?:pero|y|si) (?:yo )?(?:ya )?pague)\\b')],
   ['Cuenta bloqueada', re('\\bcuenta\\b.*\\b(?:bloquead|suspendid|inhabilitad|desactivad)')],
   ['La aplicación pide actualizar', re('\\b(?:pide|dice)\\b(?!.*\\b(?:error|no)\\b.*\\bactualiz).*\\bactualiz')],
   ['Error al instalar o actualizar la aplicación', re('(?:\\berror\\b|\\bno\\b).*\\b(?:instal|actualiz)')],

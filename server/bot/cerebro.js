@@ -16,7 +16,7 @@ const SINONIMOS = [
   [/\bsuscripciones\b/g, 'pantallas'], [/\bpor que\b/g, 'motivo'], [/\b(ya )?(se )?(caducaron|expiraron)\b/g, 'vencidas'],
   // "se fue Ana" es una baja; "se fue la señal", una falla
   [/\bse (?:me |nos )?(fue|fueron|van|vayan|vaya|ha ido|han ido)\b(?! (la|el) (senal|imagen|sonido|audio|internet|luz))/g, 'cancelo'],
-  [/\b(que|quien|quienes) (me|nos) deben?\b/g, 'deudores'], [/\b(adeuda\w*|endeudad\w*|deudor\w*|moros\w*|en mora)\b/g, 'deudores'], [/\bfiad[oa]s?\b/g, 'deudores'],
+  [/\b(que|quien|quienes) (me|nos) deben?\b|\bquien(es)? (es el que |son los que )?(mas )?deben?\b/g, 'deudores'], [/\b(adeuda\w*|endeudad\w*|deudor\w*|moros\w*|en mora)\b/g, 'deudores'], [/\bfiad[oa]s?\b/g, 'deudores'],
   // Verbos que en el chat quieren decir lo mismo
   [/\b(comienz\w*|arranc\w*|inici[oa])\b/g, 'empiezo'], [/\b(cay(eron|o)|disminuy\w*|redujeron|decay\w*|se cayeron)\b/g, 'bajaron'], [/\b(crecieron|crecio|aumentaron|aumento)\b/g, 'subieron'],
   [/\b(produje|produjimos|recaud\w*|ingrese|cobre|cobramos)\b/g, 'vendi'], [/\b(se )?sale mas\b|\b(sacan|escogen|eligen|piden|llevan|toman) mas\b/g, 'vende mas'],
