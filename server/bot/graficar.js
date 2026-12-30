@@ -23,7 +23,7 @@ const FIN = enlace('Abrir Análisis Financiero', '/admin/analisis-financiero');
 // ── Reconocer que piden un dibujo ──
 const DIBUJO = /\b(graf[a-z]*|histogramas?)\b/;
 // Estas también dicen otra cosa ("la imagen se ve en barras"): solo con un tema claro
-const QUIZAS = /\b(diagramas?|estadisticas?|cuadros?|dibuj(a|ame|en|o)|pint(a|ame)|en (barras|columnas))\b/;
+const QUIZAS = /\b(diagramas?|estadisticas?|cuadros?|en (barras|columnas))\b/;
 const NO_PIDE = /\b(donde|para que|significa\w*|explic\w*|entiend\w*|no (veo|sale|aparece|carga|abre))\b/;
 const RELLENO = new Set('hola chiki oye por favor porfa porfavor gracias me te haz hazme haga hagame haces hacer hacerme puedes podrias puede podria quiero quisiera necesito dame damelo muestra muestrame muestramelo muestrala mostrar mostrarme mostrame ensename ver verlo crea creame crear arma armame arma genera generame generar pon ponme ponlo ponmelo dibuja dibujame saca sacame trae traeme regalame un una unos unas el la los las lo mi mis de del con en sobre para y e eso esto ahora tambien asi barras columnas lineas torta pastel circular tipo comparar comparando comparado compara comparame evolucion'.split(' '));
 const orillas = (t) => { const w = t.split(' ').filter(Boolean); while (w.length && RELLENO.has(w[0])) w.shift(); while (w.length && RELLENO.has(w.at(-1)) && !/\b(por|segun) tipos?$/.test(w.join(' '))) w.pop(); return w.join(' '); };

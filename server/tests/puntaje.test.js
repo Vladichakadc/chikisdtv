@@ -15,7 +15,8 @@ const sequelize = require('../config/database');
 const { CuentaPadre, TablaCliente, Planificador, Venta, Baja } = require('../models');
 const { preparar } = require('../bot/cerebro');
 const { responder } = require('../bot');
-const PREGUNTAS = require('./puntajePreguntas');
+const PRACTICA = require('./puntajePreguntas');
+const RESERVA = require('./puntajeReserva');
 const { daysFromNow: D } = require('../utils/dateUtils');
 
 const T = [['1', 'Ana', 'Rojas'], ['2', 'Bruno', 'Diaz'], ['3', 'Celia', 'Paz'], ['4', 'Dario', 'Cano'], ['5', 'Elsa', 'Vega'], ['6', 'Fabio', 'Luna'], ['7', 'Gina', 'Soto']];
@@ -41,16 +42,17 @@ function entendio(r) {
 }
 
 test('entiende las preguntas de siempre', async () => {
-  const grupos = [{ si: 0, de: 0, mal: [] }, { si: 0, de: 0, mal: [] }];
-  for (const [i, [pregunta, espera]] of PREGUNTAS.entries()) {
-    const g = grupos[i % 2];
-    let r; try { r = await responder(pregunta, { id: 1000 + i, email: 'a@test.com' }); } catch (e) { r = { intencion: `ERROR ${e.message}` }; }
+  const grupos = [PRACTICA, RESERVA].map(l => ({ l, si: 0, de: l.length, inventa: 0, mal: [] }));
+  let id = 1000;
+  for (const g of grupos) for (const [pregunta, espera] of g.l) {
+    let r; try { r = await responder(pregunta, { id: id++, email: 'a@test.com' }); } catch (e) { r = { intencion: `ERROR ${e.message}` }; }
     const dijo = entendio(r);
-    g.de += 1;
-    if (espera.split('|').includes(dijo)) g.si += 1; else g.mal.push(`${pregunta} → ${dijo} (era ${espera}) :: ${String(r.texto).slice(0, 110)}`);
+    if (espera.split('|').includes(dijo)) { g.si += 1; continue; }
+    if (dijo !== 'NADA') g.inventa += 1; // peor que decir "no entendí": contestó otra cosa
+    g.mal.push(`${pregunta} → ${dijo} (era ${espera}) :: ${String(r.texto).slice(0, 110)}`);
   }
   const [practica, reserva] = grupos, pct = (g) => (g.si / g.de) * 100;
-  console.log(`[PUNTAJE] práctica ${practica.si}/${practica.de} · reserva ${reserva.si}/${reserva.de}`);
+  console.log(`[PUNTAJE] práctica ${practica.si}/${practica.de} (otra cosa: ${practica.inventa}) · reserva ${reserva.si}/${reserva.de} (otra cosa: ${reserva.inventa})`);
   if (process.env.VER_PUNTAJE) for (const [n, g] of [['P', practica], ['R', reserva]]) for (const m of g.mal) console.log(`[MAL ${n}] ${m}`);
   assert.ok(pct(practica) >= 0 && pct(reserva) >= 0);
 });

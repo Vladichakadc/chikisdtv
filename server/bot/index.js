@@ -6,7 +6,6 @@
 //   3. contexto (contexto.js)    → "¿y mañana?" se entiende por lo anterior
 //   4. reglas (reglas.js)        → datos concretos: un código, una fecha, un valor
 //   5. motor (cerebro.js)        → entiende la pregunta, ya corregida (lenguaje.js)
-//                                  y en palabras conocidas (coloquial.js)
 //   6. consulta (consultas.js)   → lee y responde con datos del CRM
 const { bloqueo, permiteAcciones } = require('./limites');
 const { cual, preparar, porConfirmar } = require('./acciones');
@@ -16,7 +15,6 @@ const { EJEMPLO_DE } = require('./intenciones');
 const { conAnio, nombreDe, mesesDe, aniosDe } = require('./entidades');
 const { buscarClientes } = require('./clientes');
 const { corregir } = require('./lenguaje');
-const { coloquial } = require('./coloquial');
 const { pideExcel, tablaDe, tablaEntera } = require('./aExcel');
 const { recordar } = require('./recordar');
 const { regla, avisos } = require('./reglas');
@@ -40,7 +38,7 @@ async function responder(original, usuario, contextoRecibido, { ruta, zona } = {
   // La hora del equipo viaja con lo que ya se sabía, para el clima
   const nombres = new Set((await buscarClientes(null)).flatMap(c => palabras([c.nombre, ...c.nicknames].join(' '))));
   // Los títulos de las páginas se miran antes de corregir: ya están bien escritos
-  const escrito = sinSaludo(plano(original)), texto = esTitulo(escrito) ? plano(reescribir(escrito)) : coloquial(sinSaludo(conAnio(corregir(original, nombres))));
+  const escrito = sinSaludo(plano(original)), texto = esTitulo(escrito) ? plano(reescribir(escrito)) : sinSaludo(conAnio(corregir(original, nombres)));
   // También con lo corregido: "contrazeña" pide lo mismo que "contraseña"
   const previo = { ...leerContexto(contextoRecibido, consultas), zona }, claves = await siPideAccesos(original, texto, previo);
   if (claves) return claves;

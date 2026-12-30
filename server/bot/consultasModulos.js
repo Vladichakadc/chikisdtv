@@ -166,7 +166,6 @@ async function porPantalla() {
 // ── Lo que todavía no consulta ── Es mejor decirlo que contestar otra cosa.
 // Cuando se agregue la consulta, se quita de aquí. [patrón, qué es, enlace]
 const PENDIENTES = [
-  [/^(chiki )?(por favor )?(imprim\w*|((haz|hac|gener|cre|sac|arm|elabor)\w*|dame|necesito|quiero) (una? |la )?(factura|cotizacion|cuenta de cobro))\b/, null, null, 'No imprimo ni hago facturas. El comprobante de un pago se saca en el Planificador, en la pantalla del cliente.'],
   [/\b(a como|cuanto|precio|valor)\b.*\b(dolar|trm)\b(?!.*\b(recarg\w*|promedio|compr\w*|pag\w*))(?<!\b(recarg\w*|promedio|compr\w*|pag\w*|deb\w*)\b.*)/, 'el precio del dólar de hoy', null],
   [/^(chiki )?(por favor )?(exporta\w*|descarga\w*|baja\w*|manda\w*|envia\w*|pasa\w*|comparte\w*)\b.*\b((por|al) whatsapp|al correo|por correo|pdf|word)\b(?!.*\bmensaje\b)/, null, null, 'No envío listas ni las hago en PDF. Sí te las doy en Excel: dime, por ejemplo, "los vencidos en Excel".'],
 ];

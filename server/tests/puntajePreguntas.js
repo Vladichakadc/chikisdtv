@@ -2,7 +2,6 @@
 // Escritas como hablan el dueño y sus clientes, sin mirar intenciones.js. Varias
 // respuestas buenas van con "|". NADA: no es del negocio y debe decir que no
 // sabe. ACCION: debe proponer un cambio. NO: lo que no hace y debe negar.
-// Las de posición par son la reserva: no se usan para enseñarle, solo para medir.
 module.exports = [
   // Vencimientos
   ['a quienes se les acaba el servicio mañana', 'por_vencer'], ['quien toca renovar esta semana', 'por_vencer|tareas'],
