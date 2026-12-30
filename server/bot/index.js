@@ -188,7 +188,8 @@ async function contestarA(texto, previo, original, ruta, { max: tope } = {}) {
 }
 
 // "cuánto debe juan perez", "teléfono de marta": el nombre va al final, después de lo que se pide
-const DE_ALGUIEN = (t, nombre) => new RegExp(`\\b(?:debe|vence|pago|renovo|(?:telefono|numero|celular|plan|ficha|datos|pago) de|tiene) (?:a )?${nombre.join(' ')}\\W*$`).test(t);
+const PIDE_DE = /\b(debe|vence|pago|renovo|tiene|(telefono|numero|celular|plan|ficha|datos|pago) de)( a)?$/;
+const deAlguien = (t, nombre) => { const fin = ` ${nombre.join(' ')}`, x = t.replace(/[^a-z0-9ñ-]+$/, ''); return x.endsWith(fin) && PIDE_DE.test(x.slice(0, -fin.length)); };
 
 // Datos concretos del mensaje que pesan más que el parecido de las palabras
 function afinar(texto, intencion, { nombre, esCliente, seParece }) {
@@ -214,7 +215,7 @@ function afinar(texto, intencion, { nombre, esCliente, seParece }) {
   // "¿cuánto debe Rogas?": sin otra lectura posible, se busca un nombre parecido
   // "hemos crecido" o "pon música" no son de nadie: hace falta que se parezca a
   // alguien, o que pregunte por una persona ("¿cuánto debe Juan Pérez?")
-  if (!intencion && nombre.length && nombre.length <= 3 && !/^(quien|que|como|donde|traduce)\b/.test(t) && (seParece || DE_ALGUIEN(t, nombre)) && (aspectoDe(texto) || nombre.length === palabras(texto).length)) return 'cliente';
+  if (!intencion && nombre.length && nombre.length <= 3 && !/^(quien|que|como|donde|traduce)\b/.test(t) && (seParece || deAlguien(t, nombre)) && (aspectoDe(texto) || nombre.length === palabras(texto).length)) return 'cliente';
   return intencion;
 }
 
