@@ -10,7 +10,7 @@ const re = (t) => new RegExp(t.replace(/APP/g, APP).replace(/NO_/g, NO));
 const DE_EQUIPO = [
   ['no enciende o se queda en el logo', re('NO_(?:enciende|prende|arranca)|\\b(?:en|el) (?:puro )?logo\\b|\\blogotipo\\b')],
   ['el televisor no lo detecta', re('\\bsin senal\\b.*\\bhdmi\\b|\\b(?:tv|tele|televisor|televisi[o]n) (?:ya )?NO_(?:detecta|reconoce|lee)|\\bhdmi\\b|\\bdice sin entrada\\b')],
-  ['el control no responde', re('\\b(?:control|mando)\\b.*(?:\\bno\\b|\\bdan[oa]|\\bmal\\b|\\bpila|\\bdesconect|\\bfall)|\\bno\\b.*\\b(?:control|mando)\\b')],
+  ['el control no responde', re('\\b(?:control|mando)\\b.*(?:\\bno\\b|\\bdan[oa]|\\bmal\\b|\\bpila|\\bdesconect|\\bfall|\\bdesconfigur|\\bdesemparej|\\bdesvincul|\\bdesincroni[sz]|\\bperdio (?:la )?(?:conexion|senal|vinculo))|\\b(?:se (?:me |le )?)?(?:desconfiguro|desconecto|desemparejo|desvinculo|desincronizo|bloqueo|dano)\\b.*\\b(?:control|mando)\\b|\\b(?:emparej|empareg|vincul|sincroni[sz]|configur)\\w*\\b.*\\b(?:control|mando)\\b|\\bno\\b.*\\b(?:control|mando)\\b')],
   ['se reinicia o se calienta', re('\\bse (?:le |me )?(?:reinicia|apaga|prende y se apaga|calienta|recalienta)|\\bcaliente\\b')],
   ['lento o sin espacio', re('\\b(?:equipo|fire|stick|box|aparato|tv)\\b.*\\b(?:lent[oa]|pesad[oa])\\b|\\b(?:lent[oa]|pesad[oa])\\b.*\\b(?:equipo|fire|stick|box|aparato)\\b|\\bsin (?:espacio|memoria|almacenamiento)\\b|\\b(?:memoria|almacenamiento|espacio) (?:llen[oa]|insuficiente)\\b')],
 ];
@@ -74,7 +74,7 @@ function reconocer(texto) {
   const fire = DE_FIRE.find(([, r]) => r.test(t));
   if (fire) return { tipo: fire[0], equipo: 'fire' };
   if (equipo === 'fire' && /\bno\b.*\binstal/.test(t)) return { tipo: 'Fire TV: no deja instalar aplicaciones', equipo };
-  if (/\b(hora|fecha)\b.*\b(mal[oa]?|cambia\w*|equivocada|atrasada|adelantada)\b/.test(t) && equipo !== 'fire') return { tipo: 'TV Box: fecha y hora mal', equipo };
+  if (/\b(hora|fecha)\b.*\b(mal[oa]?|desconfigur\w*|cambia\w*|equivocada|atrasada|adelantada)\b/.test(t) && equipo !== 'fire') return { tipo: 'TV Box: fecha y hora mal', equipo };
   if (/\bandroid\b.*\b(viej\w*|version|desactualizad\w*|compatible|antigu\w*)\b/.test(t)) return { tipo: 'Android desactualizado o no compatible', equipo };
   const aparato = equipo !== 'otro' && DE_EQUIPO.find(([n, r]) => r.test(t) && !(n.startsWith('lento') && /\binternet\b|\bwi-?fi\b/.test(t)));
   if (aparato) {

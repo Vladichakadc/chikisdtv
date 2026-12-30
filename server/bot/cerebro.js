@@ -43,7 +43,9 @@ const SINONIMOS = [
 const conSinonimos = (t) => SINONIMOS.reduce((x, [de, a]) => x.replace(de, a), plano(t).replace(/[^a-z0-9ñ -]+/g, ' ').replace(/\s+/g, ' ').trim());
 // Lo que se le enseña pasa por lo mismo que la pregunta: "dinero" y "plata" son una sola
 const ENSENADAS = Object.entries(INTENCIONES).map(([i, frases]) => [i, frases.map(f => corregir(f))]);
-const raiz = (w) => verboDe(w) || (/\d/.test(w) || w.length < 4 ? w : w.replace(/(es|[oa]s?|s)$/, '').slice(0, 5));
+// Recortadas a cinco letras se confundirían: "control" con "contra"
+const ENTERAS = /^(control|contrasena|contacto|contador|contado)(?:e?s)?$/;
+const raiz = (w) => w.match(ENTERAS)?.[1] || verboDe(w) || (/\d/.test(w) || w.length < 4 ? w : w.replace(/(es|[oa]s?|s)$/, '').slice(0, 5));
 
 // ── Respaldo: parecido de cada frase con la pregunta (coseno con pesos: una
 // palabra que está en todas las intenciones pesa poco) ──────────────────────

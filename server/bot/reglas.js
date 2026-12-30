@@ -127,7 +127,7 @@ async function regla(texto, { esCliente = false, ruta } = {}) {
 
   // Lo que cuenta un cliente, en sus palabras. "¿qué cuentas están sin señal?" pide una lista
   if (reporta && !dice(/^(y )?(que|cuales|cuantos) (cuentas?|clientes?|fallas?|pantallas?)\b|\b(traduc\w*|por que se)\b/)
-    && dice(/^((y|pero|ahora|veo que|resulta que) )?((la|el|mi|su|un|al?) )?(eso|esto|hora|fecha|cambie de|aplicacion|app|flujo\w*|fire\w*|tv|tele\w*|equipo|box|stick|control|solo|canal\w*|pelicula\w*|imagen|pantalla|audio|sonido|internet|wifi|cuenta|client\w*|se|no|sin|ya|esta|sale|le|les|me|pide|dice)\b|\b(se|no) (le|les|me|nos)\b|\bya no\b|\baparat\w*|\bno (me |le |se )?(abre|entra|carga|coge)n?\b|\byo (ya )?pague\b|\bse (ve|oye|queda|cae|sale|corta)\b|\b(le|les|me) (sale|aparece|dice|pide|falla)\b|\bdice que\b|\b(que|como) (hago|hacer|arregl\w*|solucion\w*|ayud\w*)\b/)) return 'guia_falla';
+    && dice(/^((y|pero|ahora|veo que|resulta que) )?((la|el|mi|su|un|al?) )?(eso|esto|hora|fecha|cambie de|aplicacion|app|flujo\w*|fire\w*|tv|tele\w*|equipo|box|stick|control|mando|solo|canal\w*|pelicula\w*|imagen|pantalla|audio|sonido|internet|wifi|cuenta|client\w*|se|no|sin|ya|esta|sale|le|les|me|pide|dice)\b|\b(se|no) (le|les|me|nos)\b|\bya no\b|\baparat\w*|\bno (me |le |se )?(abre|entra|carga|coge)n?\b|\byo (ya )?pague\b|\bse (ve|oye|queda|cae|sale|corta)\b|\b(le|les|me) (sale|aparece|dice|pide|falla)\b|\bdice que\b|\b(que|como) (hago|hacer|arregl\w*|solucion\w*|ayud\w*)\b/)) return 'guia_falla';
 
   const p = periodoDe(t), dias = umbralDias(t), plan = planDe(t), deEquipo = dice(/\b(equipos?|fire ?(tv|stick)?|televisor(es)?|aparatos?|dispositivos?|garantias?)\b/);
   if (deEquipo) {

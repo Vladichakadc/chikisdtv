@@ -16,6 +16,8 @@ const FRASES = [
   [re('\\bQUIEN (?:cumple|cumplen) (?:el |su |los )?(?:mes|plan|dias|tiempo)\\b'), '$1 vencen'],
   [re('\\b(?:sin servicio|cortad[oa]s?|suspendid[oa]s?) por (?:falta de |no )(?:pago|pagar|renovar)\\b'), 'vencidos'],
   // Deudas
+  [re('\\b(?:quien(?:es)? tienen? |cual es |de quien es )?(?:la |las )?(?:deudas?|saldos?) mas (?:alt[oa]s?|grandes?|car[oa]s?|fuertes?|pesad[oa]s?)\\b'), 'quien me debe mas'],
+  [re('\\b(?:quien(?:es)? tienen? |cual es )?(?:la |las )?(?:mayor(?:es)?) deudas?\\b'), 'quien me debe mas'],
   [re('\\b(?:clientes que |los que |quienes )(?:me |nos )?(?:quedaron debiendo|deben|estan debiendo)(?=[?.! ]*$)'), 'clientes que me deben'],
   [re('\\ba quien(?:es)? (?:le |les )?(?:fie|fiamos|he fiado|preste|le preste)\\b'), 'quien me debe'],
   [re('\\bQUIEN (?:me |nos )(?:quedo|quedaron|sigue|siguen|anda|andan) debiendo(?: (?:plata|dinero|algo))?\\b'), '$1 me debe'],

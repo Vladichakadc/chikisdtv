@@ -63,3 +63,16 @@ test('entiende las preguntas de siempre', async () => {
   assert.ok(pct(reserva) >= 77, `la reserva bajó a ${pct(reserva).toFixed(1)}%`);
   assert.ok(reserva.inventa <= 10, `contesta otra cosa en ${reserva.inventa} de la reserva`);
 });
+
+test('"¿quién es el que más me debe?" dice quién, sumando todas sus pantallas', async () => {
+  const pedir = (t) => responder(t, { id: 1, email: 'a@test.com' });
+  assert.match((await pedir('quien es el que mas me debe')).texto, /^Quien te debe es Fabio Luna: \$30\.000\./);
+  // Celia debe menos en cada pantalla, pero más en total
+  await Planificador.bulkCreate([20000, 25000].map((montoDebe, i) => ({ idPantalla: `M003-${8 + i}`, cuentaId: 'M003', customerId: '3', nombre: 'Celia', apellido: 'Paz', nickname: `cp${i}`, pantallas: 1, duracionPlan: 1, duracionReal: D(5), debe: true, montoDebe })));
+  require('../utils/cacheDashboard').invalidarCache();
+  const r = await pedir('quien es el que mas me debe');
+  assert.match(r.texto, /^Quien más te debe es Celia Paz: \$45\.000\. En total son /);
+  assert.deepEqual(r.filas.map(f => f.titulo), ['Celia Paz', 'Fabio Luna']);
+  assert.match((await pedir('quien me debe menos')).texto, /^Quien menos te debe es Fabio Luna/);
+  assert.doesNotMatch((await pedir('quien me debe')).texto, /Quien (más|menos)/);
+});
