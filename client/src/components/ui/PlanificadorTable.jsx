@@ -24,7 +24,7 @@ import { EnlaceCliente } from './EnlaceCliente'
 import { Badge } from './Badge'
 import { SortTh, DaysChip, MonthsChip } from '../../pages/admin/planificador/TableBits'
 import {
-  calcDias, getRowVariant, TONO, estadoBadgeVariant, DIAS_ALERTA_DEFAULT,
+  calcDias, getRowVariant, TONO_FILA, estadoBadgeVariant, DIAS_ALERTA_DEFAULT,
 } from '../../pages/admin/planificador/rowHelpers'
 import { formatDate, formatCurrency } from '../../utils/excelUtils'
 
@@ -116,7 +116,7 @@ export function PlanificadorTable({
             return (
               <tr
                 key={`plt-${row.idPantalla}-${i}`}
-                data-tono={TONO[rv]}
+                data-tono={TONO_FILA[rv]}
                 data-corte={row.isGroupStart || undefined}
               >
                 {/* CUENTA */}

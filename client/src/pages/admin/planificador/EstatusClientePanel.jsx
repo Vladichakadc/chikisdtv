@@ -17,7 +17,7 @@ import { cn } from '../../../utils/cn'
 import { useUi } from '../../../context/UiContext'
 import { Badge } from '../../../components/ui/Badge'
 import { formatDate, formatCurrency } from '../../../utils/excelUtils'
-import { getPlanSortVal, diasLabel, diasLabelClass, TONO, DIAS_ALERTA_DEFAULT } from './rowHelpers'
+import { getPlanSortVal, diasLabel, diasLabelClass, TONO_FILA, DIAS_ALERTA_DEFAULT } from './rowHelpers'
 import {
   ESTADOS_ESTATUS, ESTADO_INFO, VISTA_INICIAL, calcularEstatus, progresoPlan, siguienteOrden, nombreCompleto,
   ORDENES_MOVIL, claveOrden, ordenDesdeValor,
@@ -471,7 +471,7 @@ export function EstatusClientePanel({
             </thead>
             <tbody>
               {filas.map(p => (
-                <tr key={p.idPantalla} data-tono={TONO[p._estado]} className="group">
+                <tr key={p.idPantalla} data-tono={TONO_FILA[p._estado]} className="group">
                   {mostrarCuenta && (<>
                     <td className="px-3 py-2.5 font-mono font-bold text-brand-accent whitespace-nowrap border-b border-slate-100">{p.cuentaId}</td>
                     <td className="px-3 py-2.5 font-mono text-gray-700 whitespace-nowrap border-b border-slate-100">{p.cuenta}</td>
