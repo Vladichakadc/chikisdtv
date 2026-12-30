@@ -8,6 +8,8 @@ export const TIPOS = {
   activacion: { titulo: 'de activación', periodo: 'de la activación', corto: 'Activación', fondo: 'linear-gradient(135deg,#10b981,#047857)', acento: '#047857', suave: '#ecfdf5' },
   cortesia:   { titulo: 'de cortesía', periodo: 'de la cortesía', corto: 'Cortesía', fondo: 'linear-gradient(135deg,#3b82f6,#1d4ed8)', acento: '#1d4ed8', suave: '#eff6ff' },
   pago:       { titulo: 'de pago', periodo: 'del servicio', corto: 'Pago', fondo: 'linear-gradient(135deg,#475569,#1e293b)', acento: '#334155', suave: '#f1f5f9' },
+  // Sin ningún pago en Pagos: no es un comprobante, son los datos de su servicio
+  servicio:   { titulo: 'de tu servicio', periodo: 'del servicio', corto: 'Sin pago', fondo: 'linear-gradient(135deg,#475569,#1e293b)', acento: '#334155', suave: '#f1f5f9' },
 }
 
 // Tipo de pago guardado en Pagos → tipo de comprobante ("Cambio de Plan" se
@@ -28,7 +30,7 @@ export function cuentasDe(row, { pantallasDetalle = [], pago = null } = {}) {
     inicioPlan: row.inicioReal || row.inicio, finPlan: row.duracionReal || row.finalizacion, dias: diasRestantesDe(row), debe: !!row.debe, pago,
   }, ...pantallasDetalle]
   return lista
-    .map(p => ({ ...p, esta: p.idPantalla === row.idPantalla, tipo: p.pago ? tipoDePago(p.pago.tipoPago) : null, estado: estadoDe(p), vencida: p.dias != null && p.dias < 0 }))
+    .map(p => ({ ...p, esta: p.idPantalla === row.idPantalla, tipo: conPago(p) ? tipoDePago(p.pago.tipoPago) : 'servicio', estado: estadoDe(p), vencida: p.dias != null && p.dias < 0 }))
     .sort((a, b) => b.esta - a.esta)
 }
 
@@ -97,31 +99,38 @@ export function encabezadoAviso(incluidas) {
   return { titulo: `Tienes ${n} planes vencidos`, fecha: fines.length ? `Desde el ${fechaClara(fines[0])}` : '' }
 }
 
-// Solo se puede incluir una cuenta con un pago registrado
-export const seleccionable = (c) => c.pago?.precioVenta != null
+// Título y fecha cuando no hay pagos: sin valor, porque no se pagó nada que certificar
+export function encabezadoServicio(incluidas) {
+  const fines = [...new Set(incluidas.map(c => c.periodo.fin))]
+  return { titulo: incluidas.length > 1 ? 'Datos de tus cuentas' : 'Datos de tu servicio', fecha: fines.length === 1 && fines[0] && !incluidas.some(c => c.vencida) ? `Vigente hasta el ${fechaClara(fines[0])}` : '' }
+}
+
+// Toda cuenta se puede incluir; sin pago registrado sale sin valor (cortesías, cuentas
+// nuevas o clientes a los que solo se les envían los datos de acceso)
+export const conPago = (c) => c.pago?.precioVenta != null
 
 // Atajos de selección. "mismoDia": las que se pagaron junto con esta pantalla
 export function atajos(cuentas) {
-  const conPago = cuentas.filter(seleccionable)
   const fecha = cuentas.find(c => c.esta)?.pago?.fecha || null
   const ids = (l) => l.map(c => c.idPantalla)
-  const vencidas = conPago.filter(c => c.vencida)
-  const vigentes = conPago.filter(c => c.estado.clave === 'vigente')
+  const vencidas = cuentas.filter(c => c.vencida)
+  const vigentes = cuentas.filter(c => c.estado.clave === 'vigente')
   return {
-    todas: ids(conPago),
+    todas: ids(cuentas),
     vigentes: ids(vigentes),
     vencidas: ids(vencidas),
-    mismoDia: fecha ? ids(conPago.filter(c => c.pago.fecha === fecha)) : [],
-    esta: ids(conPago.filter(c => c.esta)),
+    mismoDia: fecha ? ids(cuentas.filter(c => conPago(c) && c.pago.fecha === fecha)) : [],
+    esta: ids(cuentas.filter(c => c.esta)),
     fecha,
   }
 }
 
 // Al abrir se incluyen todas las vigentes con pago y sin deuda, más la pantalla
 // desde la que se abrió. Si esa pantalla está vencida el comprobante es un aviso
-// de vencimiento: entran las vencidas del cliente y no las que están al día.
+// de vencimiento: entran las vencidas del cliente y no las que están al día. Las
+// cuentas sin pago solo entran solas si el cliente no tiene ningún pago.
 export function seleccionInicial(cuentas) {
-  const a = atajos(cuentas)
+  const pagadas = cuentas.filter(conPago), a = atajos(pagadas.length ? pagadas : cuentas)
   return new Set([...a.esta, ...(cuentas.find(c => c.esta)?.vencida ? a.vencidas : a.vigentes)])
 }
 
@@ -129,21 +138,24 @@ export function seleccionInicial(cuentas) {
 // el valor se suma una sola vez (`repetida` marca la segunda).
 export function armarComprobante(cuentas, seleccion) {
   const vistas = new Set()
-  const incluidas = cuentas.filter(c => seleccion.has(c.idPantalla) && seleccionable(c)).map(c => {
+  const incluidas = cuentas.filter(c => seleccion.has(c.idPantalla)).map(c => {
+    if (!conPago(c)) return { ...c, repetida: false, periodo: periodoDe(c) }
     const repetida = !!c.pago.idVM && vistas.has(c.pago.idVM)
     if (c.pago.idVM) vistas.add(c.pago.idVM)
     return { ...c, repetida, periodo: periodoDe(c) }
   })
-  const tipos = [...new Set(incluidas.map(c => c.tipo))]
-  const fechas = [...new Set(incluidas.map(c => c.pago.fecha).filter(Boolean))].sort()
+  const pagadas = incluidas.filter(conPago), tipos = [...new Set(pagadas.map(c => c.tipo))]
+  const sinPago = !(incluidas.length ? incluidas : cuentas).some(conPago)
+  const fechas = [...new Set(pagadas.map(c => c.pago.fecha).filter(Boolean))].sort()
   return {
     incluidas,
     aviso: incluidas.length > 0 && incluidas.every(c => c.vencida),
-    tipo: tipos.length === 1 ? tipos[0] : 'pago',
+    sinPago,
+    tipo: sinPago ? 'servicio' : tipos.length === 1 ? tipos[0] : 'pago',
     mixto: tipos.length > 1,
-    total: incluidas.reduce((s, c) => s + (c.repetida ? 0 : Number(c.pago.precioVenta) || 0), 0),
+    total: pagadas.reduce((s, c) => s + (c.repetida ? 0 : Number(c.pago.precioVenta) || 0), 0),
     pantallas: incluidas.reduce((s, c) => s + (Number(c.pantallas) || 1), 0),
     fechas,
-    medios: [...new Set(incluidas.map(c => c.pago.medioPago).filter(Boolean))],
+    medios: [...new Set(pagadas.map(c => c.pago.medioPago).filter(Boolean))],
   }
 }
