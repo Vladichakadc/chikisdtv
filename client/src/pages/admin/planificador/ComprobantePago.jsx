@@ -165,10 +165,10 @@ export function ComprobantePago({ row, datos, cargando, receiptRef, passwords, r
         <section className="rounded-xl bg-white border border-slate-200 p-3">
           <h3 className="text-sm font-bold text-slate-800 mb-2">Datos que se muestran</h3>
           <div className="flex flex-wrap gap-1.5">
-            <Interruptor activo={verMedio} onClick={() => cambiar(setVerMedio)(!verMedio)} icon={CreditCard}>Medio de pago</Interruptor>
+            {!c.sinPago && <Interruptor activo={verMedio} onClick={() => cambiar(setVerMedio)(!verMedio)} icon={CreditCard}>Medio de pago</Interruptor>}
             <Interruptor activo={verCuenta} onClick={() => cambiar(setVerCuenta)(!verCuenta)} icon={UserRound}>Usuario</Interruptor>
             <Interruptor activo={verClave} onClick={alternarClave} icon={KeyRound}>Contraseña</Interruptor>
-            {c.incluidas.some(x => x.vencida) && <Interruptor activo={verPrecios} onClick={() => cambiar(setVerPrecios)(!verPrecios)} icon={Tag}>Precios para renovar</Interruptor>}
+            {c.incluidas.some(x => x.vencida && x.pago?.tipoPlan) && <Interruptor activo={verPrecios} onClick={() => cambiar(setVerPrecios)(!verPrecios)} icon={Tag}>Precios para renovar</Interruptor>}
           </div>
           {(verCuenta || verClave) && <p className="flex items-center gap-1.5 text-xs text-amber-700 mt-2"><AlertTriangle size={13} /> La imagen incluirá estos datos de acceso.</p>}
           <label className="block mt-3 text-xs font-semibold text-slate-600">
