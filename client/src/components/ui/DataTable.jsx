@@ -1,6 +1,8 @@
 import { useState, useMemo } from 'react'
 import { ChevronUp, ChevronDown, ChevronsUpDown } from 'lucide-react'
 import { cn } from '../../utils/cn'
+import { usePorPartes } from '../../hooks/usePorPartes'
+import { VerMas } from './VerMas'
 import { mayorDe, parteDe, propsOrden, sumar } from '../../utils/tabla'
 
 const FIJA = 'sticky right-0 z-[5] shadow-[-8px_0_10px_-8px_rgba(15,23,42,0.25)]'
@@ -39,6 +41,8 @@ export function DataTable({ columns, data, emptyMessage = 'Sin datos para mostra
     })
   }, [data, sortKey, sortDir, columns])
 
+  const partes = usePorPartes(sorted)
+
   if (!data || data.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center gap-1 py-16 text-center">
@@ -56,8 +60,8 @@ export function DataTable({ columns, data, emptyMessage = 'Sin datos para mostra
   return (
     <div className="flex flex-col">
       <div
-        className="overflow-auto rounded-t-xl [&::-webkit-scrollbar]:h-2.5 [&::-webkit-scrollbar]:w-2.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-ui-border hover:[&::-webkit-scrollbar-thumb]:bg-brand-light"
-        style={{ maxHeight }}
+        className="overflow-auto md:max-h-[var(--alto)] rounded-t-xl [&::-webkit-scrollbar]:h-2.5 [&::-webkit-scrollbar]:w-2.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-ui-border hover:[&::-webkit-scrollbar-thumb]:bg-brand-light"
+        style={{ '--alto': maxHeight }}
       >
         <table className="tabla min-w-full text-sm">
           <thead>
@@ -87,7 +91,7 @@ export function DataTable({ columns, data, emptyMessage = 'Sin datos para mostra
             </tr>
           </thead>
           <tbody>
-            {sorted.map((row, idx) => (
+            {partes.filas.map((row, idx) => (
               <tr key={row.id ?? idx} data-tono={tono?.(row) || undefined} className="group">
                 {columns.map((col) => (
                   <td key={col.key} className={cn('px-2 py-2 md:px-4 md:py-3 text-sm text-brand-accent', esFija(col) && FIJA, col.cellClassName)}>
@@ -110,6 +114,7 @@ export function DataTable({ columns, data, emptyMessage = 'Sin datos para mostra
           )}
         </table>
       </div>
+      <VerMas {...partes} />
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-b-xl border-t border-ui-border bg-ui-background/50 px-4 py-2 text-xs text-slate-500">
         <span>{sorted.length} registro{sorted.length === 1 ? '' : 's'}</span>
         {usados.map(([t, texto]) => <span key={t} className="inline-flex items-center gap-1.5"><span className={cn('h-3 w-1 rounded-sm', COLOR_TONO[t])} />{texto}</span>)}

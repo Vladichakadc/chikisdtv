@@ -23,6 +23,8 @@ import { titular, variacion, acciones, conMotivoReal, fmtPesosCorto, COLORES_MOT
 import { MotivosRanking, IngresoPorMotivo, BajasPorMes, VidaAntesDeLaBaja, MotivoSegunPlan, RecuperacionPorMotivo } from './bajas/GraficasBajas'
 import { RetencionPanel } from './bajas/RetencionPanel'
 import { filtrosIniciales } from '../../utils/filtrosGuardados'
+import { usePorPartes } from '../../hooks/usePorPartes'
+import { VerMas } from '../../components/ui/VerMas'
 
 // Análisis de Bajas: "¿por qué se van los clientes, cuándo, cuánto nos
 // cuesta y cuántos vuelven?". Datos y reglas: GET /admin/bajas/analisis
@@ -86,6 +88,7 @@ function ClasificarSinMotivo({ lista, onClasificada }) {
   const [elegidos, setElegidos] = useState({})
   const [guardando, setGuardando] = useState(null)
   const [hechos, setHechos] = useState({})
+  const partes = usePorPartes(lista, 10)
   if (!lista.length) return null
 
   const guardar = async (b) => {
@@ -108,8 +111,8 @@ function ClasificarSinMotivo({ lista, onClasificada }) {
       detalle="Cada motivo que registres afina todo el análisis."
       className="mb-5">
       <p className="text-xs text-slate-500 mb-1">De la más reciente a la más antigua.</p>
-      <ul className="divide-y divide-amber-100 max-h-[60dvh] overflow-y-auto pr-1">
-        {lista.map(b => (
+      <ul className="divide-y divide-amber-100 md:max-h-[60dvh] overflow-y-auto pr-1">
+        {partes.filas.map(b => (
           <li key={b.id} className="py-2.5 flex flex-col sm:flex-row sm:items-center gap-2">
             <div className="min-w-0 flex-1">
               <p className="text-sm font-semibold text-slate-800 truncate">{b.nickname || b.nombre || b.idBaja}
@@ -136,6 +139,7 @@ function ClasificarSinMotivo({ lista, onClasificada }) {
           </li>
         ))}
       </ul>
+      <VerMas {...partes} />
     </Panel>
   )
 }

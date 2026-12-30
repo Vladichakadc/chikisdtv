@@ -39,6 +39,8 @@ import {
 import { PanelPestana, Pestanas, usePestana } from '../../components/ui/Pestanas'
 import { GuardarFiltros } from '../../components/ui/GuardarFiltros'
 import { filtrosIniciales } from '../../utils/filtrosGuardados'
+import { usePorPartes } from '../../hooks/usePorPartes'
+import { VerMas } from '../../components/ui/VerMas'
 
 // Al saltar desde el Resumen, lo que se abre empieza desde arriba
 const subir = () => document.querySelector('main')?.scrollTo(0, 0)
@@ -254,6 +256,8 @@ export default function DashboardHome() {
   const abrirEnPlanificador = (clave) => navigate('/admin/planificador', { state: { abrirCategoria: CATEGORIA_AIRE[clave] } })
   const verClienteEnPlanificador = (c) => navigate('/admin/planificador', { state: { buscar: c.nicknames[0] || c.nombre } })
 
+  const porCuenta = usePorPartes(bi?.ocupacion?.detalle, 10), enRiesgo = usePorPartes(bi?.clientesEnRiesgo, 10)
+
   if (loading) return <p className="text-gray-500">Cargando estadísticas…</p>
   if (!stats) return <p className="text-red-500">Error al cargar datos</p>
 
@@ -364,7 +368,7 @@ export default function DashboardHome() {
                     </div>
                   </CardHeader>
                   <CardBody className="p-0">
-                    <div className="overflow-auto max-h-64">
+                    <div className="overflow-auto md:max-h-64">
                       <table className="tabla w-full text-xs">
                         <thead>
                           <tr className="sticky top-0 bg-slate-50 text-gray-500">
@@ -375,7 +379,7 @@ export default function DashboardHome() {
                           </tr>
                         </thead>
                         <tbody>
-                          {bi.ocupacion.detalle.map((c, i) => (
+                          {porCuenta.filas.map((c, i) => (
                             <tr key={c.cuentaId} className={cn('border-t border-gray-50', i % 2 === 1 && 'bg-gray-50/50')}>
                               <td className="px-4 py-2 font-mono text-brand-accent font-medium">{c.cuentaId}</td>
                               <td className="px-4 py-2 text-center text-gray-500">{c.capacidad}</td>
@@ -402,6 +406,7 @@ export default function DashboardHome() {
                         </tbody>
                       </table>
                     </div>
+                    <VerMas {...porCuenta} />
                     {bi.ocupacion.totalLibres > 0 && (
                       <div className="px-4 py-2.5 border-t border-gray-100 bg-green-50 text-xs text-green-700 font-medium flex items-center gap-1.5">
                         <TrendingUp size={12} />
@@ -437,7 +442,7 @@ export default function DashboardHome() {
                     </p>
                   </CardHeader>
                   <CardBody className="p-0">
-                    <div className="overflow-auto max-h-72">
+                    <div className="overflow-auto md:max-h-72">
                       <table className="tabla w-full text-xs">
                         <thead>
                           <tr className="sticky top-0 bg-red-50 text-gray-500">
@@ -449,7 +454,7 @@ export default function DashboardHome() {
                           </tr>
                         </thead>
                         <tbody>
-                          {bi.clientesEnRiesgo.map((c, i) => (
+                          {enRiesgo.filas.map((c, i) => (
                             <tr key={c.customerId || i} className={cn('border-t border-gray-50', i % 2 === 1 && 'bg-gray-50/50')}>
                               <td className="px-2.5 py-2 font-medium text-brand-accent">{c.nombre}</td>
                               <td className="px-2.5 py-2 font-mono text-gray-500">{c.nickname || '—'}</td>
@@ -477,6 +482,7 @@ export default function DashboardHome() {
                         </tbody>
                       </table>
                     </div>
+                    <VerMas {...enRiesgo} />
                     <div className="px-4 py-2.5 border-t border-gray-100 bg-red-50/50 text-xs text-red-600 font-medium flex items-center gap-1.5">
                       <ShieldAlert size={12} />
                       Valor total en riesgo: <span className="font-bold ml-1">{formatCurrency(bi.ltv?.valorEnRiesgo || 0)}</span>

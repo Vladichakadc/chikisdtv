@@ -41,6 +41,8 @@ import { PAISES } from '../../config/paises'
 import { CANALES, SIN_CANAL } from '../../config/canales'
 import { GuardarFiltros } from '../../components/ui/GuardarFiltros'
 import { filtrosIniciales } from '../../utils/filtrosGuardados'
+import { usePorPartes } from '../../hooks/usePorPartes'
+import { VerMas } from '../../components/ui/VerMas'
 
 /* ══════════════════════════════════════════════════════════════
    DESIGN TOKENS (Huashu — brand Teal/Emerald para Clientes)
@@ -463,6 +465,7 @@ export default function ClientsPage() {
       return 0
     })
   }, [seleccion, sortCol, sortDir])
+  const partes = usePorPartes(filtered)
 
   /* ── Handlers ── */
   const handleSort = (key) => {
@@ -749,7 +752,7 @@ export default function ClientsPage() {
                   ? <EmptyState onNew={openNew} hasSearch={hayFiltro} />
                   : (
                     <>
-                      <div className="overflow-x-auto max-h-[36rem] [&::-webkit-scrollbar]:h-2.5 [&::-webkit-scrollbar]:w-2.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-slate-200 hover:[&::-webkit-scrollbar-thumb]:bg-slate-300">
+                      <div className="overflow-x-auto md:max-h-[36rem] [&::-webkit-scrollbar]:h-2.5 [&::-webkit-scrollbar]:w-2.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-slate-200 hover:[&::-webkit-scrollbar-thumb]:bg-slate-300">
                         <table className="tabla w-full text-sm">
                           <thead>
                             <tr className="bg-slate-50 border-b border-slate-100 text-left text-xs uppercase tracking-wider text-slate-500 font-semibold sticky top-0 z-10 shadow-[0_1px_0_0_rgba(0,0,0,0.05)]">
@@ -766,7 +769,7 @@ export default function ClientsPage() {
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-slate-100">
-                            {filtered.map(row => (
+                            {partes.filas.map(row => (
                               <tr key={row.customerId} className="hover:bg-slate-50/50 group">
                                 {COLS.map(col => (
                                   <td key={col.key} className="px-4 py-3 whitespace-nowrap">
@@ -802,6 +805,7 @@ export default function ClientsPage() {
                           </tbody>
                         </table>
                       </div>
+                      <VerMas {...partes} />
 
                       {/* Footer tabla */}
                       <div className="flex items-center justify-between px-5 py-3 border-t border-slate-100 bg-slate-50/60">

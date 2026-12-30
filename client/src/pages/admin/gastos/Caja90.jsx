@@ -67,7 +67,7 @@ export function Caja90({ caja, movil, onCambio }) {
           <div>
             <h3 className="text-sm font-semibold text-slate-700 mb-1">Próximos pagos</h3>
             {caja.salidas.length ? (
-              <ul className="divide-y divide-slate-100 text-sm max-h-[34rem] overflow-auto">
+              <ul className="divide-y divide-slate-100 text-sm md:max-h-[34rem] overflow-auto">
                 {caja.salidas.map((s, i) => <li key={i} className="flex gap-3 py-2"><span className="w-14 shrink-0 text-slate-500">{fechaCorta(s.fecha)}</span><span className="flex-1 min-w-0 truncate text-slate-800">{s.nombre}</span><span className="tabular-nums">{fmtPesos(s.monto)}</span></li>)}
               </ul>
             ) : <p className="text-sm text-slate-500">No hay pagos registrados en estos 90 días.</p>}

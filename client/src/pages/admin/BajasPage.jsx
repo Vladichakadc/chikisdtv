@@ -18,6 +18,8 @@ import { formatDate } from '../../utils/excelUtils'
 import { todayStr } from '../../utils/dateUtils'
 import { cn } from '../../utils/cn'
 import { RetencionModal } from './bajas/RetencionModal'
+import { usePorPartes } from '../../hooks/usePorPartes'
+import { VerMas } from '../../components/ui/VerMas'
 
 const ANIO_ACTUAL = new Date().getFullYear()
 const MESES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre']
@@ -281,6 +283,7 @@ export default function BajasPage() {
     })
     return result
   }, [bajas, search, sortCol, sortDir])
+  const partes = usePorPartes(filtered)
 
   // Render celda
   const renderCell = (b, col) => {
@@ -420,7 +423,8 @@ export default function BajasPage() {
           ) : filtered.length === 0 ? (
             <p className="p-8 text-center text-gray-400">No se encontraron registros</p>
           ) : (
-            <div className="overflow-auto max-h-[34rem] [&::-webkit-scrollbar]:h-2.5 [&::-webkit-scrollbar]:w-2.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-orange-200 hover:[&::-webkit-scrollbar-thumb]:bg-orange-300">
+            <>
+            <div className="overflow-auto md:max-h-[34rem] [&::-webkit-scrollbar]:h-2.5 [&::-webkit-scrollbar]:w-2.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-orange-200 hover:[&::-webkit-scrollbar-thumb]:bg-orange-300">
               <table className="tabla w-full text-base border-separate border-spacing-0">
                 <thead>
                   <tr className="text-left text-white">
@@ -440,7 +444,7 @@ export default function BajasPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {filtered.map((b, i) => (
+                  {partes.filas.map((b, i) => (
                     <tr key={b.id} className={`border-b border-orange-50 hover:bg-orange-50/70 transition-colors ${i % 2 === 0 ? 'bg-white' : 'bg-orange-50/30'}`}>
                       {TABLE_COLUMNS.map(col => (
                         <td key={col.key} className="px-3 py-2.5 whitespace-nowrap">{renderCell(b, col)}</td>
@@ -457,6 +461,8 @@ export default function BajasPage() {
                 </tbody>
               </table>
             </div>
+            <VerMas {...partes} />
+            </>
           )}
         </CardBody>
         <div className="flex items-center justify-between border-t border-orange-100 bg-orange-50/40 px-4 py-2 text-xs text-gray-500">

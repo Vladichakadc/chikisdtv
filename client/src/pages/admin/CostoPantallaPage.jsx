@@ -15,6 +15,8 @@ import { CurrencyInput } from '../../components/ui/CurrencyInput'
 import { KpiExplainModal } from '../../components/ui/KpiExplainModal'
 import { KpiCard } from '../../components/ui/KpiCard'
 import { formatDate, formatCurrency, formatUSD, formatNumber } from '../../utils/excelUtils'
+import { usePorPartes } from '../../hooks/usePorPartes'
+import { VerMas } from '../../components/ui/VerMas'
 
 // ─── Sort icon ────────────────────────────────────────────────────────────────
 
@@ -385,6 +387,7 @@ export default function CostoPantallaPage() {
       return 0
     })
   }, [rows, search, sortCol, sortDir])
+  const partes = usePorPartes(filtered)
 
   return (
     <div>
@@ -502,7 +505,7 @@ export default function CostoPantallaPage() {
               )
               : (
                 <>
-                  <div className="overflow-auto max-h-[36rem] [&::-webkit-scrollbar]:h-2.5 [&::-webkit-scrollbar]:w-2.5
+                  <div className="overflow-auto md:max-h-[36rem] [&::-webkit-scrollbar]:h-2.5 [&::-webkit-scrollbar]:w-2.5
                                   [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full
                                   [&::-webkit-scrollbar-thumb]:bg-slate-200 hover:[&::-webkit-scrollbar-thumb]:bg-slate-300">
                     <table className="tabla w-full text-sm border-separate border-spacing-0">
@@ -527,7 +530,7 @@ export default function CostoPantallaPage() {
                         {filtered.length === 0 ? (
                           <tr><td colSpan={COLS.length} className="px-4 py-16 text-center text-slate-400">No se encontraron registros.</td></tr>
                         ) : (
-                          filtered.map(row => (
+                          partes.filas.map(row => (
                             <tr key={row.id} className="bg-white hover:bg-slate-50/50">
                               {COLS.map(col => (
                                 <td key={col.key} className={`px-4 py-2.5 whitespace-nowrap ${col.key === 'acciones' ? 'sticky right-0 z-[5] bg-white shadow-[-8px_0_10px_-8px_rgba(15,23,42,0.25)]' : ''}`}>
@@ -540,6 +543,7 @@ export default function CostoPantallaPage() {
                       </tbody>
                     </table>
                   </div>
+                  <VerMas {...partes} />
                 </>
               )}
         </div>

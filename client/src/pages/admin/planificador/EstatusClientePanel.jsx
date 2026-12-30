@@ -12,7 +12,7 @@ import {
   Search, RefreshCcw, Pencil, ChevronUp, ChevronDown, ChevronsUpDown, Wallet, ArrowDownUp,
 } from 'lucide-react'
 import { EnlaceCliente } from '../../../components/ui/EnlaceCliente'
-import * as htmlToImage from 'html-to-image'
+import { aImagen } from '../../../utils/imagen'
 import { cn } from '../../../utils/cn'
 import { useUi } from '../../../context/UiContext'
 import { Badge } from '../../../components/ui/Badge'
@@ -246,7 +246,8 @@ export function EstatusClientePanel({
     setCopiandoImg(true)
     try {
       const colExcluida = el.querySelector('th[data-nocapture]')?.offsetWidth || 0
-      const blob = await htmlToImage.toBlob(el, {
+      const blob = await aImagen(el, {
+        limite: 60000,
         // Con listas muy largas se baja la resolución para no exceder el
         // tamaño máximo de canvas del navegador
         pixelRatio: el.scrollHeight > 6000 ? 1 : 2,

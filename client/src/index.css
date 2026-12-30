@@ -61,6 +61,17 @@ body {
   }
 }
 
+/* ── Deslizar en el celular ───────────────────────────────────────────────
+   Un solo desplazamiento a la vez: con una ventana abierta la página de atrás no se
+   mueve, y al llegar al final de la ventana el dedo no arrastra lo de atrás. */
+@media (max-width: 767px) {
+  main:has(.fixed.inset-0, [aria-modal="true"]) { overflow: hidden; }
+  .fixed.inset-0 { overscroll-behavior: contain; }
+
+  /* El desenfoque del fondo se vuelve a calcular en cada movimiento y traba el equipo */
+  [class*="backdrop-blur"] { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+}
+
 /* ── Tamaños en el celular ────────────────────────────────────────────────
    Reglas generales para no repetirlas en cada página: letra legible, botones
    que se alcanzan con el dedo y encabezados que dejan ver los datos. */
