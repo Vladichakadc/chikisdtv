@@ -31,6 +31,8 @@ import { SyncDiffModal } from './planificador/SyncDiffModal'
 import { GuardarFiltros } from '../../components/ui/GuardarFiltros'
 import { MultiSelect } from '../../components/ui/MultiSelect'
 import { filtrosIniciales } from '../../utils/filtrosGuardados'
+import { usePorPartes } from '../../hooks/usePorPartes'
+import { VerMas } from '../../components/ui/VerMas'
 
 const DIAS_ALERTA_CP = 30
 
@@ -75,6 +77,7 @@ export default function PlanificadorPage() {
     setShowEstatusPanel(true)
   }
   const [comprobanteRow, setComprobanteRow] = useState(null)
+  const partes = usePorPartes(data?.capacidadPorCuenta, 10)
   const [showCpPanel, setShowCpPanel]           = useState(false)
   const [cpPanelVariante, setCpPanelVariante]   = useState('vencida')
   const [showCapacidad, setShowCapacidad]       = useState(false)
@@ -479,7 +482,7 @@ export default function PlanificadorPage() {
               <ChevronDown size={15} className="rotate-180" />
             </button>
           </div>
-          <div className="overflow-x-auto max-h-64 overflow-y-auto">
+          <div className="overflow-x-auto md:max-h-64 overflow-y-auto">
             <table className="tabla w-full text-xs border-separate border-spacing-0">
               <thead>
                 <tr className="text-gray-500 bg-gray-50 text-left">
@@ -493,7 +496,7 @@ export default function PlanificadorPage() {
                 </tr>
               </thead>
               <tbody>
-                {data.capacidadPorCuenta.map(c => {
+                {partes.filas.map(c => {
                   const pct = c.pctOcupacion
                   const barColor = pct >= 95 ? 'bg-red-500' : pct >= 80 ? 'bg-amber-500' : 'bg-emerald-500'
                   const cpColor  = c.varianteCp === 'vencida' ? 'text-red-600 font-semibold'
@@ -527,6 +530,7 @@ export default function PlanificadorPage() {
               </tbody>
             </table>
           </div>
+          <VerMas {...partes} />
         </div>
       )}
 

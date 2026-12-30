@@ -6,6 +6,8 @@ import { STAT_TONES } from './StatCard'
 import { cn } from '../../../utils/cn'
 import { etapaPendiente, ETAPAS_COBRO } from './renovacion'
 import { diasLabel, diasLabelClass, estadoBadgeVariant, haceTexto } from './rowHelpers'
+import { usePorPartes } from '../../../hooks/usePorPartes'
+import { VerMas } from '../../../components/ui/VerMas'
 
 // ─── Tarjetas inteligentes: configuración de cada categoría accionable ──────
 // Cada entrada describe cómo abrir su panel de detalle (título, tono visual,
@@ -98,6 +100,7 @@ const CATEGORIAS_RECORDATORIO = new Set(['vencido', 'alerta'])
 
 export function CategoryPanel({ catKey, screens, onClose, onGenerate, onEdit, onStatus, recordatorios, onRecordarTodos, onRenovar, onBaja }) {
   const config = CATEGORY_CONFIG[catKey]
+  const partes = usePorPartes(screens)
   const conRecordatorio = CATEGORIAS_RECORDATORIO.has(catKey) && !!onStatus
   // Vencidas / Próx. a vencer: "Renovar" registra venta + nuevo plan en un paso
   const conRenovar = CATEGORIAS_RECORDATORIO.has(catKey) && !!onRenovar
@@ -212,7 +215,7 @@ export function CategoryPanel({ catKey, screens, onClose, onGenerate, onEdit, on
       <div className="bg-white rounded-2xl shadow-2xl w-full max-w-4xl mx-4">
         {/* STAT_TONES solo trae colores (from/to): el degradado va en style;
             con clases inexistentes la cabecera quedaba blanca y el título invisible */}
-        <div className="rounded-t-2xl px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3" style={{ background: `linear-gradient(90deg, ${t.from}, ${t.to})` }}>
+        <div className="max-md:sticky top-0 z-20 rounded-t-2xl px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3" style={{ background: `linear-gradient(90deg, ${t.from}, ${t.to})` }}>
           <div className="flex items-center gap-3">
             <div className="bg-white/20 rounded-lg p-2.5"><Icon size={22} className="text-white" /></div>
             <div>
@@ -251,7 +254,7 @@ export function CategoryPanel({ catKey, screens, onClose, onGenerate, onEdit, on
             <p className="text-sm">{config.emptyMsg}</p>
           </div>
         ) : (
-          <div className="max-h-[62dvh] sm:max-h-[50dvh] overflow-y-auto">
+          <div className="md:max-h-[50dvh] overflow-y-auto">
             {/* Escritorio / tablet: tabla */}
             <table className="tabla w-full text-sm hidden sm:table">
               <thead className="bg-gray-50 sticky top-0 z-10">
@@ -264,7 +267,7 @@ export function CategoryPanel({ catKey, screens, onClose, onGenerate, onEdit, on
                 </tr>
               </thead>
               <tbody>
-                {screens.map(p => (
+                {partes.filas.map(p => (
                   <tr key={p.idPantalla} className="border-b border-gray-100 hover:bg-gray-50 transition-colors">
                     <td className="px-4 py-2.5">{infoCliente(p)}</td>
                     <td className="px-4 py-2.5 font-mono text-xs text-gray-600">{p.idPantalla}</td>
@@ -279,7 +282,7 @@ export function CategoryPanel({ catKey, screens, onClose, onGenerate, onEdit, on
             {/* Móvil: tarjetas con las acciones a la vista (en la tabla quedaban
                 fuera de la pantalla, a la derecha) */}
             <ul className="sm:hidden divide-y divide-gray-100">
-              {screens.map(p => (
+              {partes.filas.map(p => (
                 <li key={p.idPantalla} className="px-4 py-3">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">{infoCliente(p)}</div>
@@ -292,6 +295,7 @@ export function CategoryPanel({ catKey, screens, onClose, onGenerate, onEdit, on
                 </li>
               ))}
             </ul>
+            <VerMas {...partes} />
           </div>
         )}
 

@@ -19,6 +19,8 @@ import { formatCurrency, formatUSD } from '../../../utils/excelUtils'
 import { MARCA_CLIENTE, PAGO_NEQUI, PAGO_LLAVE } from '../../../config/negocio'
 import { abrirWhatsApp, avisoWhatsApp, esDispositivoMovil } from '../../../utils/telefono'
 import { ModoWhatsApp } from '../../../components/ui/ModoWhatsApp'
+import { compartirImagen, puedeCompartir } from '../../../utils/imagen'
+import { ImagenLista } from '../../../components/ui/ImagenLista'
 import { useImagenPrecargada } from '../../../hooks/useImagenPrecargada'
 
 const TRM_POR_DEFECTO = 3700
@@ -149,12 +151,12 @@ export function OfertaRapidaModal({ plan, planes = [], trmInicial, onClose }) {
 
   // ── Acciones formato imagen ──────────────────────────────────────────────
   // La imagen de la oferta se prepara en segundo plano mientras se ve
-  const capturar = useImagenPrecargada(cardRef, formato === 'imagen')
+  const imagen = useImagenPrecargada(cardRef, formato === 'imagen')
 
   const handleCopiarImagen = async () => {
     setTrabajando(true)
     try {
-      await navigator.clipboard.write([new window.ClipboardItem({ 'image/png': capturar() })])
+      await navigator.clipboard.write([new window.ClipboardItem({ 'image/png': imagen.obtener() })])
       setCopiado(true)
       setTimeout(() => setCopiado(false), 2200)
       showToast('Oferta copiada como imagen — pégala en el chat del cliente.', 'success')
@@ -165,20 +167,25 @@ export function OfertaRapidaModal({ plan, planes = [], trmInicial, onClose }) {
     }
   }
 
+  const nombreImagen = `oferta-${MARCA_CLIENTE.toLowerCase()}.png`
+  const comparte = useMemo(() => esDispositivoMovil() && puedeCompartir(), [])
+  const preparando = comparte && imagen.estado === 'prepara'
+  const [guardar, setGuardar] = useState(false) // el celular no abrió la hoja de compartir
+
+  // Celular: hoja de compartir con la imagen ya lista, directo en el toque. No se
+  // bloquea ningún botón: en el iPhone esa hoja a veces nunca avisa que terminó.
+  const compartir = async () => {
+    if (!imagen.blob) { imagen.obtener().catch(() => {}); return }
+    const r = await compartirImagen(imagen.blob, nombreImagen, `Oferta ${MARCA_CLIENTE}`)
+    if (r === 'guardar') setGuardar(true)
+  }
+
+  // Computador: la imagen va al portapapeles y se abre WhatsApp Web
   const handleWhatsAppImagen = async () => {
+    if (comparte) return compartir()
     setTrabajando(true)
-    // Detección síncrona de Web Share; si no hay, la pestaña se abre YA
-    // (dentro del gesto del usuario) para esquivar el bloqueador de popups
-    const probe = new File([''], 'probe.png', { type: 'image/png' })
-    const puedeCompartir = esDispositivoMovil() && typeof navigator.canShare === 'function' && navigator.canShare({ files: [probe] })
     try {
-      if (puedeCompartir) {
-        const blob = await capturar()
-        const file = new File([blob], `oferta-${MARCA_CLIENTE.toLowerCase()}.png`, { type: 'image/png' })
-        await navigator.share({ files: [file], title: `Oferta ${MARCA_CLIENTE}` })
-        return
-      }
-      await navigator.clipboard.write([new window.ClipboardItem({ 'image/png': capturar() })])
+      await navigator.clipboard.write([new window.ClipboardItem({ 'image/png': imagen.obtener() })])
       const aviso = avisoWhatsApp(abrirWhatsApp('', ''), { imagen: true })
       showToast(aviso.texto, aviso.tipo)
     } catch (e) {
@@ -461,14 +468,16 @@ export function OfertaRapidaModal({ plan, planes = [], trmInicial, onClose }) {
               </button>
               <button
                 onClick={handleWhatsAppImagen}
-                disabled={trabajando}
+                disabled={trabajando || preparando}
                 className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold text-white transition-all disabled:opacity-50 shadow-sm hover:shadow-md"
                 style={{ background: 'linear-gradient(135deg,#22c55e,#16a34a)' }}
               >
-                {trabajando ? <Loader2 size={15} className="animate-spin" /> : <MessageCircle size={15} />}
-                WhatsApp
-              </button>
+                {trabajando || preparando ? <Loader2 size={15} className="animate-spin" /> : <MessageCircle size={15} />}
+                {preparando ? 'Preparando…' : comparte && imagen.estado === 'error' ? 'Intentar de nuevo' : 'WhatsApp'}
+            </button>
             </div>
+            {guardar && imagen.blob && <ImagenLista blob={imagen.blob} nombre={nombreImagen} />}
+            {comparte && imagen.estado === 'error' && <p role="alert" className="mt-2 text-xs text-red-700">No se pudo preparar la imagen. Revisa tu internet y toca “Intentar de nuevo”.</p>}
             <p className="text-[11px] text-slate-400 text-center mt-2.5">
               Se copia y se envía como imagen, con el diseño de la tarjeta.
               {enUSD ? ' Cotizada en dólares con la TRM indicada.' : negociado ? ' Con el precio negociado.' : ''}

@@ -29,7 +29,7 @@ export default function BajarParaActualizar({ area, caja, onActualizar }) {
       jala ??= esJalon(dx, dy)
       if (jala === false) { inicio = null; return }
       if (!jala) return
-      if (e.cancelable) e.preventDefault() // sin el rebote del iPhone
+      if ((caja.current?.scrollTop || 0) > 0) { soltar(); return }
       va = avance(dy); setBaja(va)
     }
     const termina = async () => {
@@ -43,7 +43,9 @@ export default function BajarParaActualizar({ area, caja, onActualizar }) {
       ocupado.current = false; setTrabajando(false)
     }
     el.addEventListener('touchstart', empieza, { passive: true })
-    el.addEventListener('touchmove', mueve, { passive: false })
+    // Siempre `passive`: si no, el celular espera a la página antes de mover cualquier
+    // cosa y con la app ocupada el dedo se siente trabado. El rebote lo quita `main`.
+    el.addEventListener('touchmove', mueve, { passive: true })
     el.addEventListener('touchend', termina)
     el.addEventListener('touchcancel', soltar)
     return () => { el.removeEventListener('touchstart', empieza); el.removeEventListener('touchmove', mueve); el.removeEventListener('touchend', termina); el.removeEventListener('touchcancel', soltar) }

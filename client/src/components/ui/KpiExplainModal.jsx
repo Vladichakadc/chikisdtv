@@ -48,7 +48,7 @@ function DetalleTabla({ detalle }) {
   if (!detalle?.filas?.length) return null
   return (
     <div className="mt-1 border border-orange-100 rounded-lg overflow-hidden">
-      <div className="max-h-60 overflow-y-auto overflow-x-auto">
+      <div className="md:max-h-60 overflow-y-auto overflow-x-auto">
         <table className="tabla w-full text-xs">
           <thead>
             <tr className="bg-orange-50 text-orange-700 sticky top-0">

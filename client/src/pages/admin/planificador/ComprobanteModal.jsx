@@ -18,6 +18,8 @@ import { diasLabel, haceTexto } from './rowHelpers'
 import { esRenovable, diasRestantesDe, planesParaRenovar, prepararRenovacion, etapaSugerida, ETAPAS_COBRO } from './renovacion'
 import { normalizarTelefono, abrirWhatsApp, avisoWhatsApp, esDispositivoMovil } from '../../../utils/telefono'
 import { ModoWhatsApp } from '../../../components/ui/ModoWhatsApp'
+import { compartirImagen, puedeCompartir } from '../../../utils/imagen'
+import { ImagenLista } from '../../../components/ui/ImagenLista'
 import { useImagenPrecargada } from '../../../hooks/useImagenPrecargada'
 import { PlanesRenovacion } from './PlanesRenovacion'
 import { ComprobantePago } from './ComprobantePago'
@@ -96,12 +98,12 @@ export function ComprobanteModal({ row, onClose, onRegistrado, ultimoRecordatori
   // ── Acciones del comprobante (imagen) ────────────────────────────────────
   // La imagen del comprobante se prepara en segundo plano mientras se ve,
   // así WhatsApp y Copiar responden al instante
-  const capturar = useImagenPrecargada(receiptRef, vista === 'comprobante' && !cargando)
+  const imagen = useImagenPrecargada(receiptRef, vista === 'comprobante' && !cargando)
 
   const handleCopiarImagen = async () => {
     setTrabajando(true)
     try {
-      await navigator.clipboard.write([new window.ClipboardItem({ 'image/png': capturar() })])
+      await navigator.clipboard.write([new window.ClipboardItem({ 'image/png': imagen.obtener() })])
       setCopiado(true)
       setTimeout(() => setCopiado(false), 2200)
       showToast('Comprobante copiado como imagen — pégalo donde lo necesites.', 'success')
@@ -113,24 +115,28 @@ export function ComprobanteModal({ row, onClose, onRegistrado, ultimoRecordatori
     }
   }
 
+  const nombreImagen = `comprobante-${row.nickname || row.idPantalla}.png`
+  const comparte = useMemo(() => esDispositivoMovil() && puedeCompartir(), [])
+  const preparando = comparte && imagen.estado === 'prepara'
+  const [guardar, setGuardar] = useState(false) // el celular no abrió la hoja de compartir
+
+  // Celular: hoja de compartir con la imagen ya lista, directo en el toque. No se
+  // bloquea ningún botón: en el iPhone esa hoja a veces nunca avisa que terminó.
+  const compartir = async () => {
+    if (!imagen.blob) { imagen.obtener().catch(() => {}); return }
+    const r = await compartirImagen(imagen.blob, nombreImagen, dias < 0 ? 'Aviso de vencimiento' : 'Comprobante de pago')
+    if (r === 'guardar') setGuardar(true)
+    else if (r === 'enviada') registrar('comprobante', 'whatsapp')
+  }
+
+  // Computador: la imagen va al portapapeles y se abre WhatsApp Web
   const handleWhatsAppImagen = async () => {
+    if (comparte) return compartir()
     setTrabajando(true)
-    // Celular: hoja de compartir nativa con la imagen (WhatsApp como destino).
-    // Computador: la imagen va al portapapeles y se abre WhatsApp Web directo
-    // en el chat del cliente (sin pestaña en blanco intermedia).
-    const probe = new File([''], 'probe.png', { type: 'image/png' })
-    const puedeCompartir = esDispositivoMovil() && typeof navigator.canShare === 'function' && navigator.canShare({ files: [probe] })
     try {
-      if (puedeCompartir) {
-        const blob = await capturar()
-        const file = new File([blob], `comprobante-${row.nickname || row.idPantalla}.png`, { type: 'image/png' })
-        await navigator.share({ files: [file], title: dias < 0 ? 'Aviso de vencimiento' : 'Comprobante de pago' })
-        registrar('comprobante', 'whatsapp')
-        return
-      }
       // ClipboardItem acepta la promesa: se copia mientras la página aún tiene
       // el foco, y WhatsApp se abre justo después, todavía dentro del clic
-      await navigator.clipboard.write([new window.ClipboardItem({ 'image/png': capturar() })])
+      await navigator.clipboard.write([new window.ClipboardItem({ 'image/png': imagen.obtener() })])
       const aviso = avisoWhatsApp(abrirWhatsApp(numeroWhatsApp(), ''), { numero: numeroWhatsApp(), imagen: true })
       showToast(aviso.texto, aviso.tipo)
       registrar('comprobante', 'whatsapp')
@@ -327,14 +333,16 @@ export function ComprobanteModal({ row, onClose, onRegistrado, ultimoRecordatori
               </button>
               <button
                 onClick={handleWhatsAppImagen}
-                disabled={trabajando || cargando || vacio}
+                disabled={trabajando || preparando || cargando || vacio}
                 className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold text-white transition-all disabled:opacity-50 shadow-sm hover:shadow-md"
                 style={{ background: 'linear-gradient(135deg,#22c55e,#16a34a)' }}
               >
-                {trabajando ? <Loader2 size={15} className="animate-spin" /> : <MessageCircle size={15} />}
-                WhatsApp
-              </button>
+                {trabajando || preparando ? <Loader2 size={15} className="animate-spin" /> : <MessageCircle size={15} />}
+                {preparando ? 'Preparando…' : comparte && imagen.estado === 'error' ? 'Intentar de nuevo' : 'WhatsApp'}
+            </button>
             </div>
+            {guardar && imagen.blob && <ImagenLista blob={imagen.blob} nombre={nombreImagen} />}
+            {comparte && imagen.estado === 'error' && <p role="alert" className="mt-2 text-xs text-red-700">No se pudo preparar la imagen. Revisa tu internet y toca “Intentar de nuevo”.</p>}
             <p className="text-[11px] text-slate-400 text-center mt-2.5">
               Se copia y se envía como imagen, con el mismo formato del comprobante.
               {tel.numero ? ` Chat: +${tel.numero}.` : ''}

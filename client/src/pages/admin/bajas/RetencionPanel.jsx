@@ -15,6 +15,8 @@ import { ResumenOfertas } from './ResumenOfertas'
 import { useUi } from '../../../context/UiContext'
 import { GuardarFiltros } from '../../../components/ui/GuardarFiltros'
 import { alternar, filtrosIniciales } from '../../../utils/filtrosGuardados'
+import { usePorPartes } from '../../../hooks/usePorPartes'
+import { VerMas } from '../../../components/ui/VerMas'
 
 const EST = estrategiaDe()
 
@@ -82,6 +84,7 @@ export function RetencionPanel() {
       && (!estado.length || estado.includes(c.estado))
       && (!q || `${c.nombre || ''} ${c.nickname || ''} ${c.customerId || ''}`.toLowerCase().includes(q)))
   }, [enVentana, motivo, estado, buscar])
+  const partes = usePorPartes(lista)
   const porRecuperar = enVentana.filter(c => c.estado === 'por_recuperar')
   const enJuego = porRecuperar.reduce((s, c) => s + (c.ingresoMensual || 0), 0)
   const estados = useMemo(() => {
@@ -160,8 +163,8 @@ export function RetencionPanel() {
           ) : (
             <>
             <p className="text-xs text-slate-500 mb-2">{lista.length} baja{lista.length === 1 ? '' : 's'} · de la más reciente a la más antigua</p>
-            <ul className="grid gap-2 md:grid-cols-2 max-h-[70dvh] overflow-y-auto pr-1 -mr-1 content-start">
-              {lista.map(c => {
+            <ul className="grid gap-2 md:grid-cols-2 md:max-h-[70dvh] overflow-y-auto pr-1 -mr-1 content-start">
+              {partes.filas.map(c => {
                 const enviada = c.ofertas[0]
                 return (
                   <li key={c.idBaja} className="min-w-0 rounded-xl bg-white ring-1 ring-slate-200 p-3 flex flex-col gap-2">
@@ -203,6 +206,7 @@ export function RetencionPanel() {
                 )
               })}
             </ul>
+            <VerMas {...partes} />
             </>
           )}
         </>

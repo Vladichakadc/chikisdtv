@@ -39,6 +39,8 @@ import { FallaModal } from './fallas/FallaModal'
 import { GuardarFiltros } from '../../components/ui/GuardarFiltros'
 import { MultiSelect } from '../../components/ui/MultiSelect'
 import { filtrosIniciales } from '../../utils/filtrosGuardados'
+import { usePorPartes } from '../../hooks/usePorPartes'
+import { VerMas } from '../../components/ui/VerMas'
 
 /* ══════════════════════════════════════════════════════════════
    DESIGN TOKENS (Huashu — brand Indigo/Blue para Cuentas)
@@ -498,6 +500,7 @@ export default function CuentasPadrePage() {
       return 0
     })
   }, [rows, search, sortCol, sortDir, filterVariante])
+  const partes = usePorPartes(filtered)
 
   /* ── Claves ── */
   const conClave = filtered.filter(r => r.tienePassword).map(r => r.cuentaId)
@@ -711,7 +714,7 @@ export default function CuentasPadrePage() {
                 </div>
               ) : (
                 <>
-                  <div className="overflow-x-auto max-h-[36rem] [&::-webkit-scrollbar]:h-2.5 [&::-webkit-scrollbar]:w-2.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-slate-200 hover:[&::-webkit-scrollbar-thumb]:bg-slate-300">
+                  <div className="overflow-x-auto md:max-h-[36rem] [&::-webkit-scrollbar]:h-2.5 [&::-webkit-scrollbar]:w-2.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-slate-200 hover:[&::-webkit-scrollbar-thumb]:bg-slate-300">
                     <table className="tabla w-full text-sm">
                       <thead>
                         <tr className="bg-slate-50 border-b border-slate-100 text-left text-xs uppercase tracking-wider text-slate-500 font-semibold sticky top-0 z-10 shadow-[0_1px_0_0_rgba(0,0,0,0.05)]">
@@ -726,7 +729,7 @@ export default function CuentasPadrePage() {
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100">
-                        {filtered.map(row => (
+                        {partes.filas.map(row => (
                           <tr key={row.cuentaId} data-tono={TONO[getVariante(row)]} className="group">
                             {COLS.map(col => <td key={col.key} className="px-4 py-3 whitespace-nowrap">{renderCell(row, col.key)}</td>)}
                             <td className="px-2 py-3 whitespace-nowrap text-center sticky right-0 bg-white shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.05)] z-10 transition-colors">
@@ -742,6 +745,7 @@ export default function CuentasPadrePage() {
                       </tbody>
                     </table>
                   </div>
+                  <VerMas {...partes} />
                   <div className="flex items-center justify-between px-5 py-3 border-t border-slate-100 bg-slate-50/60">
                     <span className="text-xs text-slate-400">{filtered.length} de {rows.length} registros</span>
                     <span className="text-xs text-slate-400">Orden: <strong className="text-indigo-600">{COLS.find(c => c.key === sortCol)?.label ?? sortCol}</strong></span>
