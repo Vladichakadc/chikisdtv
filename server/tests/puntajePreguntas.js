@@ -197,4 +197,7 @@ module.exports = [
   ['ya le hice el pago por nequi', 'mensaje_cliente'], ['cuando me toca pagar', 'mensaje_cliente'], ['quiero retirarme', 'mensaje_cliente'], ['como actualizo la aplicacion', 'como_equipo'], ['como apago las actualizaciones', 'como_equipo'],
   ['registra que Gina no tiene sonido', 'ACCION|guia_falla'], ['recuerdame el viernes pagar el internet', 'ACCION'], ['elimina la M001', 'NO'], ['subele el precio a todos', 'NO'],
   ['quien descubrio America', 'NADA'], ['cuantos dias tiene un año', 'NADA'], ['dame la letra de una cancion', 'NADA'], ['que pelicula me recomiendas', 'NADA'], ['cuanto mide la torre Eiffel', 'NADA'], ['hazme la tarea de matematicas', 'NADA'],
+  // De la lista real "¿qué preguntas no entendiste?" (dic. 2026) y sus parecidas
+  ['quien es el que mas me debe', 'deudas'], ['quien tiene la deuda mas grande', 'deudas'], ['cual cliente me debe mas', 'deudas'], ['control desconfigurado', 'guia_falla'],
+  ['se desconfiguro el control', 'guia_falla'], ['como emparejo el control', 'guia_falla'], ['el mando perdio la conexion', 'guia_falla'],
 ];
