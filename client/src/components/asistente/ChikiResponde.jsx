@@ -27,7 +27,7 @@ export function useGesto(respuestas, clave) {
 // solo se asoma sobre la caja de escribir mientras hace el gesto.
 export function ChikiAlLado({ gesto, haciendo }) {
   return (
-    <div aria-hidden="true" data-chiki-chat className="pointer-events-none fixed bottom-0 right-[calc(1.25rem+390px+1rem)] z-30 hidden h-[130px] w-[104px] print:hidden md:block">
+    <div aria-hidden="true" data-chiki-chat className="pointer-events-none fixed bottom-0 right-[calc(1.25rem+390px+3rem)] z-30 hidden h-[130px] w-[104px] print:hidden md:block">
       <Chiki viva estado={gesto || haciendo} traje={temporadaDe()} className="h-full w-full drop-shadow-md" />
     </div>
   )
@@ -36,7 +36,7 @@ export function ChikiSeAsoma({ gesto }) {
   const ultimo = useRef('saluda')
   if (gesto) ultimo.current = gesto // mientras se agacha sigue con la misma cara
   return (
-    <div aria-hidden="true" className="pointer-events-none absolute bottom-full right-4 h-[96px] w-[76px] [clip-path:inset(-60px_-60px_0_-60px)] md:hidden">
+    <div aria-hidden="true" className="pointer-events-none absolute bottom-full right-10 h-[96px] w-[76px] [clip-path:inset(-60px_-60px_0_-60px)] md:hidden">
       <div className={cn('h-full w-full transition-transform duration-300 ease-out', gesto ? 'translate-y-2' : 'translate-y-[150%]')}>
         <Chiki viva={!!gesto} estado={ultimo.current} traje={temporadaDe()} className="h-full w-full drop-shadow-md" />
       </div>

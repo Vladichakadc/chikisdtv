@@ -17,7 +17,7 @@
 .chiki[data-estado="oye"] .chiki-brazo-izq { transform: rotate(8deg) scale(.9); }
 
 .chiki[data-estado="cuelga"] .chiki-brazo { transform: none; }
-.chiki[data-mano] .chiki-brazo-der, .chiki[data-mano="dos"] .chiki-brazo-izq { transform: none !important; animation: none !important; }
+.chiki[data-mano="der"] .chiki-brazo-der, .chiki[data-mano="dos"] .chiki-brazo, .chiki[data-mano="izq"] .chiki-brazo-izq { transform: none !important; animation: none !important; }
 
 /* Piernas: giran en la cadera */
 .chiki .chiki-pierna { transform-box: view-box; transform-origin: 66px 160px; }
@@ -113,6 +113,25 @@
 .chiki-viva[data-estado="sorprendido"] .chiki-todo { animation: chiki-salto .5s ease-in-out 1; }
 .chiki-viva[data-estado="enamorado"] .chiki-cabeza { animation: chiki-ladea .8s ease-in-out infinite alternate; }
 
+/* TI y centro de operaciones (tiChiki.jsx) */
+.chiki-led { animation: chiki-led 1.4s steps(2, jump-none) infinite; }
+.chiki-traza { stroke-dasharray: 100; animation: chiki-traza 2.4s linear infinite; }
+.chiki-comando { stroke-dasharray: 100; animation: chiki-comando 3.4s ease-out infinite both; }
+.chiki-datos { animation: chiki-datos .7s linear infinite; }
+.chiki-visto { stroke-dasharray: 100; animation: chiki-visto 3.6s ease-out infinite both; }
+.chiki .chiki-listo .chiki-visto { animation: chiki-visto-listo .5s .3s ease-out both; }
+.chiki .chiki-listo { animation: chiki-listo .5s cubic-bezier(.34, 1.56, .64, 1) both; }
+.chiki-enchufa { animation: chiki-enchufa 1.6s ease-in-out infinite; }
+.chiki-enchufe { animation: chiki-enchufe 2.6s ease-in-out infinite; }
+.chiki-corriente { animation: chiki-corriente 2.6s steps(1) infinite; }
+.chiki-sube { animation: chiki-sube 1.3s ease-in-out infinite; }
+.chiki-escudo { animation: chiki-late .8s ease-in-out infinite alternate; }
+.chiki-destello { animation: chiki-destello .5s ease-in-out infinite alternate; }
+.chiki-viva[data-estado="sirena"] .chiki-todo { animation: chiki-ruge .14s linear infinite alternate; }
+.chiki-viva[data-estado="resuelto"] .chiki-todo { animation: chiki-salto .7s ease-in-out 3; }
+.chiki-viva[data-estado="atiende"] .chiki-cabeza { animation: chiki-conversa .9s ease-in-out infinite alternate; }
+.chiki-viva[data-estado="atiende"] .chiki-boca { animation: chiki-boca .3s ease-in-out infinite alternate; }
+
 /* Gestos de cada respuesta */
 .chiki-viva[data-estado="asiente"] .chiki-cabeza { animation: chiki-asiente .55s ease-in-out 3; }
 .chiki-viva[data-estado="asiente"] .chiki-brazo-der { transform: rotate(-8deg) scale(.85); }
@@ -135,6 +154,18 @@
 .chiki-zeta { animation: chiki-zeta 3s ease-in-out infinite; }
 .chiki-saludo { animation: chiki-asoma .45s cubic-bezier(.22, 1, .36, 1) both; }
 
+@keyframes chiki-led { from { opacity: 1; } to { opacity: .2; } }
+@keyframes chiki-traza { from { stroke-dashoffset: 100; } 70%, to { stroke-dashoffset: 0; } }
+@keyframes chiki-comando { 0% { stroke-dashoffset: 100; } 25%, 100% { stroke-dashoffset: 0; } }
+@keyframes chiki-datos { to { stroke-dashoffset: -20; } }
+@keyframes chiki-visto { 0% { stroke-dashoffset: 100; opacity: 0; } 1% { opacity: 1; } 12%, 90% { stroke-dashoffset: 0; opacity: 1; } 100% { stroke-dashoffset: 0; opacity: 0; } }
+@keyframes chiki-visto-listo { from { stroke-dashoffset: 100; opacity: 0; } to { stroke-dashoffset: 0; opacity: 1; } }
+@keyframes chiki-listo { from { transform: scale(0); } }
+@keyframes chiki-enchufa { 0%, 100% { transform: translateX(-7px); } 45%, 70% { transform: none; } }
+@keyframes chiki-enchufe { 0%, 40%, 100% { transform: none; } 60%, 90% { transform: translateX(17px); } }
+@keyframes chiki-corriente { 0%, 100% { opacity: .15; } 60% { opacity: 1; } 95% { opacity: .15; } }
+@keyframes chiki-sube { 0% { opacity: 0; transform: translateY(8px); } 50% { opacity: 1; } 100% { opacity: 0; transform: translateY(-8px); } }
+@keyframes chiki-destello { from { opacity: .15; } to { opacity: 1; } }
 @keyframes chiki-asiente { 50% { transform: translateY(6px) rotate(3deg); } }
 @keyframes chiki-no { 25% { transform: translateX(-5px) rotate(-4deg); } 75% { transform: translateX(5px) rotate(4deg); } }
 @keyframes chiki-senala { from { transform: rotate(38deg) scale(.95); } to { transform: rotate(30deg) scale(1.08); } }
