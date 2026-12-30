@@ -773,7 +773,7 @@ export default function ClientsPage() {
                                     {renderCell(row, col.key)}
                                   </td>
                                 ))}
-                                <td className="px-2 py-3 whitespace-nowrap text-center sticky right-0 bg-white shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.05)] z-10 group-hover:bg-slate-50 transition-colors">
+                                <td className="px-2 py-3 whitespace-nowrap text-center sticky right-0 bg-white shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.05)] z-10 transition-colors">
                                   <div className="flex items-center justify-center gap-1">
                                     {normalizarTelefono(row.movil, row.pais).conIndicativo && (
                                       <button onClick={() => {

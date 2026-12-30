@@ -496,7 +496,7 @@ export function EstatusClientePanel({
                     <Badge variant={ESTADO_INFO[p._estado]?.badge}>{ESTADO_INFO[p._estado]?.label}</Badge>
                   </td>
                   <td className="px-3 py-2.5 whitespace-nowrap border-b border-slate-100"><Deuda p={p} /></td>
-                  <td data-nocapture className="px-3 py-2 whitespace-nowrap border-b border-slate-100 sticky right-0 z-[5] bg-white group-hover:bg-slate-50 shadow-[-8px_0_10px_-8px_rgba(15,23,42,0.2)]">
+                  <td data-nocapture className="px-3 py-2 whitespace-nowrap border-b border-slate-100 sticky right-0 z-[5] bg-white shadow-[-8px_0_10px_-8px_rgba(15,23,42,0.2)]">
                     <Acciones p={p} onComprobante={onComprobante} onRenovar={onRenovar} onEdit={onEdit} />
                   </td>
                 </tr>
