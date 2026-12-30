@@ -69,7 +69,7 @@ describe('entender', () => {
   test('con NLP.js', async (t) => {
     // Sin el paquete instalado el asistente sigue con el respaldo
     if (!await preparar()) return t.skip('NLP.js no está instalado');
-    assert.equal((await clasificar('pantallas libres')).motor, 'nlp.js');
+    assert.equal((await clasificar('las pantallas que estan libres hoy')).motor, 'nlp.js');
     await probar(clasificar);
   });
 

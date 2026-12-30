@@ -6,6 +6,7 @@
 //   3. contexto (contexto.js)    → "¿y mañana?" se entiende por lo anterior
 //   4. reglas (reglas.js)        → datos concretos: un código, una fecha, un valor
 //   5. motor (cerebro.js)        → entiende la pregunta, ya corregida (lenguaje.js)
+//                                  y en palabras conocidas (coloquial.js)
 //   6. consulta (consultas.js)   → lee y responde con datos del CRM
 const { bloqueo, permiteAcciones } = require('./limites');
 const { cual, preparar, porConfirmar } = require('./acciones');
@@ -14,7 +15,8 @@ const { consultas, EJEMPLOS } = require('./consultas');
 const { EJEMPLO_DE } = require('./intenciones');
 const { conAnio, nombreDe, mesesDe, aniosDe } = require('./entidades');
 const { buscarClientes } = require('./clientes');
-const { corregir } = require('./lenguaje');
+const { corregir, parecida, sonido } = require('./lenguaje');
+const { coloquial } = require('./coloquial');
 const { pideExcel, tablaDe, tablaEntera } = require('./aExcel');
 const { recordar } = require('./recordar');
 const { regla, avisos } = require('./reglas');
@@ -38,7 +40,7 @@ async function responder(original, usuario, contextoRecibido, { ruta, zona } = {
   // La hora del equipo viaja con lo que ya se sabía, para el clima
   const nombres = new Set((await buscarClientes(null)).flatMap(c => palabras([c.nombre, ...c.nicknames].join(' '))));
   // Los títulos de las páginas se miran antes de corregir: ya están bien escritos
-  const escrito = sinSaludo(plano(original)), texto = esTitulo(escrito) ? plano(reescribir(escrito)) : sinSaludo(conAnio(corregir(original, nombres)));
+  const escrito = sinSaludo(plano(original)), texto = esTitulo(escrito) ? plano(reescribir(escrito)) : coloquial(sinSaludo(conAnio(corregir(original, nombres))));
   // También con lo corregido: "contrazeña" pide lo mismo que "contraseña"
   const previo = { ...leerContexto(contextoRecibido, consultas), zona }, claves = await siPideAccesos(original, texto, previo);
   if (claves) return claves;
@@ -109,6 +111,13 @@ async function dosPreguntas(texto) {
   return a.intencion && b.intencion && a.intencion !== b.intencion ? [m[1], m[2]] : null;
 }
 
+// Alguna palabra suena o se escribe casi como el nombre de un cliente
+async function seParece(letras) {
+  if (!letras.length) return false;
+  const propios = [...new Set((await buscarClientes(null)).flatMap(c => palabras([c.nombre, ...c.nicknames].join(' '))))].filter(w => w.length > 2);
+  return letras.some(w => propios.some(p => sonido(p) === sonido(w) || (w.length > 3 && parecida(w, p))));
+}
+
 async function contestar(completo, previo, original, ruta) {
   // Pedir un dibujo no depende del parecido de las palabras (graficar.js)
   const resto = sinGrafica(completo) ?? sigueDibujo(completo, previo);
@@ -144,13 +153,15 @@ async function contestarA(texto, previo, original, ruta, { max: tope } = {}) {
   const sigue = clara ? null : seguir(texto, previo, { nombre, esCliente, propia });
   const directa = sigue ? null : propia;
   const { intencion, motor, parecidas = [] } = sigue ? { intencion: sigue.intencion, motor: 'contexto' } : directa ? { intencion: directa, motor: 'reglas' } : await clasificar(texto);
-  const elegida = sigue || directa ? intencion : afinar(texto, intencion, { nombre, esCliente });
+  const elegida = sigue || directa ? intencion : afinar(texto, intencion, { nombre, esCliente, seParece: await seParece(letras) });
   if (!elegida) {
     // Habla de un equipo o de la aplicación: mejor los temas de soporte que se parecen
     const temas = cercanos(texto);
     if (temas.length) return { texto: 'No me quedó claro qué necesita. Por lo que dice, puede ser algo de esto:', sugerencias: temas, intencion: null, motor };
     // No lo sabe contestar, pero sabe en qué página está
     const [visto] = buscar(texto);
+    // Es el nombre exacto de una sección: decir dónde está es la respuesta
+    if (visto?.parecido >= 0.99) return { texto: `Eso lo ves en ${donde(visto)}.`, enlaces: abrir([visto.pagina]), intencion: 'mapa', motor };
     if (visto?.parecido >= 0.6) return { texto: `Eso no lo sé contestar aquí. Lo más parecido está en ${donde(visto)}.`, enlaces: abrir([visto.pagina]), intencion: null, motor };
     const cerca = (parecidas.length ? parecidas : clasificarRespaldo(texto).parecidas).map(i => EJEMPLO_DE[i]).filter(Boolean);
     return { texto: cerca.length ? 'No estoy seguro de haber entendido. ¿Es algo de esto?' : 'Eso no lo sé responder. Puedo ayudarte con esto:', sugerencias: cerca.length ? cerca : EJEMPLOS, intencion: null, motor };
@@ -176,9 +187,14 @@ async function contestarA(texto, previo, original, ruta, { max: tope } = {}) {
   return { ...r, intencion: elegida, motor, contexto: { intencion: elegida, texto: pregunta.slice(0, 300), clienteId: clienteId || undefined, aspecto: aspecto || undefined, ...cadena } };
 }
 
+// "cuánto debe juan perez", "teléfono de marta": el nombre va al final, después de lo que se pide
+const DE_ALGUIEN = (t, nombre) => new RegExp(`\\b(?:debe|vence|pago|renovo|(?:telefono|numero|celular|plan|ficha|datos|pago) de|tiene) (?:a )?${nombre.join(' ')}\\W*$`).test(t);
+
 // Datos concretos del mensaje que pesan más que el parecido de las palabras
-function afinar(texto, intencion, { nombre, esCliente }) {
+function afinar(texto, intencion, { nombre, esCliente, seParece }) {
   const t = plano(texto);
+  // "las películas salen en inglés" cuenta una falla aunque el motor vea otro tema
+  if (intencion !== 'guia_falla' && !/^(y |chiki )?(cuant|quien|que |cual|como|cuando|por que|a quien|donde|muestra|dame|dime|lista|hay )/.test(t) && !esCliente && reconocer(texto).tipo && !['fallas_abiertas', 'fallas_resumen', 'cliente'].includes(intencion)) return 'guia_falla';
   if (/\berror\D{0,12}\d{3}\b|\btime ?out\b/.test(t)) return 'guia_falla';
   if (/\bcuentas? padres?\b/.test(t) && !['fallas_abiertas', 'recargas', 'costo_pantalla'].includes(intencion)) return 'cuentas_padre';
   // "¿puedes imprimir facturas?" pide algo que no hace: no es "¿qué puedes hacer?"
@@ -196,7 +212,9 @@ function afinar(texto, intencion, { nombre, esCliente }) {
   if (esCliente && intencion !== 'cliente') return 'cliente';
   if (!intencion && reconocer(texto).tipo && !/\b(traduc\w*|dame|dime|haz\w*)\b/.test(t)) return 'guia_falla';
   // "¿cuánto debe Rogas?": sin otra lectura posible, se busca un nombre parecido
-  if (!intencion && nombre.length && nombre.length <= 3 && !/^(quien|que|como|donde|traduce)\b/.test(t) && (aspectoDe(texto) || nombre.length === palabras(texto).length)) return 'cliente';
+  // "hemos crecido" o "pon música" no son de nadie: hace falta que se parezca a
+  // alguien, o que pregunte por una persona ("¿cuánto debe Juan Pérez?")
+  if (!intencion && nombre.length && nombre.length <= 3 && !/^(quien|que|como|donde|traduce)\b/.test(t) && (seParece || DE_ALGUIEN(t, nombre)) && (aspectoDe(texto) || nombre.length === palabras(texto).length)) return 'cliente';
   return intencion;
 }
 

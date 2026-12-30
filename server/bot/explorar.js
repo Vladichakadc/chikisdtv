@@ -143,6 +143,7 @@ function leerConsulta(texto, { lugares, medios }) {
 
 function hay(q, soloAnalisis) {
   if (!q) return false;
+  if (soloAnalisis && q.filtros.length) return true; // ya se decidió explorar: con un filtro basta
   if (q.quienRefiere) return true;
   const claves = q.filtros.filter(f => !f.leve).map(f => f.clave);
   if (q.grupo) {
