@@ -28,6 +28,8 @@ export default {
       fontFamily: {
         sans: ['Inter', 'sans-serif']
       },
+      // La curva de toda la interfaz (components/ui/movimiento.css)
+      transitionTimingFunction: { DEFAULT: 'cubic-bezier(0.22, 1, 0.36, 1)' },
       boxShadow: {
         'card': '0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1)',
         'card-hover': '0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -1px rgb(0 0 0 / 0.06)'
