@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { tipoDePago, cuentasDe, atajos, seleccionInicial, armarComprobante, encabezadoAviso, fechaClara, mesesDeServicio, periodoDe, planParaCliente } from './comprobante'
+import { tipoDePago, cuentasDe, atajos, seleccionInicial, armarComprobante, encabezadoAviso, encabezadoServicio, fechaClara, mesesDeServicio, periodoDe, planParaCliente } from './comprobante'
 
 const pago = (idVM, precioVenta, extra = {}) => ({ idVM, precioVenta, fecha: '2026-12-20', tipoPago: 'Renovacion', tipoPlan: 'Plan Mensual', medioPago: 'Nequi', ...extra })
 const p = (idPantalla, dias, elPago, extra = {}) => ({ idPantalla, nickname: idPantalla, pantallas: 1, dias, debe: false, pago: elPago, ...extra })
@@ -76,7 +76,7 @@ describe('selección', () => {
   })
   it('atajos: todas, vigentes, del mismo día y solo esta', () => {
     const a = atajos(cuentas)
-    expect(a.todas).toEqual(['A', 'B', 'C', 'D', 'E'])
+    expect(a.todas).toEqual(['A', 'B', 'C', 'D', 'E', 'F'])
     expect(a.mismoDia).toEqual(['A', 'B', 'D', 'E'])
     expect(a.esta).toEqual(['A'])
   })
@@ -87,8 +87,18 @@ describe('comprobante', () => {
     expect(armar(['A', 'B', 'C', 'D', 'E'])).toMatchObject({ total: 120000, pantallas: 6, tipo: 'renovacion', fechas: ['2026-10-01', '2026-12-20'] })
     expect(armar(['A']).total).toBe(15000)
   })
-  it('una cuenta sin pago nunca entra', () => {
-    expect(armar(['F'])).toMatchObject({ total: 0, incluidas: [] })
+  it('una cuenta sin pago se puede agregar: sale sin valor y no cambia el total ni el tipo', () => {
+    expect(armar(['A', 'F'])).toMatchObject({ total: 15000, tipo: 'renovacion', mixto: false, sinPago: false, fechas: ['2026-12-20'] })
+    expect(armar(['A', 'F']).incluidas).toHaveLength(2)
+  })
+  it('cliente sin ningún pago: se arma con sus cuentas vigentes y no dice que pagó', () => {
+    const c = cuentasDe(row, { pantallasDetalle: [p('A', 10, null, { finPlan: '2027-01-09' }), p('B', 10, null, { finPlan: '2027-01-09' }), p('C', -3, null)] })
+    const r = armarComprobante(c, seleccionInicial(c))
+    expect(r.incluidas.map(x => x.idPantalla)).toEqual(['A', 'B'])
+    expect(r).toMatchObject({ sinPago: true, tipo: 'servicio', total: 0, aviso: false })
+    expect(encabezadoServicio(r.incluidas)).toEqual({ titulo: 'Datos de tus cuentas', fecha: 'Vigente hasta el 9 ene 2027' })
+    expect(armarComprobante(c, new Set()).sinPago).toBe(true)
+    expect(armarComprobante(c, new Set(['C'])).aviso).toBe(true)
   })
   it('una venta compartida por dos cuentas se suma una vez', () => {
     const c = cuentasDe(row, { pantallasDetalle: [p('A', 5, pago('V1', 15000)), p('B', 5, pago('V1', 15000))] })
