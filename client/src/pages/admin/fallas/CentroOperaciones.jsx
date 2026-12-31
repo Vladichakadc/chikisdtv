@@ -159,12 +159,18 @@ export function CentroOperaciones({ datos, movil, actualizado, onCuenta, onAvisa
           {!d.abiertas.length ? <p className="flex items-center gap-2 py-6 text-sm text-slate-300"><CheckCircle2 size={18} aria-hidden className="text-emerald-400" /> Nada pendiente.</p> : (
             <ul className="divide-y divide-slate-700/70 lg:max-h-[24rem] lg:overflow-y-auto">
               {d.abiertas.slice(0, MAX).map(f => (
-                <li key={f.id} className="flex items-center gap-2 py-2">
-                  <span className={cn('w-14 shrink-0 rounded px-1 py-0.5 text-center text-[11px] font-bold', NIVEL[f.nivel])}>{GRAVEDAD[f.nivel]}</span>
-                  <span className="min-w-0 flex-1"><span className="block truncate text-[13px] font-semibold text-slate-100">{f.cliente || `Cuenta ${f.cuentaId}`}</span><span className="block text-[12px] leading-snug text-slate-400">{f.tipo} · {hace(f.edad)}{f.preguntados ? ' · ya le preguntamos' : f.avisados ? '' : ' · sin avisar'}</span></span>
-                  <button type="button" onClick={() => salir(onAvisar)(f)} aria-label={`Escribir por WhatsApp por la falla de ${f.cliente || f.cuentaId}`} title="Escribir por WhatsApp" className="grid h-10 w-9 shrink-0 place-items-center rounded-lg text-emerald-300 hover:bg-slate-800"><MessageCircle size={17} /></button>
-                  <button type="button" onClick={() => salir(onConfirmar)([f])} aria-label={`Preguntar por WhatsApp si ya quedó la falla de ${f.cliente || f.cuentaId}`} title="Preguntar si ya quedó o si nos conectamos" className="grid h-10 w-9 shrink-0 place-items-center rounded-lg text-sky-300 hover:bg-slate-800"><MessageCircleQuestion size={17} /></button>
-                  <button type="button" onClick={() => salir(onArreglar)(f)} aria-label={`Marcar como arreglada la falla de ${f.cliente || f.cuentaId}`} title="Ya se arregló" className="grid h-10 w-9 shrink-0 place-items-center rounded-lg text-slate-200 hover:bg-slate-800"><Check size={17} /></button>
+                <li key={f.id} className="py-2.5">
+                  <div className="flex items-start gap-2">
+                    <span className={cn('mt-0.5 w-14 shrink-0 rounded px-1 py-0.5 text-center text-[11px] font-bold', NIVEL[f.nivel])}>{GRAVEDAD[f.nivel]}</span>
+                    <span className="min-w-0 flex-1"><span className="block break-words text-[13px] font-semibold text-slate-100">{f.cliente || `Cuenta ${f.cuentaId}`}</span><span className="block text-[12px] leading-snug text-slate-400">{f.tipo} · {hace(f.edad)}{f.preguntados ? ' · ya le preguntamos' : f.avisados ? '' : ' · sin avisar'}</span></span>
+                  </div>
+                  <div className="mt-1.5 grid grid-cols-3 gap-1.5">
+                    {[[MessageCircle, 'Escribir', 'Escribir por WhatsApp por la falla de', 'text-emerald-300', () => salir(onAvisar)(f)],
+                      [MessageCircleQuestion, '¿Ya quedó?', 'Preguntar por WhatsApp si ya quedó la falla de', 'text-sky-300', () => salir(onConfirmar)([f])],
+                      [Check, 'Arreglada', 'Marcar como arreglada la falla de', 'text-slate-200', () => salir(onArreglar)(f)]].map(([Icon, texto, voz, color, alTocar]) => (
+                      <button key={texto} type="button" onClick={alTocar} aria-label={`${texto}: ${voz} ${f.cliente || f.cuentaId}`} title={texto} className={cn('inline-flex min-h-[38px] items-center justify-center gap-1 rounded-lg border border-slate-700 px-1 text-[12px] font-semibold hover:bg-slate-800', color)}><Icon size={15} aria-hidden /> {texto}</button>
+                    ))}
+                  </div>
                 </li>
               ))}
             </ul>
