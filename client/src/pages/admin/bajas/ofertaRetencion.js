@@ -27,7 +27,7 @@ export const ESTRATEGIA = {
   descuento: DESCUENTO_MAXIMO_VALOR,
   recomendado: 'anual',
   vigenciaDias: 3,
-  gancho: 'Te extrañamos 💔 y queremos que vuelvas YA: si regresas en estos días, te damos nuestro *descuento de regreso más alto*.',
+  gancho: (soloHoy) => `Te extrañamos 💔 y queremos que vuelvas YA: si regresas ${soloHoy ? '*hoy*' : 'en estos días'}, te damos nuestro *descuento de regreso más alto*.`,
 }
 export const estrategiaDe = () => ESTRATEGIA
 
@@ -67,6 +67,9 @@ export function sumarDias(iso, n) {
   d.setDate(d.getDate() + n)
   return d.toLocaleDateString('en-CA')
 }
+// La oferta vence con el día de Colombia, como la guarda el servidor. Con la fecha del
+// celular, en Honduras después de las 11 p. m. "hoy" ya sería ayer y no se guardaría
+export const hoyColombia = (ahora = new Date()) => ahora.toLocaleDateString('en-CA', { timeZone: 'America/Bogota' })
 const primerNombre = (c) => String(c.nombre || c.nickname || '').trim().split(/\s+/)[0] || ''
 
 // Arma la oferta completa: opciones con precios y el texto para WhatsApp. `ofrecer`:
@@ -95,8 +98,9 @@ export function construirOferta(candidato, planes, { descuento, vigenciaDias = 7
     || ofrecidas.find(o => o.ultimo)?.clave || ofrecidas[0]?.clave || null
   for (const o of opciones) o.recomendado = o.clave === destacado
 
-  const validoHasta = sumarDias(hoy || new Date().toLocaleDateString('en-CA'), vigenciaDias)
-  const mensaje = mensajeOferta({ candidato, opciones: ofrecidas, descuento: d, validoHasta, pantallas })
+  const validoHasta = sumarDias(hoy || hoyColombia(), vigenciaDias)
+  // vigenciaDias 0: vence hoy mismo
+  const mensaje = mensajeOferta({ candidato, opciones: ofrecidas, descuento: d, validoHasta, pantallas, soloHoy: vigenciaDias === 0 })
   return { opciones, ofrecidas, descuento: d, validoHasta, mensaje, pantallas }
 }
 
@@ -107,7 +111,7 @@ export function alternarModalidad(elegidas, clave) {
 }
 
 const NUMEROS = ['1️⃣', '2️⃣', '3️⃣']
-export function mensajeOferta({ candidato, opciones, descuento, validoHasta, pantallas }) {
+export function mensajeOferta({ candidato, opciones, descuento, validoHasta, pantallas, soloHoy = false }) {
   const nombre = primerNombre(candidato)
   const est = estrategiaDe()
   const pant = pantallas === 1 ? 'tu pantalla' : `tus ${pantallas} pantallas`
@@ -129,13 +133,13 @@ export function mensajeOferta({ candidato, opciones, descuento, validoHasta, pan
 
   return [
     `¡Hola${nombre ? ` ${nombre}` : ''}! 👋 Te saluda *${MARCA_CLIENTE}* 📺`,
-    est.gancho,
+    est.gancho(soloHoy),
     `${ultimo ? `Tu último plan con nosotros fue el *${ultimo}*. ` : ''}Para que vuelvas, te preparamos una *oferta especial de regreso*${descuento ? ` con *${descuento}% de descuento*` : ''} para ${pant}:`,
     lineas.join('\n'),
     mejorAhorro ? `💡 Con el plan ${mejorAhorro.nombre.toLowerCase()} ahorras ${pesos(mejorAhorro.ahorroVsMensual)} frente a pagar mes a mes.` : null,
     '✨ Incluye +800 canales HD, deportes en vivo y +9.000 películas y series.\n🛠️ Te dejamos todo funcionando con soporte por videollamada de WhatsApp.',
     `💳 *Para activar, consigna a:*\n📲 Nequi: ${PAGO_NEQUI}\n🔑 Llave BreB: ${PAGO_LLAVE}\n🌎 PayPal (pagos internacionales)`,
-    `⏳ *Solo hasta el ${fechaLarga(validoHasta)}.* Después vuelve al precio normal.`,
+    soloHoy ? `⏳ *Solo por hoy, ${fechaLarga(validoHasta)}.* Mañana vuelve al precio normal.` : `⏳ *Solo hasta el ${fechaLarga(validoHasta)}.* Después vuelve al precio normal.`,
     `Respóndeme *VUELVO*${varios ? ' con el plan que prefieres' : ''} y envíame el comprobante: te reactivo hoy mismo. 😉`,
   ].filter(Boolean).join('\n\n')
 }

@@ -20,7 +20,7 @@ const AVISOS = {
   interno: 'Esta baja fue un cambio de cuenta o de pantalla, no una salida.',
 }
 const DESCUENTOS = [0, 10, 15, 20, 25, 30]
-const VIGENCIAS = [2, 3, 7]
+const VIGENCIAS = [0, 2, 3, 7] // días; 0 = vence hoy mismo
 
 function Segmentos({ opciones, valor, onCambio, etiqueta, formato = (v) => v }) {
   return (
@@ -124,7 +124,7 @@ export function RetencionModal({ candidato, planes, onClose, onEnviada }) {
             )}
             <div className="rounded-xl bg-emerald-50 ring-1 ring-emerald-100 px-3.5 py-2.5 text-sm text-emerald-900 flex gap-2">
               <Sparkles size={16} className="shrink-0 mt-0.5 text-emerald-600" />
-              <p><strong>Estrategia de regreso agresiva:</strong> {est.descuento}% de descuento en el primer pago, y solo {est.vigenciaDias} días para decidir. Es la misma para todos los clientes; abajo eliges qué planes le ofreces.</p>
+              <p><strong>Estrategia sugerida para todos:</strong> {est.descuento}% de descuento en el primer pago y {est.vigenciaDias} días para decidir. Aquí abajo la cambias para este cliente y eliges qué planes le ofreces.</p>
             </div>
 
             <div className="grid sm:grid-cols-2 gap-3">
@@ -134,7 +134,7 @@ export function RetencionModal({ candidato, planes, onClose, onEnviada }) {
               </div>
               <div>
                 <span className="block text-xs font-semibold text-slate-600 mb-1">Oferta válida por</span>
-                <Segmentos etiqueta="Vigencia" opciones={VIGENCIAS} valor={vigencia} onCambio={setVigencia} formato={(v) => `${v} días`} />
+                <Segmentos etiqueta="Vigencia" opciones={VIGENCIAS} valor={vigencia} onCambio={setVigencia} formato={(v) => (v ? `${v} días` : 'Hoy')} />
               </div>
             </div>
 

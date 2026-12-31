@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { alternarModalidad, construirOferta, preciosBase, redondear500, estrategiaDe, DESCUENTO_MAXIMO } from './ofertaRetencion'
+import { hoyColombia, alternarModalidad, construirOferta, preciosBase, redondear500, estrategiaDe, DESCUENTO_MAXIMO } from './ofertaRetencion'
 
 const planes = [
   { nombre: 'Plan Mensual 1 Pantalla', precio: 15000, numeroPantallas: 1 },
@@ -66,6 +66,17 @@ describe('oferta de retención', () => {
     expect(alternarModalidad(['anual'], 'mensual')).toEqual(['mensual', 'anual'])
     expect(alternarModalidad(['mensual', 'anual'], 'anual')).toEqual(['mensual'])
     expect(alternarModalidad(['anual'], 'anual')).toEqual(['anual'])
+  })
+  it('válida solo por hoy: vence el mismo día y el mensaje lo dice', () => {
+    const o = construirOferta(cand(), planes, { descuento: 20, vigenciaDias: 0, hoy: '2026-12-31' })
+    expect(o.validoHasta).toBe('2026-12-31')
+    expect(o.mensaje).toContain('Solo por hoy, 31 de diciembre.* Mañana vuelve al precio normal')
+    expect(o.mensaje).toContain('si regresas *hoy*')
+    expect(/estos días|Solo hasta/.test(o.mensaje)).toBe(false)
+  })
+  it('hoy es el día de Colombia, no el del celular', () => {
+    expect(hoyColombia(new Date('2027-01-01T05:30:00Z'))).toBe('2027-01-01') // 11:30 p. m. del 31 en Honduras
+    expect(hoyColombia(new Date('2027-01-01T04:30:00Z'))).toBe('2026-12-31')
   })
   it('estrategia por motivo y utilidades', () => {
     expect(estrategiaDe()).toEqual(estrategiaDe('no_usa'))
