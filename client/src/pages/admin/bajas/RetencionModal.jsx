@@ -20,7 +20,7 @@ const AVISOS = {
   interno: 'Esta baja fue un cambio de cuenta o de pantalla, no una salida.',
 }
 const DESCUENTOS = [0, 10, 15, 20, 25, 30]
-const VIGENCIAS = [2, 3, 7]
+const VIGENCIAS = [0, 2, 3, 7] // días; 0 = vence hoy mismo
 
 function Segmentos({ opciones, valor, onCambio, etiqueta, formato = (v) => v }) {
   return (
@@ -134,7 +134,7 @@ export function RetencionModal({ candidato, planes, onClose, onEnviada }) {
               </div>
               <div>
                 <span className="block text-xs font-semibold text-slate-600 mb-1">Oferta válida por</span>
-                <Segmentos etiqueta="Vigencia" opciones={VIGENCIAS} valor={vigencia} onCambio={setVigencia} formato={(v) => `${v} días`} />
+                <Segmentos etiqueta="Vigencia" opciones={VIGENCIAS} valor={vigencia} onCambio={setVigencia} formato={(v) => (v ? `${v} días` : 'Hoy')} />
               </div>
             </div>
 
