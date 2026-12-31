@@ -26,6 +26,7 @@ const { reconocer } = require('./sintomas');
 const { buscar, donde, abrir } = require('./mapa');
 const { esTitulo, reescribir } = require('./consultasPaginas');
 const { pideAviso } = require('./avisoFalla');
+const { pideComprobante } = require('./comprobante');
 const { cercanos, comoDe, sinSaludo } = require('./mensajeCliente');
 const { OPCIONES, barrasDe, comoPregunta, conFiltro, sigueDibujo, sinGrafica, temaDe: temaDibujo } = require('./graficar');
 const { FRASE, temaNoc } = require('./consultasNoc');
@@ -48,7 +49,7 @@ async function responder(original, usuario, contextoRecibido, { ruta, zona } = {
   if (excel) return listaExcel(excel.resto, previo, original, ruta);
   // "Quitarle los updates al fire" es del equipo del cliente, no un registro del CRM
   // y "envíale la solución a Ana" solo prepara el mensaje
-  const limite = comoDe(texto) || pideAviso(texto) ? null : bloqueo(original) || bloqueo(texto);
+  const limite = comoDe(texto) || pideAviso(texto) || pideComprobante(texto) ? null : bloqueo(original) || bloqueo(texto);
   if (limite) return { texto: limite.texto, enlaces: limite.enlaces, intencion: 'limite' };
 
   // Un "sí" escrito o hablado no guarda nada: que no crea que ya quedó
@@ -149,7 +150,7 @@ async function contestarA(texto, previo, original, ruta, { max: tope } = {}) {
   }
   // Pedir un mensaje o los pasos es claro por sí solo, aunque nombre la deuda
   // del cliente anterior; lo demás primero se mira si sigue la conversación
-  const propia = await regla(texto, { esCliente, ruta }), clara = ['clima', 'animo', 'aviso_falla', 'avisados', 'noc', 'seccion', 'mapa', 'mensaje', 'como_se_hace', 'como_equipo', 'mensaje_cliente', 'investigar', 'historial', 'contactos'].includes(propia);
+  const propia = await regla(texto, { esCliente, ruta }), clara = ['clima', 'animo', 'aviso_falla', 'avisados', 'comprobante', 'noc', 'seccion', 'mapa', 'mensaje', 'como_se_hace', 'como_equipo', 'mensaje_cliente', 'investigar', 'historial', 'contactos'].includes(propia);
   const sigue = clara ? null : seguir(texto, previo, { nombre, esCliente, propia });
   const directa = sigue ? null : propia;
   const { intencion, motor, parecidas = [] } = sigue ? { intencion: sigue.intencion, motor: 'contexto' } : directa ? { intencion: directa, motor: 'reglas' } : await clasificar(texto);
@@ -170,7 +171,7 @@ async function contestarA(texto, previo, original, ruta, { max: tope } = {}) {
   const { lista, clienteId, sinCambio, ...r } = await consultas[elegida](pregunta, {
     ruta, previoId: previo.clienteId, zona: previo.zona, base: sigue?.base, pasos: sigue?.pasos,
     // "redáctame el mensaje" después de hablar de Ana es para Ana
-    clienteId: sigue?.clienteId || (!nombre.length && (elegida === 'mensaje' || elegida === 'mensaje_cliente' || (elegida === 'investigar' && /\b(lo|la|le|este|esta|ese|esa|su)\b( cliente)?$|\binvestigal[oa]\b/.test(plano(texto).replace(/[?¿!.]/g, '')))) ? previo.clienteId : undefined), aspecto, paso: sigue?.paso,
+    clienteId: sigue?.clienteId || (elegida === 'comprobante' ? previo.clienteId : undefined) || (!nombre.length && (elegida === 'mensaje' || elegida === 'mensaje_cliente' || (elegida === 'investigar' && /\b(lo|la|le|este|esta|ese|esa|su)\b( cliente)?$|\binvestigal[oa]\b/.test(plano(texto).replace(/[?¿!.]/g, '')))) ? previo.clienteId : undefined), aspecto, paso: sigue?.paso,
     nombre: sigue || elegida === 'como_equipo' ? undefined : elegida === 'mensaje' ? nombre : letras.length && esCliente ? letras : undefined, quien: esCliente ? letras.map(w => w[0].toUpperCase() + w.slice(1)).join(' ') : undefined });
   // Si esta respuesta es una lista de clientes, "de esos…" puede seguirla
   const sigueSiendo = esLista({ lista, filas: r.filas || [] }) || undefined, cadena = elegida === 'de_esos' ? { base: sigue.base, pasos: sinCambio ? sigue.pasos.slice(0, -1) : sigue.pasos } : { lista: sigueSiendo };

@@ -27,8 +27,8 @@ test('resumen: último mes cerrado, mes en curso con proyección y 12 meses', ()
   assert.equal(c.ingresos, 15000)
   assert.equal(c.proyeccion, Math.round((15000 / 10) * 30))
   assert.equal(c.mismaAlturaMesAnterior, 30000) // octubre hasta el día 10
-  assert.equal(r.resumen.doceMeses.ingresos, 209000) // nov-25 a oct-26
-  assert.equal(r.resumen.doceMeses.anterior.ingresos, 10000)
+  assert.equal(r.resumen.doceMeses.ingresos, 224000) // dic-25 a hoy
+  assert.equal(r.resumen.doceMeses.anterior.ingresos, 10000) // hasta el 10 de nov-25
   assert.equal(r.resumen.porTipo.activacion.ventas, 1)
   assert.equal(r.resumen.clientes.pagaron, 3)
   assert.equal(r.resumen.clientes.recurrentes, 1) // dos pagos: renovación y cambio de plan
@@ -37,18 +37,18 @@ test('resumen: último mes cerrado, mes en curso con proyección y 12 meses', ()
 test('distribución: medios (con USD), planes, día del mes y concentración', () => {
   const r = calcularAnalisisPagos(ventas, { hoy: '2026-11-10' })
   const d = r.distribucion.ultimos12
-  assert.deepEqual(d.medios.map(m => m.nombre), ['Nequi', 'PayPal'])
-  assert.equal(d.usd.pct, 28.7)
+  assert.deepEqual(d.medios.map(m => m.nombre), ['Nequi', 'PayPal', 'Sin registrar'])
+  assert.equal(d.usd.pct, 26.8)
   assert.equal(d.planes[0].nombre, 'Mensual')
-  assert.equal(d.dias.find(x => x.tramo === '1 al 5').ventas, 2)
-  assert.equal(d.clientes.top[0].ingresos, 129000)
+  assert.equal(d.dias.find(x => x.tramo === '1 al 5').ventas, 3)
+  assert.equal(d.clientes.top[0].ingresos, 144000)
   assert.equal(d.clientes.n80, 2)
   assert.equal(calcularAnalisisPagos(ventas, { hoy: '2026-11-10', filtros: { periodo: 'todo' } }).distribucion.seleccion.sinMedio.ventas, 1)
 })
 
 test('serie y estacionalidad marcan el mes en curso como parcial', () => {
   const r = calcularAnalisisPagos(ventas, { hoy: '2026-11-10' })
-  assert.equal(r.serie.length, 25)
+  assert.equal(r.serie.length, 24)
   assert.equal(r.serie.at(-1).parcial, true)
   assert.equal(r.serie.at(-2).renovacion, 30000)
   assert.equal(r.serie.at(-2).activacion, 60000)
@@ -57,7 +57,8 @@ test('serie y estacionalidad marcan el mes en curso como parcial', () => {
   assert.equal(e2026.meses[11], null)
   const comp = r.comparativo.find(c => c.anio === '2026')
   assert.equal(comp.puntos[9], 209000)
-  assert.equal(comp.puntos[10], null)
+  assert.equal(comp.puntos[10], 224000) // con lo que va del mes
+  assert.equal(comp.puntos[11], null)
 })
 
 test('normalización de medios y planes', () => {
@@ -75,7 +76,7 @@ test('filtros por variables: medio, tipo y plan afectan todo', () => {
   assert.deepEqual(r.distribucion.seleccion.medios.map(m => m.nombre), ['PayPal'])
   assert.ok(r.opciones.medios.includes('Nequi'), 'las opciones no se filtran')
   const t = calcularAnalisisPagos(ventas, { hoy: '2026-11-10', filtros: { tipos: ['renovacion'], planes: ['Mensual'] } })
-  assert.equal(t.resumen.doceMeses.ingresos, 50000)
+  assert.equal(t.resumen.doceMeses.ingresos, 65000)
   assert.equal(t.resumen.porTipo.activacion.ventas, 0)
 })
 
@@ -107,10 +108,10 @@ test('normalizarFiltros limpia valores inválidos', () => {
 test('selección: cifras del período y con qué se compara', () => {
   const con = (filtros) => calcularAnalisisPagos(ventas, { hoy: '2026-11-10', filtros }).seleccion
   const doce = con({})
-  assert.equal(doce.ingresos, 209000)
+  assert.equal(doce.ingresos, 224000)
   assert.equal(doce.clientes, 3)
   assert.equal(doce.porTipo.activacion.ingresos, 60000)
-  assert.equal(doce.anterior.texto, 'los 12 meses anteriores')
+  assert.equal(doce.anterior.texto, 'los 12 meses anteriores, hasta la misma fecha')
   assert.equal(doce.anterior.ingresos, 10000)
   // Año en curso: contra el anterior hasta la misma fecha
   const ventasAnio = [v('2026-03-01', 100), v('2025-03-01', 40), v('2025-11-10', 5), v('2025-11-11', 999), v('2025-12-01', 999)]

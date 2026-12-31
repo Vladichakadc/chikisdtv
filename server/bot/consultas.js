@@ -25,6 +25,7 @@ const { respuestaCliente } = require('./fichaHablada');
 const { mensaje } = require('./mensajes');
 const { FUENTE, clima, fraseClima, lugarDeZona, lugarEn } = require('../services/clima');
 const { avisoFalla, avisados } = require('./avisoFalla');
+const { comprobante } = require('./comprobante');
 const { soporte, sigueIgual, yaFunciona } = require('./soporte');
 const { opiniones } = require('./opiniones');
 const { resumenDia } = require('./resumenDia');
@@ -272,6 +273,8 @@ const consultas = {
 
   // El mensaje de una falla registrada, y a quién ya se le escribió (avisoFalla.js)
   aviso_falla: (texto, ctx = {}) => avisoFalla(texto, ctx),
+  // El comprobante de pago, con el mismo diseño del Planificador (comprobante.js)
+  comprobante: (texto, ctx = {}) => comprobante(texto, ctx),
   avisados: (texto) => avisados(texto),
 
   riesgo: async (texto) => riesgo(texto),

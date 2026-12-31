@@ -164,12 +164,12 @@ const consultasDetalle = {
 
   async promedio(texto) {
     const { serie } = await analisisFinanciero({}), l = serie.filter(m => !m.parcial).slice(-3), enlaces = enlace('Abrir Análisis Financiero', '/admin/analisis-financiero');
-    if (!l.length) return { texto: 'Aún no hay meses cerrados para sacar un promedio.', enlaces };
+    if (!l.length) return { texto: 'Aún no hay meses completos para sacar un promedio.', enlaces };
     const t = plano(texto), total = l.reduce((s, m) => s + m.ingresos, 0), gana = l.reduce((s, m) => s + m.ganancia, 0);
     const diasMes = l.reduce((s, m) => s + new Date(Number(m.mes.slice(0, 4)), Number(m.mes.slice(5, 7)), 0).getDate(), 0);
     const [entre, cada] = /\b(dia|diari[oa])\b/.test(t) ? [diasMes, 'al día'] : /\bsemana(l)?\b/.test(t) ? [diasMes / 7, 'por semana'] : [l.length, 'al mes'];
     const g = gana / entre;
-    return { texto: `En promedio entran ${cop(total / entre)} ${cada} y la ganancia es ${g < 0 ? '-' : ''}${cop(Math.abs(g))}, antes de gastos fijos. Es el promedio de ${l.length === 1 ? 'el último mes cerrado' : `los últimos ${l.length} meses cerrados`}.`, filas: l.map(m => fila(mayus(nombreMes(m.mes)), cop(m.ingresos))), enlaces };
+    return { texto: `En promedio entran ${cop(total / entre)} ${cada} y la ganancia es ${g < 0 ? '-' : ''}${cop(Math.abs(g))}, antes de gastos fijos. Es el promedio de ${l.length === 1 ? 'el último mes completo' : `los últimos ${l.length} meses completos`}.`, filas: l.map(m => fila(mayus(nombreMes(m.mes)), cop(m.ingresos))), enlaces };
   },
 
   async equipos_lista(texto) {

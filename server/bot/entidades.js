@@ -194,8 +194,8 @@ function periodoDe(texto, hoy = new Date()) {
   if (n) {
     const k = { dos: 2, tres: 3, seis: 6 }[n[1]] || Math.max(1, Number(n[1]));
     if (n[2] === 'dias') return rango(dia(1 - k), dia(0), `los últimos ${k} días`);
-    // Meses cerrados: el que va en curso está incompleto
-    return { dicho: true, tipo: 'meses', desde: masMes(-k), hasta: masMes(-1), nombre: `los últimos ${k} meses cerrados` };
+    // Con el que va en curso, como en las páginas: sin él no se sabe cómo vamos
+    return { dicho: true, tipo: 'meses', desde: masMes(1 - k), hasta: masMes(0), nombre: `los últimos ${k} meses, hasta hoy` };
   }
   const anio = hoy.getFullYear(), escrito = aniosDe(texto)[0], conMes = MESES.some(m => new RegExp(`\\b${m}\\b`).test(t));
   if (!conMes && !/\bmes\b/.test(t)) {

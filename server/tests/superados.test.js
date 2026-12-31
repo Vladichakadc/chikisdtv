@@ -47,9 +47,9 @@ test('el festejo exige superar de verdad', () => {
   for (const [a, b] of [[100, 100], [90, 100], [100, 0], [100, -50]]) assert.equal(festejoDe('x', 'ingresos', a, b, 'en 2025'), undefined);
 });
 
-test('solo compara meses cerrados que existen en los dos años', () => {
+test('solo compara meses que existen en los dos años', () => {
   const serie = ['2025-02', '2025-03', '2025-04', '2026-01', '2026-02', '2026-03', '2026-04'].map(mes => ({ mes }));
-  assert.deepEqual(mesesComunes(serie, 2026, { anioActual: 2026, mesActual: 4, mesesCerrados: 3 }), ['02', '03']);
+  assert.deepEqual(mesesComunes(serie, 2026, { anioActual: 2026, mesActual: 4, mesesCerrados: 3 }), ['02', '03', '04']);
   assert.deepEqual(mesesComunes(serie, 2026, { anioActual: 2027, mesActual: 1, mesesCerrados: 0 }), ['02', '03', '04']);
 });
 
@@ -60,10 +60,10 @@ test('si superamos: lo dice con el porcentaje y lo celebra', async () => {
   assert.match(r.texto, /superamos/);
   assert.ok(r.festejo?.texto);
   assert.doesNotMatch(r.texto, /Ojo/);
-  assert.match(r.filas.find(f => /^Ingresos/.test(f.titulo)).detalle, /20% más/);
+  assert.match(r.filas.find(f => /^Ingresos/.test(f.titulo)).detalle, cerrados ? /% más/ : /20% más/);
   const c = (await comentarios({})).find(x => x.claves);
   assert.ok(c.buena && c.claves.includes(`ingresos_${anio}`));
-  assert.match(c.texto, /ingresos, 20% más/);
+  assert.match(c.texto, cerrados ? /ingresos, .*% más/ : /ingresos, 20% más/);
   const y = await pedir('compara este año con el año pasado');
   if (cerrados) assert.equal(y.festejo.clave, `ingresos_${Y}`);
   if (cerrados) {

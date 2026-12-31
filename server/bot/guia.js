@@ -50,7 +50,7 @@ const PASOS = [
 
 const TERMINOS = [
   [/\b(mrr|ingresos? recurrentes?|recurrente)\b/, 'El ingreso recurrente (MRR) es lo que te deja cada mes la venta de licencias, con cada plan repartido en sus meses. Un anual de $120.000 no cuenta completo en el mes en que lo pagan.', 'finanzas', ['¿Cuál es mi ingreso recurrente?']],
-  [/\barr\b/, 'El ARR es el ingreso recurrente del último mes cerrado multiplicado por 12: lo que entraría en un año si se mantiene el ritmo.', 'finanzas', ['¿Cuál es mi ingreso recurrente?']],
+  [/\barr\b/, 'El ARR es el ingreso recurrente del último mes, hasta hoy, multiplicado por 12: lo que entraría en un año si se mantiene el ritmo.', 'finanzas', ['¿Cuál es mi ingreso recurrente?']],
   [/\b(ltv|valor de(l| un| cada) cliente)\b/, 'El valor de un cliente (LTV) es cuánto ha pagado en promedio cada cliente durante toda su relación contigo. Es ingreso, no ganancia.', 'finanzas', ['¿Cuánto vale un cliente?']],
   [/\bebitda\b/, 'La ganancia (EBITDA) es lo que queda de los ingresos después de pagar recargas, 4x1000 y equipos. No descuenta los gastos fijos, que están en Gastos y Metas.', 'finanzas', ['Estado de resultados']],
   [/\bregla (del|de los) 40\b/, 'La regla del 40 mide la salud de un negocio de suscripción: suma cuánto crecen los ingresos en un año y qué margen dejan. Lo sano es 40 o más.', 'finanzas', ['Regla del 40']],

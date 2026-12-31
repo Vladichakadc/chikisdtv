@@ -1,8 +1,8 @@
 // Qué indicadores van mejor que el año pasado. Chiki lo celebra con una fiesta
-// (`festejo`), así que se mide con cuidado: solo los meses ya cerrados que existen
-// en los dos años, igual que Análisis Financiero, y las bajas son mejores si bajan.
+// (`festejo`), así que se mide con cuidado: los meses que existen en los
+// dos años y, en el que va en curso, hasta el mismo día, igual que Análisis Financiero, y las bajas son mejores si bajan.
 const { Baja, Venta } = require('../models');
-const { analisisFinanciero, claveMes } = require('../services/finanzas');
+const { analisisFinanciero, claveMes, diaDe } = require('../services/finanzas');
 const { enCache } = require('../utils/cacheDashboard');
 const { getPeriodoActual } = require('../utils/dateUtils');
 const { categoriaMotivo } = require('../utils/motivosBaja');
@@ -19,23 +19,26 @@ const juntar = (l) => (l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')}
 // `antes` tiene que ser positivo: contra una pérdida o un cero no hay porcentaje
 const festejoDe = (clave, titulo, ahora, antes, frente) => (antes > 0 && ahora > antes ? { clave, texto: `${mayus(titulo)}: ${pct(ahora, antes)} más que ${frente}.` } : undefined);
 
-// Los meses cerrados de `anio` que también existen el año anterior
+// Los meses de `anio` que también existen el año anterior
 function mesesComunes(serie, anio, p = getPeriodoActual()) {
-  const hay = new Set(serie.map(m => m.mes)), tope = anio === p.anioActual ? p.mesesCerrados : 12;
+  const hay = new Set(serie.map(m => m.mes)), tope = anio === p.anioActual ? p.mesActual : 12;
   return Array.from({ length: tope }, (_, i) => dos(i + 1)).filter(m => hay.has(`${anio}-${m}`) && hay.has(`${anio - 1}-${m}`));
 }
-const etiqueta = (meses) => (meses.length === 12 ? 'en todo el año' : meses.length === 1 ? `en ${MESES[Number(meses[0]) - 1]}` : `de ${MESES[Number(meses[0]) - 1]} a ${MESES[Number(meses.at(-1)) - 1]}`);
+// El mes `m` de la serie; el del año pasado que hoy va en curso, hasta el mismo día
+const alMismoDia = (m, p = getPeriodoActual()) => (m && m.mes === `${p.anioActual - 1}-${dos(p.mesActual)}` ? m.alDia || m : m);
+const etiqueta = (meses, hastaHoy) => (hastaHoy && meses[0] === '01' ? 'en lo que va del año' : meses.length === 12 ? 'en todo el año' : meses.length === 1 ? `en ${MESES[Number(meses[0]) - 1]}` : `de ${MESES[Number(meses[0]) - 1]} a ${MESES[Number(meses.at(-1)) - 1]}`);
 
 async function leer() {
   const [{ serie }, bajas, ventas] = await Promise.all([
-    analisisFinanciero({}), Baja.findAll({ attributes: ['anio', 'mes', 'motivo'], raw: true }), Venta.findAll({ attributes: ['anio', 'mes', 'fecha', 'tipoPago'], raw: true }),
+    analisisFinanciero({}), Baja.findAll({ attributes: ['anio', 'mes', 'fechaBaja', 'motivo'], raw: true }), Venta.findAll({ attributes: ['anio', 'mes', 'fecha', 'tipoPago'], raw: true }),
   ]);
   const p = getPeriodoActual();
-  // En enero todavía no hay un mes cerrado: se mide el año que acaba de terminar
+  // En enero van pocos días: se mide el año que acaba de terminar
   const anio = p.mesesCerrados ? p.anioActual : p.anioActual - 1, meses = mesesComunes(serie, anio, p);
   const en = (a) => new Set(meses.map(m => `${a}-${m}`)), ahora = en(anio), antes = en(anio - 1);
-  const suma = (k) => [ahora, antes].map(s => serie.reduce((t, m) => t + (s.has(m.mes) ? Number(m[k]) || 0 : 0), 0));
-  const cuenta = (l) => { const c = l.map(claveMes); return [ahora, antes].map(s => c.filter(m => s.has(m)).length); };
+  const suma = (k) => [ahora, antes].map(s => serie.reduce((t, m) => t + (s.has(m.mes) ? Number((anio === p.anioActual ? alMismoDia(m, p) : m)[k]) || 0 : 0), 0));
+  const corte = `${p.anioActual - 1}-${dos(p.mesActual)}`, yaPaso = (r) => anio !== p.anioActual || claveMes(r) !== corte || diaDe(r, r.fechaBaja || r.fecha) <= p.dia;
+  const cuenta = (l) => { const c = l.filter(yaPaso).map(claveMes); return [ahora, antes].map(s => c.filter(m => s.has(m)).length); };
   const l = [], poner = (clave, nombre, [a, b], x = {}) => { if (b > 0 && (x.dinero || b >= MINIMO)) l.push({ clave, nombre, ahora: a, antes: b, supera: x.menos ? a < b : a > b, ...x }); };
   if (meses.length) {
     poner('ingresos', 'ingresos', suma('ingresos'), { dinero: true });
@@ -51,7 +54,7 @@ async function leer() {
   const este = `${p.anioActual}-${dos(p.mesActual)}`, otro = `${p.anioActual - 1}-${dos(p.mesActual)}`;
   const [a, b] = [este, otro].map(k => serie.find(m => m.mes === k)?.ingresos || 0);
   const mes = b > 0 ? { clave: `mes_${este}`, nombre: `ingresos de ${nombreMes(este)}`, ahora: a, antes: b, supera: a > b, dinero: true, frente: nombreMes(otro) } : null;
-  return { anio, contra: anio - 1, periodo: meses.length ? etiqueta(meses) : null, lista: l, mes };
+  return { anio, contra: anio - 1, periodo: meses.length ? etiqueta(meses, anio === p.anioActual) + (anio === p.anioActual && meses[0] !== '01' ? ', hasta hoy,' : '') : null, lista: l, mes };
 }
 const superados = () => enCache('asistente-superados', leer);
 
@@ -75,11 +78,11 @@ const fila = (r, x) => {
 };
 async function anioPasado() {
   const r = await superados(), todos = [...r.lista, ...(r.mes ? [r.mes] : [])], enlaces = [{ texto: 'Abrir Análisis Financiero', a: '/admin/analisis-financiero' }];
-  if (!todos.length) return { texto: 'Todavía no hay meses cerrados en los dos años para comparar.', enlaces };
+  if (!todos.length) return { texto: 'Todavía no hay meses en los dos años para comparar.', enlaces };
   const gana = r.lista.filter(x => x.supera), pierde = r.lista.filter(x => !x.supera), f = resumir(r);
   const partes = [];
   if (r.lista.length) {
-    const cuando = `${r.periodo} de ${r.anio} frente a ${r.contra}`.replace('en todo el año de', 'en todo');
+    const cuando = `${r.periodo} de ${r.anio} frente a ${r.contra}`.replace('en todo el año de', 'en todo').replace('en lo que va del año de', 'lo que va de');
     partes.push(gana.length ? `Comparando ${cuando}, superamos ${gana.length} de ${r.lista.length} indicadores: ${juntar(gana.map(x => (x.menos ? `menos ${x.nombre}` : x.nombre)))}.` : `Comparando ${cuando}, por ahora no superamos ninguno de los ${r.lista.length} indicadores.`);
     if (gana.length && pierde.length) partes.push(`No en ${juntar(pierde.map(x => x.nombre))}.`);
   }
@@ -89,4 +92,4 @@ async function anioPasado() {
 
 const pideAnioPasado = (t) => /\b(super\w*|gan(amos|ando)|pas(amos|ado)) (al?|el) (ano (pasado|anterior))\b|\b(que|cuales|cuantos) indicadores\b.*\b(super\w*|mejor\w*|subi\w*|gan\w*|ano (pasado|anterior))\b|\ben que (vamos|estamos|voy|superamos|mejoramos|hemos mejorado)\b.*\bano (pasado|anterior)\b/.test(t);
 
-module.exports = { anioPasado, festejoDe, festejoDelAnio, mesesComunes, pideAnioPasado, resumir, superados };
+module.exports = { alMismoDia, anioPasado, festejoDe, festejoDelAnio, mesesComunes, pideAnioPasado, resumir, superados };
