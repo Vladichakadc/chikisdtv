@@ -2,14 +2,14 @@
 // los planes que se ofrecen y la vigencia, se ve cómo queda y se envía por WhatsApp
 // (WhatsApp Web en computador) con el mensaje ya escrito.
 import { useEffect, useMemo, useState } from 'react'
-import { X, MessageCircle, Copy, Check, Gift, Star, ChevronDown, AlertTriangle, Sparkles } from 'lucide-react'
+import { X, MessageCircle, Copy, Check, Gift, Star, RotateCcw, AlertTriangle, Sparkles } from 'lucide-react'
 import { cn } from '../../../utils/cn'
 import { useUi } from '../../../context/UiContext'
 import { CurrencyInput } from '../../../components/ui/CurrencyInput'
 import { normalizarTelefono, abrirWhatsApp, avisoWhatsApp, esDispositivoMovil } from '../../../utils/telefono'
 import { ModoWhatsApp } from '../../../components/ui/ModoWhatsApp'
 import { formatDate } from '../../../utils/excelUtils'
-import { alternarModalidad, construirOferta, preciosBase, estrategiaDe, MODALIDADES } from './ofertaRetencion'
+import { alternarModalidad, alternarPantallas, construirOferta, estrategiaDe, MODALIDADES, nombrePantallas, pantallasDe, pantallasPosibles, resumenOfrecido } from './ofertaRetencion'
 import { COLORES_MOTIVO } from './lecturas'
 
 const pesos = (v) => `$${Math.round(Number(v) || 0).toLocaleString('es-CO')}`
@@ -36,6 +36,10 @@ function Segmentos({ opciones, valor, onCambio, etiqueta, formato = (v) => v }) 
   )
 }
 
+const Casilla = ({ va }) => (
+  <span aria-hidden="true" className={cn('flex h-5 w-5 shrink-0 items-center justify-center rounded-md border', va ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-slate-300 bg-white')}>{va && <Check size={13} strokeWidth={3.5} />}</span>
+)
+
 // Convierte el formato de WhatsApp (*negrita*, ~tachado~) en la vista previa
 function TextoWhatsApp({ texto }) {
   const partes = texto.split(/(\*[^*\n]+\*|~[^~\n]+~)/g)
@@ -50,14 +54,13 @@ export function RetencionModal({ candidato, planes, onClose, onEnviada }) {
   const { showToast } = useUi()
   const movil = esDispositivoMovil()
   const est = estrategiaDe()
-  const { base: baseCatalogo, modUltima } = useMemo(() => preciosBase(candidato, planes), [candidato, planes])
 
   const [descuento, setDescuento] = useState(est.descuento)
   const [vigencia, setVigencia] = useState(est.vigenciaDias)
-  const [recomendado, setRecomendado] = useState(est.recomendado || modUltima || 'mensual')
-  const [ofrecer, setOfrecer] = useState(null) // null = todos
-  const [base, setBase] = useState(baseCatalogo)
-  const [verPrecios, setVerPrecios] = useState(false)
+  const [recomendado, setRecomendado] = useState(est.recomendado)
+  const [ofrecer, setOfrecer] = useState(() => MODALIDADES.map(m => m.clave))
+  const [pantallas, setPantallas] = useState(() => [pantallasDe(candidato)])
+  const [precios, setPrecios] = useState({}) // { '2-anual': '120000' }: los escritos a mano
   const [telefono, setTelefono] = useState(candidato.telefono || '')
   const [copiado, setCopiado] = useState(false)
 
@@ -68,16 +71,18 @@ export function RetencionModal({ candidato, planes, onClose, onEnviada }) {
   }, [onClose])
 
   const oferta = useMemo(
-    () => construirOferta(candidato, planes, { descuento, vigenciaDias: vigencia, recomendado, ofrecer, base }),
-    [candidato, planes, descuento, vigencia, recomendado, ofrecer, base],
+    () => construirOferta(candidato, planes, { descuento, vigenciaDias: vigencia, recomendado, ofrecer, pantallas, precios }),
+    [candidato, planes, descuento, vigencia, recomendado, ofrecer, pantallas, precios],
   )
   const tel = useMemo(() => normalizarTelefono(telefono, candidato.pais), [telefono, candidato.pais])
-  const faltan = MODALIDADES.filter(m => !(Number(base[m.clave]) > 0))
+  // Marcadas pero sin precio en el catálogo: no van en el mensaje hasta escribirlo
+  const sinPrecio = oferta.opciones.filter(o => ofrecer.includes(o.clave) && !(o.precio > 0))
+  const destacables = MODALIDADES.map(m => m.clave).filter(c => oferta.ofrecidas.some(o => o.clave === c))
 
   // La oferta queda guardada con lo que se le ofreció, para saber si volvió
   const registrar = (medio) => {
     const o = oferta.ofrecidas.find(x => x.recomendado)
-    onEnviada?.(candidato, { medio, descuento: oferta.descuento, plan: oferta.ofrecidas.map(x => x.nombre).join(', '), valor: o?.precio, validaHasta: oferta.validoHasta })
+    onEnviada?.(candidato, { medio, descuento: oferta.descuento, plan: resumenOfrecido(oferta.ofrecidas), valor: o?.precio, validaHasta: oferta.validoHasta })
   }
   const enviar = () => {
     if (!oferta.ofrecidas.length) return
@@ -138,61 +143,83 @@ export function RetencionModal({ candidato, planes, onClose, onEnviada }) {
               </div>
             </div>
 
-            {/* Cada tarjeta es una casilla: el mensaje lleva solo los planes marcados */}
-            {oferta.opciones.length > 0 && (
-              <fieldset>
-                <legend className="mb-1.5 text-xs font-semibold text-slate-600">Planes que le ofreces{oferta.opciones.length > 1 && <span className="font-normal text-slate-500"> · marca uno o varios</span>}</legend>
-                <div className={cn('grid gap-2.5', oferta.opciones.length === 3 ? 'sm:grid-cols-3' : oferta.opciones.length === 2 ? 'sm:grid-cols-2' : '')}>
-                  {oferta.opciones.map(o => {
-                    const va = o.ofrecido, unico = va && oferta.ofrecidas.length === 1
-                    return (
-                      <label key={o.clave} title={unico ? 'Debe quedar al menos un plan' : undefined}
-                        className={cn('relative block rounded-2xl p-3.5 ring-1 transition-colors touch-manipulation focus-within:ring-2 focus-within:ring-emerald-500',
-                          unico ? 'cursor-default' : 'cursor-pointer', va ? 'ring-2 ring-emerald-500 bg-emerald-50/60' : 'ring-slate-200 bg-white hover:ring-emerald-300')}>
-                        <input type="checkbox" className="sr-only" checked={va} aria-disabled={unico} onChange={() => setOfrecer(alternarModalidad(oferta.ofrecidas.map(x => x.clave), o.clave))} />
+            <fieldset>
+              <legend className="mb-1.5 text-xs font-semibold text-slate-600">Pantallas que le ofreces<span className="font-normal text-slate-500"> · marca una o varias</span></legend>
+              <div className="grid grid-cols-3 gap-2">
+                {pantallasPosibles(candidato).map(n => {
+                  const va = pantallas.includes(n), unico = va && pantallas.length === 1
+                  return (
+                    <label key={n} title={unico ? 'Debe quedar al menos una' : undefined}
+                      className={cn('flex min-h-[52px] items-center gap-2 rounded-xl px-2.5 py-1.5 ring-1 transition-colors touch-manipulation focus-within:ring-2 focus-within:ring-emerald-500',
+                        unico ? 'cursor-default' : 'cursor-pointer', va ? 'ring-2 ring-emerald-500 bg-emerald-50/60' : 'ring-slate-200 bg-white hover:ring-emerald-300')}>
+                      <input type="checkbox" className="sr-only" checked={va} aria-disabled={unico} onChange={() => setPantallas(l => alternarPantallas(l, n))} />
+                      <Casilla va={va} />
+                      <span className="min-w-0 text-sm font-bold leading-tight text-slate-800">{n} {n === 1 ? 'pantalla' : 'pantallas'}{n === 3 && <span className="block text-[11px] font-normal text-slate-500">Dedicada</span>}</span>
+                    </label>
+                  )
+                })}
+              </div>
+            </fieldset>
+
+            {/* Un plan por tarjeta y, dentro, un precio por cada cantidad de pantallas marcada.
+                La casilla y los precios van aparte: tocar un precio no debe desmarcar el plan */}
+            <fieldset>
+              <legend className="mb-1.5 text-xs font-semibold text-slate-600">Planes que le ofreces<span className="font-normal text-slate-500"> · marca uno o varios y cambia el precio si lo negociaste</span></legend>
+              <div className="grid gap-2.5 sm:grid-cols-3">
+                {MODALIDADES.map(m => {
+                  const va = ofrecer.includes(m.clave), unico = va && ofrecer.length === 1
+                  const filas = oferta.opciones.filter(o => o.clave === m.clave)
+                  return (
+                    <div key={m.clave} className={cn('rounded-2xl ring-1 transition-colors', va ? 'ring-2 ring-emerald-500 bg-emerald-50/60' : 'ring-slate-200 bg-white')}>
+                      <label title={unico ? 'Debe quedar al menos un plan' : undefined}
+                        className={cn('block rounded-2xl p-3 touch-manipulation focus-within:ring-2 focus-within:ring-emerald-500', unico ? 'cursor-default' : 'cursor-pointer')}>
+                        <input type="checkbox" className="sr-only" checked={va} aria-disabled={unico} onChange={() => setOfrecer(l => alternarModalidad(l, m.clave))} />
                         <span className="flex items-center gap-2">
-                          <span aria-hidden="true" className={cn('flex h-5 w-5 shrink-0 items-center justify-center rounded-md border', va ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-slate-300 bg-white')}>{va && <Check size={13} strokeWidth={3.5} />}</span>
-                          <span className="text-sm font-bold text-slate-800">{o.nombre}</span>
-                          {o.recomendado && oferta.ofrecidas.length > 1 && <span className="ml-auto inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700"><Star size={11} fill="currentColor" aria-hidden="true" /> Destacado</span>}
+                          <Casilla va={va} />
+                          <span className="text-sm font-bold text-slate-800">{m.nombre}</span>
+                          {oferta.ofrecidas.length > 1 && filas.some(o => o.recomendado) && <span className="ml-auto inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700"><Star size={11} fill="currentColor" aria-hidden="true" /> Destacado</span>}
                         </span>
-                        <span className="mt-1 block text-[11px] text-slate-500">{o.regalo ? `${o.pagas} meses + ${o.regalo} de regalo` : '1 mes'} · {oferta.pantallas} pant.</span>
-                        {o.ahorroDescuento > 0 && <span className="mt-2 block text-xs text-slate-500 line-through">{pesos(o.precioBase)}</span>}
-                        <span className={cn('dash-num block text-[26px] font-bold leading-none', va ? 'text-slate-900' : 'text-slate-500', o.ahorroDescuento > 0 ? 'mt-0.5' : 'mt-2')}>{pesos(o.precio)}</span>
-                        {o.meses > 1 && <span className="mt-1 block text-xs font-semibold text-emerald-700">{pesos(o.porMes)} al mes</span>}
-                        {o.ahorroVsMensual > 0 && <span className="mt-0.5 block text-[11px] text-slate-500">Ahorra {pesos(o.ahorroVsMensual)} vs. mes a mes</span>}
-                        {o.respetado && <span className="mt-0.5 block text-[11px] text-amber-700">Su precio de siempre</span>}
+                        <span className="mt-1 block text-[11px] text-slate-500">{m.regalo ? `${m.pagas} meses + ${m.regalo} de regalo` : '1 mes'}</span>
                       </label>
-                    )
-                  })}
-                </div>
-              </fieldset>
+                      {va && (
+                        <div className="space-y-3 px-3 pb-3">
+                          {filas.map(o => (
+                            <div key={o.id}>
+                              <div className="mb-1 flex min-h-[20px] items-center justify-between gap-2 text-xs text-slate-600">
+                                <span className="font-semibold">{o.pantallas} {o.pantallas === 1 ? 'pantalla' : 'pantallas'}</span>
+                                {o.ahorroDescuento > 0 && <span className="text-slate-500 line-through">{pesos(o.precioBase)}</span>}
+                              </div>
+                              <CurrencyInput aria-label={`Precio ${m.nombre.toLowerCase()} de ${nombrePantallas(o.pantallas)}`} value={precios[o.id] ?? o.sugerido ?? ''} placeholder={o.sugerido ? o.sugerido.toLocaleString('es-CO') : 'Escríbelo'}
+                                className={cn('text-base font-bold', !(o.precio > 0) && 'border-amber-500')}
+                                onChange={(e) => setPrecios(p => ({ ...p, [o.id]: e.target.value }))} />
+                              {o.precio > 0 && o.meses > 1 && <span className="mt-1 block text-xs font-semibold text-emerald-700">{pesos(o.porMes)} al mes</span>}
+                              {o.ahorroVsMensual > 0 && <span className="block text-[11px] text-slate-500">Ahorra {pesos(o.ahorroVsMensual)} vs. mes a mes</span>}
+                              {o.respetado && <span className="block text-[11px] text-amber-700">Su precio de siempre</span>}
+                              {o.negociado && (
+                                <button type="button" onClick={() => setPrecios(({ [o.id]: _, ...resto }) => resto)}
+                                  className="mt-1 inline-flex min-h-[36px] items-center gap-1 text-xs font-semibold text-slate-700 underline underline-offset-2">
+                                  <RotateCcw size={12} aria-hidden="true" /> {o.sugerido ? `Volver a ${pesos(o.sugerido)}` : 'Quitar precio'}
+                                </button>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
+            </fieldset>
+            {sinPrecio.length > 0 && (
+              <p role="status" className="flex items-start gap-1.5 text-sm text-amber-800"><AlertTriangle size={14} className="mt-0.5 shrink-0" /> <span>Sin precio en el catálogo: {sinPrecio.map(o => `${o.nombre.toLowerCase()} de ${o.pantallas} ${o.pantallas === 1 ? 'pantalla' : 'pantallas'}`).join(', ')}. Escríbelo para que vaya en el mensaje.</span></p>
             )}
-            {oferta.ofrecidas.length > 1 && (
+            {destacables.length > 1 && (
               <div>
                 <span className="mb-1 block text-xs font-semibold text-slate-600">Cuál destacas con ⭐</span>
-                <Segmentos etiqueta="Plan destacado" opciones={oferta.ofrecidas.map(o => o.clave)} valor={oferta.ofrecidas.find(o => o.recomendado)?.clave} onCambio={setRecomendado}
+                <Segmentos etiqueta="Plan destacado" opciones={destacables} valor={oferta.ofrecidas.find(o => o.recomendado)?.clave} onCambio={setRecomendado}
                   formato={(v) => MODALIDADES.find(m => m.clave === v).nombre} />
               </div>
             )}
-            {!oferta.opciones.length && (
-              <p className="text-sm text-amber-700 flex items-center gap-1.5"><AlertTriangle size={14} /> No hay precios en el catálogo para {oferta.pantallas} pantallas: escríbelos en "Ajustar precios base".</p>
-            )}
-
-            <div className="rounded-xl ring-1 ring-slate-200">
-              <button type="button" onClick={() => setVerPrecios(v => !v)} aria-expanded={verPrecios}
-                className="w-full flex items-center justify-between px-3.5 py-2.5 text-sm font-semibold text-slate-700">
-                <span>Ajustar precios base <span className="font-normal text-slate-400">· antes del descuento{faltan.length ? ` · faltan ${faltan.map(m => m.nombre.toLowerCase()).join(' y ')}` : ''}</span></span>
-                <ChevronDown size={16} className={cn('transition-transform', verPrecios && 'rotate-180')} />
-              </button>
-              {verPrecios && (
-                <div className="grid grid-cols-3 gap-2 px-3.5 pb-3.5">
-                  {MODALIDADES.map(m => (
-                    <CurrencyInput key={m.clave} label={m.nombre} value={base[m.clave] ?? ''}
-                      onChange={(e) => setBase(b => ({ ...b, [m.clave]: e.target.value === '' ? null : Number(e.target.value) }))} />
-                  ))}
-                </div>
-              )}
-            </div>
           </div>
 
           {/* Mensaje + envío */}

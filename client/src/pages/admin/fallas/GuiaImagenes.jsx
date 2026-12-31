@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { aImagen } from '../../../utils/imagen'
 import { Check, Copy, Download, Share2 } from 'lucide-react'
-import { MARCA_CLIENTE } from '../../../config/negocio'
+import { LogoChiki } from '../../../components/ui/LogoChiki'
 import { useUi } from '../../../context/UiContext'
 import { esDispositivoMovil } from '../../../utils/telefono'
 import { TextoWhatsApp } from '../cuentasPadre/AvisoCredencialesModal'
@@ -16,7 +16,7 @@ function Lamina({ tipo, pasos, i, total, sigue }) {
   return (
     <div style={{ width: 600, background: '#f1f5f9', padding: '0 0 18px' }}>
       <div style={{ background: '#1e293b', borderBottom: '6px solid #f97316', color: '#fff', padding: '18px 30px' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 16, fontWeight: 700, color: '#fdba74' }}><span>{MARCA_CLIENTE} · Paso a paso</span><span>{total > 1 ? `Imagen ${i + 1} de ${total}` : ''}</span></div>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 16, fontWeight: 700, color: '#fdba74' }}><span style={{ display: 'flex', alignItems: 'center', gap: 10 }}><LogoChiki size={36} /> Paso a paso</span><span>{total > 1 ? `Imagen ${i + 1} de ${total}` : ''}</span></div>
         <div style={{ fontSize: 25, fontWeight: 800, lineHeight: 1.25, marginTop: 4 }}>{tipo === 'Otra' ? 'Solucionemos la falla' : tipo}</div>
       </div>
       {pasos.map((p, j) => (

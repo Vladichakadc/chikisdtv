@@ -2,13 +2,15 @@
 // credenciales de acceso de su cuenta de FlujoTV cambiaron. Nombra el o los
 // nicknames afectados para que un cliente con varias cuentas sepa cuál cambió.
 
+import { ICONO_CHIKI } from '../../../config/negocio'
+
 export const APP_NOMBRE = 'FlujoTV'
 const SEPARADOR = '━━━━━━━━━━━━━━━━'
 
 // Primer nombre del cliente (o el nickname si no hay nombre)
 export function saludoDe({ nombre, nickname } = {}) {
   const base = String(nombre || '').trim().split(/\s+/)[0] || String(nickname || '').trim()
-  return base ? `¡Hola, ${base}! 👋` : '¡Hola! 👋'
+  return `¡Hola${base ? `, ${base}` : ''}! ${ICONO_CHIKI}`
 }
 
 // ['A','B','C'] → "*A*, *B* y *C*"
