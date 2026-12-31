@@ -22,8 +22,8 @@ const POR_PAGINA = {
   '/admin/costo-pantalla': ['¿Cuáles fueron las últimas recargas?', '¿Cuánto cuesta cada pantalla?', '¿Cuánto gasté en recargas este año?'],
   '/admin/analisis-costo-pantalla': ['¿Cuánto cuesta cada pantalla?', '¿Cuánto gasté en recargas este año?', '¿Cuáles fueron las últimas recargas?'],
   '/admin/proyeccion-recargas': ['¿Qué cuentas padre vencen?', '¿Cuánto cuesta cada pantalla?', '¿Cuáles fueron las últimas recargas?'],
-  '/admin/analisis-financiero': ['¿Cuál es mi ingreso recurrente?', '¿Cuánto me queda después de los gastos fijos?', 'Estado de resultados'],
-  '/admin/gastos-y-metas': ['¿Cómo voy con la meta?', '¿Cuánto me queda después de los gastos fijos?', '¿Cómo va el negocio?'],
+  '/admin/analisis-financiero': ['Dame conclusiones financieras', 'Estado de resultados', 'Indicadores financieros'],
+  '/admin/gastos-y-metas': ['¿Cómo voy con la meta?', '¿Cuánto me queda después de los gastos fijos?', 'Escenarios de caja'],
 };
 const preguntasDe = (ruta) => (Object.hasOwn(POR_PAGINA, String(ruta)) ? POR_PAGINA[ruta] : []);
 
