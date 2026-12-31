@@ -124,3 +124,13 @@ test('las varas: el borde cuenta como dentro', () => {
   assert.deepEqual([60, 59, 40, 39].map(v => nivel(v, VARAS.margen)), ['bien', 'ojo', 'ojo', 'mal']);
   assert.deepEqual([9, 10, 20].map(v => nivel(v, VARAS.dependencia, false)), ['bien', 'ojo', 'mal']);
 });
+
+test('si antes no hay recargas anotadas, no compara la ganancia', async () => {
+  for (const c of await M.CostoPantalla.findAll()) if (Number(String(c.idRec).slice(1)) >= 12) await c.destroy();
+  invalidarCache();
+  const r = await pedir('dame conclusiones financieras'), i = await pedir('indicadores financieros'), e = await pedir('estado de resultados');
+  assert.doesNotMatch(dato(r, 'Crecimiento'), /La ganancia pasó/);
+  assert.ok(r.estudio.noSupe.some(x => /no hay recargas registradas/.test(x)));
+  assert.doesNotMatch(i.texto, /hace un año/);
+  assert.match(e.texto, /no comparo la ganancia/);
+});
