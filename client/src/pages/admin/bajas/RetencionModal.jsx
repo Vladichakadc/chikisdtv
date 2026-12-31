@@ -124,7 +124,7 @@ export function RetencionModal({ candidato, planes, onClose, onEnviada }) {
             )}
             <div className="rounded-xl bg-emerald-50 ring-1 ring-emerald-100 px-3.5 py-2.5 text-sm text-emerald-900 flex gap-2">
               <Sparkles size={16} className="shrink-0 mt-0.5 text-emerald-600" />
-              <p><strong>Estrategia de regreso agresiva:</strong> {est.descuento}% de descuento en el primer pago, y solo {est.vigenciaDias} días para decidir. Es la misma para todos los clientes; abajo eliges qué planes le ofreces.</p>
+              <p><strong>Estrategia sugerida para todos:</strong> {est.descuento}% de descuento en el primer pago y {est.vigenciaDias} días para decidir. Aquí abajo la cambias para este cliente y eliges qué planes le ofreces.</p>
             </div>
 
             <div className="grid sm:grid-cols-2 gap-3">
