@@ -8,8 +8,8 @@ const OfertaRegreso = sequelize.define('OfertaRegreso', {
   idBaja:       { type: DataTypes.STRING, allowNull: false },
   fecha:        { type: DataTypes.DATEONLY, allowNull: false },
   descuento:    DataTypes.INTEGER,   // %; null = no se sabe
-  plan:         DataTypes.STRING,    // plan que se le recomendó
-  valor:        DataTypes.INTEGER,   // COP de ese plan, ya con descuento
+  plan:         DataTypes.STRING,    // planes que se le ofrecieron: 'Mensual, Anual'
+  valor:        DataTypes.INTEGER,   // COP del plan destacado, ya con descuento
   validaHasta:  DataTypes.DATEONLY,
   medio:        { type: DataTypes.STRING, allowNull: false },
   respuesta:    DataTypes.STRING,    // 'interesado' | 'no' (null = no ha respondido)
