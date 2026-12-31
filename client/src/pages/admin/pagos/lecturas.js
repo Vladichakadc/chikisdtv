@@ -35,17 +35,17 @@ export function nombreMes(ym, { corto = false, conAnio = true } = {}) {
   return t.replace('.', '').replace(' de ', ' ')
 }
 
+// Cómo va el mes en curso, contra el anterior a la misma altura
 export function titular(d) {
-  const u = d.resumen.ultimoMes
-  const mes = nombreMes(u.mes, { conAnio: false })
-  if (!u.ingresos) return { titulo: `En ${mes} no se registraron pagos`, detalle: null, tono: 'mal' }
-  const partes = []
-  if (u.vsMesPrevio != null) partes.push(`${u.vsMesPrevio >= 0 ? `${fmtPct(Math.abs(u.vsMesPrevio), 1)} más` : `${fmtPct(Math.abs(u.vsMesPrevio), 1)} menos`} que el mes anterior`)
-  if (u.vsAnioAnterior != null) partes.push(`${fmtPct(Math.abs(u.vsAnioAnterior), 1)} ${u.vsAnioAnterior >= 0 ? 'más' : 'menos'} que en ${nombreMes(sumarMesesYm(u.mes, -12), { conAnio: true })}`)
+  const c = d.resumen.enCurso, u = d.resumen.ultimoMes
+  const mes = nombreMes(c.mes, { conAnio: false }), antes = nombreMes(u.mes, { conAnio: false })
+  const cierre = u.ingresos ? `${antes[0].toUpperCase()}${antes.slice(1)} cerró en ${fmtPesos(u.ingresos)}.` : null
+  if (!c.ingresos) return { titulo: `En ${mes} aún no se registran pagos`, detalle: cierre, tono: 'neutro' }
+  const v = c.vsMismaAltura
   return {
-    titulo: `En ${mes} entraron ${fmtPesos(u.ingresos)}`,
-    detalle: `${u.ventas} pagos con un ticket promedio de ${fmtPesos(u.ticket)}${partes.length ? ` · ${partes.join(' y ')}` : ''}.`,
-    tono: tonoVar(u.vsMesPrevio),
+    titulo: `En ${mes} van ${fmtPesos(c.ingresos)}`,
+    detalle: [`${c.ventas} ${c.ventas === 1 ? 'pago' : 'pagos'} con un ticket promedio de ${fmtPesos(c.ticket)}${v == null ? '' : ` · ${fmtPct(Math.abs(v), 1)} ${v >= 0 ? 'más' : 'menos'} que en ${antes} a la misma fecha`}.`, cierre].filter(Boolean).join(' '),
+    tono: tonoVar(v),
   }
 }
 

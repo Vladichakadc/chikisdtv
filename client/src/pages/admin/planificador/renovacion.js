@@ -165,16 +165,22 @@ export function construirMensaje({ row, pantallas, ofertas, combo, porPantalla, 
 
 // Arma todo lo del mensaje de renovación de UNA cuenta a partir de la
 // respuesta de /planificador/comprobante (catálogo y nº de cuentas del cliente).
-// `meses`: ofrecer solo el plan de 1, 6 o 12 meses; sin él (o si el catálogo no lo
-// tiene) van todos. `ofertas` siempre trae todas, para poder elegir otra.
+// `meses`: qué planes se ofrecen ([1, 6]); sin decirlo, o si el catálogo no tiene
+// ninguno de esos, van todos. `ofertas` siempre trae todas, para poder cambiar.
+// Marca o quita un plan; siempre queda al menos uno
+export function alternarPlan(meses, uno) {
+  if (!meses.includes(uno)) return [...meses, uno].sort((a, b) => a - b)
+  return meses.length > 1 ? meses.filter(m => m !== uno) : meses
+}
+
 export function prepararRenovacion(row, datos = {}, etapa, meses = null) {
   const pantallas = Math.max(1, Math.floor(Number(row.pantallas)) || 1)
   const oferta = ofertasDe(datos.catalogo || [], pantallas)
   const identificarCuenta = (datos.pantallasCliente || 1) > 1
   const paso = ETAPAS_COBRO[etapa] ? etapa : etapaSugerida(diasRestantesDe(row))
-  const unica = oferta.ofertas.find(o => o.mesesPago === meses)
-  const mensaje = construirMensaje({ row, pantallas, ...oferta, ofertas: unica ? [unica] : oferta.ofertas, identificarCuenta, etapa: paso })
-  return { ...oferta, meses: unica ? meses : null, pantallas, identificarCuenta, etapa: paso, mensaje }
+  const marcadas = oferta.ofertas.filter(o => meses?.includes(o.mesesPago)), van = marcadas.length ? marcadas : oferta.ofertas
+  const mensaje = construirMensaje({ row, pantallas, ...oferta, ofertas: van, identificarCuenta, etapa: paso })
+  return { ...oferta, meses: van.map(o => o.mesesPago), pantallas, identificarCuenta, etapa: paso, mensaje }
 }
 
 // ── Registrar renovación (formulario del Planificador) ────────────────────

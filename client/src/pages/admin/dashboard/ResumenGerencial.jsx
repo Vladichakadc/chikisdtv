@@ -143,7 +143,7 @@ function Direccion({ bi, retencion, economia, movil, onIr }) {
         <button type="button" onClick={() => onIr('/admin/analisis-financiero?vista=inversionistas')} className="inline-flex min-h-[40px] items-center gap-1 text-[13px] font-semibold text-brand-dark hover:underline">Ver la vista para inversionistas <ArrowRight size={14} /></button>
       </header>
       <div className="grid gap-5 lg:grid-cols-2">
-        <Panel titulo="Ingreso recurrente mensual" detalle="MRR de los últimos 12 meses cerrados">
+        <Panel titulo="Ingreso recurrente mensual" detalle="MRR de los últimos 12 meses, hasta hoy">
           <LineaMensual datos={d.mrr} campo="mrr" formato={fmtPesosCorto} color={COLOR.licencias} area desdeCero movil={movil} vacio="Se necesitan al menos dos meses." />
         </Panel>
         <Panel titulo="Clientes que llegan y que se van" detalle={c ? `En 12 meses llegaron ${c.llegan} y se fueron ${c.seVan}` : undefined}>
@@ -158,7 +158,7 @@ function Direccion({ bi, retencion, economia, movil, onIr }) {
         <Panel titulo="¿De dónde viene el ingreso?" detalle="Todo el historial">
           <Torta movil datos={fuentes} formato={fmtPesos} centro={{ valor: fmtPesosCorto(fuentes.reduce((s, p) => s + p.valor, 0)), texto: 'entraron' }} />
         </Panel>
-        <Panel titulo="¿A dónde se va cada peso?" detalle={`Últimos 12 meses cerrados${d.texto && `: ${d.texto}`}`}>
+        <Panel titulo="¿A dónde se va cada peso?" detalle={`Últimos 12 meses${d.texto && `: ${d.texto}`}`}>
           {reparto.length ? <Torta movil datos={reparto} formato={fmtPesos} centro={{ valor: fmtPesosCorto(d.actual.ingresos), texto: 'entraron' }} />
             : <p className="py-16 text-center text-sm text-slate-600">En estos meses los costos superaron los ingresos: no hay ganancia para repartir.</p>}
         </Panel>

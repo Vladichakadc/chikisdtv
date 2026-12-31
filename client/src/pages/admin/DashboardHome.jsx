@@ -589,8 +589,8 @@ export default function DashboardHome() {
             <Card className={cn('border-ui-border', atenuar)}>
               <CardBody className="flex flex-wrap items-center gap-x-8 gap-y-3">
                 <div>
-                  <p className="text-xs uppercase tracking-wide text-gray-400 font-semibold">{conPeriodo ? 'Contra el año anterior, meses cerrados' : 'Año corrido, meses cerrados'}</p>
-                  <p className="text-sm text-gray-600">{y.etiqueta} {y.anioActual} vs. {y.anioAnterior}</p>
+                  <p className="text-xs uppercase tracking-wide text-gray-400 font-semibold">{conPeriodo ? 'Contra el año anterior' : 'Año corrido'}</p>
+                  <p className="text-sm text-gray-600">{y.etiqueta} {y.anioActual} vs. {y.anioAnterior}{y.hastaHoy ? ', al mismo día' : ''}</p>
                 </div>
                 <div className="flex items-center gap-2">
                   <DollarSign size={16} className="text-orange-500" />
@@ -630,7 +630,7 @@ export default function DashboardHome() {
             detalle={medida === 'mrr' ? `Solo licencias: cada pago dividido por los meses de su plan · ${periodo}` : `Pesos por mes de ${t.de} · ${periodo}`}
             accion={<SelectorMedida opciones={[['ganancia', 'Ganancia'], ['ingresos', 'Ingresos'], ['costos', 'Costos'], ...(f.linea === 'equipos' ? [] : [['mrr', 'MRR']])]} valor={medida} onChange={setMedidaMes} />}>
             {medida === 'mrr'
-              ? <LineaMensual datos={vista.porMes.filter(m => !m.parcial)} campo="mrr" formato={fmtPesosCorto} color={COLOR.recargas} desdeCero movil={esMovil} vacio="Se necesitan al menos dos meses cerrados." />
+              ? <LineaMensual datos={vista.porMes} campo="mrr" formato={fmtPesosCorto} color={COLOR.recargas} desdeCero movil={esMovil} vacio="Se necesitan al menos dos meses." />
               : <MesAMes serie={vista.porMes.map(m => ({ ...m, margen: m.margenPct }))} medida={medida} movil={esMovil} />}
             <ChartInsight text={narrarTendenciaMensual(vista.porMes, medida, conPeriodo)} />
           </Panel>
@@ -648,7 +648,7 @@ export default function DashboardHome() {
             <Card className="border-ui-border lg:col-span-3">
               <CardHeader className="border-slate-100">
                 <CardTitle>Comparativo año a año</CardTitle>
-                <p className="text-sm text-gray-400 mt-0.5">{t.de[0].toUpperCase() + t.de.slice(1)} · {periodo}. Bajo cada cifra, cuánto creció frente a los mismos meses del año anterior, ya cerrados. En costos, verde es que bajaron.</p>
+                <p className="text-sm text-gray-400 mt-0.5">{t.de[0].toUpperCase() + t.de.slice(1)} · {periodo}. Bajo cada cifra, cuánto creció frente a los mismos meses del año anterior; el mes en curso, hasta el mismo día. En costos, verde es que bajaron.</p>
               </CardHeader>
               <CardBody className="p-0 overflow-x-auto">
                 <table className="tabla w-full text-[13px]">

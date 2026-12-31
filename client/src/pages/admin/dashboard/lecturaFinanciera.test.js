@@ -40,7 +40,8 @@ describe('lecturaFinanciera', () => {
   })
   it('meses que suben y bajan no dan un crecimiento falso', () => {
     // 50+100+50 → 100+50+100: compara sumas, no promedia porcentajes
-    expect(item(bi(), 'Ritmo').text).toContain('subieron 25%')
+    const b = bi(); b.porMes = ['07', '08', '09', '10', '11', '12'].map((m, i) => mes(`2026-${m}`, i % 2 ? 100000 : 50000))
+    expect(item(b, 'Ritmo').text).toContain('subieron 25%')
   })
   it('separa el ingreso de las renovaciones de su número de pagos', () => {
     expect(item(bi(), 'De dónde').text).toContain('68,4% del ingreso de licencias** (94,5% de los pagos)')

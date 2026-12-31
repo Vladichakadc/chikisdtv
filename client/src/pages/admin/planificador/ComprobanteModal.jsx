@@ -21,7 +21,7 @@ import { ModoWhatsApp } from '../../../components/ui/ModoWhatsApp'
 import { compartirImagen, puedeCompartir } from '../../../utils/imagen'
 import { ImagenLista } from '../../../components/ui/ImagenLista'
 import { useImagenPrecargada } from '../../../hooks/useImagenPrecargada'
-import { PlanesRenovacion } from './PlanesRenovacion'
+import { PlanActual } from './PlanesRenovacion'
 import { SelectorPlan } from './SelectorPlan'
 import { ComprobantePago } from './ComprobantePago'
 
@@ -33,12 +33,14 @@ const ESTADO_STYLE = {
 }
 const chipStyle = (valor) => ESTADO_STYLE[(valor || '').toUpperCase()] || { bg: '#f1f5f9', text: '#475569' }
 
-export function ComprobanteModal({ row, onClose, onRegistrado, ultimoRecordatorio }) {
+// `inicio`: qué vista se abre primero; `soloEsta`: el comprobante empieza solo con
+// esta cuenta, sin las demás del cliente (así lo pide Chiki)
+export function ComprobanteModal({ row, onClose, onRegistrado, ultimoRecordatorio, inicio, soloEsta = false }) {
   const { showToast } = useUi()
   const { passwords, revelar } = useCredenciales()
   const receiptRef = useRef(null)
   const renovable = esRenovable(row)
-  const [vista, setVista] = useState(renovable ? 'renovacion' : 'comprobante')
+  const [vista, setVista] = useState(renovable && inicio !== 'comprobante' ? 'renovacion' : 'comprobante')
   const [datos, setDatos] = useState({ pago: null, pantallasDetalle: [] })
   const [telefono, setTelefono] = useState(null)
   const [pais, setPais] = useState(null)
@@ -83,10 +85,10 @@ export function ComprobanteModal({ row, onClose, onRegistrado, ultimoRecordatori
 
   // Secuencia de cobro: la etapa sugerida por los días; el admin puede elegir otra
   const [etapa, setEtapa] = useState(() => etapaSugerida(diasRestantesDe(row)))
-  // Plan que se ofrece: null = todos; 1, 6 o 12 = solo ese
+  // Planes que se ofrecen: null = todos; si no, la lista de meses (1, 6, 12)
   const [meses, setMeses] = useState(null)
   // Pantallas de la cuenta que se renueva (la fila), no del cliente completo.
-  const { ofertas, combo, porPantalla, pantallas: pantallasCuenta, identificarCuenta, mensaje } = useMemo(
+  const { ofertas, meses: elegidos, combo, porPantalla, pantallas: pantallasCuenta, identificarCuenta, mensaje } = useMemo(
     () => prepararRenovacion(row, { catalogo, pantallasCliente }, etapa, meses),
     [row, catalogo, pantallasCliente, etapa, meses],
   )
@@ -264,8 +266,8 @@ export function ComprobanteModal({ row, onClose, onRegistrado, ultimoRecordatori
               })}
             </div>
 
-            {!cargando && <PlanesRenovacion className="mb-2" planes={planesParaRenovar(datos.pago, catalogo, pantallasCuenta)} />}
-            {!cargando && <SelectorPlan className="mb-2.5" ofertas={ofertas} meses={meses} onElegir={(m) => { setMeses(m); setCopiado(false) }} />}
+            {!cargando && <PlanActual className="mb-2" plan={planesParaRenovar(datos.pago, catalogo, pantallasCuenta).actual} />}
+            {!cargando && <SelectorPlan className="mb-2.5" ofertas={ofertas} meses={elegidos} onElegir={(m) => { setMeses(m); setCopiado(false) }} />}
 
             {/* Vista previa estilo WhatsApp */}
             <div className="rounded-xl p-3 shadow-sm" style={{ background: '#ECE5DD' }}>
@@ -322,7 +324,7 @@ export function ComprobanteModal({ row, onClose, onRegistrado, ultimoRecordatori
           </>
         ) : (
           <>
-            <ComprobantePago row={row} datos={datos} cargando={cargando} receiptRef={receiptRef}
+            <ComprobantePago soloEsta={soloEsta} row={row} datos={datos} cargando={cargando} receiptRef={receiptRef}
               passwords={passwords} revelar={revelar} onCambio={() => setCopiado(false)}>
               {(vacio) => (<>
             {/* ── Acciones ── */}

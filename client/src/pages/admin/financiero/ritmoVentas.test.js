@@ -30,10 +30,12 @@ describe('¿las ventas aceleran o frenan?', () => {
     expect(s.map(m => m.mensual)).toEqual([100, -50, -50])
     expect(Math.round(s[0].media)).toBe(133)
   })
-  it('no usa el mes en curso ni los meses anteriores a la primera venta', () => {
-    const r = ritmoVentas([...meses([0, 0, 100, 120]), { key: '2025-05', ingLicencias: 5, parcial: true }])
-    expect(r.meses).toEqual(['2025-03', '2025-04'])
-    expect(leerRitmo(r)).toContain('seis meses cerrados')
+  it('el mes en curso sale, pero se compara al mismo día; los meses antes de la primera venta no', () => {
+    const l = meses([0, 0, 100, 120]).map(m => ({ ...m, alDia: { ...m, ingLicencias: m.ingLicencias / 2 } }))
+    const r = ritmoVentas([...l, { key: '2025-05', ingLicencias: 90, numVentas: 1, parcial: true }])
+    expect(r.meses).toEqual(['2025-03', '2025-04', '2025-05'])
+    expect(r.serie('ingresos').at(-1)).toMatchObject({ parcial: true, mensual: 50, movil: null }) // 90 contra 60 el mismo día
+    expect(leerRitmo(r)).toContain('seis meses con ventas')
     expect(ritmoVentas([]).tablero).toEqual([])
   })
   it('separa cuánto viene de más pagos y cuánto del valor de cada uno', () => {

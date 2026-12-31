@@ -184,7 +184,7 @@ export function narrarMrr(bi) {
       return (!worst || ratio > worst.ratio) ? { label: m.label, ratio } : worst
     }, null)
   return [
-    `El **MRR normalizado de ${kpis.mrrMesLabel || 'último mes'} es ${formatCurrency(kpis.mrrActual)}**, equivalente a un ARR de **${formatCurrency(kpis.arrActual)}**. `,
+    `El **MRR normalizado del último mes, hasta hoy, es ${formatCurrency(kpis.mrrActual)}**, equivalente a un ARR de **${formatCurrency(kpis.arrActual)}**. `,
     `Este valor corrige el efecto "lump-sum" de los planes no-mensuales: cuando un cliente paga un plan anual de ~${formatCurrency(190000)}, ese monto aparece como ingreso bruto en el mes de la venta, aunque corresponde a 12 meses de servicio. Al dividir cada venta por la duración de su plan, el MRR muestra el ingreso recurrente real por mes — la métrica adecuada para evaluar crecimiento sostenible. `,
     mesAnual ? `El mes con mayor distorsión reciente fue **${mesAnual.label}**, donde el ingreso bruto fue **${mesAnual.ratio.toFixed(1)}× mayor** al MRR normalizado, señal de ventas concentradas en planes largos ese período. ` : '',
     principal ? `La estructura del ingreso recurrente histórico está dominada por **${principal.plan}** (${principal.pct}% del MRR total) — ` : '',

@@ -9,13 +9,14 @@
 // en dólares se convierte el precio vigente con la TRM editable.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
-  X, Copy, Check, MessageCircle, Monitor, Tv, Loader2,
+  X, Copy, Check, MessageCircle, Monitor, Loader2,
   Image as ImageIcon, AlignLeft, Wrench, MonitorSmartphone, Zap,
   Gift, Smartphone, KeyRound, Globe, RotateCcw,
 } from 'lucide-react'
 import { cn } from '../../../utils/cn'
 import { useUi } from '../../../context/UiContext'
 import { formatCurrency, formatUSD } from '../../../utils/excelUtils'
+import { LogoChiki } from '../../../components/ui/LogoChiki'
 import { MARCA_CLIENTE, PAGO_NEQUI, PAGO_LLAVE } from '../../../config/negocio'
 import { abrirWhatsApp, avisoWhatsApp, esDispositivoMovil } from '../../../utils/telefono'
 import { ModoWhatsApp } from '../../../components/ui/ModoWhatsApp'
@@ -374,9 +375,7 @@ export function OfertaRapidaModal({ plan, planes = [], trmInicial, onClose }) {
                   <div className="absolute rounded-full" style={{ width: 150, height: 150, right: -45, top: -55, background: 'rgba(255,255,255,.12)' }} />
                   <div className="absolute rounded-full" style={{ width: 90, height: 90, right: 40, bottom: -55, background: 'rgba(255,255,255,.08)' }} />
                   <div className="relative flex items-center gap-3.5">
-                    <div className="flex items-center justify-center rounded-2xl flex-shrink-0" style={{ width: 56, height: 56, background: 'rgba(255,255,255,.22)', boxShadow: 'inset 0 0 0 1px rgba(255,255,255,.35)' }}>
-                      <Tv size={32} strokeWidth={2.2} />
-                    </div>
+                    <LogoChiki size={56} />
                     <div>
                       <p className="font-extrabold leading-none" style={{ fontSize: 26, letterSpacing: '-0.02em' }}>{MARCA_CLIENTE}</p>
                       <p className="text-[10px] uppercase font-bold mt-1" style={{ letterSpacing: '.22em', color: '#ffedd5' }}>Servicio de IPTV</p>

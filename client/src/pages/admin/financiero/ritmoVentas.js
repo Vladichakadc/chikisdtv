@@ -1,6 +1,8 @@
-// "¿Las ventas aceleran o frenan?": variables del negocio de licencias por mes
-// cerrado. Todo se calcula sobre sumas de meses, no promediando porcentajes:
+// "¿Las ventas aceleran o frenan?": variables del negocio de licencias por mes,
+// con el que va en curso. El veredicto usa los últimos 3 meses hasta hoy
+// (utils/corridos.js), así un mes a medias no parece una caída. Todo se calcula sobre sumas de meses, no promediando porcentajes:
 // subir 100% y bajar 50% deja igual, pero el promedio de los dos daría +25%.
+import { mesesCorridos } from '../../../utils/corridos'
 import { fmtCompacto, fmtPct, fmtPesos, fmtPesosCorto, nombreMes } from '../pagos/lecturas'
 
 const ESTABLE = 5 // menos de 5% de cambio es prácticamente igual
@@ -28,24 +30,27 @@ const sumar = (l) => l.reduce((t, m) => ({ ing: t.ing + m.ing, costo: t.costo + 
 const cambio = (a, b, enPuntos) => (a == null || b == null ? null : enPuntos ? dec1(a - b) : b > 0 ? dec1(((a - b) / b) * 100) : null)
 export const textoCambio = (v, x) => (x == null ? '—' : `${x > 0 ? '+' : ''}${v.enPuntos ? `${x.toLocaleString('es-CO')} pts` : fmtPct(x, 1)}`)
 
-function mesesCerrados(porMes) {
-  const l = porMes.filter(m => !m.parcial).map(m => ({ mes: m.key, ing: m.ingLicencias || 0, costo: m.costoLicencias || 0, pagos: m.numVentas || 0, act: m.numActivaciones || 0 }))
+const deMes = (m) => ({ mes: m.key || m.mes, ing: m.ingLicencias || 0, costo: m.costoLicencias || 0, pagos: m.numVentas || 0, act: m.numActivaciones || 0 })
+const CAMPOS = ['ingLicencias', 'costoLicencias', 'numVentas', 'numActivaciones']
+function conVentas(l) {
   // Antes de la primera venta no hay dato: no es un mes en $0
   const inicio = l.findIndex(m => m.ing > 0)
   return inicio < 0 ? [] : l.slice(inicio)
 }
 
 // Cada variable, mes a mes: valor, cambios, promedio de 3 meses y suma de 12
-function serieDe(v, todos) {
+// `alDia`: lo que llevaba ese mes el mismo día de hoy, para medir el que va en curso
+function serieDe(v, todos, corridos) {
   const val = todos.map(m => v.de(m))
-  const tramo = (i, n) => (i + 1 >= n ? v.de(sumar(todos.slice(i + 1 - n, i + 1))) : null)
+  const tramo = (i, n) => (i + 1 >= n && corridos.length ? v.de(sumar(corridos.filter(c => c.mes <= todos[i].mes).slice(-n))) : null)
   const esSuma = !v.enPuntos && v.clave !== 'ticket'
+  const contra = (i, atras) => cambio(val[i], todos[i].parcial ? v.de(todos[i - atras].alDia) : val[i - atras], v.enPuntos)
   return todos.map((m, i) => {
     const tres = tramo(i, 3)
     return {
-      mes: m.mes, valor: val[i],
-      mensual: i ? cambio(val[i], val[i - 1], v.enPuntos) : null,
-      interanual: i >= 12 ? cambio(val[i], val[i - 12], v.enPuntos) : null,
+      mes: m.mes, valor: val[i], parcial: m.parcial,
+      mensual: i ? contra(i, 1) : null,
+      interanual: i >= 12 ? contra(i, 12) : null,
       media: tres == null ? null : esSuma ? tres / 3 : tres,
       movil: tramo(i, 12),
     }
@@ -69,11 +74,12 @@ export const FASES = {
   contraccion: { nombre: 'Se contraen', nota: 'por debajo del año pasado y sin repuntar', tono: 'mal' },
 }
 
-export function ritmoVentas(porMes = [], meses = 0) {
-  const todos = mesesCerrados(porMes)
-  const n = todos.length
+export function ritmoVentas(porMes = [], meses = 0, hoy = porMes.at(-1)?.key || '') {
+  const todos = conVentas(porMes.filter(m => (m.key || m.mes) <= hoy).map(m => ({ ...deMes(m), parcial: !!m.parcial, alDia: deMes(m.alDia || m) })))
+  const corridos = conVentas(mesesCorridos(porMes, CAMPOS, hoy).map(deMes))
+  const n = corridos.length
   const recorte = (l) => (meses ? l.slice(-meses) : l)
-  const tramo = (desde) => (n >= desde ? todos.slice(n - desde, n - desde + 3) : null)
+  const tramo = (desde) => (n >= desde ? corridos.slice(n - desde, n - desde + 3) : null)
   const [ult, previos, anio] = [tramo(3), tramo(6), tramo(15)]
   const rango = (l) => l && { desde: l[0].mes, hasta: l[2].mes }
   const [sU, sP, sA] = [ult, previos, anio].map(l => l && sumar(l))
@@ -90,14 +96,15 @@ export function ritmoVentas(porMes = [], meses = 0) {
     causa = { total: sU.ing - sP.ing, porPagos, porValor: sU.ing - sP.ing - porPagos, pagos: [sP.pagos, sU.pagos], valor: [p0, p1] }
   }
   const visibles = recorte(todos)
-  const promedio = visibles.length ? sumar(visibles).ing / visibles.length : 0
+  const completos = visibles.filter(m => !m.parcial)
+  const promedio = completos.length ? sumar(completos).ing / completos.length : 0
   return {
     meses: visibles.map(m => m.mes),
-    serie: (clave) => recorte(serieDe(variable(clave), todos)),
+    serie: (clave) => recorte(serieDe(variable(clave), todos, corridos)),
     tablero, causa, ultimos: rango(ult), previos: rango(previos), anio: rango(anio),
     fase: ing ? faseDe(ing.reciente, ing.anual) : null,
     // Cuánto se aleja un mes cualquiera del promedio del período
-    vaiven: visibles.length >= 3 && promedio > 0 ? Math.round((visibles.reduce((s, m) => s + Math.abs(m.ing - promedio), 0) / visibles.length / promedio) * 100) : null,
+    vaiven: completos.length >= 3 && promedio > 0 ? Math.round((completos.reduce((s, m) => s + Math.abs(m.ing - promedio), 0) / completos.length / promedio) * 100) : null,
   }
 }
 
@@ -120,11 +127,11 @@ export const nombreTramo = (t) => `${nombreMes(t.desde, { corto: true, conAnio: 
 const masMenos = (p) => (p === 0 ? 'lo mismo' : `${fmtPct(Math.abs(p), 1)} ${p > 0 ? 'más' : 'menos'}`)
 
 export function leerRitmo(r) {
-  if (!r.fase) return 'Hacen falta seis meses cerrados con ventas para saber si aceleran o frenan.'
+  if (!r.fase) return 'Hacen falta seis meses con ventas para saber si aceleran o frenan.'
   const de = (clave) => r.tablero.find(v => v.clave === clave)
   const ing = de('ingresos'), gan = de('ganancia'), cos = de('costos'), mar = de('margen'), { causa } = r
   const fase = FASES[r.fase]
-  let t = `**Las ventas ${fase.nombre.toLowerCase()}**: de ${nombreTramo(r.ultimos)} entraron ${fmtPesos(ing.ahora)}, ${masMenos(ing.reciente)} que en los tres meses anteriores`
+  let t = `**Las ventas ${fase.nombre.toLowerCase()}**: de ${nombreTramo(r.ultimos)}, hasta hoy, entraron ${fmtPesos(ing.ahora)}, ${masMenos(ing.reciente)} que en los tres meses anteriores`
   t += ing.anual == null ? '.' : ` y ${masMenos(ing.anual)} que en los mismos meses del año pasado.`
   if (causa && Math.abs(ing.reciente) > ESTABLE) {
     const principal = Math.abs(causa.porPagos) >= Math.abs(causa.porValor)

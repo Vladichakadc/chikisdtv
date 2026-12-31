@@ -24,7 +24,7 @@ export function RecordatorioLote({ directo = false, titulo, screens, recordatori
   const [indice, setIndice] = useState(0)
   const [datos, setDatos] = useState({})          // idPantalla → respuesta de /comprobante
   const [etapas, setEtapas] = useState({})        // idPantalla → etapa elegida
-  const [planes, setPlanes] = useState({})        // idPantalla → meses del único plan que se ofrece
+  const [planes, setPlanes] = useState({})        // idPantalla → meses de los planes que se ofrecen
   const [resultado, setResultado] = useState({})  // idPantalla → 'enviado' | 'copiado' | 'saltado'
   const pedidos = useRef(new Set())
 

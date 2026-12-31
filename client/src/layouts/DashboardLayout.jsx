@@ -1,5 +1,5 @@
 import { NavLink, Outlet, useNavigate, useLocation } from 'react-router-dom'
-import { Tv, LogOut, Menu, X, ChevronDown, ChevronsLeft, MessageCircle, Search } from 'lucide-react'
+import { LogOut, Menu, X, ChevronDown, ChevronsLeft, MessageCircle, Search } from 'lucide-react'
 import { lazy, useCallback, useState, useEffect, useRef, Suspense, useLayoutEffect } from 'react'
 import { cn } from '../utils/cn'
 import { moduloDe } from '../utils/tabla'
@@ -11,6 +11,7 @@ import ChikiVivo from '../components/asistente/ChikiVivo'
 import Fiesta from '../components/asistente/Fiesta'
 import Protegido from '../components/ui/Protegido'
 import BajarParaActualizar from '../components/ui/BajarParaActualizar'
+import { LogoChiki } from '../components/ui/LogoChiki'
 import Buscador from '../components/buscador/Buscador'
 import AvisoRecordatorios from '../components/asistente/AvisoRecordatorios'
 
@@ -154,11 +155,7 @@ export default function DashboardLayout() {
             !showLabels && 'md:justify-center md:px-0'
           )}
         >
-          <div className="grid h-10 w-10 flex-shrink-0 place-items-center rounded-xl
-                          bg-gradient-to-br from-brand-primary to-brand-dark
-                          shadow-lg shadow-brand-primary/30 ring-1 ring-white/20">
-            <Tv size={20} strokeWidth={2.2} className="text-white" />
-          </div>
+          <LogoChiki size={40} />
           {showLabels && (
             <div className="min-w-0 flex-1">
               <div className="text-lg font-extrabold leading-tight tracking-tight">
