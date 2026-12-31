@@ -97,3 +97,46 @@ describe('modos de WhatsApp en el computador', () => {
     expect(urlWhatsAppApp('573001112233', 'Hola mundo')).toBe('whatsapp://send?phone=573001112233&text=Hola%20mundo')
   })
 })
+
+describe('WhatsApp en el celular', () => {
+  let open, doc
+  const ir = () => window.location.href
+  beforeEach(() => {
+    vi.useFakeTimers()
+    open = vi.fn(() => ({}))
+    const oyentes = new Set()
+    doc = { hidden: false, addEventListener: (_, f) => oyentes.add(f), removeEventListener: (_, f) => oyentes.delete(f), ocultar(v) { doc.hidden = v; [...oyentes].forEach(f => f()) } }
+    vi.stubGlobal('window', { open, location: {} })
+    vi.stubGlobal('document', doc)
+    vi.stubGlobal('navigator', { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_0) CriOS/140 Mobile' })
+  })
+  afterEach(() => { doc.ocultar(true); vi.runAllTimers(); vi.useRealTimers(); vi.unstubAllGlobals() })
+
+  it('llama a la app sin abrir ninguna pestaña, mensaje tras mensaje', () => {
+    for (const n of ['573001112233', '573004445566']) {
+      doc.ocultar(false)
+      expect(abrirWhatsApp(n, 'Hola 📺')).toEqual({ modo: 'movil', copiado: false, abierta: true })
+      expect(ir()).toBe(`whatsapp://send?phone=${n}&text=Hola%20%F0%9F%93%BA`)
+      doc.ocultar(true)
+      vi.advanceTimersByTime(10000)
+    }
+    expect(open).not.toHaveBeenCalled()
+  })
+
+  it('si la app no respondió, el siguiente toque usa el enlace, una sola vez', () => {
+    abrirWhatsApp('573001112233', 'Hola')
+    vi.advanceTimersByTime(5000)
+    abrirWhatsApp('573001112233', 'Hola')
+    expect(open.mock.calls[0][0]).toBe('https://api.whatsapp.com/send/?phone=573001112233&text=Hola')
+    abrirWhatsApp('573001112233', 'Hola')
+    expect(open).toHaveBeenCalledTimes(1)
+  })
+
+  it('si tardó en aceptar el permiso pero sí se abrió, no se cuenta como fallo', () => {
+    abrirWhatsApp('573001112233', 'Hola')
+    vi.advanceTimersByTime(6000)
+    doc.ocultar(true); doc.ocultar(false)
+    abrirWhatsApp('573001112233', 'Hola')
+    expect(open).not.toHaveBeenCalled()
+  })
+})

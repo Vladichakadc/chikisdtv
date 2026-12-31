@@ -60,8 +60,8 @@ export function esDispositivoMovil(nav = globalThis.navigator) {
 //  · Computador con número → web.whatsapp.com/send?phone=…&text=… (chat
 //    directo en WhatsApp Web). WhatsApp Web NO sabe abrir /send sin número
 //    (queda la página en blanco): sin número se abre su página principal.
-//  · Celular → api.whatsapp.com/send (abre la app, y sin número deja elegir
-//    el chat). Se usa api.whatsapp.com y no wa.me: el redirect de wa.me
+//  · Celular → la app directo (abrirEnCelular); api.whatsapp.com/send queda solo
+//    por si la app no responde. Se usa api.whatsapp.com y no wa.me: el redirect de wa.me
 //    cambia los emojis por U+FFFD (�).
 export const WHATSAPP_WEB = 'https://web.whatsapp.com/'
 export function urlWhatsAppTexto(numero, texto, { movil = esDispositivoMovil() } = {}) {
@@ -82,7 +82,7 @@ export function urlWhatsAppTexto(numero, texto, { movil = esDispositivoMovil() }
 //              en la pestaña de WhatsApp Web que ya está abierta.
 //  · app     → la app de WhatsApp para computador (whatsapp://), directo en
 //              el chat, sin pestañas. Requiere tener la app instalada.
-// En el celular siempre se abre la app de WhatsApp.
+// En el celular siempre se abre la app de WhatsApp, sin pestañas (abrirEnCelular).
 export const MODOS_WHATSAPP = {
   web: 'Abrir WhatsApp Web',
   app: 'Abrir la app del computador',
@@ -96,10 +96,32 @@ export function guardarModoWhatsApp(m) {
   try { localStorage.setItem(CLAVE_MODO, m) } catch { /* sin almacenamiento: se usa el modo por defecto */ }
 }
 
-// Enlace whatsapp:// para la app del computador
+// Enlace whatsapp:// para la app, en el celular y en el computador
 export function urlWhatsAppApp(numero, texto) {
   const params = [numero ? `phone=${numero}` : null, texto ? `text=${encodeURIComponent(texto)}` : null].filter(Boolean).join('&')
   return `whatsapp://send${params ? `?${params}` : ''}`
+}
+
+// En el celular se llama directo a la app con whatsapp://. Antes se abría una pestaña
+// de api.whatsapp.com: el teléfono saltaba a WhatsApp y la pestaña quedaba en blanco.
+// Si en unos segundos la página sigue a la vista es que la app no respondió: solo
+// entonces, el siguiente toque usa el enlace de siempre, en una pestaña.
+const ESPERA_APP = 4000, VALE_INTENTO = 60000
+let sinRespuesta = 0
+function abrirEnCelular(numero, texto) {
+  if (sinRespuesta && Date.now() - sinRespuesta < VALE_INTENTO) {
+    sinRespuesta = 0
+    return !!window.open(urlWhatsAppTexto(numero, texto, { movil: true }), '_blank')
+  }
+  sinRespuesta = 0
+  let salio = false
+  const alSalir = () => { if (document.hidden) { salio = true; sinRespuesta = 0; document.removeEventListener('visibilitychange', alSalir) } }
+  document.addEventListener('visibilitychange', alSalir)
+  setTimeout(() => { if (!salio && !document.hidden) sinRespuesta = Date.now() }, ESPERA_APP)
+  // Si tarda en aceptar el permiso del navegador, al salir se olvida el fallo
+  setTimeout(() => document.removeEventListener('visibilitychange', alSalir), VALE_INTENTO)
+  window.location.href = urlWhatsAppApp(numero, texto)
+  return true
 }
 
 // Abre WhatsApp según el modo elegido. Debe llamarse dentro del clic (o pocos
@@ -111,8 +133,7 @@ export function abrirWhatsApp(numero, texto, { modo: elegido = modoWhatsApp(), s
   const modo = siempre && elegido === 'abierta' ? 'web' : elegido
   const movil = esDispositivoMovil()
   if (movil) {
-    const ventana = window.open(urlWhatsAppTexto(numero, texto, { movil: true }), '_blank')
-    return { modo: 'movil', copiado: false, abierta: !!ventana }
+    return { modo: 'movil', copiado: false, abierta: abrirEnCelular(numero, texto) }
   }
   if (modo === 'abierta') {
     if (texto) navigator.clipboard?.writeText(texto).catch(() => {})
@@ -135,7 +156,7 @@ export function avisoWhatsApp(r, { numero, imagen = false } = {}) {
   const chat = numero ? `el chat de +${numero}` : 'el chat del cliente'
   if (r.modo === 'abierta') return { tipo: 'success', texto: `${que} — ve a tu pestaña de WhatsApp, abre ${chat} y ${imagen ? "pégala" : "pégalo"} con Ctrl+V.` }
   if (r.modo === 'app') return { tipo: 'success', texto: imagen ? `${que} — WhatsApp se abre en ${chat}: pégala con Ctrl+V.` : 'Abriendo la app de WhatsApp con el mensaje listo. Si no se abre, elige “Abrir WhatsApp Web”.' }
-  if (r.modo === 'movil') return { tipo: 'success', texto: 'WhatsApp abierto.' }
+  if (r.modo === 'movil') return { tipo: 'success', texto: 'Abriendo WhatsApp. Si no se abrió, toca el botón otra vez.' }
   if (!r.abierta) return { tipo: 'warning', texto: `${imagen || r.copiado ? `${que}, pero el` : 'El'} navegador bloqueó la ventana de WhatsApp: permite las ventanas emergentes de este sitio.` }
   if (imagen) return { tipo: 'success', texto: `${que} — pégala en el chat de WhatsApp con Ctrl+V.` }
   if (r.copiado) return { tipo: 'success', texto: `${que} — abre ${chat} en WhatsApp Web y ${imagen ? "pégala" : "pégalo"} con Ctrl+V.` }
