@@ -186,7 +186,7 @@ export default function Login() {
               <button
                 type="submit"
                 disabled={loading}
-                className="button-hover w-full py-3 px-4 bg-gradient-to-r from-brand-primary to-blue-600 text-white font-semibold rounded-xl transition-all duration-300 flex items-center justify-center gap-2 hover:shadow-lg disabled:opacity-80 disabled:cursor-not-allowed mt-6"
+                className="button-hover w-full py-3 px-4 bg-gradient-to-r from-brand-primary to-blue-600 text-white font-semibold rounded-xl transition duration-300 flex items-center justify-center gap-2 hover:shadow-lg disabled:opacity-80 disabled:cursor-not-allowed mt-6"
               >
                 {loading ? (
                   <>

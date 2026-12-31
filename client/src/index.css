@@ -22,6 +22,9 @@ body {
   overscroll-behavior-y: none;
 }
 
+/* Los títulos reparten sus renglones: sin una palabra sola en el último */
+h1, h2, h3 { text-wrap: balance; }
+
 /* Toques limpios en móvil: sin el flash gris/azul del navegador al tocar */
 * {
   -webkit-tap-highlight-color: transparent;

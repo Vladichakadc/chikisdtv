@@ -83,7 +83,7 @@ export function AvisoFallaModal({ ids, nivel1 = false, confirmar = false, onClos
           {!nivel1 && (
             <div>
               <div className="flex justify-between text-xs text-slate-500 mb-1" role="status"><span>Cliente {indice + 1} de {cola.length}</span><span>{enviados} {confirmar ? (enviados === 1 ? 'enviado' : 'enviados') : enviados === 1 ? 'avisado' : 'avisados'}</span></div>
-              <div className="h-1.5 rounded-full bg-slate-200 overflow-hidden" aria-hidden="true"><div className="h-full bg-emerald-600 transition-all" style={{ width: `${(indice / cola.length) * 100}%` }} /></div>
+              <div className="h-1.5 rounded-full bg-slate-200 overflow-hidden" aria-hidden="true"><div className="h-full bg-emerald-600 transition-[width]" style={{ width: `${(indice / cola.length) * 100}%` }} /></div>
             </div>
           )}
           <p className="text-sm"><strong className="text-slate-900">{c.nombre}</strong> <span className="text-slate-500">{tel.numero ? `+${tel.numero}` : 'sin teléfono: elige el chat en WhatsApp'}</span>{confirmar && ids.length > 1 && <span className="block text-xs text-slate-500">{c.tipos.join(' · ')}</span>}</p>

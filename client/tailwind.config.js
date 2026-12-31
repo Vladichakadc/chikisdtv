@@ -4,6 +4,8 @@ export default {
     "./index.html",
     "./src/**/*.{js,ts,jsx,tsx}"
   ],
+  // `hover:` solo con mouse: en el celular el botón se quedaba pintado después de tocarlo
+  future: { hoverOnlyWhenSupported: true },
   theme: {
     extend: {
       colors: {

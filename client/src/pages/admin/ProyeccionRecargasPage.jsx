@@ -72,7 +72,7 @@ function BiCardCP({ icon: Icon, label, value, sub, variant = 'light', tag }) {
   const styles = { solid: 'bg-gradient-to-br from-sky-500 to-sky-700 text-white', light: 'bg-white border-2 border-sky-200 text-sky-700', outline: 'bg-sky-50 border border-sky-300 text-sky-800' }
   const iconBg  = { solid: 'bg-white/20', light: 'bg-sky-100', outline: 'bg-sky-200/60' }
   return (
-    <div className={`${styles[variant]} min-w-0 rounded-xl p-3.5 sm:p-5 shadow-md hover:shadow-lg transition-all hover:-translate-y-0.5`}>
+    <div className={`${styles[variant]} min-w-0 rounded-xl p-3.5 sm:p-5 shadow-md hover:shadow-lg transition hover:-translate-y-0.5`}>
       <div>
         <div>
           <div className={`${iconBg[variant]} float-right ml-2 rounded-lg p-2`}><Icon size={18} /></div>
@@ -652,7 +652,7 @@ export default function ProyeccionRecargasPage() {
                           ? <button
                               onClick={() => setCpMesModal({ label: m.mesLabel, cps: m.cpsList, packsReales: m.packs100, saldoAntes: m.saldoAntes, saldoDespues: m.saldoDespues })}
                               title={`Ver detalle · ${m.cuentas} CP${m.cuentas !== 1 ? 's' : ''} en ${m.mesLabel}`}
-                              className={`inline-flex items-center justify-center w-8 h-8 rounded-full text-xs font-bold transition-all hover:scale-110 hover:shadow-md cursor-pointer ${m.cuentas >= 10 ? 'bg-red-100 text-red-700 hover:bg-red-200' : m.cuentas >= 5 ? 'bg-amber-100 text-amber-700 hover:bg-amber-200' : 'bg-indigo-100 text-indigo-700 hover:bg-indigo-200'}`}
+                              className={`inline-flex items-center justify-center w-8 h-8 rounded-full text-xs font-bold transition hover:scale-110 hover:shadow-md cursor-pointer ${m.cuentas >= 10 ? 'bg-red-100 text-red-700 hover:bg-red-200' : m.cuentas >= 5 ? 'bg-amber-100 text-amber-700 hover:bg-amber-200' : 'bg-indigo-100 text-indigo-700 hover:bg-indigo-200'}`}
                             >{m.cuentas}</button>
                           : <span className="text-gray-300">—</span>}
                       </td>

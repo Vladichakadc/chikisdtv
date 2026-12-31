@@ -407,7 +407,7 @@ export default function BajasPage() {
             placeholder="Buscar por ID, nombre, nickname, SKU..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-10 pr-4 py-2.5 border border-orange-200 rounded-xl bg-white shadow-sm focus:ring-2 focus:ring-orange-400 focus:border-orange-400 outline-none transition-all"
+            className="w-full pl-10 pr-4 py-2.5 border border-orange-200 rounded-xl bg-white shadow-sm focus:ring-2 focus:ring-orange-400 focus:border-orange-400 outline-none transition"
           />
         </div>
       </div>
@@ -642,7 +642,7 @@ export default function BajasPage() {
               </div>
               <div className="p-5 border-t border-slate-100 bg-slate-50 flex justify-end gap-3 flex-shrink-0">
                 <Button type="button" variant="secondary" onClick={closeForm}>Cancelar</Button>
-                <button type="submit" className="bj-cta px-6 py-2.5 rounded-xl text-sm font-bold text-white transition-all shadow-md hover:shadow-lg">
+                <button type="submit" className="bj-cta px-6 py-2.5 rounded-xl text-sm font-bold text-white transition shadow-md hover:shadow-lg">
                   {editing ? 'Actualizar Baja' : 'Registrar Baja'}
                 </button>
               </div>

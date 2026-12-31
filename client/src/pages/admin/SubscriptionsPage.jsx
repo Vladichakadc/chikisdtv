@@ -234,7 +234,7 @@ export default function SubscriptionsPage() {
                 <button key={key} type="button" aria-pressed={activo}
                   onClick={() => setFilterEstado(l => (key === 'Todos' ? [] : alternar(l, key)))}
                   data-testid={`filter-${key}`}
-                  className={`sp-filter-btn px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all
+                  className={`sp-filter-btn px-3 py-1.5 rounded-xl text-xs font-semibold border transition
                     ${activo ? active : 'border-slate-200 text-slate-500 hover:border-slate-300'}`}>
                   {key === 'Todos' ? 'Todos' : key.charAt(0).toUpperCase() + key.slice(1)}
                 </button>

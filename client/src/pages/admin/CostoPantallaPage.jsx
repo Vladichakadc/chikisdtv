@@ -413,7 +413,7 @@ export default function CostoPantallaPage() {
             </p>
           </div>
           <div className="flex flex-wrap gap-3">
-            <button onClick={handleImport} className="px-4 py-2.5 rounded-2xl bg-white/10 hover:bg-white/20 border border-white/10 text-sm font-bold text-white transition-all flex items-center gap-2">
+            <button onClick={handleImport} className="px-4 py-2.5 rounded-2xl bg-white/10 hover:bg-white/20 border border-white/10 text-sm font-bold text-white transition flex items-center gap-2">
               <Upload size={16} /> Importar Excel
             </button>
             <BotonExcel modulo="costo-pantalla" nombre="CostoPantalla" hojas={[filtered]} total={rows.length} />
@@ -580,12 +580,12 @@ export default function CostoPantallaPage() {
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1">ID Registro</label>
                       <input value={form.idRec} onChange={f('idRec')}
-                        className="w-full px-3 py-2.5 border border-gray-200 rounded-xl focus:ring-2 focus:ring-orange-400 outline-none text-sm font-mono transition-all" placeholder="R39" />
+                        className="w-full px-3 py-2.5 border border-gray-200 rounded-xl focus:ring-2 focus:ring-orange-400 outline-none text-sm font-mono transition" placeholder="R39" />
                     </div>
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1">Acción</label>
                       <select value={form.accion} onChange={f('accion')}
-                        className="w-full px-3 py-2.5 border border-gray-200 rounded-xl focus:ring-2 focus:ring-orange-400 outline-none text-sm bg-white transition-all">
+                        className="w-full px-3 py-2.5 border border-gray-200 rounded-xl focus:ring-2 focus:ring-orange-400 outline-none text-sm bg-white transition">
                         <option>Recarga</option>
                         <option>Compra</option>
                         <option>Ajuste</option>
@@ -594,12 +594,12 @@ export default function CostoPantallaPage() {
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1">Créditos</label>
                       <input type="number" value={form.creditos} onChange={f('creditos')}
-                        className="w-full px-3 py-2.5 border border-gray-200 rounded-xl focus:ring-2 focus:ring-orange-400 outline-none text-sm transition-all" />
+                        className="w-full px-3 py-2.5 border border-gray-200 rounded-xl focus:ring-2 focus:ring-orange-400 outline-none text-sm transition" />
                     </div>
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1">Cantidad</label>
                       <input type="number" min="1" value={form.itemQuantity} onChange={f('itemQuantity')}
-                        className="w-full px-3 py-2.5 border border-gray-200 rounded-xl focus:ring-2 focus:ring-orange-400 outline-none text-sm transition-all" />
+                        className="w-full px-3 py-2.5 border border-gray-200 rounded-xl focus:ring-2 focus:ring-orange-400 outline-none text-sm transition" />
                     </div>
                   </div>
                 </section>
@@ -613,7 +613,7 @@ export default function CostoPantallaPage() {
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1">Fecha</label>
                       <input type="date" value={form.fecha} onChange={f('fecha')}
-                        className="w-full px-3 py-2.5 border border-gray-200 rounded-xl focus:ring-2 focus:ring-orange-400 outline-none text-sm transition-all" />
+                        className="w-full px-3 py-2.5 border border-gray-200 rounded-xl focus:ring-2 focus:ring-orange-400 outline-none text-sm transition" />
                     </div>
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1">Año (auto)</label>
@@ -637,7 +637,7 @@ export default function CostoPantallaPage() {
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1">Costo COP</label>
                       <CurrencyInput value={form.costoCOP} onChange={f('costoCOP')} decimals={0}
-                        className="w-full px-3 py-2.5 border border-gray-200 rounded-xl focus:ring-2 focus:ring-orange-400 outline-none text-sm transition-all" />
+                        className="w-full px-3 py-2.5 border border-gray-200 rounded-xl focus:ring-2 focus:ring-orange-400 outline-none text-sm transition" />
                     </div>
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1">Impuesto 4x1000 COP (auto)</label>
@@ -647,37 +647,37 @@ export default function CostoPantallaPage() {
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1">Costo USD</label>
                       <CurrencyInput value={form.costoUSD} onChange={f('costoUSD')} decimals={2}
-                        className="w-full px-3 py-2.5 border border-gray-200 rounded-xl focus:ring-2 focus:ring-orange-400 outline-none text-sm transition-all" />
+                        className="w-full px-3 py-2.5 border border-gray-200 rounded-xl focus:ring-2 focus:ring-orange-400 outline-none text-sm transition" />
                     </div>
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1">TRM</label>
                       <CurrencyInput value={form.trm} onChange={f('trm')} decimals={2} prefix=""
-                        className="w-full px-3 py-2.5 border border-gray-200 rounded-xl focus:ring-2 focus:ring-orange-400 outline-none text-sm transition-all" />
+                        className="w-full px-3 py-2.5 border border-gray-200 rounded-xl focus:ring-2 focus:ring-orange-400 outline-none text-sm transition" />
                     </div>
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1">Cto. Unit. Cuenta USD</label>
                       <CurrencyInput value={form.costoUnitarioCuentaUSD} onChange={f('costoUnitarioCuentaUSD')} decimals={2}
-                        className="w-full px-3 py-2.5 border border-gray-200 rounded-xl focus:ring-2 focus:ring-orange-400 outline-none text-sm transition-all" />
+                        className="w-full px-3 py-2.5 border border-gray-200 rounded-xl focus:ring-2 focus:ring-orange-400 outline-none text-sm transition" />
                     </div>
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1">Cto. Unit. Cuenta COP</label>
                       <CurrencyInput value={form.costoUnitarioCuentaCOP} onChange={f('costoUnitarioCuentaCOP')} decimals={0}
-                        className="w-full px-3 py-2.5 border border-gray-200 rounded-xl focus:ring-2 focus:ring-orange-400 outline-none text-sm transition-all" />
+                        className="w-full px-3 py-2.5 border border-gray-200 rounded-xl focus:ring-2 focus:ring-orange-400 outline-none text-sm transition" />
                     </div>
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1">Cto. Pantalla USD</label>
                       <CurrencyInput value={form.costoPantallaUSD} onChange={f('costoPantallaUSD')} decimals={2}
-                        className="w-full px-3 py-2.5 border border-gray-200 rounded-xl focus:ring-2 focus:ring-orange-400 outline-none text-sm transition-all" />
+                        className="w-full px-3 py-2.5 border border-gray-200 rounded-xl focus:ring-2 focus:ring-orange-400 outline-none text-sm transition" />
                     </div>
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1">Cto. Pantalla COP</label>
                       <CurrencyInput value={form.costoPantallaCOP} onChange={f('costoPantallaCOP')} decimals={0}
-                        className="w-full px-3 py-2.5 border border-gray-200 rounded-xl focus:ring-2 focus:ring-orange-400 outline-none text-sm transition-all" />
+                        className="w-full px-3 py-2.5 border border-gray-200 rounded-xl focus:ring-2 focus:ring-orange-400 outline-none text-sm transition" />
                     </div>
                     <div className="sm:col-span-2">
                       <label className="block text-sm font-medium text-gray-700 mb-1">Medio de Pago</label>
                       <select value={form.medioPago} onChange={f('medioPago')}
-                        className="w-full px-3 py-2.5 border border-gray-200 rounded-xl focus:ring-2 focus:ring-orange-400 outline-none text-sm bg-white transition-all">
+                        className="w-full px-3 py-2.5 border border-gray-200 rounded-xl focus:ring-2 focus:ring-orange-400 outline-none text-sm bg-white transition">
                         <option>Nequi</option>
                         <option>Bancolombia</option>
                         <option>Daviplata</option>
@@ -699,7 +699,7 @@ export default function CostoPantallaPage() {
                 </button>
                 <button
                   type="submit"
-                  className="iv-cta px-6 py-2.5 rounded-xl text-sm font-bold text-white transition-all shadow-md hover:shadow-lg"
+                  className="iv-cta px-6 py-2.5 rounded-xl text-sm font-bold text-white transition shadow-md hover:shadow-lg"
                 >
                   {editing ? 'Guardar cambios' : 'Crear registro'}
                 </button>
