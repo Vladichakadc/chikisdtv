@@ -153,7 +153,7 @@ export function tarjetas(d, { comparaPeriodo, pantallas }) {
       queEs: 'El impuesto bancario pagado al hacer las recargas.', comoSeCalcula: `Suma del 4x1000 registrado en cada recarga.${contra('impuesto')}`,
     },
     {
-      clave: 'mejorMes', titulo: 'Mes más económico', valor: d.mejorMes ? nombreMes(d.mejorMes.mes, { corto: true }) : '—', nota: d.mejorMes ? `${fmtPesos(d.mejorMes.porPantalla)} por pantalla` : 'sin meses cerrados',
+      clave: 'mejorMes', titulo: 'Mes más económico', valor: d.mejorMes ? nombreMes(d.mejorMes.mes, { corto: true }) : '—', nota: d.mejorMes ? `${fmtPesos(d.mejorMes.porPantalla)} por pantalla` : 'sin meses completos',
       queEs: 'El mes cerrado con el menor costo por pantalla.', comoSeCalcula: d.peorMes ? `El más caro fue **${nombreMes(d.peorMes.mes)}**, con **${fmtPesos(d.peorMes.porPantalla)}** por pantalla.` : 'Aún no hay meses cerrados en este período.',
     },
     {

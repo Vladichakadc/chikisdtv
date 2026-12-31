@@ -10,7 +10,7 @@ const dedo=async(s,de,a,x=195)=>{await s.send('Input.dispatchTouchEvent',{type:'
 
 await intenta('chat',async()=>{const {c,p}=await nueva(1);await p.goto(B+'/admin');await p.waitForTimeout(3500);await foto(p,'dash');
 await p.getByRole('button',{name:/Preguntar/}).first().click();await p.waitForTimeout(1500);
-const q=p.locator('form textarea, form input[type=text]').last();await q.fill('Genérame el comprobante de pago de Arturo con la última activa a nombre de él');await q.press('Enter');await p.waitForTimeout(5000);
+const q=p.getByPlaceholder(/.+/).last();await q.fill('Genérame el comprobante de pago de Arturo con la última activa a nombre de él');await q.press('Enter');await p.waitForTimeout(5000);
 await foto(p,'recibo');console.log('RESP recibo',(await p.getByRole('dialog').last().innerText()).replace(/\n+/g,' | ').slice(0,900));
 await p.getByRole('button',{name:'Cerrar',exact:true}).last().click();await p.waitForTimeout(700);await foto(p,'chat');console.log('RESP chat',(await p.locator('body').innerText()).replace(/\n+/g,' | ').slice(-600));await c.close()})
 await intenta('renueva',async()=>{const {c,p}=await nueva(1);await p.goto(B+'/admin/clients/101');await p.waitForTimeout(3000);await p.getByRole('button',{name:/Enviar comprobante/}).first().click({timeout:20000});await p.waitForTimeout(2000);const d=p.getByRole('dialog');const t=d.getByRole('button',{name:'Renovación',exact:true});if(await t.count())await t.click();await p.waitForTimeout(800);await foto(p,'renueva1');
