@@ -68,7 +68,7 @@ test('cuánto falta y qué pasa con el precio, con las cifras a la vista', async
   assert.equal(f.avance.parte, 0);
   const p = await pedir('si subo el precio 5000 pesos, ¿cuánto gano?');
   assert.match(p.texto, /entrarían \$10\.000 más al mes/); // 2 pagos al mes
-  assert.match(p.nota, /24 pagos.*12 meses cerrados.*no un pronóstico/);
+  assert.match(p.nota, /24 pagos.*12 meses completos.*no un pronóstico/);
   assert.match((await pedir('si subo el precio 10%, ¿cuánto gano?')).texto, /entrarían \$5\.000 más/);
   assert.match((await pedir('si bajo el precio 30 mil, ¿qué pasa?')).texto, /no quedaría nada/);
   assert.match((await pedir('si subo el precio del plan, ¿cuánto gano?')).texto, /Dime cuánto/);

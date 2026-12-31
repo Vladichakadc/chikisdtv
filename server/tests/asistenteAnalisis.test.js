@@ -16,6 +16,7 @@ const M = require('../models');
 const { responder } = require('../bot');
 const { analisisBajas } = require('../services/analisisBajas');
 const { analisisFinanciero } = require('../services/finanzas');
+const { mesesCorridos } = require('../utils/corridos');
 const { calcularDashboardBi } = require('../services/dashboardBi');
 const { planFinanciero } = require('../services/planFinanciero');
 const { daysFromNow: D } = require('../utils/dateUtils');
@@ -93,7 +94,8 @@ test('finanzas: total, costos, lo que queda y retorno', async () => {
   await dice('¿cuánto me queda después de gastos?', cop(meses.at(-1).real));
   await dice('¿cuánto gano por cada peso que invierto?', `$${String(f.retorno.porPeso).replace('.', ',')}`);
   await dice('¿cuánto me pagaron por adelantado?', cop(f.distribuido.porServir));
-  await dice('estado de resultados', 'Impuesto 4x1000: $2.880');
+  const doce = mesesCorridos(f.serie, ['ingresos', 'impuesto'], new Date().toLocaleDateString('en-CA').slice(0, 7)).slice(-12), de12 = (k) => doce.reduce((s, m) => s + m[k], 0);
+  await dice('estado de resultados', cop(de12('ingresos')), `Impuesto 4x1000: ${cop(de12('impuesto'))}`);
   await dice('¿de cuántos clientes dependo?', 'El 20% de tus clientes (2 de 8)');
 });
 test('finanzas: ingreso recurrente, valor de un cliente y riesgo, como en la página', async () => {

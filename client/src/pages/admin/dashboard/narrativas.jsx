@@ -16,7 +16,7 @@ export function narrarIngresosCostosAnio(porAnio) {
   const enCurso = porAnio?.find(a => a.parcial)
   const c = enCurso?.comparacion
   const nota = !enCurso ? '' : c?.crecimientoGananciaPct == null ? ` **${enCurso.anio}** no ha terminado y todavía no se puede comparar.`
-    : ` **${enCurso.anio}** no ha terminado: en ${c.etiqueta} van ${formatCurrency(c.ganancia)}, ${cambio(c.crecimientoGananciaPct)} que en los mismos meses de ${c.anioAnterior}.`
+    : ` **${enCurso.anio}** no ha terminado: en ${c.etiqueta} van ${formatCurrency(c.ganancia)}, ${cambio(c.crecimientoGananciaPct)} que en ${c.hastaHoy ? 'las mismas fechas' : 'los mismos meses'} de ${c.anioAnterior}.`
   if (!ult) return `Hace falta tener dos años completos para medir el crecimiento.${nota}`
   const frases = [`En **${ult.anio}** quedaron ${formatCurrency(ult.ganancia)}`]
   frases.push(ult.crecimientoGananciaPct == null ? `, frente a ${formatCurrency(ant.ganancia)} en ${ant.anio}.` : `: ${cambio(ult.crecimientoGananciaPct)} que en ${ant.anio}.`)
@@ -29,7 +29,7 @@ export function narrarIngresosCostosAnio(porAnio) {
 
 // `campo`: la medida que se está viendo en el gráfico
 export function narrarTendenciaMensual(porMes, campo = 'ganancia', conPeriodo = false) {
-  const cerrados = (porMes || []).filter(m => !m.parcial)
+  const cerrados = (porMes || []).filter(m => !m.parcial), va = (porMes || []).find(m => m.parcial)
   if (cerrados.length < 2) return null
   const nombre = { ganancia: 'la ganancia', ingresos: 'los ingresos', costos: 'los costos', mrr: 'el ingreso recurrente' }[campo]
   const media = (l) => l.reduce((s, m) => s + m[campo], 0) / l.length
@@ -37,13 +37,14 @@ export function narrarTendenciaMensual(porMes, campo = 'ganancia', conPeriodo = 
   const ult = cerrados.slice(-3), base = cerrados.slice(-12)
   return `El mes más alto para ${nombre} fue **${alto.label}** (${formatCurrency(alto[campo])}) y el más bajo **${bajo.label}** (${formatCurrency(bajo[campo])}).`
     + (cerrados.length > 3 && !conPeriodo ? ` Los últimos ${ult.length} meses cerrados promedian **${formatCurrency(media(ult))}**, frente a ${formatCurrency(media(base))} de los últimos ${base.length}.` : '')
+    + (!va ? '' : ` **${va.label}** va en ${formatCurrency(va[campo])}; ${cerrados.at(-1).label} llevaba ${formatCurrency(cerrados.at(-1).alDia?.[campo] ?? cerrados.at(-1)[campo])} el mismo día.`)
 }
 
 // `t`: textos de la línea elegida (filtroResultados.js)
 export function narrarVentasAnio(resumen, anio, t, cuando = anio) {
   const { totalIngresos, totalVentas, ticketPromedio, mejorMes, peorMes, crecimientoIngresosPct, crecimientoVentasPct, periodo } = resumen
   return `En **${cuando}** entraron **${formatCurrency(totalIngresos)}** en ${cuantas(totalVentas, t)}, ${formatCurrency(ticketPromedio)} por cada ${t.uno} en promedio.`
-    + (mejorMes && peorMes && mejorMes.mes !== peorMes.mes ? ` El mejor mes cerrado fue **${mejorMes.label}** (${formatCurrency(mejorMes.ingresos)}) y el más bajo con ventas, **${peorMes.label}** (${formatCurrency(peorMes.ingresos)}).` : '')
+    + (mejorMes && peorMes && mejorMes.mes !== peorMes.mes ? ` El mejor mes ${mejorMes.parcial ? 'es' : 'fue'} **${mejorMes.label}** (${formatCurrency(mejorMes.ingresos)}${mejorMes.parcial ? ', y aún no termina' : ''}) y el más bajo con ventas, **${peorMes.label}** (${formatCurrency(peorMes.ingresos)}).` : '')
     + (crecimientoIngresosPct == null ? ` No hay ventas de ${anio - 1} para comparar.`
       : ` En ${periodo}, el ingreso fue ${cambio(crecimientoIngresosPct)} que en ${anio - 1}${crecimientoVentasPct == null ? '' : ` y la cantidad, ${cambio(crecimientoVentasPct)}`}.`)
 }
@@ -54,7 +55,7 @@ const lista = (l) => (l.length > 1 ? `${l.slice(0, -1).join(', ')} y ${l.at(-1)}
 export function narrarVentasAnios(r, t, cuando) {
   const [antes, ult] = r.porAnio.slice(-2)
   return `En **${cuando}** entraron **${formatCurrency(r.totalIngresos)}** en ${cuantas(r.totalVentas, t)}: ${lista([...r.porAnio].reverse().map(a => `${formatCurrency(a.totalIngresos)} en ${a.anio}`))}.`
-    + (antes.anio !== ult.anio - 1 || ult.crecimientoIngresosPct == null ? '' : ` Comparando los mismos meses cerrados (${ult.periodo}), ${ult.anio} trajo ${cambio(ult.crecimientoIngresosPct)} que ${antes.anio}.`)
+    + (antes.anio !== ult.anio - 1 || ult.crecimientoIngresosPct == null ? '' : ` Comparando los mismos meses (${ult.periodo}), ${ult.anio} trajo ${cambio(ult.crecimientoIngresosPct)} que ${antes.anio}.`)
 }
 
 export function narrarVentasMes(m, anio, t) {
@@ -63,20 +64,21 @@ export function narrarVentasMes(m, anio, t) {
     return `**${m.label} ${anio}** no tiene ventas de ${t.de}.${antes ? ` En ${m.label} ${anio - 1} hubo ${antes}.` : ''}`
   }
   return `En **${m.label} ${anio}** entraron **${formatCurrency(m.ingresos)}** en ${cuantas(m.movimientos, t)} (${formatCurrency(m.ticket)} en promedio).`
-    + (m.parcial ? ' El mes no ha terminado, así que todavía no se compara.'
+    + (m.parcial && m.crecimientoIngresosPct != null ? ` El mes va en curso: es ${cambio(m.crecimientoIngresosPct)} que lo que llevaba ${m.label} ${anio - 1} el mismo día (${formatCurrency(m.ingresosRef)}).`
       : m.crecimientoIngresosPct != null ? ` Es ${cambio(m.crecimientoIngresosPct)} que en ${m.label} ${anio - 1} (${antes || formatCurrency(m.ingresosAnterior)}).` : ` No hay ventas de ${m.label} ${anio - 1} para comparar.`)
 }
 
 export function narrarVentasComparativo(comparativo, anio) {
-  // Solo meses cerrados y con datos posibles en los dos años
-  const cerrados = (comparativo || []).filter(m => m.comparable)
-  const actual = cerrados.reduce((s, m) => s + m.ingresos, 0), antes = cerrados.reduce((s, m) => s + m.ingresosAnterior, 0)
-  if (!cerrados.length || !antes) return `No hay meses cerrados con datos en ${anio} y ${anio - 1} para comparar.`
-  const arriba = cerrados.filter(m => m.ingresos > m.ingresosAnterior).length
+  // Solo meses con datos posibles en los dos años; el que va en curso, al mismo día
+  const usados = (comparativo || []).filter(m => m.comparable)
+  const ref = (m) => m.ingresosRef ?? m.ingresosAnterior
+  const actual = usados.reduce((s, m) => s + m.ingresos, 0), antes = usados.reduce((s, m) => s + ref(m), 0)
+  if (!usados.length || !antes) return `No hay meses con datos en ${anio} y ${anio - 1} para comparar.`
+  const arriba = usados.filter(m => m.ingresos > ref(m)).length
   const v = ((actual - antes) / antes) * 100
-  const flojo = cerrados.reduce((a, m) => (!a || m.ingresos - m.ingresosAnterior < a.ingresos - a.ingresosAnterior ? m : a), null)
-  return `En **${arriba} de ${cerrados.length} meses cerrados**, ${anio} superó al mismo mes de ${anio - 1}. En total van ${formatCurrency(actual)} frente a ${formatCurrency(antes)}: **${cambio(v)}**.`
-    + (flojo.ingresos < flojo.ingresosAnterior ? ` La mayor diferencia en contra fue en **${flojo.label}** (${formatCurrency(flojo.ingresos - flojo.ingresosAnterior)}).` : '')
+  const flojo = usados.reduce((a, m) => (!a || m.ingresos - ref(m) < a.ingresos - ref(a) ? m : a), null)
+  return `En **${arriba} de ${usados.length} meses**, ${anio} superó al mismo mes de ${anio - 1}${usados.some(m => m.parcial) ? ' (el que va en curso, contra el mismo día)' : ''}. En total van ${formatCurrency(actual)} frente a ${formatCurrency(antes)}: **${cambio(v)}**.`
+    + (flojo.ingresos < ref(flojo) ? ` La mayor diferencia en contra fue en **${flojo.label}** (${formatCurrency(flojo.ingresos - ref(flojo))}).` : '')
 }
 
 // `partes`: las mismas de la torta (composicionIngreso)

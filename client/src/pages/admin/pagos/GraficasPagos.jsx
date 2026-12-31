@@ -147,7 +147,7 @@ export function AnioContraAnio({ comparativo, movil }) {
           })}
         </LineChart>
       </ResponsiveContainer>
-      <p className="text-[11px] text-slate-400 mt-1">El año en curso llega hasta el último mes cerrado.</p>
+      <p className="text-[11px] text-slate-400 mt-1">El año en curso llega hasta hoy.</p>
     </>
   )
 }

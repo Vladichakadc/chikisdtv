@@ -1,7 +1,8 @@
 // Vista "Comprobante" del modal: a la izquierda se eligen las cuentas y los
 // datos; a la derecha, el recibo que se copia o se envía como imagen.
 import { useMemo, useState } from 'react'
-import { Tv, Loader2, KeyRound, UserRound, CreditCard, Check, AlertTriangle, PenLine, Tag } from 'lucide-react'
+import { Loader2, KeyRound, UserRound, CreditCard, Check, AlertTriangle, PenLine, Tag } from 'lucide-react'
+import { LogoChiki } from '../../../components/ui/LogoChiki'
 import { cn } from '../../../utils/cn'
 import { formatDate, formatCurrency } from '../../../utils/excelUtils'
 import { MARCA_CLIENTE, PAGO_LLAVE, PAGO_NEQUI } from '../../../config/negocio'
@@ -65,11 +66,11 @@ function PreciosRenovar({ planes }) {
   )
 }
 
-export function ComprobantePago({ row, datos, cargando, receiptRef, passwords, revelar, onCambio, children }) {
+export function ComprobantePago({ soloEsta = false, row, datos, cargando, receiptRef, passwords, revelar, onCambio, children }) {
   const cuentas = useMemo(() => cuentasDe(row, datos), [row, datos])
   const rapidos = useMemo(() => atajos(cuentas), [cuentas])
   const [elegidas, setElegidas] = useState(null) // null = selección inicial
-  const seleccion = useMemo(() => elegidas || seleccionInicial(cuentas), [elegidas, cuentas])
+  const seleccion = useMemo(() => elegidas || (soloEsta ? new Set(rapidos.esta) : seleccionInicial(cuentas)), [elegidas, cuentas, soloEsta, rapidos])
   const c = useMemo(() => armarComprobante(cuentas, seleccion), [cuentas, seleccion])
   const [verMedio, setVerMedio] = useState(false)
   const [verCuenta, setVerCuenta] = useState(false)
@@ -184,7 +185,7 @@ export function ComprobantePago({ row, datos, cargando, receiptRef, passwords, r
         <div ref={receiptRef} className="rounded-xl overflow-hidden shadow-sm" style={{ fontFamily: "'Plus Jakarta Sans','Inter',sans-serif", background: '#fff' }}>
           <div style={{ background: t.fondo, color: '#fff', padding: '18px 20px 20px' }}>
             <div className="flex items-center justify-between gap-3">
-              <span className="flex items-center gap-2" style={{ fontSize: 13, fontWeight: 800 }}><Tv size={17} /> {MARCA_CLIENTE}</span>
+              <span className="flex items-center gap-2.5" style={{ fontSize: 15, fontWeight: 800 }}><LogoChiki size={34} /> {MARCA_CLIENTE}</span>
               <span style={{ fontSize: 11, opacity: 0.9 }}>{hoy()}</span>
             </div>
             <p style={{ fontSize: 19, fontWeight: 800, lineHeight: 1.2, marginTop: 14 }}>{aviso ? aviso.titulo : servicio ? servicio.titulo : `Comprobante ${t.titulo}`}</p>

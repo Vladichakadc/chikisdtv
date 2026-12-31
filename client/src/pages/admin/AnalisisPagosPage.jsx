@@ -41,10 +41,10 @@ const COLUMNAS = [
 
 function Titular({ data }) {
   const t = titular(data)
-  const mes = data.serie.find(s => s.mes === data.resumen.ultimoMes.mes)
+  const mes = data.serie.find(s => s.mes === data.resumen.enCurso.mes)
   const partes = !mes?.ingresos ? [] : ['renovacion', 'activacion', 'otros'].filter(k => mes[k] > 0)
     .map(k => ({ nombre: NOMBRE_TIPO[k], valor: mes[k], color: COLORES_TORTA[k], texto: `${fmtPesosCorto(mes[k])} (${Math.round((mes[k] / mes.ingresos) * 100)}%)` }))
-  return <Lectura titulo={t.titulo} detalle={t.detalle} partes={partes} etiqueta="Composición del recaudo del último mes cerrado" />
+  return <Lectura titulo={t.titulo} detalle={t.detalle} partes={partes} etiqueta="Composición del recaudo del mes en curso" />
 }
 
 const METODOLOGIA = (
@@ -52,7 +52,7 @@ const METODOLOGIA = (
     <ul className="list-disc space-y-1.5 pl-5">
       <li><strong>Fecha:</strong> todo se cuenta por la fecha del pago (cuando la plata entra), no por el mes facturado.</li>
       <li><strong>Ingresos:</strong> suma todo lo registrado en Pagos, sin importar el tipo. Las cortesías en $0 no se cuentan como pago, para no bajar el ticket promedio.</li>
-      <li><strong>Meses cerrados:</strong> las comparaciones usan meses completos. El mes en curso va aparte, con una proyección por ritmo diario.</li>
+      <li><strong>Mes en curso:</strong> siempre cuenta. Se compara con el mismo mes del año anterior hasta el mismo día, para no enfrentar un mes a medias con uno completo.</li>
       <li><strong>Pagos en dólares:</strong> USD, PayPal y Western Union ya están en pesos (TRM del día del pago).</li>
       <li><strong>Clientes:</strong> se identifican por Customer ID; los pagos sin ID se cuentan en el recaudo, pero no en clientes ni concentración.</li>
     </ul>
@@ -66,7 +66,7 @@ const PESTANAS = [
   { clave: 'meses', texto: 'Por fecha', icon: CalendarDays },
 ]
 
-// Tendencia de los últimos 12 meses cerrados de la selección en estas tarjetas
+// Tendencia de los últimos 12 meses de la selección en estas tarjetas
 const SERIE = { recaudo: 'ingresos', ticket: 'ticket' }
 
 export default function AnalisisPagosPage() {
@@ -148,12 +148,12 @@ export default function AnalisisPagosPage() {
             return (
               <TarjetaIndicador key={t.clave} titulo={t.titulo} valor={t.valor} detalle={t.alerta ? `${t.nota ? `${t.nota} · ` : ''}${t.alerta}` : t.nota}
                 tono={t.alerta ? 'alerta' : undefined} cambio={{ valor: t.cambio }}
-                serie={SERIE[t.clave] && mesesSel.filter(m => !m.parcial).slice(-12).map(m => m[SERIE[t.clave]])}
+                serie={SERIE[t.clave] && mesesSel.slice(-12).map(m => m[SERIE[t.clave]])}
                 onClick={() => setExplicar({ title: t.titulo, value: t.completo || t.valor, icon, queEs: t.queEs, comoSeCalcula: t.comoSeCalcula, origen: `Pagos (ventas registradas), por fecha del pago${t.clave === 'enCurso' ? '' : ` · ${etiqueta}`}.` })} />
             )
           })}
         </div>
-        <Recomendaciones titulo="Qué hacer con lo que muestran los pagos" detalle="Según el mes en curso y los últimos 12 meses cerrados" items={recos} />
+        <Recomendaciones titulo="Qué hacer con lo que muestran los pagos" detalle="Según el mes en curso y los últimos 12 meses" items={recos} />
         {sinDatos || (
           <div className={cn('grid gap-5 lg:grid-cols-2 transition-opacity', cargando && 'opacity-60')}>
             <Panel titulo="¿Cuánto entra cada mes?" detalle={`Recaudo por mes y tipo de pago · ${filtros.periodo === '12m' ? `últimos ${movil ? 12 : 24} meses` : etiqueta}. Toca un mes para filtrarlo.`} className="lg:col-span-2">

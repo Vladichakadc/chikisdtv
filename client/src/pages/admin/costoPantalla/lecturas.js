@@ -55,21 +55,24 @@ function agrupar(filas, clave) {
 const RANGOS = [[1, 5], [6, 10], [11, 20], [21, Infinity]]
 const nombreRango = ([a, b]) => (b === Infinity ? `${a} o más` : `${a} a ${b}`)
 
-// Este año contra el anterior, en los mismos meses ya cerrados. Separa el
+// Este año contra el anterior, en los mismos meses y, en el mes en
+// curso, hasta el mismo día. Separa el
 // cambio en lo que puso el dólar y lo que puso el proveedor (precio en USD).
+const finDeMes = (d) => { const [a, m, n] = d.split('-').map(Number); return n === new Date(a, m, 0).getDate() }
 export function comparar(filas, anio, meses, hoy) {
   const [anioHoy, mesHoy] = hoy.split('-').map(Number)
   if (Number(anio) > anioHoy) return null
-  const tope = Number(anio) === anioHoy ? mesHoy - 1 : 12
+  const enCurso = Number(anio) === anioHoy, tope = enCurso ? mesHoy : 12
+  const yaPaso = (f) => !enCurso || f.m < mesHoy || !f.fecha || String(f.fecha).slice(5, 10) <= (finDeMes(hoy) ? `${hoy.slice(5, 7)}-31` : hoy.slice(5, 10))
   const vale = (f) => f.m <= tope && (!meses.length || meses.includes(String(f.m)))
   const antes = String(Number(anio) - 1)
   const actual = resumir(filas.filter(f => f.anio === anio && vale(f)))
-  const previo = resumir(filas.filter(f => f.anio === antes && vale(f)))
+  const previo = resumir(filas.filter(f => f.anio === antes && vale(f) && yaPaso(f)))
   if (!actual.porPantalla || !previo.porPantalla) return null
   const cambio = actual.porPantalla - previo.porPantalla
   const porDolar = actual.trm && previo.trm ? (previo.porPantalla / previo.trm) * (actual.trm - previo.trm) : null
   return {
-    anio, antes, tope, actual, previo, cambio, varPct: variacion(actual.porPantalla, previo.porPantalla), baja: cambio < 0,
+    anio, antes, tope, hastaHoy: enCurso && (!meses.length || meses.includes(String(mesHoy))), actual, previo, cambio, varPct: variacion(actual.porPantalla, previo.porPantalla), baja: cambio < 0,
     porDolar, porProveedor: porDolar == null ? null : cambio - porDolar,
   }
 }
@@ -101,7 +104,8 @@ export function textoPeriodo({ anios, meses }) {
   return [m, a || 'todos los años'].filter(Boolean).join(' de ')
 }
 
-export const mesesDeMeta = (meta, meses) => {
+export const mesesDeMeta = (meta, meses) => mesesSolos(meta, meses) + (meta.hastaHoy ? ', hasta hoy' : '')
+const mesesSolos = (meta, meses) => {
   if (meses.length) return textoPeriodo({ anios: [], meses: meses.filter(m => Number(m) <= meta.tope) }).replace(' de todos los años', '')
   return meta.tope === 1 ? 'enero' : `enero a ${NOMBRES_MES[meta.tope - 1].toLowerCase()}`
 }

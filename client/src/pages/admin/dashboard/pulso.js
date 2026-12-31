@@ -5,6 +5,8 @@
 //   retencion  → GET /dashboard-bi/retencion (movimientos, salidas)
 // Se prueban en pulso.test.js.
 
+import { mesDeHoy, mesesCorridos } from '../../../utils/corridos'
+
 const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
 const clave = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
 const desplazar = (d, meses) => new Date(d.getFullYear(), d.getMonth() + meses, 1)
@@ -12,11 +14,12 @@ const r1 = (v) => (v == null || !Number.isFinite(v) ? null : Math.round(v * 10) 
 const pesos = (v) => `$${Math.round(v || 0).toLocaleString('es-CO')}`
 const variacion = (actual, ref) => (ref ? r1(((actual - ref) / Math.abs(ref)) * 100) : null)
 
-// Serie mensual de los últimos n meses CERRADOS (rellena con 0 los meses sin ventas)
-export function serieCerrada(porMes = [], campo, n = 12, hoy = new Date()) {
-  const mapa = new Map(porMes.map(m => [m.key, m]))
+// Serie de los últimos n meses hasta hoy, con el que va en curso (utils/corridos.js).
+// Rellena con 0 los meses sin ventas
+export function serieHastaHoy(porMes = [], campo, n = 12, hoy = new Date()) {
+  const mapa = new Map(mesesCorridos(porMes, [campo], mesDeHoy(hoy)).map(m => [m.mes, m]))
   return Array.from({ length: n }, (_, i) => {
-    const d = desplazar(hoy, i - n)
+    const d = desplazar(hoy, i - n + 1)
     const m = mapa.get(clave(d))
     return { key: clave(d), etiqueta: MESES[d.getMonth()], valor: m ? Number(m[campo]) || 0 : 0 }
   })
@@ -30,7 +33,6 @@ export function calcularPulso({ bi, operacion, retencion, stats } = {}, { compar
   const porMes = bi.porMes
   const mapa = new Map(porMes.map(m => [m.key, m]))
   const mesActual = mapa.get(clave(hoy))
-  const cerrado = desplazar(hoy, -1)
   const refComparacion = comparar === 'anio' ? desplazar(hoy, -12) : desplazar(hoy, -1)
   const etiquetaRef = comparar === 'anio' ? `${MESES[refComparacion.getMonth()]} ${refComparacion.getFullYear()}` : 'el mes anterior'
 
@@ -40,12 +42,12 @@ export function calcularPulso({ bi, operacion, retencion, stats } = {}, { compar
   const ingresosMes = mesActual?.ingresos || 0
   const proyeccion = dia > 0 ? Math.round((ingresosMes / dia) * diasMes) : 0
   const refMes = mapa.get(clave(refComparacion))?.ingresos || 0
-  const ingresosSerie = serieCerrada(porMes, 'ingresos', 12, hoy)
+  const ingresosSerie = serieHastaHoy(porMes, 'ingresos', 12, hoy)
 
-  // ── 2. MRR del último mes cerrado
-  const mrrSerie = serieCerrada(porMes, 'mrr', 12, hoy)
+  // ── 2. MRR del último mes, hasta hoy
+  const mrrSerie = serieHastaHoy(porMes, 'mrr', 12, hoy)
   const mrr = mrrSerie[mrrSerie.length - 1].valor
-  const mrrRef = comparar === 'anio' ? (mapa.get(clave(desplazar(cerrado, -12)))?.mrr || 0) : mrrSerie[mrrSerie.length - 2].valor
+  const mrrRef = comparar === 'anio' ? serieHastaHoy(porMes, 'mrr', 13, hoy)[0].valor : mrrSerie[mrrSerie.length - 2].valor
 
   // ── 3 y 4. Clientes: crecimiento neto y abandono mensual (retención)
   const mov = (retencion?.movimientos || []).slice(-12)
@@ -56,21 +58,21 @@ export function calcularPulso({ bi, operacion, retencion, stats } = {}, { compar
   const churnMes = ultimo && penultimo?.conServicio ? r1((ultimo.seVan / penultimo.conServicio) * 100) : null
   const churnSerie = mov.map((m, i) => ({ key: m.mes, etiqueta: MESES[Number(m.mes.slice(5)) - 1], valor: i > 0 && mov[i - 1].conServicio ? r1((m.seVan / mov[i - 1].conServicio) * 100) : 0 }))
 
-  // ── 5. Margen bruto de los últimos 12 meses cerrados vs los 12 anteriores
+  // ── 5. Margen bruto de los últimos 12 meses, hasta hoy, vs los 12 anteriores
   const ing12 = ingresosSerie.reduce((s, m) => s + m.valor, 0)
-  const cos12 = serieCerrada(porMes, 'costos', 12, hoy).reduce((s, m) => s + m.valor, 0)
-  const ing24 = serieCerrada(porMes, 'ingresos', 24, hoy).slice(0, 12).reduce((s, m) => s + m.valor, 0)
-  const cos24 = serieCerrada(porMes, 'costos', 24, hoy).slice(0, 12).reduce((s, m) => s + m.valor, 0)
+  const cos12 = serieHastaHoy(porMes, 'costos', 12, hoy).reduce((s, m) => s + m.valor, 0)
+  const ing24 = serieHastaHoy(porMes, 'ingresos', 24, hoy).slice(0, 12).reduce((s, m) => s + m.valor, 0)
+  const cos24 = serieHastaHoy(porMes, 'costos', 24, hoy).slice(0, 12).reduce((s, m) => s + m.valor, 0)
   const margen12 = ing12 > 0 ? r1(((ing12 - cos12) / ing12) * 100) : null
   const margenAnt = ing24 > 0 ? r1(((ing24 - cos24) / ing24) * 100) : null
-  const margenSerie = serieCerrada(porMes, 'ingresos', 12, hoy).map((m, i) => {
-    const c = serieCerrada(porMes, 'costos', 12, hoy)[i].valor
+  const margenSerie = serieHastaHoy(porMes, 'ingresos', 12, hoy).map((m, i) => {
+    const c = serieHastaHoy(porMes, 'costos', 12, hoy)[i].valor
     return { ...m, valor: m.valor > 0 ? r1(((m.valor - c) / m.valor) * 100) : 0 }
   })
 
   // ── 6. Economía por pantalla (mensual): solo licencias, los equipos no ocupan pantallas
-  const lic12 = serieCerrada(porMes, 'ingLicencias', 12, hoy).reduce((s, m) => s + m.valor, 0)
-  const cosLic12 = serieCerrada(porMes, 'costoLicencias', 12, hoy).reduce((s, m) => s + m.valor, 0)
+  const lic12 = serieHastaHoy(porMes, 'ingLicencias', 12, hoy).reduce((s, m) => s + m.valor, 0)
+  const cosLic12 = serieHastaHoy(porMes, 'costoLicencias', 12, hoy).reduce((s, m) => s + m.valor, 0)
   const ocupadas = operacion?.pantallas?.ocupadas || 0
   const libres = operacion?.pantallas?.libres || 0
   const ingresoPorPantalla = ocupadas > 0 ? Math.round(lic12 / 12 / ocupadas) : 0
@@ -114,13 +116,13 @@ export function calcularPulso({ bi, operacion, retencion, stats } = {}, { compar
     {
       id: 'mrr', grupo: 'negocio', titulo: 'Ingreso recurrente mensual (MRR)',
       valor: mrr, formato: 'dinero',
-      delta: variacion(mrr, mrrRef), deltaTexto: comparar === 'anio' ? 'vs mismo mes del año anterior' : 'vs mes anterior',
-      detalle: `Último mes cerrado · ${pesos(mrr * 12)} al año (ARR)`,
+      delta: variacion(mrr, mrrRef), deltaTexto: comparar === 'anio' ? 'vs el mismo mes del año anterior' : 'vs el mes anterior, al mismo día',
+      detalle: `Último mes, hasta hoy · ${pesos(mrr * 12)} al año (ARR)`,
       tono: mrrRef > 0 ? tono(mrr >= mrrRef, mrr >= mrrRef * 0.95) : (mrr > 0 ? 'neutro' : 'alerta'),
       serie: mrrSerie, serieFormato: 'dinero',
       explicacion: {
         queEs: 'El ingreso que el negocio recibe cada mes por suscripciones, repartiendo los planes largos en sus meses (un anual de $480.000 suma $40.000 por mes).',
-        comoSeCalcula: 'Cada venta se divide entre los meses de su plan y se suma al mes en que se vendió. Se mide el último mes cerrado para no comparar un mes a medias.',
+        comoSeCalcula: 'Cada venta se divide entre los meses de su plan y se suma al mes en que se vendió. Se mide el último mes hasta hoy (lo que va de este mes más los días que faltaban del anterior), así siempre se comparan meses completos.',
         origen: 'Ventas de licencias por tipo de plan (Pagos).',
       },
     },
@@ -133,7 +135,7 @@ export function calcularPulso({ bi, operacion, retencion, stats } = {}, { compar
       serie: mov.map(m => ({ key: m.mes, etiqueta: MESES[Number(m.mes.slice(5)) - 1], valor: m.neto })), serieFormato: 'entero', serieTipo: 'barras',
       explicacion: {
         queEs: 'Si la base de clientes está creciendo o encogiendo: clientes nuevos menos los que dejaron de renovar.',
-        comoSeCalcula: 'Suma de los últimos 3 meses cerrados: clientes con su primera activación − clientes cuyo último plan terminó sin renovar.',
+        comoSeCalcula: 'Suma de los últimos 3 meses ya terminados (quien aún no renueva este mes no se puede dar por perdido): clientes con su primera activación − clientes cuyo último plan terminó sin renovar.',
         origen: 'Análisis de Retención (ventas de licencias).',
         action: { label: 'Ver Análisis de Retención', ruta: '/admin/retencion' },
       },
@@ -161,7 +163,7 @@ export function calcularPulso({ bi, operacion, retencion, stats } = {}, { compar
       serie: margenSerie, serieFormato: 'pct',
       explicacion: {
         queEs: 'Qué parte de cada venta queda después de pagar las recargas y los equipos vendidos. Es la misma regla de Análisis Financiero.',
-        comoSeCalcula: '(Ingresos − costos) ÷ ingresos, sumando los últimos 12 meses cerrados. La flecha compara con los 12 meses anteriores, en puntos porcentuales.',
+        comoSeCalcula: '(Ingresos − costos) ÷ ingresos, sumando los últimos 12 meses, hasta hoy. La flecha compara con los 12 meses anteriores, en puntos porcentuales.',
         origen: 'Pagos, Venta de Equipos y Costo Pantalla.',
         action: { label: 'Ver Análisis Financiero', ruta: '/admin/analisis-financiero' },
       },

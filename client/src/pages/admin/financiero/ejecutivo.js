@@ -1,8 +1,9 @@
 // Vista para inversionistas y directivos. Funciones puras sobre lo que ya
 // entregan GET /dashboard-bi y /dashboard-bi/retencion: no cambian ninguna
-// regla de ingresos, costos ni MRR. Siempre meses cerrados: el mes en curso está
-// incompleto y haría parecer que todo cae. Se prueban en ejecutivo.test.js.
-import { fmtPesos, fmtPesosCorto, fmtPct, nombreMes, sumarMesesYm } from '../pagos/lecturas'
+// regla de ingresos, costos ni MRR. Los 12 meses llegan hasta hoy, con el mes en curso
+// adentro (utils/corridos.js), y se comparan con los 12 anteriores al mismo día. Se prueban en ejecutivo.test.js.
+import { fmtPesos, fmtPesosCorto, fmtPct, nombreMes } from '../pagos/lecturas'
+import { mesDeHoy, mesesCorridos } from '../../../utils/corridos'
 
 const CAMPOS = ['ingLicencias', 'ingEquipos', 'recargas', 'impuesto', 'costoEquipos', 'ingresos', 'costos', 'ganancia']
 const pct = (a, b) => (b > 0 ? Math.round((a / b) * 1000) / 10 : null)
@@ -13,27 +14,18 @@ export function sumar(filas) {
   return { ...t, margen: pct(t.ganancia, t.ingresos) }
 }
 
-// Del primer mes con registros al último mes cerrado, sin huecos
-export function mesesCerrados(porMes = [], hoy = new Date()) {
-  const mapa = new Map(porMes.map(m => [m.mes, m]))
-  const inicio = [...mapa.keys()].sort()[0]
-  const enCurso = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, '0')}`
-  const filas = []
-  for (let mes = inicio; mes && mes < enCurso; mes = sumarMesesYm(mes, 1)) {
-    filas.push({ mrr: 0, ...Object.fromEntries(CAMPOS.map(c => [c, 0])), ...mapa.get(mes), mes })
-  }
-  return filas
-}
+// Del primer mes con registros a hoy, sin huecos
+export const mesesHastaHoy = (porMes = [], hoy = new Date()) => mesesCorridos(porMes, ['mrr', ...CAMPOS], mesDeHoy(hoy))
 
 const rango = (filas) => (filas.length ? `${nombreMes(filas[0].mes, { corto: true })} a ${nombreMes(filas.at(-1).mes, { corto: true })}` : '')
 
-// Últimos 12 meses cerrados contra los 12 anteriores
+// Últimos 12 meses, hasta hoy, contra los 12 anteriores
 export function doceMeses(porMes, hoy) {
-  const filas = mesesCerrados(porMes, hoy)
+  const filas = mesesHastaHoy(porMes, hoy)
   const actual = filas.slice(-12)
   const antes = filas.length >= 24 ? filas.slice(-24, -12) : null
   return {
-    meses: actual.length, texto: rango(actual), textoAntes: antes && rango(antes),
+    meses: actual.length, texto: actual.length ? `${rango(actual)}, hasta hoy` : '', textoAntes: antes && rango(antes),
     actual: sumar(actual), antes: antes && sumar(antes),
     // Cada punto suma 12 meses: quita la temporada y deja ver la tendencia
     movil: filas.slice(11).map((f, i) => { const t = sumar(filas.slice(i, i + 12)); return { mes: f.mes, ingresos: t.ingresos, ganancia: t.ganancia, margen: t.margen } }),

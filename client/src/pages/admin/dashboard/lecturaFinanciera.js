@@ -1,7 +1,7 @@
 // "Análisis económico-financiero" del Dashboard: convierte los datos de
 // GET /dashboard-bi en lecturas cortas. Cada conclusión depende de las cifras;
 // si falta un dato para comparar, se dice o se omite. Pruebas al lado.
-import { serieCerrada } from './pulso'
+import { serieHastaHoy } from './pulso'
 
 const num = (v, d = 1) => Number(v).toLocaleString('es-CO', { maximumFractionDigits: d })
 const pesos = (v) => `${v < 0 ? '-' : ''}$${Math.abs(Math.round(v || 0)).toLocaleString('es-CO')}`
@@ -63,14 +63,14 @@ function anioCorrido({ comparativoYTD: y }, linea) {
 }
 
 function ritmo({ porMes }, hoy, linea) {
-  const s = serieCerrada(porMes, 'ingresos', 15, hoy)
+  const s = serieHastaHoy(porMes, 'ingresos', 15, hoy)
   const ult = suma(s.slice(-3)), ant = suma(s.slice(-6, -3)), anio = suma(s.slice(0, 3))
   const v = variacion(ult, ant), va = variacion(ult, anio)
   if (v == null) return null
   const base = va ?? v
   return {
     tone: base >= 0 ? 'good' : base > -10 ? 'neutral' : 'bad',
-    title: 'Ritmo de los últimos 3 meses cerrados',
+    title: 'Ritmo de los últimos 3 meses, hasta hoy',
     text: `De ${s[12].etiqueta} a ${s[14].etiqueta} entraron **${pesos(ult)}**. Los ingresos ${movio(v)} frente a los 3 meses anteriores (${pesos(ant)})`
       + (va == null ? '.' : ` y ${movio(va)} frente a los mismos meses del año pasado (${pesos(anio)}).`)
       + (linea === 'equipos' ? '' : ' Los planes semestrales y anuales entran completos en el mes del pago, así que unos pocos pueden mover mucho estas cifras.'),

@@ -44,7 +44,7 @@ const METODOLOGIA = (
   <Plegable titulo="Cómo se calcula" icon={Info} className="mt-5">
     <ul className="list-disc space-y-1.5 pl-5">
       <li><strong>Costo por pantalla:</strong> promedio de las recargas; pesa más la que cubre más cuentas, igual que en Planes.</li>
-      <li><strong>Meta del año:</strong> compara meses cerrados con los mismos del año anterior. El mes en curso no cuenta.</li>
+      <li><strong>Meta del año:</strong> compara los mismos meses del año anterior. El mes en curso cuenta, contra ese mes hasta el mismo día.</li>
       <li><strong>Dólar y proveedor:</strong> el efecto del dólar es lo que habría cambiado el costo si el precio en dólares siguiera igual; el resto se atribuye al proveedor.</li>
       <li><strong>Margen por plan:</strong> estimado. Cada venta se costea por sus meses y pantallas con el costo del año en que se vendió.</li>
       <li><strong>Escenarios del dólar:</strong> costo por pantalla vigente × pantallas vigentes hoy, moviendo solo la TRM.</li>

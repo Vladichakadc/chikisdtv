@@ -13,7 +13,7 @@ const TEXTO = '#334155'
 
 // Suma de 12 meses en cada punto: ingresos y ganancia
 export function DoceMesesMovil({ datos, movil }) {
-  if (datos.length < 2) return <Vacio>Se necesitan al menos 13 meses cerrados.</Vacio>
+  if (datos.length < 2) return <Vacio>Se necesitan al menos 13 meses.</Vacio>
   const filas = movil ? datos.slice(-13) : datos.slice(-25)
   const series = [['ingresos', 'Ingresos de 12 meses', COLOR.licencias], ['ganancia', 'Ganancia de 12 meses', COLOR.ganancia]]
   // Ingresos rotula arriba y ganancia abajo: nunca se montan
@@ -38,7 +38,7 @@ export function DoceMesesMovil({ datos, movil }) {
 
 // De la ganancia anterior a la actual: qué sumó y qué restó
 export function Puente({ pasos, movil }) {
-  if (!pasos.length) return <Vacio>Se necesitan 24 meses cerrados para comparar un año con el anterior.</Vacio>
+  if (!pasos.length) return <Vacio>Se necesitan 24 meses para comparar un año con el anterior.</Vacio>
   const color = (p) => (p.total ? '#1e293b' : p.efecto >= 0 ? COLOR.ganancia : COLOR.perdida)
   const rotulo = ({ x, y, width, height, index }) => {
     const p = pasos[index]

@@ -28,13 +28,13 @@ export function Inversionistas({ bi, retencion, operacion, concentracion, movil 
   const top = concentracion?.curva?.find(p => p.pctClientes === 20)
   const cards = [
     { titulo: 'Ingresos de 12 meses', valor: fmtPesosCorto(a.ingresos), completo: fmtPesos(a.ingresos), cambio: cambio('ingresos'), serie: d.movil.slice(-13).map(m => m.ingresos),
-      queEs: 'Todo lo que entró en los últimos 12 meses cerrados: licencias y equipos.', como: `Suma de ${d.texto}.${antesDe('ingresos')}` },
+      queEs: 'Todo lo que entró en los últimos 12 meses, hasta hoy: licencias y equipos.', como: `Suma de ${d.texto}.${antesDe('ingresos')}` },
     { titulo: 'Ganancia de 12 meses (EBITDA)', valor: fmtPesosCorto(a.ganancia), completo: fmtPesos(a.ganancia), cambio: cambio('ganancia'), serie: d.movil.slice(-13).map(m => m.ganancia),
       queEs: 'Lo que quedó después de recargas, 4x1000 y equipos.', como: `Ingresos − costos de ${d.texto}. No descuenta los gastos fijos, que están en Gastos y Metas.${antesDe('ganancia')}` },
     { titulo: 'Margen de 12 meses', valor: fmtPct(a.margen, 1), cambio: { valor: antes?.margen != null && a.margen != null ? Math.round((a.margen - antes.margen) * 10) / 10 : null, puntos: true, texto: contra }, serie: d.movil.slice(-13).map(m => m.margen),
-      queEs: 'De cada $100 que entran, cuántos quedan.', como: 'Ganancia ÷ ingresos de los últimos 12 meses cerrados.' },
+      queEs: 'De cada $100 que entran, cuántos quedan.', como: 'Ganancia ÷ ingresos de los últimos 12 meses, hasta hoy.' },
     { titulo: 'Ingreso recurrente (MRR)', valor: fmtPesosCorto(k.mrrActual), completo: fmtPesos(k.mrrActual), cambio: { valor: k.crecimientoMrrMomPct, texto: 'vs mes anterior' }, detalle: `${fmtPesosCorto(k.arrActual)} al año (ARR)`, serie: d.mrr.map(m => m.mrr),
-      queEs: 'Lo vendido en el último mes cerrado, con cada plan repartido en sus meses.', como: 'Cada venta del mes se **divide por los meses de su plan**. El ARR es esa cifra × 12.' },
+      queEs: 'Lo vendido en el último mes, hasta hoy, con cada plan repartido en sus meses.', como: 'Cada venta del mes se **divide por los meses de su plan**. El ARR es esa cifra × 12.' },
     { titulo: 'Clientes con servicio', valor: operacion?.clientes?.activos?.toLocaleString('es-CO') ?? '—', detalle: c ? `en 12 meses llegaron ${c.llegan} y se fueron ${c.seVan}` : undefined,
       queEs: 'Clientes que hoy tienen al menos una pantalla en el Planificador.', como: 'La misma cifra del Dashboard. Los que llegan y se van salen de Análisis de Retención.',  },
     { titulo: 'Abandono mensual', valor: fmtPct(c?.abandono, 1), tono: c?.abandono == null ? undefined : c.abandono < 5 ? 'bueno' : c.abandono < 8 ? 'atencion' : 'alerta', detalle: 'promedio de 12 meses · sano: menos de 5%',

@@ -98,7 +98,7 @@ test('períodos: ayer, semana pasada, últimos meses y año', () => {
   const hoy = new Date(2026, 0, 15), p = (t) => { const x = periodoDe(t, hoy); return [x.desde, x.hasta].join(' a '); };
   assert.equal(p('ventas de ayer'), '2026-01-14 a 2026-01-14');
   assert.equal(p('la semana pasada'), '2026-01-05 a 2026-01-11');
-  assert.equal(p('los ultimos 3 meses'), '2025-10 a 2025-12');
+  assert.equal(p('los ultimos 3 meses'), '2025-11 a 2026-01');
   assert.equal(p('el año pasado'), '2025-01 a 2025-12');
   assert.equal(p('el 20 de diciembre'), '2025-12-20 a 2025-12-20');
   assert.equal(p('del 1 al 10 de enero'), '2026-01-01 a 2026-01-10');
@@ -340,7 +340,7 @@ describe('por la API', () => {
     const nombre = (m) => m.mes.toLowerCase();
     assert.match(await t(`compara ${nombre(pasado)} con ${nombre(antes)}`), /subió 100%/);
     assert.match(await t('compara este mes con el mes pasado'), /subió .*aún no cierra/);
-    assert.match(await t('¿por qué bajaron las ventas?'), /entraron \$\d.*no el motivo de cada cliente/);
+    assert.match(await t('¿por qué bajaron las ventas?'), /(entraron|van) \$\d.*no el motivo de cada cliente/);
   });
 
   test('micrófono local: frases con tildes, nombres y códigos hablados, sin datos de acceso', async () => {

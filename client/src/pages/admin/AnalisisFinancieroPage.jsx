@@ -138,7 +138,7 @@ export default function AnalisisFinancieroPage() {
   // Van en el Resumen y en la pestaña de su tema
   const margen = (
       <Panel titulo="¿El margen mejora?" detalle="Porcentaje de cada venta que queda como ganancia, por mes">
-        <LineaMensual datos={data.serie.filter(m => !m.parcial)} campo="margen" formato={(v) => fmtPct(v)} color={COLOR.ganancia} desdeCero movil={movil} vacio="Se necesitan al menos dos meses cerrados con ingresos." />
+        <LineaMensual datos={data.serie} campo="margen" formato={(v) => fmtPct(v)} color={COLOR.ganancia} desdeCero movil={movil} vacio="Se necesitan al menos dos meses con ingresos." />
       </Panel>
   )
   const acumulada = <LineaMensual datos={data.serie} campo="acumulado" formato={fmtPesosCorto} color={COLOR.ganancia} area desdeCero movil={movil} vacio="Se necesitan al menos dos meses." />
@@ -154,7 +154,7 @@ export default function AnalisisFinancieroPage() {
         <FiltrosPagina modulo="analisis-financiero" valores={filtros} vacios={VACIOS} onLimpiar={() => setFiltros(VACIOS)} columnas={3} cargando={cargando} error={error}
           estado={<>
             Analizando <strong>{data.serie.length} {data.serie.length === 1 ? 'mes' : 'meses'}</strong> · {periodo}{filtros.lineas.length === 1 ? ` · solo ${filtros.lineas[0]}` : ''}.
-            {c ? ` Los cambios comparan ${c.meses} ${c.meses === 1 ? 'mes cerrado' : 'meses cerrados'} con los mismos de ${c.anio}.` : filtros.anios.length !== 1 ? ' Elige un solo año para compararlo con el anterior.' : ' No hay datos del año anterior para comparar.'}
+            {c ? ` Los cambios comparan ${c.meses} ${c.meses === 1 ? 'mes' : 'meses'} con los mismos de ${c.anio}${c.hastaHoy ? '; el mes en curso, hasta el mismo día' : ''}.` : filtros.anios.length !== 1 ? ' Elige un solo año para compararlo con el anterior.' : ' No hay datos del año anterior para comparar.'}
           </>}>
           <MultiSelect label="Línea de negocio" placeholder="Todas" selected={filtros.lineas} onChange={poner('lineas')} options={data.opciones.lineas.map(v => ({ value: v, label: v }))} />
           <MultiSelect label="Año" placeholder="Todos" selected={filtros.anios} onChange={poner('anios')} options={data.opciones.anios.map(v => ({ value: v, label: v }))} />
@@ -251,11 +251,11 @@ export default function AnalisisFinancieroPage() {
               <div className="grid gap-5 lg:grid-cols-2">
                 <div>
                   <h3 className="text-sm font-semibold text-slate-700">Costo de las recargas</h3>
-                  <LineaMensual datos={data.serie.filter(m => !m.parcial)} campo="recargas" formato={fmtPesosCorto} color={COLOR.recargas} area desdeCero movil={movil} vacio="Se necesitan recargas en al menos dos meses." />
+                  <LineaMensual datos={data.serie} campo="recargas" formato={fmtPesosCorto} color={COLOR.recargas} area desdeCero movil={movil} vacio="Se necesitan recargas en al menos dos meses." />
                 </div>
                 <div>
                   <h3 className="text-sm font-semibold text-slate-700">Dólar pagado (TRM). El eje no arranca en cero</h3>
-                  <LineaMensual datos={data.serie.filter(m => !m.parcial)} campo="trm" formato={fmtPesos} color={COLOR.equipos} movil={movil} vacio="Se necesitan recargas con TRM en al menos dos meses." />
+                  <LineaMensual datos={data.serie} campo="trm" formato={fmtPesos} color={COLOR.equipos} movil={movil} vacio="Se necesitan recargas con TRM en al menos dos meses." />
                 </div>
               </div>
             </Panel>

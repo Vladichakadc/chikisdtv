@@ -6,6 +6,7 @@ const { rendimientoPlanes } = require('../services/rendimientoPlanes');
 const { analisisFinanciero, claveMes } = require('../services/finanzas');
 const { indicadoresOperacion } = require('../services/dashboardOperacion');
 const { enCache } = require('../utils/cacheDashboard');
+const { mesesCorridos } = require('../utils/corridos');
 const { getPeriodoActual, todayStr } = require('../utils/dateUtils');
 const { periodoDe, enPeriodo, nombreMes } = require('./entidades');
 const { ponderado } = require('./consultasNegocio');
@@ -129,22 +130,22 @@ async function margenPlanes(texto) {
 }
 
 const mesDesde = (atras) => { const { anioActual, mesActual } = getPeriodoActual(), d = new Date(anioActual, mesActual - 1 - atras, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
-// Los meses que pidió; si no dijo, los 12 cerrados: el mes en curso está incompleto
+// Los meses que pidió; si no dijo, los últimos 12 hasta hoy (utils/corridos.js)
 async function mesesPedidos(texto) {
-  const p = periodoDe(texto), f = await analisisFinanciero({}), [a, b] = p.dicho ? [p.desde.slice(0, 7), p.hasta.slice(0, 7)] : [mesDesde(12), mesDesde(1)];
-  const l = f.serie.filter(m => m.mes >= a && m.mes <= b), t = (k) => suma(l, m => m[k]);
+  const p = periodoDe(texto), f = await analisisFinanciero({}), [a, b] = p.dicho ? [p.desde.slice(0, 7), p.hasta.slice(0, 7)] : [mesDesde(11), mesDesde(0)];
+  const l = p.dicho ? f.serie.filter(m => m.mes >= a && m.mes <= b) : mesesCorridos(f.serie, ['ingLicencias', 'ingEquipos', 'recargas', 'impuesto', 'costoEquipos', 'ingresos', 'costos', 'ganancia'], b).slice(-12), t = (k) => suma(l, m => m[k]);
   // Los costos se registran por mes: una semana se contesta con su mes completo
-  const cuando = !p.dicho ? 'En los últimos 12 meses cerrados' : p.tipo === 'dias' ? `En ${a === b ? nombreMes(a) : `${nombreMes(a)} a ${nombreMes(b)}`}` : `En ${p.nombre}`;
+  const cuando = !p.dicho ? 'En los últimos 12 meses, hasta hoy,' : p.tipo === 'dias' ? `En ${a === b ? nombreMes(a) : `${nombreMes(a)} a ${nombreMes(b)}`}` : `En ${p.nombre}`;
   return { l, t, cuando, serie: f.serie, avisa: `${p.dicho && p.tipo === 'dias' ? ' Los costos se registran por mes, por eso es el mes completo.' : ''}${l.some(m => m.parcial) ? ' El mes en curso aún no cierra.' : ''}` };
 }
 const partes = (t) => ({ licencias: [t('ingLicencias'), t('recargas') + t('impuesto')], equipos: [t('ingEquipos'), t('costoEquipos')] });
 const FIN = [{ texto: 'Abrir Análisis Financiero', a: '/admin/analisis-financiero' }];
 
 async function margen(texto) {
-  const { l, t, cuando, avisa } = await mesesPedidos(texto), ing = t('ingresos'), g = t('ganancia');
+  const p0 = periodoDe(texto).dicho, { l, t, cuando, avisa, serie } = await mesesPedidos(texto), ing = t('ingresos'), g = t('ganancia');
   if (!ing) return { texto: `${cuando} no hay ingresos registrados para calcular el margen.`, enlaces: FIN };
   const { licencias: a, equipos: b } = partes(t), de = ([i, c]) => (i > 0 ? `${pct(((i - c) / i) * 100)} · deja ${signo(i - c)}` : 'sin ventas');
-  return { texto: `${cuando} el margen fue ${pct((g / ing) * 100)}: entraron ${cop(ing)} y quedaron ${signo(g)}, antes de gastos fijos.${avisa}`, filas: [fila('Licencias', de(a)), fila('Equipos', de(b)), ...(l.length > 1 ? l.slice(-3).reverse().filter(m => m.ingresos > 0).map(m => fila(mayus(nombreMes(m.mes)), pct(m.margen))) : [])], enlaces: FIN };
+  return { texto: `${cuando} el margen fue ${pct((g / ing) * 100)}: entraron ${cop(ing)} y quedaron ${signo(g)}, antes de gastos fijos.${avisa}`, filas: [fila('Licencias', de(a)), fila('Equipos', de(b)), ...(l.length > 1 ? (p0 ? l : serie).slice(-3).reverse().filter(m => m.ingresos > 0).map(m => fila(mayus(nombreMes(m.mes)), `${pct(m.margen)}${m.parcial ? ' · en curso' : ''}`)) : [])], enlaces: FIN };
 }
 
 async function lineas(texto) {
@@ -160,14 +161,14 @@ async function porPantalla() {
   const [i, c] = partes(t).licencias;
   if (!p.ocupadas || !i) return { texto: 'Se necesitan ventas y pantallas ocupadas para calcularlo.', enlaces: FIN };
   const ing = Math.round(i / 12 / p.ocupadas), cos = Math.round(c / 12 / p.ocupadas);
-  return { texto: `Cada pantalla ocupada deja ${signo(ing - cos)} al mes, antes de gastos fijos. Es el promedio de los últimos 12 meses cerrados.`, filas: [fila('Ingreso por pantalla', cop(ing)), fila('Costo por pantalla ocupada', cop(cos)), fila('Pantallas ocupadas', `${p.ocupadas}${p.libres ? `, y ${n(p.libres, 'libre incluida', 'libres incluidas')} en el costo` : ''}`)], enlaces: FIN };
+  return { texto: `Cada pantalla ocupada deja ${signo(ing - cos)} al mes, antes de gastos fijos. Es el promedio de los últimos 12 meses, hasta hoy.`, filas: [fila('Ingreso por pantalla', cop(ing)), fila('Costo por pantalla ocupada', cop(cos)), fila('Pantallas ocupadas', `${p.ocupadas}${p.libres ? `, y ${n(p.libres, 'libre incluida', 'libres incluidas')} en el costo` : ''}`)], enlaces: FIN };
 }
 
 // ── Lo que todavía no consulta ── Es mejor decirlo que contestar otra cosa.
 // Cuando se agregue la consulta, se quita de aquí. [patrón, qué es, enlace]
 const PENDIENTES = [
   [/^(chiki )?(por favor )?(traduc\w*|public(a|ame|ar|alo)\b|(cuenta|di|echa)(me)? (un )?chiste)/, null, null, 'Eso no lo hago: yo solo respondo sobre tu negocio y el soporte a tus clientes.'],
-  [/^(chiki )?(por favor )?(imprim\w*|((haz|hac|gener|cre|sac|arm|elabor)\w*|dame|necesito|quiero) (una? |la )?(factura|cotizacion|cuenta de cobro))\b/, null, null, 'No imprimo ni hago facturas. El comprobante de un pago se saca en el Planificador, en la pantalla del cliente.'],
+  [/^(chiki )?(por favor )?(imprim\w*|((haz|hac|gener|cre|sac|arm|elabor)\w*|dame|necesito|quiero) (una? |la )?(factura|cotizacion|cuenta de cobro))\b/, null, null, 'No imprimo ni hago facturas. Sí te preparo el comprobante de pago: dime, por ejemplo, "genera el comprobante de Ana".'],
   [/\b(a como|cuanto|precio|valor)\b.*\b(dolar|trm)\b(?!.*\b(recarg\w*|promedio|compr\w*|pag\w*))(?<!\b(recarg\w*|promedio|compr\w*|pag\w*|deb\w*)\b.*)/, 'el precio del dólar de hoy', null],
   [/^(chiki )?(por favor )?(exporta\w*|descarga\w*|baja\w*|manda\w*|envia\w*|pasa\w*|comparte\w*)\b.*\b((por|al) whatsapp|al correo|por correo|pdf|word)\b(?!.*\bmensaje\b)/, null, null, 'No envío listas ni las hago en PDF. Sí te las doy en Excel: dime, por ejemplo, "los vencidos en Excel".'],
 ];

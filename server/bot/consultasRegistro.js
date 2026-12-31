@@ -174,7 +174,7 @@ async function fallasDetalle(texto) {
 // ── Pagos de licencias (reglas de services/analisisPagos.js) ──
 async function pagosDetalle(texto) {
   const t = plano(texto), dice = (re) => re.test(t), enlaces = enlace('Abrir Análisis de Pagos', '/admin/analisis-pagos'), // En "los días del mes", el mes no es una fecha
-    dicho = periodoDe(t.replace(/\bdias? del mes\b/, 'dias')), p = dicho.dicho ? dicho : { ...periodoDe(DOCE), nombre: 'los últimos 12 meses cerrados' }, plan = planDe(texto);
+    dicho = periodoDe(t.replace(/\bdias? del mes\b/, 'dias')), p = dicho.dicho ? dicho : { ...periodoDe(DOCE), nombre: 'los últimos 12 meses, hasta hoy' }, plan = planDe(texto);
   const todos = await enCache('asistente-pagos-detalle', async () => (await Venta.findAll({ attributes: ['fecha', 'precioVenta', 'tipoPago', 'tipoPlan', 'medioPago'], raw: true })).filter(v => v.fecha && esPago(v))
     .map(v => ({ fecha: txt(v.fecha).slice(0, 10), monto: num(v.precioVenta), plan: familiaPlan(v.tipoPlan), tipo: tipoDe(v.tipoPago), medio: medioNormal(v.medioPago), usd: esUSD(v.medioPago) })));
   const l = todos.filter(v => v.fecha <= todayStr() && enPeriodo(p, v.fecha) && (!plan || v.plan === plan)), ing = (x) => suma(x, v => v.monto), cual = plan ? ` del plan ${plan}` : '', cuando = mayus(cuandoEs(p)), total = ing(l);

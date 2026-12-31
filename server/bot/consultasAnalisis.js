@@ -7,6 +7,7 @@ const { calcularDashboardBi } = require('../services/dashboardBi');
 const { fallasCuenta } = require('../services/fallasCuenta');
 const { planFinanciero } = require('../services/planFinanciero');
 const { enCache } = require('../utils/cacheDashboard');
+const { mesesCorridos } = require('../utils/corridos');
 const { todayStr } = require('../utils/dateUtils');
 const { periodoDe, mesesHastaHoy, anioHastaHoy, enPeriodo, nombreMes, tipoFallaDe } = require('./entidades');
 const { nClientes } = require('./clientes');
@@ -83,12 +84,12 @@ async function bajasTrasFalla(texto) {
   };
 }
 
-// Movimiento de los últimos 12 meses cerrados, como en la vista para inversionistas
+// Movimiento de los últimos 12 meses terminados (quien aún no renueva este mes no se puede dar por perdido), como en la vista para inversionistas
 async function abandono() {
   const { movimientos: m } = await analisisRetencion({}), enlaces = enlace('Abrir Análisis Retención', '/admin/retencion'), l = m.slice(-12);
   const base = suma(m.slice(-13, -1).slice(-l.length), x => x.conServicio), van = suma(m.length > 12 ? l : m.slice(1), x => x.seVan);
   if (!base) return { texto: 'Aún no hay suficientes meses para medir cuántos clientes se van.', enlaces };
-  return { texto: `Cada mes se va en promedio el ${pct((van / base) * 100)} de los clientes. En ${n(l.length, 'mes cerrado', 'meses cerrados')} ${suma(l, x => x.llegan) === 1 ? 'llegó 1' : `llegaron ${suma(l, x => x.llegan)}`} y se ${suma(l, x => x.seVan) === 1 ? 'fue 1' : `fueron ${suma(l, x => x.seVan)}`}. Cuenta solo a quienes tienen activación registrada.`, ...recortar([...l].reverse().map(x => fila(mayus(nombreMes(x.mes)), `llegaron ${x.llegan}, se fueron ${x.seVan}`))), enlaces };
+  return { texto: `Cada mes se va en promedio el ${pct((van / base) * 100)} de los clientes. En ${n(l.length, 'mes', 'meses')} ya terminados ${suma(l, x => x.llegan) === 1 ? 'llegó 1' : `llegaron ${suma(l, x => x.llegan)}`} y se ${suma(l, x => x.seVan) === 1 ? 'fue 1' : `fueron ${suma(l, x => x.seVan)}`}. Cuenta solo a quienes tienen activación registrada.`, ...recortar([...l].reverse().map(x => fila(mayus(nombreMes(x.mes)), `llegaron ${x.llegan}, se fueron ${x.seVan}`))), enlaces };
 }
 
 // ── Fallas ──
@@ -132,8 +133,9 @@ async function fallasDe(texto) {
 }
 
 // ── Finanzas ──
-const mesesCerrados = async () => (await analisisFinanciero({})).serie.filter(m => !m.parcial && m.mes < todayStr().slice(0, 7));
 const CAMPOS = ['ingLicencias', 'ingEquipos', 'recargas', 'impuesto', 'costoEquipos', 'ingresos', 'costos', 'ganancia'];
+// Los meses hasta hoy, con el que va en curso (utils/corridos.js)
+const hastaHoy = async () => mesesCorridos((await analisisFinanciero({})).serie, CAMPOS, todayStr().slice(0, 7));
 const total = (l) => Object.fromEntries(CAMPOS.map(k => [k, suma(l, m => m[k])]));
 const cambio = (a, b) => (b > 0 ? `${pct(Math.abs(((a - b) / b) * 100))} ${a >= b ? 'más' : 'menos'}` : null);
 
@@ -142,9 +144,9 @@ async function resultados(texto) {
   const t = plano(texto), f = await analisisFinanciero({});
   if (!f.serie.length) return { texto: 'Aún no hay movimientos registrados.', enlaces: FINANCIERO };
   if (/\bestado de resultados\b|\bebitda\b|\bultimos (12|doce) meses\b/.test(t)) {
-    const l = await mesesCerrados(), a = total(l.slice(-12)), b = l.length >= 24 ? total(l.slice(-24, -12)) : null, c = b && cambio(a.ingresos, b.ingresos);
-    if (!l.length) return { texto: 'Aún no hay meses cerrados para resumir.', enlaces: FINANCIERO };
-    return { texto: `En los últimos ${n(Math.min(12, l.length), 'mes cerrado', 'meses cerrados')} entraron ${cop(a.ingresos)} y la ganancia fue ${signo(a.ganancia)} (margen de ${parte(a.ganancia, a.ingresos)}), antes de gastos fijos.${c ? ` Son ${c} ingresos que en los 12 meses anteriores.` : ''}`,
+    const l = await hastaHoy(), a = total(l.slice(-12)), b = l.length >= 24 ? total(l.slice(-24, -12)) : null, c = b && cambio(a.ingresos, b.ingresos);
+    if (!l.length) return { texto: 'Aún no hay movimientos para resumir.', enlaces: FINANCIERO };
+    return { texto: `En los últimos ${n(Math.min(12, l.length), 'mes', 'meses')}, hasta hoy, entraron ${cop(a.ingresos)} y la ganancia fue ${signo(a.ganancia)} (margen de ${parte(a.ganancia, a.ingresos)}), antes de gastos fijos.${c ? ` Son ${c} ingresos que en los 12 meses anteriores.` : ''}`,
       ...recortar([fila('Licencias', cop(a.ingLicencias)), fila('Equipos', cop(a.ingEquipos)), fila('Recargas', cop(a.recargas)), fila('Impuesto 4x1000', cop(a.impuesto)), fila('Equipos vendidos, costo', cop(a.costoEquipos)), fila('Ganancia (EBITDA)', signo(a.ganancia))]), enlaces: FINANCIERO };
   }
   const x = f.totales, desde = nombreMes(f.serie[0].mes);
@@ -152,8 +154,8 @@ async function resultados(texto) {
 }
 
 async function costos(texto) {
-  const p = periodoDe(texto), todos = (await analisisFinanciero({})).serie, l = p.dicho && p.tipo !== 'dias' ? todos.filter(m => enPeriodo(p, m.mes)) : (await mesesCerrados()).slice(-12);
-  const en = p.dicho && p.tipo !== 'dias' ? cuandoEs(p) : `en los últimos ${n(l.length, 'mes cerrado', 'meses cerrados')}`;
+  const p = periodoDe(texto), todos = (await analisisFinanciero({})).serie, l = p.dicho && p.tipo !== 'dias' ? todos.filter(m => enPeriodo(p, m.mes)) : (await hastaHoy()).slice(-12);
+  const en = p.dicho && p.tipo !== 'dias' ? cuandoEs(p) : `en los últimos ${n(l.length, 'mes', 'meses')}, hasta hoy,`;
   if (!l.length || !suma(l, m => m.costos)) return { texto: `No hay costos registrados ${en}.`, enlaces: FINANCIERO };
   const a = total(l), g = [['Recargas de créditos', a.recargas], ['Equipos que vendiste', a.costoEquipos], ['Impuesto 4x1000', a.impuesto]].filter(x => x[1]).sort((x, y) => y[1] - x[1]);
   return { texto: `${mayus(en)} gastaste ${cop(a.costos)}. Lo que más pesa: ${g[0][0].toLowerCase()}, con el ${parte(g[0][1], a.costos)}. No incluye los gastos fijos, como internet o sueldos.${p.tipo === 'dias' ? ' Los costos se guardan por mes: no los separé por días.' : ''}`, ...recortar(g.map(([k, v]) => fila(k, `${cop(v)} · ${parte(v, a.costos)}`))), enlaces: FINANCIERO, sugerencias: ['¿Cuáles son mis gastos fijos?'] };
@@ -165,19 +167,20 @@ async function queda(texto) {
   if (!meses.length) return { texto: 'No has registrado gastos fijos, así que no sé cuánto te queda después de ellos. Regístralos en Gastos y Metas.', enlaces, sugerencias: ['¿Cuánto gané el mes pasado?'] };
   const cerrados = meses.filter(m => !m.parcial), l = porMes ? meses.filter(m => enPeriodo(p, m.mes)) : (cerrados.length ? cerrados : meses).slice(-1);
   if (!l.length) return { texto: `No tengo gastos fijos registrados ${cuandoEs(p)}: empiezan en ${nombreMes(meses[0].mes)}.`, enlaces };
+  const va = porMes ? null : meses.find(m => m.parcial && m !== l[0]);
   const g = suma(l, m => m.gastos), real = suma(l, m => m.real), abierto = l.some(m => m.parcial);
-  return { texto: `${mayus(porMes ? cuandoEs(p) : `en ${nombreMes(l[0].mes)}`)} te quedaron ${signo(real)} después de recargas, equipos y gastos fijos.${abierto ? ' El mes en curso no ha cerrado: tiene los ingresos hasta hoy y los gastos del mes completo.' : ''}${porMes && p.tipo === 'anio' && l[0].mes.slice(5) !== '01' ? ` Cuento desde ${nombreMes(l[0].mes)}.` : ''}`,
+  return { texto: `${mayus(porMes ? cuandoEs(p) : `en ${nombreMes(l[0].mes)}`)} te quedaron ${signo(real)} después de recargas, equipos y gastos fijos.${abierto ? ' El mes en curso no ha cerrado: tiene los ingresos hasta hoy y los gastos del mes completo.' : ''}${porMes && p.tipo === 'anio' && l[0].mes.slice(5) !== '01' ? ` Cuento desde ${nombreMes(l[0].mes)}.` : ''}${va ? ` En ${nombreMes(va.mes)}, hasta hoy, van ${signo(va.real)}, con los gastos del mes completo.` : ''}`,
     ...recortar(l.length > 1 ? [...l].reverse().map(m => fila(mayus(nombreMes(m.mes)), signo(m.real))) : [fila('Ganancia antes de gastos', signo(suma(l, m => m.ganancia))), fila('Gastos fijos', cop(g))]), enlaces };
 }
 
 async function recurrente(texto) {
-  const { kpis: k, porMes, mrrPorTipoPlan: planes } = await bi(), l = porMes.filter(m => m.mrr > 0 && !m.parcial), u = l.at(-1);
-  if (!u) return { texto: 'Aún no hay meses cerrados con pagos para medir el ingreso recurrente.', enlaces: FINANCIERO };
+  const { kpis: k, porMes, mrrPorTipoPlan: planes } = await bi(), l = porMes.filter(m => m.mrr > 0);
+  if (!l.length || !k.mrrActual) return { texto: 'Aún no hay pagos suficientes para medir el ingreso recurrente.', enlaces: FINANCIERO };
   if (/\bplan(es)?\b/.test(plano(texto))) return { texto: `El plan que más sostiene el ingreso recurrente es ${planes[0].plan}, con el ${pct(planes[0].pct)} de todo el historial.`, ...recortar(planes.map(x => fila(x.plan, pct(x.pct)))), enlaces: FINANCIERO };
   const c = k.crecimientoMrrMomPct, r = k.momentumMrrPct, dir = (v, sube, baja) => `${v >= 0 ? sube : baja} ${pct(Math.abs(v))}`;
   return {
-    texto: `Tu ingreso recurrente fue de ${cop(k.mrrActual)} en ${nombreMes(u.mes)}${c == null ? '' : c === 0 ? ', igual que el mes anterior' : `: ${dir(c, 'subió', 'bajó')} frente al mes anterior`}.${r == null ? '' : ` En los últimos 3 meses ${r === 0 ? 'se mantiene igual' : dir(r, 'crece', 'baja')} frente a los 3 anteriores.`} Es lo que deja cada pago, repartido en los meses de su plan.`,
-    ...recortar([fila('Proyección a un año', cop(k.arrActual)), ...l.slice(-5).reverse().map(m => fila(mayus(nombreMes(m.mes)), cop(m.mrr)))]), enlaces: FINANCIERO,
+    texto: `Tu ingreso recurrente es de ${cop(k.mrrActual)} en el último mes, hasta hoy${c == null ? '' : c === 0 ? ', igual que el mes anterior' : `: ${dir(c, 'subió', 'bajó')} frente al mes anterior, al mismo día`}.${r == null ? '' : ` En los últimos 3 meses ${r === 0 ? 'se mantiene igual' : dir(r, 'crece', 'baja')} frente a los 3 anteriores.`} Es lo que deja cada pago, repartido en los meses de su plan.`,
+    ...recortar([fila('Proyección a un año', cop(k.arrActual)), ...l.slice(-5).reverse().map(m => fila(mayus(nombreMes(m.mes)), `${cop(m.mrr)}${m.parcial ? ' · en curso' : ''}`))]), enlaces: FINANCIERO,
   };
 }
 

@@ -96,9 +96,9 @@ export function VentasPorMes({ historial, filtros, movil }) {
             <div className="grid grid-cols-2 xl:grid-cols-4 gap-4 mb-4">
               {d ? (<>
                 <BiCard label={`${t.contador} de ${d.label} ${anio}`} value={d.movimientos} growth={d.crecimientoVentasPct}
-                  growthLabel={d.parcial ? 'mes en curso, aún no se compara' : vs(d.crecimientoVentasPct, `vs. ${d.label} ${anio - 1}`)} />
+                  growthLabel={vs(d.crecimientoVentasPct, `vs. ${d.label} ${anio - 1}${d.parcial ? ', al mismo día' : ''}`)} />
                 <BiCard label="Ingresos del mes" value={formatCurrency(d.ingresos)} growth={d.crecimientoIngresosPct}
-                  growthLabel={d.parcial ? 'mes en curso, aún no se compara' : vs(d.crecimientoIngresosPct, `vs. ${d.label} ${anio - 1}`)} />
+                  growthLabel={vs(d.crecimientoIngresosPct, `vs. ${d.label} ${anio - 1}${d.parcial ? ', al mismo día' : ''}`)} />
                 <BiCard label="Ticket promedio del mes" value={formatCurrency(d.ticket)}
                   sub={meses.length > 1 ? `${d.pctDelAnio.toLocaleString('es-CO')}% del ingreso ${filtros.meses.length ? 'de los meses elegidos' : `de ${anio}`}` : 'por venta'} />
                 <BiCard label={`${d.label} ${anio - 1}`} value={d.ingresosAnterior == null ? '—' : formatCurrency(d.ingresosAnterior)}
@@ -107,12 +107,12 @@ export function VentasPorMes({ historial, filtros, movil }) {
                 <BiCard label={`${t.contador} · ${cuando}`} value={r.totalVentas} sub={r.porAnio.map(a => `${a.anio}: ${a.totalVentas}`).reverse().join(' · ')} />
                 <BiCard label={`Ingresos · ${cuando}`} value={formatCurrency(r.totalIngresos)} sub={r.porAnio.map(a => `${a.anio}: ${formatCompactCurrency(a.totalIngresos)}`).reverse().join(' · ')} />
                 <BiCard label="Ticket promedio" value={formatCurrency(r.ticketPromedio)} sub={`al mes: ${formatCurrency(r.promedioMensual)}`} />
-                <BiCard label="Mejor mes" value={r.mejorMes ? `${r.mejorMes.label} ${r.mejorMes.anio}` : '—'} sub={r.mejorMes ? `${formatCurrency(r.mejorMes.ingresos)} · ${cuantas(r.mejorMes.movimientos)}` : 'Sin meses cerrados con ventas'} />
+                <BiCard label="Mejor mes" value={r.mejorMes ? `${r.mejorMes.label} ${r.mejorMes.anio}` : '—'} sub={r.mejorMes ? `${formatCurrency(r.mejorMes.ingresos)} · ${cuantas(r.mejorMes.movimientos)}` : 'Sin ventas'} />
               </>) : (<>
                 <BiCard label={`${t.contador} · ${cuando}`} value={r.totalVentas} growth={r.crecimientoVentasPct} growthLabel={vs(r.crecimientoVentasPct, `${r.periodo}, vs. ${anio - 1}`)} />
                 <BiCard label={`Ingresos · ${cuando}`} value={formatCurrency(r.totalIngresos)} growth={r.crecimientoIngresosPct} growthLabel={vs(r.crecimientoIngresosPct, `${r.periodo}, vs. ${anio - 1}`)} />
                 <BiCard label="Ticket promedio" value={formatCurrency(r.ticketPromedio)} sub={`al mes: ${formatCurrency(r.promedioMensual)}`} />
-                <BiCard label="Mejor mes" value={r.mejorMes?.label || '—'} sub={r.mejorMes ? `${formatCurrency(r.mejorMes.ingresos)} · ${cuantas(r.mejorMes.movimientos)}` : 'Sin meses cerrados con ventas'} />
+                <BiCard label="Mejor mes" value={r.mejorMes?.label || '—'} sub={r.mejorMes ? `${formatCurrency(r.mejorMes.ingresos)} · ${cuantas(r.mejorMes.movimientos)}` : 'Sin ventas'} />
               </>)}
             </div>
 
@@ -130,7 +130,7 @@ export function VentasPorMes({ historial, filtros, movil }) {
                   {filtros.linea !== 'equipos' && <p>Licencias: {formatCurrency(m.ingLicencias)} · {m.pagos} {m.pagos === 1 ? 'pago' : 'pagos'}</p>}
                   {filtros.linea !== 'licencias' && <p>Equipos: {formatCurrency(m.ingEquipos)} · {m.unidades} {m.unidades === 1 ? 'unidad' : 'unidades'}</p>}
                   {filtros.linea === 'todas' && <p className="font-semibold">Total: {formatCurrency(m.ingresos)}</p>}
-                  {comparar && <p>{m.label} {anio - 1}: {m.ingresosAnterior == null ? 'sin datos' : enCantidad ? cuantas(m.movimientosAnterior) : formatCurrency(m.ingresosAnterior)}</p>}
+                  {comparar && <p>{m.label} {anio - 1}: {m.ingresosAnterior == null ? 'sin datos' : enCantidad ? cuantas(m.movimientosAnterior) : formatCurrency(m.ingresosAnterior)}{m.parcial && m.ingresosRef != null ? ` (al mismo día: ${enCantidad ? cuantas(m.movimientosRef) : formatCurrency(m.ingresosRef)})` : ''}</p>}
                 </>))} />} />
                 {varios && vistos.map(a => (
                   <Bar key={a} dataKey={`a${a}`} name={String(a)} fill={colorAnio(a)} maxBarSize={24} isAnimationActive={false}>

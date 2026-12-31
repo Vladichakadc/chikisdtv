@@ -25,7 +25,7 @@ const margenes = { top: 22, right: 10, left: 0, bottom: 16 }
 function UnaVariable({ r, v, vista, movil }) {
   const filas = r.serie(v.clave)
   const esCambio = vista === 'mensual' || vista === 'interanual'
-  if (!filas.some(f => f[vista] != null)) return <Vacio>{vista === 'interanual' ? 'Hacen falta más de 12 meses cerrados para comparar con el año anterior.' : 'Hacen falta 12 meses cerrados.'}</Vacio>
+  if (!filas.some(f => f[vista] != null)) return <Vacio>{vista === 'interanual' ? 'Hacen falta más de 12 meses para comparar con el año anterior.' : 'Hacen falta 12 meses.'}</Vacio>
   const rotular = espaciados(filas.length, movil ? 6 : 14)
   const rotulo = esCambio ? (x) => textoCambio(v, Math.round(x)) : v.rotulo
   const color = (x) => (!esCambio ? (x < 0 ? COLOR.perdida : v.color) : (x > 0) !== !!v.alReves ? COLOR.ganancia : COLOR.perdida)
@@ -36,7 +36,7 @@ function UnaVariable({ r, v, vista, movil }) {
         <XAxis dataKey="mes" tick={EJE} axisLine={false} tickLine={false} tickFormatter={tickMes} minTickGap={8} />
         <YAxis tick={EJE} tickFormatter={esCambio ? (x) => textoCambio(v, x) : v.eje} axisLine={false} tickLine={false} width={76} />
         <Tooltip cursor={{ fill: '#f8fafc' }} content={<Caja render={(d) => (<>
-          <p className="font-bold text-slate-900">{nombreMes(d.mes)}</p>
+          <p className="font-bold text-slate-900">{nombreMes(d.mes)}{d.parcial ? ' · en curso' : ''}</p>
           <p>{v.nombre}: {d.valor == null ? '—' : v.formato(d.valor)}</p>
           <p>Mes anterior: {textoCambio(v, d.mensual)}</p>
           <p>Mismo mes del año pasado: {textoCambio(v, d.interanual)}</p>
@@ -44,7 +44,7 @@ function UnaVariable({ r, v, vista, movil }) {
         </>)} />} />
         <ReferenceLine y={0} stroke="#94a3b8" />
         <Bar dataKey={vista} maxBarSize={34} isAnimationActive={false}>
-          {filas.map(f => <Cell key={f.mes} fill={color(f[vista])} />)}
+          {filas.map(f => <Cell key={f.mes} fill={color(f[vista])} fillOpacity={f.parcial ? 0.5 : 1} />)}
           <LabelList dataKey={vista} content={(p) => (rotular(p.index) ? <RotuloBarra {...p} formato={rotulo} /> : null)} />
         </Bar>
         {vista === 'valor' && <Line dataKey="media" stroke="#334155" strokeWidth={2} dot={false} isAnimationActive={false} />}
@@ -52,13 +52,13 @@ function UnaVariable({ r, v, vista, movil }) {
     </ResponsiveContainer>
     <Leyenda items={esCambio ? [{ nombre: 'Subió', color: v.alReves ? COLOR.perdida : COLOR.ganancia }, { nombre: 'Bajó', color: v.alReves ? COLOR.ganancia : COLOR.perdida }]
       : [{ nombre: v.nombre, color: v.color }, ...(vista === 'valor' ? [{ nombre: 'Promedio de 3 meses', color: '#334155' }] : [])]} />
-    <p className="text-xs text-slate-500 mt-1">{NOTA_VISTA[vista]}</p>
+    <p className="text-xs text-slate-500 mt-1">{NOTA_VISTA[vista]}{filas.at(-1)?.parcial ? ' El tono claro es el mes en curso.' : ''}</p>
   </>)
 }
 
 function VariasVariables({ r, claves, movil }) {
   const { filas, usadas, sinBase } = compararVariables(r, claves)
-  if (filas.length < 2) return <Vacio>Hacen falta al menos cuatro meses cerrados para comparar variables.</Vacio>
+  if (filas.length < 2) return <Vacio>Hacen falta al menos cuatro meses para comparar variables.</Vacio>
   return (<>
     <ResponsiveContainer width="100%" height={movil ? 250 : 290}>
       <ComposedChart key={claves.join()} data={filas} margin={margenes}>
@@ -144,9 +144,9 @@ export function RitmoVentas({ porMes, movil, className }) {
   const elegidas = claves.length ? VARIABLES.filter(v => claves.includes(v.clave)).map(v => v.clave) : ['ingresos']
   const fase = FASES[r.fase]
   return (
-    <Panel titulo="¿Las ventas aceleran o frenan?" detalle="Solo licencias, por mes cerrado; el mes en curso no cuenta" className={className}
+    <Panel titulo="¿Las ventas aceleran o frenan?" detalle="Solo licencias. El mes en curso cuenta y se compara al mismo día" className={className}
       accion={fase && <p className="text-right"><span className={cn('dash-num block text-xl font-bold leading-tight', TONO_FASE[fase.tono])}>{fase.nombre}</span><span className="text-xs text-slate-600">{fase.nota}</span></p>}>
-      {r.meses.length < 2 ? <Vacio>Se necesitan al menos dos meses cerrados con ventas.</Vacio> : (<>
+      {r.meses.length < 2 ? <Vacio>Se necesitan al menos dos meses con ventas.</Vacio> : (<>
         <ChartInsight text={leerRitmo(r)} />
         <div className="flex flex-wrap items-end gap-3 my-4">
           <div className="w-full sm:w-56"><MultiSelect label="Variables" placeholder="Ingresos" selected={claves} onChange={setClaves} options={VARIABLES.map(v => ({ value: v.clave, label: v.nombre }))} /></div>

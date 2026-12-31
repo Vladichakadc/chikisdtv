@@ -123,8 +123,9 @@ async function siCambia(texto) {
   const t = plano(texto), plan = planDe(t.replace(/\b(el|al|del|la) (mensual|semestral|anual)\b/g, 'plan $2')), baja = /\b(baj\w*|rebaj\w*)\b/.test(t), enlaces = [{ texto: 'Abrir Planes', a: '/admin/plans' }];
   const porc = Number(t.match(/(\d+(?:[.,]\d+)?) ?(?:%|por ciento)/)?.[1]?.replace(',', '.')) || null, valor = porc ? null : valorDicho(t);
   if (!porc && !valor) return { texto: 'Dime cuánto cambiaría el precio y hago la cuenta con tus pagos del último año.', sugerencias: ['Si subo el precio 2.000 pesos, ¿cuánto gano?', 'Si subo el plan mensual 10%, ¿cuánto gano?'], enlaces };
-  const r = periodoDe('ultimos 12 meses'), l = (await datos()).pagos.filter(x => enPeriodo(r, x.mes) && (!plan || x.plan === plan)), de = plan ? ` de plan ${plan.toLowerCase()}` : '';
-  if (l.length < 5) return { texto: `Solo hay ${n(l.length, 'pago', 'pagos')}${de} en los últimos 12 meses cerrados: es muy poco para hacer la cuenta.`, enlaces };
+  // Es la cuenta de un mes normal: meses completos, sin el que va en curso
+  const h = new Date(), ym = (k) => iso(new Date(h.getFullYear(), h.getMonth() - k, 1)).slice(0, 7), r = { desde: ym(12), hasta: ym(1) }, l = (await datos()).pagos.filter(x => enPeriodo(r, x.mes) && (!plan || x.plan === plan)), de = plan ? ` de plan ${plan.toLowerCase()}` : '';
+  if (l.length < 5) return { texto: `Solo hay ${n(l.length, 'pago', 'pagos')}${de} en los últimos 12 meses completos: es muy poco para hacer la cuenta.`, enlaces };
   const total = l.reduce((s, x) => s + x.monto, 0), prom = total / l.length;
   // "si cobro 20.000" es el precio nuevo; "si subo 2.000", la diferencia
   const nuevo = !porc && (/\bcobr\w*\b/.test(t) && !/\bmas\b/.test(t) || /\b(precio|plan|mensual|semestral|anual) a \$? ?\d/.test(t) || /\b(subo|bajo|aumento|rebajo) a \$? ?\d/.test(t));
@@ -134,7 +135,7 @@ async function siCambia(texto) {
   const cuanto = `${cop(Math.abs(dif))} ${dif >= 0 ? 'más' : 'menos'}`;
   return {
     texto: `Con ${cuanto} en cada pago${de} entrarían ${cop(Math.abs(extra) / meses)} ${dif >= 0 ? 'más' : 'menos'} al mes, si todos siguen pagando. ${dif >= 0 ? queda ? `Dejaría de convenirte si pierdes más del ${pct((dif / (prom + dif)) * 100)} de los pagos: ${queda} de cada ${l.length}.` : `Con perder 1 pago de cada ${l.length} ya no te convendría.` : `Para no perder, tendrías que vender ${n(faltan, 'pago', 'pagos')} más por cada ${l.length} (${pct((faltan / l.length) * 100)}).`}`,
-    nota: `Es una cuenta con tus ${l.length} pagos${de} de los últimos ${n(meses, 'mes cerrado', 'meses cerrados')}, no un pronóstico: no sé quién se iría. Un pago de varias pantallas cuenta una sola vez.`,
+    nota: `Es una cuenta con tus ${l.length} pagos${de} de los últimos ${n(meses, 'mes completo', 'meses completos')}, no un pronóstico: no sé quién se iría. Un pago de varias pantallas cuenta una sola vez.`,
     filas: [fila('Pago promedio hoy', cop(prom)), fila('Pago promedio nuevo', cop(prom + dif)), fila('Diferencia en un año', signo((extra / meses) * 12))], enlaces, sugerencias: ['¿Qué plan me deja más margen?', '¿Cuánto me cuesta una pantalla?'],
   };
 }
@@ -144,9 +145,9 @@ async function ventasMes(texto) {
   const { serie } = await analisisFinanciero({}), p = periodoDe(texto), enlaces = [{ texto: 'Abrir Análisis Financiero', a: '/admin/analisis-financiero' }], gana = /\b(ganancias?|gan(e|o|amos)|utilidad)\b/.test(plano(texto));
   const l = p.dicho && !(p.tipo === 'mes') ? serie.filter(m => enPeriodo(p, m.mes)) : serie.slice(-12);
   if (!l.length) return { texto: `No hay ventas registradas${p.dicho ? ` en ${p.nombre}` : ''}.`, enlaces };
-  const de = (m) => (gana ? m.ganancia : m.ingresos), cerrados = l.filter(m => !m.parcial), mejor = [...(cerrados.length ? cerrados : l)].sort((a, b) => de(b) - de(a))[0], total = l.reduce((s, m) => s + de(m), 0);
+  const de = (m) => (gana ? m.ganancia : m.ingresos), mejor = [...l].sort((a, b) => de(b) - de(a))[0], total = l.reduce((s, m) => s + de(m), 0);
   return {
-    texto: `En ${l.length === 1 ? nombreMes(l[0].mes) : `${l.length} meses`} ${gana ? 'la ganancia fue de' : 'entraron'} ${signo(total)}${gana ? ', antes de gastos fijos' : ''}. El mejor mes cerrado fue ${nombreMes(mejor.mes)}, con ${signo(de(mejor))}.${await notaMes(l)}`,
+    texto: `En ${l.length === 1 ? nombreMes(l[0].mes) : `${l.length} meses`} ${gana ? 'la ganancia fue de' : 'entraron'} ${signo(total)}${gana ? ', antes de gastos fijos' : ''}. El mejor mes ${mejor.parcial ? 'es' : 'fue'} ${nombreMes(mejor.mes)}, con ${signo(de(mejor))}${mejor.parcial ? ', y aún no termina' : ''}.${await notaMes(l)}`,
     grafico: columnas(l.map(m => ({ nombre: mesCorto(m.mes), titulo: mayus(nombreMes(m.mes)), valor: de(m), marcado: m === mejor, parcial: m.parcial }))),
     ...recortar([...l].reverse().map(m => fila(mayus(nombreMes(m.mes)), `${signo(de(m))}${m.parcial ? ' · en curso' : ''}`))), enlaces, sugerencias: ['¿Qué cambió frente al mes anterior?', '¿Qué plan se vende más?'],
   };
