@@ -68,7 +68,7 @@ export function Puente({ pasos, movil }) {
 }
 
 export function LleganYSeVan({ c, movil }) {
-  if (!c || c.ultimos.length < 2) return <Vacio>Se necesitan al menos dos meses cerrados.</Vacio>
+  if (!c || c.ultimos.length < 2) return <Vacio>Se necesitan al menos dos meses.</Vacio>
   const filas = c.ultimos.map(m => ({ ...m, salen: -m.seVan }))
   const cifra = (p) => <RotuloBarra {...p} formato={(v) => Math.abs(v)} />
   return (

@@ -11,11 +11,12 @@ describe('mensaje de una falla desde Chiki', () => {
     expect(de('recibido')).not.toMatch(/Paso 1/)
     expect(de('pasos')).toMatch(/Paso 1/)
     expect(de('arreglada')).toMatch(/ya está funcionando/)
+    expect(de('confirmar')).toMatch(/ya quedó funcionando[^]*nos conectemos/)
     expect(['recibido', 'pasos', 'arreglada'].map(etapaDe)).toEqual(['aviso', 'aviso', 'arreglada'])
   })
   it('si falló toda la cuenta no ofrece pasos', () => {
-    expect(opcionesEnvio(e(cl(1), cl(2))).map(([k]) => k)).toEqual(['recibido', 'arreglada'])
-    expect(opcionesEnvio(e(cl(1, { reporto: true }))).map(([k]) => k)).toEqual(['recibido', 'pasos', 'arreglada'])
+    expect(opcionesEnvio(e(cl(1), cl(2))).map(([k]) => k)).toEqual(['recibido', 'confirmar', 'arreglada'])
+    expect(opcionesEnvio(e(cl(1, { reporto: true }))).map(([k]) => k)).toEqual(['recibido', 'pasos', 'confirmar', 'arreglada'])
   })
   it('con varios van los que faltan; con uno se puede repetir', () => {
     const f = e(cl(1, { avisado: true }), cl(2), cl(3))

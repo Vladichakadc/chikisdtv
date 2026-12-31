@@ -39,6 +39,15 @@ describe('mensajeFalla', () => {
   })
 })
 
+it('pregunta si ya quedó: con lo que reportó, y una sola vez a cada uno', () => {
+  const m = mensajeFalla({ ...base, etapa: 'confirmar', reporto: true })
+  expect(m).toContain('nos reportaste que tu servicio (*ana1* y *ana2*) se está congelando')
+  expect(m).toMatch(/\*1\* si ya funciona\n\*2\* si sigue igual y quieres que nos conectemos/)
+  expect(mensajeFalla({ ...base, etapa: 'confirmar', tipos: ['Se congela', 'Sin señal'] })).toContain('Te escribimos por la falla del')
+  expect(mensajeFalla({ ...base, etapa: 'confirmar', tipos: ['Se congela', 'Sin señal'] })).toContain('está presentando fallas')
+  expect(clientesPorAvisar([{ clave: 'a', preguntado: true }, { clave: 'b', avisado: true }], 'confirmar', 'faltan').map(c => c.clave)).toEqual(['b'])
+})
+
 it('clientesPorAvisar: al arreglarse solo a quienes supieron de la falla', () => {
   const c = [{ clave: 'a', avisado: true }, { clave: 'b' }, { clave: 'c', reporto: true }, { clave: 'd', avisado: true, arreglada: true }]
   const claves = (...x) => clientesPorAvisar(c, ...x).map(y => y.clave).join('')

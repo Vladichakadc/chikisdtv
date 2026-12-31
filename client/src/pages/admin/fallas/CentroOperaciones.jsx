@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Activity, AlertOctagon, Check, CheckCircle2, Maximize2, MessageCircle, Minimize2, TriangleAlert } from 'lucide-react'
+import { Activity, AlertOctagon, Check, CheckCircle2, Maximize2, MessageCircle, MessageCircleQuestion, Minimize2, TriangleAlert } from 'lucide-react'
 import { Area, AreaChart, Bar, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { cn } from '../../../utils/cn'
 import { formatDate } from '../../../utils/excelUtils'
@@ -28,10 +28,11 @@ const CASILLA = {
 }
 const NIVEL = { 1: 'bg-red-600 text-white', 2: 'bg-amber-400 text-slate-900', 3: 'bg-slate-600 text-white' }
 
-const Bloque = ({ titulo, detalle, className, children }) => (
+const Bloque = ({ titulo, detalle, className, accion, children }) => (
   <section className={cn('min-w-0 rounded-xl border border-slate-700/70 bg-slate-900/70 p-3.5 sm:p-4', className)}>
     <h3 className="text-[15px] font-semibold text-slate-100">{titulo}</h3>
     {detalle && <p className="mt-0.5 text-[12.5px] text-slate-400">{detalle}</p>}
+    {accion && <div className="mt-2.5">{accion}</div>}
     <div className="mt-3">{children}</div>
   </section>
 )
@@ -121,7 +122,7 @@ const Barras = ({ filas, color }) => {
   ))}</ul>
 }
 
-export function CentroOperaciones({ datos, movil, actualizado, onCuenta, onAvisar, onArreglar }) {
+export function CentroOperaciones({ datos, movil, actualizado, onCuenta, onAvisar, onConfirmar, onArreglar }) {
   const d = useMemo(() => centro(datos), [datos])
   const caja = useRef(null)
   const [completa, setCompleta] = useState(false)
@@ -153,14 +154,16 @@ export function CentroOperaciones({ datos, movil, actualizado, onCuenta, onAvisa
 
       <div className="grid gap-3 lg:grid-cols-3">
         <Bloque titulo="Estado de las cuentas" detalle="Las que tienen fallas abiertas van con el color de cada falla. Toca una para ver sus registros" className="lg:col-span-2"><MapaCuentas cuentas={d.cuentas} tipos={datos.tipos} onCuenta={salir(onCuenta)} /></Bloque>
-        <Bloque titulo="Incidentes abiertos" detalle={d.abiertas.length > MAX ? `Los ${MAX} más graves, de ${d.abiertas.length}` : d.abiertas.length ? 'El más grave primero' : undefined}>
+        <Bloque titulo="Incidentes abiertos" detalle={d.abiertas.length > MAX ? `Los ${MAX} más graves, de ${d.abiertas.length}` : d.abiertas.length ? 'El más grave primero' : undefined}
+          accion={d.abiertas.length > 1 && <button type="button" onClick={() => salir(onConfirmar)(d.abiertas)} className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-slate-600 px-3 text-[13px] font-semibold text-sky-200 hover:bg-slate-800"><MessageCircleQuestion size={16} aria-hidden /> Preguntarles a todos si ya quedó</button>}>
           {!d.abiertas.length ? <p className="flex items-center gap-2 py-6 text-sm text-slate-300"><CheckCircle2 size={18} aria-hidden className="text-emerald-400" /> Nada pendiente.</p> : (
             <ul className="divide-y divide-slate-700/70 lg:max-h-[24rem] lg:overflow-y-auto">
               {d.abiertas.slice(0, MAX).map(f => (
                 <li key={f.id} className="flex items-center gap-2 py-2">
                   <span className={cn('w-14 shrink-0 rounded px-1 py-0.5 text-center text-[11px] font-bold', NIVEL[f.nivel])}>{GRAVEDAD[f.nivel]}</span>
-                  <span className="min-w-0 flex-1"><span className="block truncate text-[13px] font-semibold text-slate-100">{f.cliente || `Cuenta ${f.cuentaId}`}</span><span className="block text-[12px] leading-snug text-slate-400">{f.tipo} · {hace(f.edad)}{f.avisados ? '' : ' · sin avisar'}</span></span>
+                  <span className="min-w-0 flex-1"><span className="block truncate text-[13px] font-semibold text-slate-100">{f.cliente || `Cuenta ${f.cuentaId}`}</span><span className="block text-[12px] leading-snug text-slate-400">{f.tipo} · {hace(f.edad)}{f.preguntados ? ' · ya le preguntamos' : f.avisados ? '' : ' · sin avisar'}</span></span>
                   <button type="button" onClick={() => salir(onAvisar)(f)} aria-label={`Escribir por WhatsApp por la falla de ${f.cliente || f.cuentaId}`} title="Escribir por WhatsApp" className="grid h-10 w-9 shrink-0 place-items-center rounded-lg text-emerald-300 hover:bg-slate-800"><MessageCircle size={17} /></button>
+                  <button type="button" onClick={() => salir(onConfirmar)([f])} aria-label={`Preguntar por WhatsApp si ya quedó la falla de ${f.cliente || f.cuentaId}`} title="Preguntar si ya quedó o si nos conectamos" className="grid h-10 w-9 shrink-0 place-items-center rounded-lg text-sky-300 hover:bg-slate-800"><MessageCircleQuestion size={17} /></button>
                   <button type="button" onClick={() => salir(onArreglar)(f)} aria-label={`Marcar como arreglada la falla de ${f.cliente || f.cuentaId}`} title="Ya se arregló" className="grid h-10 w-9 shrink-0 place-items-center rounded-lg text-slate-200 hover:bg-slate-800"><Check size={17} /></button>
                 </li>
               ))}
