@@ -41,6 +41,7 @@ import { GuardarFiltros } from '../../components/ui/GuardarFiltros'
 import { filtrosIniciales } from '../../utils/filtrosGuardados'
 import { usePorPartes } from '../../hooks/usePorPartes'
 import { VerMas } from '../../components/ui/VerMas'
+import { avisoSincronizado, crearCargador } from './dashboard/cifras'
 
 // Al saltar desde el Resumen, lo que se abre empieza desde arriba
 const subir = () => document.querySelector('main')?.scrollTo(0, 0)
@@ -158,6 +159,7 @@ export default function DashboardHome() {
   const [actualizado, setActualizado] = useState(null) // hora de las cifras en pantalla
   const [loading, setLoading] = useState(true)
   const [syncing, setSyncing] = useState(false)
+  const [vueltas, setVueltas] = useState(0) // veces que se sincronizó: también refresca el botón Respaldo
   const [restoringBackup, setRestoringBackup] = useState(false)
   // Filtros de "Resultados del negocio". `resultado` guarda las cifras junto con
   // los filtros que las produjeron: los textos nunca describen otra selección.
@@ -173,52 +175,91 @@ export default function DashboardHome() {
   // foco de la pestaña) no queremos que un token vencido/ausente en ese instante
   // dispare el cierre de sesión — eso cerraba de golpe cualquier modal abierto
   // mientras el usuario estaba en otra pestaña. Ver client/src/config/api.js.
-  const cargarTareas = ({ silent = true } = {}) =>
-    api.get('/admin/dashboard/tareas', { silent }).then((r) => setTareas(r.data)).catch(() => {})
-  const load = ({ silent = false } = {}) => Promise.all([
-    api.get('/admin/dashboard-stats', { silent }).then((r) => setStats(r.data)),
-    api.get('/admin/dashboard-bi', { silent }).then((r) => setBi(r.data)),
-    api.get('/admin/dashboard/operacion', { silent }).then((r) => setOperacion(r.data)),
-    cargarTareas({ silent }),
-    api.get('/admin/fallas-cuenta', { silent }).then((r) => setSoporte(r.data)).catch(() => {}),
-    api.get('/admin/bajas/analisis', { silent }).then((r) => setBajas(r.data)).catch(() => {}),
-    api.get('/admin/plan-financiero', { silent }).then((r) => setPlan(r.data)).catch(() => {}),
-    api.get('/admin/dashboard-bi/retencion', { silent }).then((r) => setRetencion(r.data)).catch(() => {}),
-  ]).then(() => setActualizado(new Date()))
+  // Los nombres salen en el aviso de "Sincronizar" si algo no se pudo actualizar.
+  const cargador = useRef(null)
+  cargador.current ??= crearCargador()
+  const filtrosVivos = useRef(filtros) // el reloj de cada minuto se creó con los primeros
+  filtrosVivos.current = filtros
+  const fuente = (silent) => (nombre, ruta, guardar) => ({ nombre, pedir: () => api.get(ruta, { silent }).then(r => r.data), guardar })
+  const deTareas = (silent) => fuente(silent)('las tareas', '/admin/dashboard/tareas', setTareas)
+  const fuentes = (silent) => {
+    const de = fuente(silent)
+    return [
+      de('los clientes y equipos', '/admin/dashboard-stats', setStats),
+      de('los resultados y análisis', '/admin/dashboard-bi', setBi),
+      de('la operación de hoy', '/admin/dashboard/operacion', setOperacion),
+      deTareas(silent),
+      de('las fallas', '/admin/fallas-cuenta', setSoporte),
+      de('las bajas', '/admin/bajas/analisis', setBajas),
+      de('la meta y los gastos', '/admin/plan-financiero', setPlan),
+      de('el movimiento de clientes', '/admin/dashboard-bi/retencion', setRetencion),
+      ...(hayFiltros(filtrosVivos.current) ? [filtradas(filtrosVivos.current)] : []),
+    ]
+  }
+  // Las cifras de Resultados y Análisis con los filtros elegidos
+  const filtradas = (elegidos) => {
+    const n = ++pedido.current, vigente = () => n === pedido.current
+    return {
+      nombre: 'las cifras con filtros',
+      pedir: () => api.get('/admin/dashboard-bi/resultados', { params: { filtros: JSON.stringify(aServidor(elegidos)) }, silent: true })
+        .then(r => r.data)
+        .catch((e) => {
+          if (!vigente()) return null // ya se pidió otra: esta no cuenta
+          setErrorFiltros('No se pudo aplicar el filtro. Se muestran las cifras anteriores.')
+          throw e
+        }),
+      guardar: (data) => { if (data && vigente()) { setResultado({ filtros: elegidos, data }); setErrorFiltros(null) } },
+    }
+  }
+  // Devuelve lo que falló. La hora del encabezado solo avanza si llegó todo.
+  const load = async ({ silent = false } = {}) => {
+    const l = fuentes(silent), fallaron = await cargador.current(l)
+    if (!fallaron.length) setActualizado(new Date())
+    return { fallaron, total: l.length }
+  }
+
+  // Al cobrar o recordar desde aquí: la lista enseguida y lo demás sin hacer esperar
+  const alCambiarTareas = async () => { await cargador.current([deTareas(true)]); load({ silent: true }) }
 
   useEffect(() => {
-    load().catch(() => {}).finally(() => setLoading(false))
+    load().finally(() => setLoading(false))
 
-    const onFocus = () => load({ silent: true }).catch(() => {})
-    window.addEventListener('focus', onFocus)
-    const interval = setInterval(() => load({ silent: true }).catch(() => {}), 60000)
+    // En el celular, volver a la aplicación no siempre da el foco: se mira también
+    // si la página está a la vista. Las dos señales llegan juntas: basta una.
+    let ultima = 0
+    const alVolver = () => {
+      if (document.visibilityState === 'hidden' || Date.now() - ultima < 2000) return
+      ultima = Date.now()
+      load({ silent: true })
+    }
+    window.addEventListener('focus', alVolver)
+    document.addEventListener('visibilitychange', alVolver)
+    const interval = setInterval(() => load({ silent: true }), 60000)
 
     return () => {
-      window.removeEventListener('focus', onFocus)
+      window.removeEventListener('focus', alVolver)
+      document.removeEventListener('visibilitychange', alVolver)
       clearInterval(interval)
     }
   }, [])
 
-  // También se repite cuando `bi` se recarga (cada minuto, al volver a la pestaña
-  // o al sincronizar): las cifras filtradas no se quedan viejas.
+  // Al cambiar los filtros; las recargas (cada minuto o al sincronizar) ya las
+  // incluyen en `fuentes`, para que no se queden viejas.
+  const hayBi = !!bi
   useEffect(() => {
-    const n = ++pedido.current
-    if (!hayFiltros(filtros)) { setResultado(null); setErrorFiltros(null); return }
-    if (!bi) return
-    api.get('/admin/dashboard-bi/resultados', { params: { filtros: JSON.stringify(aServidor(filtros)) }, silent: true })
-      .then(r => { if (n === pedido.current) { setResultado({ filtros, data: r.data }); setErrorFiltros(null) } })
-      .catch(() => { if (n === pedido.current) setErrorFiltros('No se pudo aplicar el filtro. Se muestran las cifras anteriores.') })
-  }, [filtros, bi])
+    if (!hayFiltros(filtros)) { pedido.current++; setResultado(null); setErrorFiltros(null); return }
+    if (hayBi) cargador.current([filtradas(filtros)])
+  }, [filtros, hayBi])
 
   const handleSync = async () => {
     setSyncing(true)
+    setVueltas(v => v + 1)
     try {
       // Los datos de cuenta ya se leen directo de Cuentas Padre: no hay nada que
       // copiar, solo recargar las cifras.
-      await load()
-      showToast('Datos actualizados.', 'success')
-    } catch (e) {
-      showToast(e.response?.data?.error || e.message, 'error')
+      const { fallaron, total } = await load()
+      const { texto, tipo } = avisoSincronizado(fallaron, total)
+      showToast(texto, tipo)
     } finally {
       setSyncing(false)
     }
@@ -307,7 +348,7 @@ export default function DashboardHome() {
               </Button>
             </>
           )}
-          <Respaldos />
+          <Respaldos vueltas={vueltas} />
           <Button onClick={handleSync} disabled={syncing}><RefreshCw size={15} className={cn(syncing && 'animate-spin')} /> {syncing ? 'Sincronizando…' : 'Sincronizar'}</Button>
         </>}
         pestanas={<Pestanas etiqueta="Secciones del Dashboard" activa={pestana} onChange={abrirPestana}
@@ -324,7 +365,7 @@ export default function DashboardHome() {
       <PanelPestana clave="operacion" activa={pestana} className="space-y-6">
       <AlAire operacion={operacion} stats={stats} valorEnRiesgo={valorEnRiesgo} onAbrir={abrirEnPlanificador} />
 
-      <TareasHoy tareas={tareas} onCambio={cargarTareas}
+      <TareasHoy tareas={tareas} onCambio={alCambiarTareas}
         onCliente={(t) => verClienteEnPlanificador({ nombre: t.nombre, nicknames: t.motivos.map(m => m.nickname).filter(Boolean) })} />
 
       <GuiaRenovaciones guia={operacion?.guia} onCliente={verClienteEnPlanificador} />
