@@ -7,7 +7,8 @@ import { useUi } from '../../../context/UiContext'
 import { Button } from '../../../components/ui/Button'
 import { nombreDia, tamano, estadoRespaldo } from './estadoRespaldo'
 
-export function Respaldos() {
+// `vueltas` cambia al sincronizar el Dashboard: el estado de la copia se vuelve a pedir
+export function Respaldos({ vueltas = 0 }) {
   const { showToast } = useUi()
   const [datos, setDatos] = useState(null)
   const [fallo, setFallo] = useState(false)
@@ -15,7 +16,7 @@ export function Respaldos() {
   const [bajando, setBajando] = useState(null)
 
   const cargar = () => api.get('/admin/backup/copias').then(r => { setDatos(r.data); setFallo(false) }).catch(() => setFallo(true))
-  useEffect(() => { cargar() }, [])
+  useEffect(() => { cargar() }, [vueltas])
   useEffect(() => {
     if (!abierto) return
     const esc = (e) => e.key === 'Escape' && setAbierto(false)

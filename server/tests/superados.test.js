@@ -99,3 +99,17 @@ test('menos bajas es mejor; pocos casos no cuentan', async () => {
   invalidarCache();
   assert.equal((await superados()).lista.some(x => x.clave === 'bajas'), false);
 });
+
+test('"¿cómo vamos con respecto del año pasado?", dicho de varias formas', async () => {
+  await sembrar(60000, 50000, 90000, 40000);
+  for (const t of ['Como vamos con respecto del año pasado', '¿cómo vamos respecto al año pasado?', '¿cómo voy en comparación con el año anterior?', '¿cómo vamos frente al año pasado?', '¿qué tal vamos con relación al año pasado?', 'como vamos comparado con el año pasado', 'como vamos con el año pasado', `¿cómo vamos contra el ${Y - 1}?`, '¿vamos igual que el año pasado?', 'cómo van las bajas con respecto al año pasado']) {
+    const r = await pedir(t);
+    assert.equal(r.intencion, 'anio_pasado', t);
+    assert.match(r.texto, /superamos/, t);
+  }
+  // Con las ventas o un mes de por medio, es otra comparación
+  for (const t of ['¿cómo van las ventas con respecto al año pasado?', 'compara este año con el año pasado', '¿cómo vamos con respecto al mes pasado?', '¿cómo va este mes respecto al mismo mes del año pasado?', '¿vamos mejor que el año pasado?']) assert.equal((await pedir(t)).intencion, 'comparar', t);
+  assert.equal((await pedir('¿cómo vamos con respecto a la semana pasada?')).intencion, 'comparar_fechas');
+  // Preguntar cómo fue el año no es compararlo
+  assert.notEqual((await pedir('¿cuánto vendí el año pasado?')).intencion, 'anio_pasado');
+});

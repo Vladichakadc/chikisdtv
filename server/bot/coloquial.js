@@ -6,6 +6,9 @@ const QUIEN = '(quien|quienes|que clientes|cuales clientes|cuantos|cuantos clien
 const PLAN = '(?:plan )?(mensual|trimestral|semestral|anual)';
 const re = (t) => new RegExp(t.replace(/QUIEN/g, QUIEN).replace(/PLAN/g, PLAN), 'g');
 const FRASES = [
+  // "con respecto del año pasado", "en comparación con ayer", "frente al mes pasado"
+  [re('\\b(?:(?:con |en )?(?:respecto|comparacion)|(?:con|en) relacion|frente) (?:al|del|con el|a el)\\b'), 'contra el'],
+  [re('\\b(?:(?:con |en )?(?:respecto|comparacion)|(?:con|en) relacion) (?:a|de|con)\\b'), 'contra'],
   [re('\\bcuantas? clientes\\b'), 'cuantos clientes'], [re('\\bclientes nueva\\b'), 'clientes nuevos'], // "cuánta gente", ya corregida
   [re('^(?:y )?(?:hay|habra|tengo) (?:alguien|algun cliente|alguno|clientes) que\\b'), 'quien'],
   [re('\\b(?:se )?(?:venza|venzan|venceria|vencera|venceran)\\b'), 'vence'],
