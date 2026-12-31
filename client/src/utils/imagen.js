@@ -55,6 +55,16 @@ export const puedeCompartir = (nav = navigator) => {
   try { return typeof nav.canShare === 'function' && nav.canShare({ files: [new File([''], 'prueba.png', { type: 'image/png' })] }) } catch { return false }
 }
 
+// Copia la imagen ya lista, para pegarla en un chat. El límite es porque en algunos
+// celulares el portapapeles se queda esperando un permiso que nunca se muestra
+export async function copiarImagen(blob, nav = navigator, Item = globalThis.ClipboardItem) {
+  if (!blob || !Item || typeof nav.clipboard?.write !== 'function') return false
+  try {
+    await conLimite(nav.clipboard.write([new Item({ 'image/png': blob })]), 3000, 'portapapeles')
+    return true
+  } catch { return false }
+}
+
 // Abre la hoja de compartir. Se llama directo en el toque, sin esperar nada antes.
 // 'enviada' | 'cancelada' | 'guardar': el equipo no la dejó abrir, se ofrece guardarla
 export async function compartirImagen(blob, nombre, title, nav = navigator) {
