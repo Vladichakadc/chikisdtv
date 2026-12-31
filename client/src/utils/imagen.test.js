@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { compartirImagen, conLimite, letrasNecesarias, puedeCompartir } from './imagen'
+import { compartirImagen, copiarImagen, conLimite, letrasNecesarias, puedeCompartir } from './imagen'
 
 const cara = (f, g, url, rango) => `@font-face { font-family: '${f}'; font-style: normal; font-weight: ${g}; src: url(${url}) format('woff2'); unicode-range: ${rango}; }`
 const LATIN = 'U+0000-00FF, U+0131, U+20AC', CIRILICO = 'U+0301, U+0400-045F'
@@ -22,5 +22,20 @@ describe('imagen del comprobante', () => {
     expect(await con(falla('InvalidStateError'))).toBe('guardar')
     expect(await con(falla('NotAllowedError'))).toBe('guardar')
     expect(puedeCompartir({})).toBe(false)
+  })
+})
+
+describe('copiar la imagen para pegarla en el chat', () => {
+  class Item { constructor(d) { this.d = d } }
+  it('copia el PNG listo y dice si pudo', async () => {
+    const copiados = [], nav = { clipboard: { write: async l => { copiados.push(l[0].d) } } }
+    expect(await copiarImagen('png', nav, Item)).toBe(true)
+    expect(copiados).toEqual([{ 'image/png': 'png' }])
+  })
+  it('sin permiso, sin portapapeles o sin imagen lista no lanza error', async () => {
+    expect(await copiarImagen('png', { clipboard: { write: async () => { throw new Error('NotAllowedError') } } }, Item)).toBe(false)
+    expect(await copiarImagen('png', {}, Item)).toBe(false)
+    expect(await copiarImagen('png', { clipboard: { write: async () => {} } }, null)).toBe(false)
+    expect(await copiarImagen(null, { clipboard: { write: async () => {} } }, Item)).toBe(false)
   })
 })

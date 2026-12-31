@@ -2,14 +2,16 @@
 // Dos vistas:
 //  · Comprobante (ComprobantePago.jsx): recibo con el último pago de las
 //    cuentas que se elijan; se copia como IMAGEN (html-to-image) y se reenvía
-//    por WhatsApp (Web Share en móvil; portapapeles + chat en escritorio).
+//    por WhatsApp: la imagen va al portapapeles y se abre el chat del cliente, donde
+//    se pega. Un enlace de WhatsApp abre un chat pero solo lleva texto, y la hoja de
+//    compartir lleva la imagen pero no deja decir a quién: queda como segunda opción.
 //  · Renovación (solo VENCIDO / PROXIMO A VENCER): mensaje de venta listo
 //    para WhatsApp con los precios del Catálogo de venta según el número de
 //    pantallas de la CUENTA que se renueva (la fila del Planificador, no el
 //    total del cliente), con el tono de la etapa de la secuencia de cobro
 //    (antes / día / +3 días); se envía como TEXTO prellenado o se copia.
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { X, Copy, Check, Loader2, MessageCircle, Megaphone, Receipt } from 'lucide-react'
+import { X, Copy, Check, Loader2, MessageCircle, Megaphone, Receipt, Share2 } from 'lucide-react'
 import api from '../../../config/api'
 import { cn } from '../../../utils/cn'
 import { useUi } from '../../../context/UiContext'
@@ -18,7 +20,7 @@ import { diasLabel, haceTexto } from './rowHelpers'
 import { esRenovable, diasRestantesDe, planesParaRenovar, prepararRenovacion, etapaSugerida, ETAPAS_COBRO } from './renovacion'
 import { normalizarTelefono, abrirWhatsApp, avisoWhatsApp, esDispositivoMovil } from '../../../utils/telefono'
 import { ModoWhatsApp } from '../../../components/ui/ModoWhatsApp'
-import { compartirImagen, puedeCompartir } from '../../../utils/imagen'
+import { compartirImagen, copiarImagen, puedeCompartir } from '../../../utils/imagen'
 import { ImagenLista } from '../../../components/ui/ImagenLista'
 import { useImagenPrecargada } from '../../../hooks/useImagenPrecargada'
 import { PlanActual } from './PlanesRenovacion'
@@ -134,8 +136,20 @@ export function ComprobanteModal({ row, onClose, onRegistrado, ultimoRecordatori
     else if (r === 'enviada') registrar('comprobante', 'whatsapp')
   }
 
+  // Celular con un número que WhatsApp puede encontrar: directo al chat del cliente
+  const directo = comparte && !!tel.numero && tel.conIndicativo
+  const enviarAlChat = async () => {
+    if (!imagen.blob) { imagen.obtener().catch(() => {}); return }
+    // Sin la imagen copiada no tiene sentido abrir el chat: se elige el contacto a mano
+    if (!await copiarImagen(imagen.blob)) { showToast('Tu celular no dejó copiar la imagen. Elige WhatsApp y el contacto.', 'warning'); await compartir(); return }
+    abrirWhatsApp(tel.numero, '')
+    showToast('Comprobante copiado. En el chat, deja el dedo en el cuadro de mensaje y toca Pegar.', 'success')
+    registrar('comprobante', 'whatsapp')
+  }
+
   // Computador: la imagen va al portapapeles y se abre WhatsApp Web
   const handleWhatsAppImagen = async () => {
+    if (directo) return enviarAlChat()
     if (comparte) return compartir()
     setTrabajando(true)
     try {
@@ -347,12 +361,29 @@ export function ComprobanteModal({ row, onClose, onRegistrado, ultimoRecordatori
                 {preparando ? 'Preparando…' : comparte && imagen.estado === 'error' ? 'Intentar de nuevo' : 'WhatsApp'}
             </button>
             </div>
+            {directo && (
+              <button type="button" onClick={compartir} disabled={trabajando || preparando || cargando || vacio}
+                className="mt-2.5 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 transition disabled:opacity-50">
+                <Share2 size={15} /> Compartir y elegir el contacto
+              </button>
+            )}
             {guardar && imagen.blob && <ImagenLista blob={imagen.blob} nombre={nombreImagen} />}
             {comparte && imagen.estado === 'error' && <p role="alert" className="mt-2 text-xs text-red-700">No se pudo preparar la imagen. Revisa tu internet y toca “Intentar de nuevo”.</p>}
-            <p className="text-[11px] text-slate-400 text-center mt-2.5">
-              Se copia y se envía como imagen, con el mismo formato del comprobante.
-              {tel.numero ? ` Chat: +${tel.numero}.` : ''}
-            </p>
+            {directo ? (
+              <p className="mt-2.5 text-center text-xs text-slate-600">
+                WhatsApp abre el chat de <strong>+{tel.numero}</strong> con la imagen ya copiada: deja el dedo en el cuadro de mensaje, toca <strong>Pegar</strong> y envía.
+              </p>
+            ) : (
+              <p className="text-[11px] text-slate-400 text-center mt-2.5">
+                Se copia y se envía como imagen, con el mismo formato del comprobante.
+                {tel.numero ? ` Chat: +${tel.numero}.` : ''}
+              </p>
+            )}
+            {!cargando && comparte && !directo && (
+              <p className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs text-amber-800">
+                {tel.numero ? `El teléfono ${telefono} no tiene indicativo de país` : 'Este cliente no tiene teléfono registrado'}: elige el contacto a mano. Si lo corriges en Clientes, el chat se abre solo.
+              </p>
+            )}
             <ModoWhatsApp className="justify-center mt-1.5" />
               </>)}
             </ComprobantePago>
