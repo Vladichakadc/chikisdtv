@@ -1,5 +1,8 @@
 // "Investiga…": junta varias fuentes y dice qué encontró, con cuántos datos lo
 // respalda. Muestra coincidencias; no afirma causas que los datos no prueban.
+// Cada estudio cierra con `estudio`: de dónde salió (fuentes), lo que no se pudo saber
+// (noSupe) y la única acción que más conviene (accion). Regla del dueño: toda
+// afirmación con su fuente, los vacíos se dicen y se termina con una sola acción.
 const { datos } = require('./perfiles');
 const { MOTIVOS_BAJA } = require('../utils/motivosBaja');
 const { periodoDe, nombreMes } = require('./entidades');
@@ -41,17 +44,30 @@ async function ventas(texto) {
   const cambio = (f) => { const m = new Map(); for (const [l, s] of [[a, 1], [b, -1]]) for (const v of l) { const k = f(v); if (k) m.set(k, (m.get(k) || 0) + s * v.monto); } return [...m].sort((x, y) => (dif < 0 ? x[1] - y[1] : y[1] - x[1]))[0]; };
   const plan = cambio(v => v.plan), medio = a.length / b.length, ticket = [ta / a.length, tb / b.length];
   const pagado = (l) => suma(l, c => suma(c.pagos.filter(v => v.mes === antes), v => v.monto));
+  // A quién escribirle primero: el que más pagó y ya está vencido
+  const recuperar = grupos.pendientes.filter(c => c.activo && c.vence != null && c.vence <= 0).sort((x, y) => pagado([y]) - pagado([x]));
+  const sinCliente = [...a, ...b].filter(v => !v.cliente).length;
   const motivo = Math.abs(ticket[0] - ticket[1]) / ticket[1] > Math.abs(medio - 1) ? `Pesó más el valor de cada pago (${cop(ticket[0])}, antes ${cop(ticket[1])}) que la cantidad.` : `Pesó más la cantidad de pagos (${a.length}, antes ${b.length}) que su valor.`;
   return {
     texto: `En ${nombreMes(mes)} entraron ${cop(ta)} en licencias, ${cop(Math.abs(dif))} ${dif < 0 ? 'menos' : 'más'} que en ${nombreMes(antes)}. ${motivo} De los ${cb.size} clientes que pagaron en ${nombreMes(antes)}, ${no.length} no pagaron en ${nombreMes(mes)}: `
       + `${[[grupos.cubiertos, 'todavía tenía plan pago', 'todavía tenían plan pago'], [grupos.fueron, 'se fue', 'se fueron'], [grupos.pendientes, 'no renovó a tiempo', 'no renovaron a tiempo']].filter(([l]) => l.length).map(([l, x, y]) => n(l.length, x, y)).join('; ')}.`.replace(/: \.$/, '.'),
     filas: [
-      fila('No tenían que pagar aún', `${grupos.cubiertos.length} · ${cop(pagado(grupos.cubiertos))} el mes anterior`), fila('Se fueron', `${grupos.fueron.length} · ${cop(pagado(grupos.fueron))}`), fila('No renovaron a tiempo', `${grupos.pendientes.length} · ${cop(pagado(grupos.pendientes))}`),
+      // Por importancia: primero el grupo que más plata movía
+      ...[['No tenían que pagar aún', grupos.cubiertos, ' el mes anterior'], ['Se fueron', grupos.fueron, ''], ['No renovaron a tiempo', grupos.pendientes, '']]
+        .sort((x, y) => pagado(y[1]) - pagado(x[1])).map(([t, l, x]) => fila(t, `${l.length} · ${cop(pagado(l))}${x}`)),
       fila('Clientes nuevos', `${nuevos.length} · ${cop(suma(nuevos, c => suma(c.pagos.filter(v => v.mes === mes), v => v.monto)))}`), fila('No pagaron el mes anterior y ahora sí', String(vuelven.length)),
       ...(plan ? [fila(`Plan que más ${dif < 0 ? 'bajó' : 'subió'}`, `${plan[0]}, ${plan[1] < 0 ? '-' : '+'}${cop(Math.abs(plan[1]))}`)] : []),
-      ...grupos.pendientes.filter(c => c.activo && c.vence != null && c.vence <= 0).slice(0, 5).map(c => fila(`Por recuperar: ${c.nombre}`, vence(c.vence), ruta(c.id))),
+      ...recuperar.slice(0, 5).map(c => fila(`Por recuperar: ${c.nombre}`, vence(c.vence), ruta(c.id))),
     ],
-    nota: 'Si le quedaba plan pago lo calculo con la fecha y los meses de su último pago, así que es aproximado.', enlaces, sugerencias: ['Investiga las bajas', '¿Quiénes están vencidos?', '¿Qué ciudad me deja más plata?'],
+    nota: 'Si le quedaba plan pago lo calculo con la fecha y los meses de su último pago, así que es aproximado.',
+    estudio: {
+      fuentes: `Pagos: ${n(a.length, 'registro', 'registros')} en ${nombreMes(mes)} y ${b.length} en ${nombreMes(antes)}. Planificador y Bajas: quién sigue y quién se fue.`,
+      noSupe: [sinCliente && `De quién ${sinCliente === 1 ? 'es 1 pago que no tiene' : `son ${sinCliente} pagos que no tienen`} cliente escrito.`, grupos.pendientes.length > 0 && 'Por qué no renovaron: eso solo te lo dicen ellos.'].filter(Boolean),
+      accion: recuperar.length ? `Escríbele hoy a ${recuperar[0].nombre}: pagó ${cop(pagado([recuperar[0]]))} en ${nombreMes(antes)} y ${vence(recuperar[0].vence)}.`
+        : grupos.fueron.length ? `Envíales la oferta de regreso a los que se fueron (${grupos.fueron.length}): pagaban ${cop(pagado(grupos.fueron))}.`
+        : grupos.pendientes.length ? `Pregúntales a los que no renovaron (${grupos.pendientes.length}) si siguen con el servicio.` : 'Recuérdales la renovación a los que vencen esta semana: nadie quedó pendiente del mes anterior.',
+    },
+    enlaces, sugerencias: ['Investiga las bajas', '¿Quiénes están vencidos?', '¿Qué ciudad me deja más plata?'],
   };
 }
 
@@ -82,7 +98,14 @@ async function bajas() {
     texto: `En los últimos 12 meses se fueron ${fuera.length} clientes que no han vuelto; hoy tienes ${siguen.length} activos.${vida.length >= MINIMO ? ` La mitad duró menos de ${n(Math.max(1, Math.round(mediana(vida))), 'mes', 'meses')} y ${corta === 1 ? '1 se fue' : `${corta} se fueron`} en los primeros 3 meses.` : ''} `
       + (hallazgos.length ? `Lo que más los diferencia de los que siguen: "${hallazgos[0].titulo}", ${hallazgos[0].detalle}.` : 'Comparé plan, canal, ciudad, tipo, fallas y equipo, y ningún grupo se va claramente más que los demás.') + (riesgo.length ? ` Hoy conviene atender primero a ${n(riesgo.length, 'cliente', 'clientes')}: ${riesgo.length === 1 ? 'vence pronto o ya venció' : 'vencen pronto o ya vencieron'}, y además ${riesgo.length === 1 ? 'debe, tuvo fallas o es nuevo' : 'deben, tuvieron fallas o son nuevos'}.` : ''),
     filas: [...hallazgos.slice(0, 4).map(h => fila(h.titulo, h.detalle)), ...motivos.slice(0, 2).map(([m, k]) => fila(`Motivo: ${m}`, `${k} de ${salidas.length}`)), ...(sin ? [fila('Sin motivo escrito', `${sin} de ${salidas.length}`)] : []), ...riesgo.slice(0, 5).map(c => fila(`Atender: ${c.nombre}`, [vence(c.vence), c.debe && 'debe', c.fallas && n(c.fallas, 'falla', 'fallas')].filter(Boolean).join(' · '), ruta(c.id)))],
-    nota: 'Son coincidencias en tus datos, no la causa segura de cada salida.', enlaces, sugerencias: ['¿Por qué se van los clientes?', '¿A quién puedo recuperar?', '¿Qué plan pierde más clientes?'],
+    nota: 'Son coincidencias en tus datos, no la causa segura de cada salida.',
+    estudio: {
+      fuentes: `Bajas: ${salidas.length} en 12 meses. Planificador: ${siguen.length} clientes activos. Pagos, Clientes, Equipos y Fallas, para comparar los dos grupos.`,
+      noSupe: [sin > 0 && `El motivo de ${sin} de ${salidas.length} bajas: nadie lo escribió.`, !hallazgos.length && 'Qué grupo se va más: con estos datos ninguna diferencia es clara.'].filter(Boolean),
+      accion: riesgo.length ? `Escríbele hoy a ${riesgo[0].nombre}: ${vence(riesgo[0].vence)} y además ${riesgo[0].debe ? 'debe' : riesgo[0].fallas ? 'tuvo fallas' : 'es nuevo'}.`
+        : sin * 3 >= salidas.length ? 'Pregunta y anota el motivo de cada baja: sin eso no se puede saber qué corregir.'
+        : motivos.length && motivos[0][0] !== 'Sin motivo' ? `Empieza por el motivo que más se repite: ${motivos[0][0].toLowerCase()}, ${motivos[0][1]} de ${salidas.length} bajas.` : 'Anota el motivo de cada baja nueva para poder compararlas.',
+    }, enlaces, sugerencias: ['¿Por qué se van los clientes?', '¿A quién puedo recuperar?', '¿Qué plan pierde más clientes?'],
   };
 }
 
@@ -112,7 +135,13 @@ async function cliente(id) {
   if (faltan.length) filas.push(fila('Falta en su ficha', faltan.join(', ')));
   const alerta = c.debe && c.vence != null && c.vence <= 0 ? 'Está vencido y además debe: conviene contactarlo primero.' : c.fallas >= 3 ? `Tuvo ${c.fallas} fallas en un año: conviene preguntarle cómo va el servicio.` : c.activo && c.vence != null && c.vence <= 8 && !c.cortesia ? `Atiéndelo pronto: ${vence(c.vence)}.` : '';
   if (alerta) partes.push(alerta);
-  return { texto: partes.join(' '), filas, enlaces, sugerencias: alerta && c.activo && !c.cortesia ? [`Redacta el mensaje para ${c.nombre} ${c.id}`, '¿Ha tenido fallas?'] : ['¿Cuál fue su último pago?', '¿Ha tenido fallas?'], clienteId: id };
+  const estudio = {
+    fuentes: `Pagos: ${c.pagos.length}. Planificador: ${n(c.nPantallas, 'pantalla', 'pantallas')}. Bajas, Fallas y su ficha.`,
+    noSupe: [faltan.length > 0 && `Lo que no está en su ficha: ${faltan.join(', ').replace(/, ([^,]*)$/, ' y $1')}.`, c.pagos.length > 0 && c.pagos.length < 3 && 'Si paga a tiempo: tiene muy pocos pagos para saberlo.'].filter(Boolean),
+    accion: c.debe && c.vence != null && c.vence <= 0 ? `Escríbele hoy a ${c.nombre} por la deuda y la renovación juntas.` : c.fallas >= 3 ? 'Pregúntale cómo va el servicio antes de que le toque renovar.' : c.debe ? 'Cóbrale lo que debe antes de su próxima renovación.'
+      : c.activo && c.vence != null && c.vence <= 8 && !c.cortesia ? 'Envíale el mensaje de renovación.' : !c.activo && c.bajas.length ? 'Envíale la oferta de regreso.' : c.activo && c.planes.includes('Mensual') && c.pagos.length >= 6 ? 'Ofrécele el semestral o el anual: paga cada mes sin falta.' : c.activo ? 'No necesita nada hoy.' : null,
+  };
+  return { texto: partes.join(' '), filas, estudio, enlaces, sugerencias: alerta && c.activo && !c.cortesia ? [`Redacta el mensaje para ${c.nombre} ${c.id}`, '¿Ha tenido fallas?'] : ['¿Cuál fue su último pago?', '¿Ha tenido fallas?'], clienteId: id };
 }
 
 // ── Calidad de los datos: lo que falta tuerce los demás análisis ────────────
@@ -132,12 +161,22 @@ async function calidad() {
   revisar('Pagos del último año sin medio de pago', pagos.filter(v => !v.medio), pagos.length, 'no se sabe por dónde entró', '/admin/payments');
   revisar('Pagos del último año sin cliente', pagos.filter(v => !v.cliente), pagos.length, 'no suman en ninguna ficha', '/admin/payments');
   revisar('Bajas del último año sin motivo', sal.filter(b => b.motivo.clave === 'sin_motivo'), sal.length, 'no se sabe por qué se fueron', '/admin/analisis-bajas');
+  // Lo raro no es lo que falta, sino lo que está y no cuadra
+  const raros = [], iguales = new Map();
+  for (const v of pagos) if (v.cliente && v.fecha) { const k = [v.cliente.clave, v.fecha, v.monto, v.plan, v.cuenta].join('|'); iguales.set(k, [...(iguales.get(k) || []), v]); }
+  const repetidos = [...iguales.values()].filter(l => l.length > 1).sort((x, y) => y[0].monto * (y.length - 1) - x[0].monto * (x.length - 1));
+  if (repetidos.length) raros.push(fila('Pagos idénticos el mismo día', `${repetidos.length}; el mayor, ${repetidos[0][0].cliente.nombre} el ${repetidos[0][0].fecha}. Pueden ser varias pantallas o un pago anotado dos veces`, '/admin/payments'));
+  const extremos = [...new Set(pagos.map(v => v.plan))].filter(k => k && k !== 'Sin plan').flatMap((k) => { const l = pagos.filter(v => v.plan === k), m = mediana(l.map(v => v.monto)); return l.length < 8 ? [] : l.filter(v => v.monto < m / 4 || v.monto > m * 6).map(v => ({ v, k, m })); });
+  if (extremos.length) { const { v, k, m } = extremos.sort((x, y) => Math.abs(Math.log(y.v.monto / y.m)) - Math.abs(Math.log(x.v.monto / x.m)))[0]; raros.push(fila('Pagos con un valor extraño', `${extremos.length}; el más raro, ${cop(v.monto)} en plan ${k}, donde lo normal es ${cop(m)}`, '/admin/payments')); }
+  const fuentes = `Clientes y Planificador: ${activos.length} activos. Pagos: ${pagos.length} y Bajas: ${sal.length}, del último año.`;
+  if (!falta.length && raros.length) return { texto: `Revisé ${activos.length} clientes activos, ${pagos.length} pagos y ${sal.length} bajas del último año. No falta nada importante, pero hay datos que no cuadran.`, filas: raros, estudio: { fuentes, noSupe: ['Si son errores: hay que mirarlos uno por uno.'], accion: `Revisa primero esto: ${raros[0].titulo.toLowerCase()}.` } };
   if (!falta.length) return { texto: `Revisé ${activos.length} clientes activos, ${pagos.length} pagos y ${sal.length} bajas del último año y no encontré datos importantes sin llenar.` };
   falta.sort((a, b) => b.k / b.de - a.k / a.de);
   const f = falta[0];
   return {
     texto: `Revisé ${activos.length} clientes activos, ${pagos.length} pagos y ${sal.length} bajas del último año. Encontré ${n(falta.length, 'dato incompleto', 'tipos de datos incompletos')}. Lo que más falta: ${f.titulo[0].toLowerCase()}${f.titulo.slice(1)} (${porc(f.k, f.de)}%), y por eso ${f.efecto}.`,
-    filas: falta.map(x => fila(x.titulo, `${x.k} de ${x.de} · ${x.efecto}`, x.a)), nota: 'Complétalos cuando hables con cada cliente: mejora todos los demás análisis.', sugerencias: ['Clientes sin teléfono', 'Investiga las bajas'],
+    filas: [...falta.map(x => fila(x.titulo, `${x.k} de ${x.de} · ${x.efecto}`, x.a)), ...raros], nota: 'Complétalos cuando hables con cada cliente: mejora todos los demás análisis.',
+    estudio: { fuentes, noSupe: raros.length ? ['Si los datos extraños son errores: hay que mirarlos uno por uno.'] : [], accion: `Empieza por completar esto: ${f.titulo[0].toLowerCase()}${f.titulo.slice(1)} (${f.k}).` }, sugerencias: ['Clientes sin teléfono', 'Investiga las bajas'],
   };
 }
 
@@ -158,7 +197,12 @@ async function negocio(texto) {
   if (refieren.length) filas.push(fila('Quien más te recomienda', `${refieren[0].nombre}, ${n(refieren[0].refirio, 'cliente', 'clientes')}`, ruta(refieren[0].id)));
   const sinTel = activos.filter(c => !c.telefono).length;
   if (sinTel) filas.push(fila('Activos sin teléfono', String(sinTel), '/admin/clients'));
-  return { texto: `${mayus(v.texto)}${riesgo.length ? ` Ojo: ${n(riesgo.length, 'cliente de los que más pagan está', 'clientes de los que más pagan están')} por vencer o vencido${riesgo.length === 1 ? '' : 's'}.` : ''}`, filas, enlaces: [{ texto: 'Abrir Dashboard', a: '/admin' }], sugerencias: ['Investiga las ventas', 'Investiga las bajas', 'Revisa qué datos faltan'] };
+  return { texto: `${mayus(v.texto)}${riesgo.length ? ` Ojo: ${n(riesgo.length, 'cliente de los que más pagan está', 'clientes de los que más pagan están')} por vencer o vencido${riesgo.length === 1 ? '' : 's'}.` : ''}`, filas,
+    estudio: {
+      fuentes: `${v.estudio ? `${v.estudio.fuentes} ` : ''}Pagos de 12 meses: ${pagos.length}, de ${n(orden.length, 'cliente', 'clientes')}. Fallas del último año.`,
+      noSupe: [...(v.estudio?.noSupe || ['Cómo van las ventas de un mes al otro: faltan pagos para comparar.']), 'La ganancia después de gastos fijos: está en Gastos y Metas.'],
+      accion: riesgo.length ? `Asegura primero a ${riesgo[0][0].nombre}: pagó ${cop(riesgo[0][1])} en el año y ${vence(riesgo[0][0].vence)}.` : v.estudio?.accion || 'Registra los pagos que falten: sin ellos no se puede ver cómo va el negocio.',
+    }, enlaces: [{ texto: 'Abrir Dashboard', a: '/admin' }], sugerencias: ['Investiga las ventas', 'Investiga las bajas', 'Revisa qué datos faltan'] };
 }
 
 const INVESTIGA = /\b(investig\w*|averigu\w*|indaga\w*|profundiz\w*|a fondo|en detalle|al detalle|examin\w*|estudi(a|ar|ame|o)\b|analiz\w*|analisis|hallazgos?|patron(es)?)\b/;

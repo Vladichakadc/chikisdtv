@@ -55,6 +55,12 @@ describe('análisis de costo pantalla', () => {
     expect(d.peorMes.mes).toBe('2025-06')
   })
 
+  test('el mes en curso aparece aunque aún no tenga recargas, salvo si se filtra otro año', () => {
+    const filas = normalizar([r('2026', 'ENERO', 8000)])
+    expect(analizar(filas, SIN, HOY).serie.map(m => m.mes)).toEqual(['2026-01', '2026-03'])
+    expect(analizar(filas, { ...SIN, meses: ['1'] }, HOY).serie.length).toBe(1)
+  })
+
   test('filtra por medio y acción, y el color de cada medio no cambia', () => {
     const filas = normalizar([r('2026', 'ENERO', 1, { medioPago: 'Nequi' }), r('2026', 'ENERO', 2), r('2026', 'ENERO', 3, { accion: 'Compra' })])
     expect(analizar(filas, { ...SIN, medios: ['Nequi'] }, HOY).total.recargas).toBe(1)

@@ -162,7 +162,7 @@ function SerieControls({ anios, elegidos, onAnios, keys, activos, onToggle }) {
           <button
             type="button" aria-pressed={!elegidos.length}
             onClick={() => onAnios([])}
-            className={`px-3 sm:px-2.5 py-1.5 sm:py-1 rounded-lg whitespace-nowrap transition-all ${!elegidos.length ? 'bg-white shadow text-sky-600' : 'text-slate-500 hover:text-slate-700'}`}
+            className={`px-3 sm:px-2.5 py-1.5 sm:py-1 rounded-lg whitespace-nowrap transition ${!elegidos.length ? 'bg-white shadow text-sky-600' : 'text-slate-500 hover:text-slate-700'}`}
           >
             Últimos 12m
           </button>
@@ -171,7 +171,7 @@ function SerieControls({ anios, elegidos, onAnios, keys, activos, onToggle }) {
               key={a}
               type="button" aria-pressed={elegidos.includes(a)}
               onClick={() => onAnios(alternar(elegidos, a))}
-              className={`px-3 sm:px-2.5 py-1.5 sm:py-1 rounded-lg whitespace-nowrap transition-all ${elegidos.includes(a) ? 'bg-white shadow text-sky-600' : 'text-slate-500 hover:text-slate-700'}`}
+              className={`px-3 sm:px-2.5 py-1.5 sm:py-1 rounded-lg whitespace-nowrap transition ${elegidos.includes(a) ? 'bg-white shadow text-sky-600' : 'text-slate-500 hover:text-slate-700'}`}
             >
               {a}
             </button>
@@ -186,7 +186,7 @@ function SerieControls({ anios, elegidos, onAnios, keys, activos, onToggle }) {
               key={k}
               onClick={() => onToggle(k)}
               title={on ? `Ocultar ${k}` : `Mostrar ${k}`}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 sm:py-1 rounded-full text-xs font-semibold border whitespace-nowrap flex-shrink-0 transition-all ${on ? 'text-white border-transparent shadow-sm' : 'bg-white text-slate-400 border-slate-200 hover:border-slate-300'}`}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 sm:py-1 rounded-full text-xs font-semibold border whitespace-nowrap flex-shrink-0 transition ${on ? 'text-white border-transparent shadow-sm' : 'bg-white text-slate-400 border-slate-200 hover:border-slate-300'}`}
               style={on ? { background: planColor(k) } : undefined}
             >
               <span className="w-1.5 h-1.5 rounded-full" style={{ background: on ? '#fff' : planColor(k) }} />
@@ -412,7 +412,7 @@ function FieldLabel({ children }) {
   return <label className="block text-xs font-semibold text-slate-500 mb-1.5 uppercase tracking-wide">{children}</label>
 }
 
-const inputCls = "w-full px-3 py-2.5 border border-slate-200 rounded-xl text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sky-400 focus:border-sky-400 transition-all"
+const inputCls = "w-full px-3 py-2.5 border border-slate-200 rounded-xl text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sky-400 focus:border-sky-400 transition"
 
 /** Section header inside drawer */
 function DrawerSection({ children }) {
@@ -448,7 +448,7 @@ function PlanDrawer({ editing, form, setForm, onSubmit, onClose }) {
               </h2>
               <p className="text-slate-400 text-xs mt-0.5">Configura las características y el precio.</p>
             </div>
-            <button onClick={onClose} className="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-all mt-0.5">
+            <button onClick={onClose} className="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition mt-0.5">
               <X size={20} />
             </button>
           </div>
@@ -481,11 +481,11 @@ function PlanDrawer({ editing, form, setForm, onSubmit, onClose }) {
                 <FieldLabel>Estado</FieldLabel>
                 <div className="flex bg-slate-100 p-1 rounded-xl">
                   <button type="button" onClick={() => setForm({ ...form, activo: true })}
-                    className={`flex-1 py-1.5 text-xs font-semibold rounded-lg transition-all ${form.activo ? 'bg-white shadow text-emerald-600' : 'text-slate-500 hover:text-slate-700'}`}>
+                    className={`flex-1 py-1.5 text-xs font-semibold rounded-lg transition ${form.activo ? 'bg-white shadow text-emerald-600' : 'text-slate-500 hover:text-slate-700'}`}>
                     Activo
                   </button>
                   <button type="button" onClick={() => setForm({ ...form, activo: false })}
-                    className={`flex-1 py-1.5 text-xs font-semibold rounded-lg transition-all ${!form.activo ? 'bg-white shadow text-slate-700' : 'text-slate-500 hover:text-slate-700'}`}>
+                    className={`flex-1 py-1.5 text-xs font-semibold rounded-lg transition ${!form.activo ? 'bg-white shadow text-slate-700' : 'text-slate-500 hover:text-slate-700'}`}>
                     Inactivo
                   </button>
                 </div>
@@ -765,7 +765,7 @@ export default function PlansPage() {
               <button
                 onClick={abrirOferta}
                 title="Generar oferta rápida para WhatsApp — imagen o texto, en COP o USD"
-                className="shrink-0 px-5 py-3 rounded-2xl text-sm font-bold text-white flex items-center gap-2 transition-all shadow-lg shadow-emerald-950/40 hover:brightness-110 hover:shadow-emerald-950/60"
+                className="shrink-0 px-5 py-3 rounded-2xl text-sm font-bold text-white flex items-center gap-2 transition shadow-lg shadow-emerald-950/40 hover:brightness-110 hover:shadow-emerald-950/60"
                 style={{ background: 'linear-gradient(135deg,#22c55e,#16a34a)' }}
               >
                 <Megaphone size={16} /> Oferta rápida
@@ -1028,7 +1028,7 @@ export default function PlansPage() {
               </div>
               <button
                 onClick={() => setChartZoom(false)}
-                className="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-all flex-shrink-0"
+                className="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition flex-shrink-0"
               >
                 <X size={20} />
               </button>

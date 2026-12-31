@@ -48,16 +48,17 @@ export function puenteGanancia({ actual, antes }) {
   ]
 }
 
-// Movimiento y abandono de los últimos 12 meses, según Retención. Cuántos hay hoy
+// Movimiento de los últimos 12 meses, con el que va en curso, según Retención. El
+// abandono es un promedio por mes: solo usa meses completos. Cuántos hay hoy
 // lo dice el Planificador: aquí solo están los que tienen activación registrada
 export function clientes(movimientos = []) {
   const ultimos = movimientos.slice(-12)
   if (!ultimos.length) return null
-  const previos = movimientos.slice(-13, -1)
   const suma = (k) => ultimos.reduce((s, m) => s + m[k], 0)
   // Ponderado: los que se fueron ÷ los que había al empezar cada mes
-  const base = previos.slice(-ultimos.length).reduce((s, m) => s + m.conServicio, 0)
-  const seFueron = movimientos.length > 12 ? suma('seVan') : movimientos.slice(1).reduce((s, m) => s + m.seVan, 0)
+  const completos = movimientos.filter(m => !m.parcial), l = completos.length > 12 ? completos.slice(-12) : completos.slice(1)
+  const base = completos.slice(-13, -1).slice(-l.length || Infinity).reduce((s, m) => s + m.conServicio, 0)
+  const seFueron = l.reduce((s, m) => s + m.seVan, 0)
   return { llegan: suma('llegan'), seVan: suma('seVan'), abandono: pct(seFueron, base), ultimos }
 }
 

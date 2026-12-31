@@ -262,7 +262,7 @@ function FieldLabel({ children }) {
   return <label className="block text-xs font-semibold text-slate-500 mb-1.5 uppercase tracking-wide">{children}</label>
 }
 
-const inputCls = "w-full px-3 py-2.5 border border-slate-200 rounded-xl text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-400 focus:border-indigo-400 transition-all"
+const inputCls = "w-full px-3 py-2.5 border border-slate-200 rounded-xl text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-400 focus:border-indigo-400 transition"
 const selectCls = inputCls
 
 /** Section header inside drawer */
@@ -312,7 +312,7 @@ function EquipoDrawer({
               </p>
             </div>
             <button onClick={onClose} data-testid="drawer-close-btn"
-              className="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-all mt-0.5">
+              className="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition mt-0.5">
               <X size={20} />
             </button>
           </div>

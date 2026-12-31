@@ -89,7 +89,7 @@ export function RecordatorioLote({ directo = false, titulo, screens, recordatori
 
   const enviar = () => {
     if (!listo) return
-    // Sin await antes de window.open: debe ocurrir dentro del clic
+    // Sin await antes de abrir WhatsApp: debe ocurrir dentro del clic
     const r = abrirWhatsApp(tel.numero, prep.mensaje)
     if (r.copiado || !r.abierta) { const aviso = avisoWhatsApp(r, { numero: tel.numero }); showToast(aviso.texto, aviso.tipo) }
     registrar(actual, 'whatsapp', etapa)
@@ -169,7 +169,7 @@ export function RecordatorioLote({ directo = false, titulo, screens, recordatori
               <span>{conteo.enviado || 0} enviados · {conteo.copiado || 0} copiados · {conteo.saltado || 0} saltados</span>
             </div>
             <div className="h-1.5 rounded-full bg-slate-200 overflow-hidden mb-3" aria-hidden="true">
-              <div className="h-full bg-emerald-500 transition-all" style={{ width: `${(indice / cola.length) * 100}%` }} />
+              <div className="h-full bg-emerald-500 transition-[width]" style={{ width: `${(indice / cola.length) * 100}%` }} />
             </div>
 
             <div className="flex flex-wrap items-center gap-1.5 mb-2">

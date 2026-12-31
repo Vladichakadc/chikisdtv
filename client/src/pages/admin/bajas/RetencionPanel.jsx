@@ -103,7 +103,7 @@ export function RetencionPanel() {
         <div>
           <h2 className="text-lg font-semibold text-brand-accent leading-tight flex items-center gap-2"><Gift size={18} className="text-emerald-600" /> Plan de retención</h2>
           <p className="dash-txt text-[13px] text-slate-600 mt-0.5 max-w-2xl">
-            Todas las bajas, de la más reciente a la más antigua, con su estado. A quienes no han vuelto se les envía la misma oferta agresiva sobre su último plan: <strong>{EST.descuento}% de descuento</strong>, plan anual destacado y solo {EST.vigenciaDias} días para decidir, con precio mensual, semestral y anual.
+            Todas las bajas, de la más reciente a la más antigua, con su estado. A quienes no han vuelto se les envía la misma oferta agresiva sobre su último plan: <strong>{EST.descuento}% de descuento</strong>, y solo {EST.vigenciaDias} días para decidir. En cada una marcas qué planes ofrecerle: mensual, semestral, anual o varios.
           </p>
         </div>
         {data && (

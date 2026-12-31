@@ -515,7 +515,7 @@ export default function DevicesPage() {
           <div className="flex flex-wrap gap-3">
             {tab === 'inventario' ? (
               <>
-                <button onClick={() => setShowExcel(true)} className="px-4 py-2.5 rounded-2xl bg-white/10 hover:bg-white/20 border border-white/10 text-sm font-bold text-white transition-all flex items-center gap-2">
+                <button onClick={() => setShowExcel(true)} className="px-4 py-2.5 rounded-2xl bg-white/10 hover:bg-white/20 border border-white/10 text-sm font-bold text-white transition flex items-center gap-2">
                   <Upload size={16} /> Subir Excel
                 </button>
                 <BotonExcel modulo="inventario" nombre="Inventario" hojas={[filteredInventario.map(r => ({ ...r, estado: estadoVisible(r) }))]} total={inventario.length} />
@@ -535,13 +535,13 @@ export default function DevicesPage() {
       <div className="flex gap-1 bg-slate-100 rounded-xl p-1.5 mb-6 w-fit dev-a2">
         <button
           onClick={() => setTab('inventario')}
-          className={`px-5 py-2 rounded-lg text-sm font-bold transition-all ${tab === 'inventario' ? 'bg-white text-indigo-700 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
+          className={`px-5 py-2 rounded-lg text-sm font-bold transition ${tab === 'inventario' ? 'bg-white text-indigo-700 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
         >
           <span className="flex items-center gap-2"><Package size={16} /> Inventario 2026</span>
         </button>
         <button
           onClick={() => setTab('clientes')}
-          className={`px-5 py-2 rounded-lg text-sm font-bold transition-all ${tab === 'clientes' ? 'bg-white text-indigo-700 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
+          className={`px-5 py-2 rounded-lg text-sm font-bold transition ${tab === 'clientes' ? 'bg-white text-indigo-700 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
         >
           <span className="flex items-center gap-2"><Tv size={16} /> Equipos por cliente</span>
         </button>
@@ -585,7 +585,7 @@ export default function DevicesPage() {
             placeholder={tab === 'inventario' ? 'Buscar por descripción, serie o proveedor...' : 'Buscar por cliente, dispositivo o MAC...'}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-10 pr-4 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-400 outline-none transition-all shadow-sm"
+            className="w-full pl-10 pr-4 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-400 outline-none transition shadow-sm"
           />
         </div>
         {tab === 'inventario' ? (
@@ -697,7 +697,7 @@ export default function DevicesPage() {
               </div>
               <div className="p-5 border-t border-slate-100 bg-slate-50 flex justify-end gap-3 flex-shrink-0">
                 <button type="button" onClick={() => setShowForm(false)} className="px-5 py-2.5 rounded-xl border border-gray-300 text-gray-600 hover:bg-gray-100 text-sm font-bold transition-colors">Cancelar</button>
-                <button type="submit" className="dev-cta px-6 py-2.5 rounded-xl text-sm font-bold text-white transition-all shadow-md">{editing ? 'Actualizar' : 'Crear'}</button>
+                <button type="submit" className="dev-cta px-6 py-2.5 rounded-xl text-sm font-bold text-white transition shadow-md">{editing ? 'Actualizar' : 'Crear'}</button>
               </div>
             </form>
           </div>
@@ -908,7 +908,7 @@ export default function DevicesPage() {
               </div>
               <div className="p-5 border-t border-slate-100 bg-slate-50 flex justify-end gap-3 flex-shrink-0">
                 <button type="button" onClick={() => setShowInvForm(false)} className="px-5 py-2.5 rounded-xl border border-gray-300 text-gray-600 hover:bg-gray-100 text-sm font-bold transition-colors">Cancelar</button>
-                <button type="submit" disabled={savingInv} className="dev-cta px-6 py-2.5 rounded-xl text-sm font-bold text-white transition-all shadow-md">
+                <button type="submit" disabled={savingInv} className="dev-cta px-6 py-2.5 rounded-xl text-sm font-bold text-white transition shadow-md">
                   {savingInv ? 'Guardando…' : invEditing ? 'Actualizar equipo' : esLote ? `Guardar ${cantidadNum} equipos` : 'Guardar equipo'}
                 </button>
               </div>

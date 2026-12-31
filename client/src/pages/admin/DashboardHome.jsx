@@ -354,7 +354,7 @@ export default function DashboardHome() {
                     <div className="w-full h-2 bg-gray-100 rounded-full mt-2 overflow-hidden">
                       <div
                         className={cn(
-                          'h-full rounded-full transition-all',
+                          'h-full rounded-full transition-[width]',
                           bi.ocupacion.pctOcupacionGlobal >= 90 ? 'bg-red-500' :
                           bi.ocupacion.pctOcupacionGlobal >= 75 ? 'bg-amber-400' : 'bg-green-500'
                         )}

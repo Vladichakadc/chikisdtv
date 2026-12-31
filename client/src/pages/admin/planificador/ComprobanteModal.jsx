@@ -166,7 +166,7 @@ export function ComprobanteModal({ row, onClose, onRegistrado, ultimoRecordatori
   }
 
   const handleWhatsAppMensaje = () => {
-    // Sin await antes de window.open: se mantiene dentro del gesto del usuario.
+    // Sin await antes de abrir WhatsApp: se mantiene dentro del gesto del usuario.
     // Computador → WhatsApp Web; celular → app (ver utils/telefono.js)
     const numero = numeroWhatsApp()
     const aviso = avisoWhatsApp(abrirWhatsApp(numero, mensaje), { numero })
@@ -199,7 +199,7 @@ export function ComprobanteModal({ row, onClose, onRegistrado, ultimoRecordatori
             <button
               onClick={() => cambiarVista('renovacion')}
               className={cn(
-                'flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-lg text-[12px] font-bold transition-all',
+                'flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-lg text-[12px] font-bold transition',
                 vista === 'renovacion' ? 'bg-white text-emerald-700 shadow-sm' : 'text-slate-500 hover:text-slate-700',
               )}
             >
@@ -208,7 +208,7 @@ export function ComprobanteModal({ row, onClose, onRegistrado, ultimoRecordatori
             <button
               onClick={() => cambiarVista('comprobante')}
               className={cn(
-                'flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-lg text-[12px] font-bold transition-all',
+                'flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-lg text-[12px] font-bold transition',
                 vista === 'comprobante' ? 'bg-white text-orange-700 shadow-sm' : 'text-slate-500 hover:text-slate-700',
               )}
             >
@@ -296,7 +296,7 @@ export function ComprobanteModal({ row, onClose, onRegistrado, ultimoRecordatori
               <button
                 onClick={handleCopiarMensaje}
                 disabled={cargando || ofertas.length === 0}
-                className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 hover:border-slate-300 transition-all disabled:opacity-50"
+                className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 hover:border-slate-300 transition disabled:opacity-50"
               >
                 {copiado ? <Check size={15} className="text-emerald-600" /> : <Copy size={15} />}
                 {copiado ? 'Copiado' : 'Copiar'}
@@ -304,7 +304,7 @@ export function ComprobanteModal({ row, onClose, onRegistrado, ultimoRecordatori
               <button
                 onClick={handleWhatsAppMensaje}
                 disabled={cargando || ofertas.length === 0}
-                className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold text-white transition-all disabled:opacity-50 shadow-sm hover:shadow-md"
+                className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold text-white transition disabled:opacity-50 shadow-sm hover:shadow-md"
                 style={{ background: 'linear-gradient(135deg,#22c55e,#16a34a)' }}
               >
                 <MessageCircle size={15} />
@@ -332,7 +332,7 @@ export function ComprobanteModal({ row, onClose, onRegistrado, ultimoRecordatori
               <button
                 onClick={handleCopiarImagen}
                 disabled={trabajando || cargando || vacio}
-                className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 hover:border-slate-300 transition-all disabled:opacity-50"
+                className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 hover:border-slate-300 transition disabled:opacity-50"
               >
                 {copiado ? <Check size={15} className="text-emerald-600" /> : <Copy size={15} />}
                 {copiado ? 'Copiado' : 'Copiar'}
@@ -340,7 +340,7 @@ export function ComprobanteModal({ row, onClose, onRegistrado, ultimoRecordatori
               <button
                 onClick={handleWhatsAppImagen}
                 disabled={trabajando || preparando || cargando || vacio}
-                className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold text-white transition-all disabled:opacity-50 shadow-sm hover:shadow-md"
+                className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold text-white transition disabled:opacity-50 shadow-sm hover:shadow-md"
                 style={{ background: 'linear-gradient(135deg,#22c55e,#16a34a)' }}
               >
                 {trabajando || preparando ? <Loader2 size={15} className="animate-spin" /> : <MessageCircle size={15} />}

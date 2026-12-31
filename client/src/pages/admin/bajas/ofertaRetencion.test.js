@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { construirOferta, preciosBase, redondear500, estrategiaDe, DESCUENTO_MAXIMO } from './ofertaRetencion'
+import { alternarModalidad, construirOferta, preciosBase, redondear500, estrategiaDe, DESCUENTO_MAXIMO } from './ofertaRetencion'
 
 const planes = [
   { nombre: 'Plan Mensual 1 Pantalla', precio: 15000, numeroPantallas: 1 },
@@ -47,6 +47,25 @@ describe('oferta de retención', () => {
     expect(mensaje).toContain('Llave BreB')
     expect(mensaje).toContain('Solo hasta el 26 de noviembre')
     expect(mensaje).toMatch(/Anual\* \(12 meses \+ 2 de regalo 🎁\).*\n.*⭐ \*Recomendado\*/)
+  })
+  it('el mensaje lleva solo los planes marcados y destaca uno de ellos', () => {
+    const o = construirOferta(cand(), planes, { descuento: 20, recomendado: 'anual', ofrecer: ['mensual', 'semestral'], hoy: '2026-11-19' })
+    expect(o.opciones.length).toBe(3)
+    expect(o.ofrecidas.map(x => x.clave)).toEqual(['mensual', 'semestral'])
+    expect(o.ofrecidas.find(x => x.recomendado).clave).toBe('mensual') // el anual no va: se destaca el que ya tenía
+    expect(o.mensaje).toContain('2️⃣ *Semestral*')
+    expect(/Anual|anual/.test(o.mensaje)).toBe(false)
+  })
+  it('con un solo plan no numera, no recomienda ni pide elegir', () => {
+    const { mensaje } = construirOferta(cand(), planes, { descuento: 20, recomendado: 'anual', ofrecer: ['anual'], hoy: '2026-11-19' })
+    expect(mensaje).toContain('👉 *Anual*')
+    expect(/1️⃣|⭐|que prefieres/.test(mensaje)).toBe(false)
+    expect(mensaje).toContain('Respóndeme *VUELVO* y envíame')
+  })
+  it('marcar y desmarcar: siempre queda uno y conservan su orden', () => {
+    expect(alternarModalidad(['anual'], 'mensual')).toEqual(['mensual', 'anual'])
+    expect(alternarModalidad(['mensual', 'anual'], 'anual')).toEqual(['mensual'])
+    expect(alternarModalidad(['anual'], 'anual')).toEqual(['anual'])
   })
   it('estrategia por motivo y utilidades', () => {
     expect(estrategiaDe()).toEqual(estrategiaDe('no_usa'))

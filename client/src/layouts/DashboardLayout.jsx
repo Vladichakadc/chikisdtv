@@ -13,6 +13,7 @@ import Protegido from '../components/ui/Protegido'
 import BajarParaActualizar from '../components/ui/BajarParaActualizar'
 import { LogoChiki } from '../components/ui/LogoChiki'
 import Buscador from '../components/buscador/Buscador'
+import WhatsAppNoAbrio from '../components/ui/WhatsAppNoAbrio'
 import AvisoRecordatorios from '../components/asistente/AvisoRecordatorios'
 
 /* ─── Estilos propios del shell: scrollbar fino, revelado del drawer,
@@ -132,7 +133,7 @@ export default function DashboardLayout() {
       {/* ─── Sidebar ─────────────────────────────────────────────────────── */}
       <aside
         className={cn(
-          'cx-motion relative z-50 flex flex-col text-white transition-all duration-300',
+          'cx-motion relative z-50 flex flex-col text-white transition-[width,transform] duration-300',
           'bg-gradient-to-b from-slate-900 via-slate-900 to-[#0a1120]',
           // Mobile: drawer fijo con borde redondeado
           'fixed inset-y-0 left-0 w-[19rem] max-w-[85vw]',
@@ -237,7 +238,7 @@ export default function DashboardLayout() {
                           aria-label={showLabels ? undefined : item.label}
                           className={({ isActive }) => cn(
                             'flex min-h-[42px] md:min-h-[38px] flex-1 items-center gap-3 rounded-xl px-3 py-2.5 md:py-2',
-                            'text-[13.5px] font-medium transition-all duration-200 touch-manipulation',
+                            'text-[13.5px] font-medium transition duration-200 touch-manipulation',
                             hasSubs && showLabels && 'pr-9',
                             !showLabels && 'md:justify-center md:px-0',
                             isActive
@@ -257,7 +258,7 @@ export default function DashboardLayout() {
                             onClick={() => setExpanded(prev => ({ ...prev, [item.to]: !prev[item.to] }))}
                             className={cn(
                               'absolute right-1.5 grid h-7 w-7 place-items-center rounded-lg',
-                              'text-slate-500 transition-all duration-200 hover:bg-white/10 hover:text-white',
+                              'text-slate-500 transition duration-200 hover:bg-white/10 hover:text-white',
                               (isSubActive || location.pathname === item.to) && 'text-white/80'
                             )}
                             aria-label={`${isExpanded ? 'Contraer' : 'Expandir'} ${item.label}`}
@@ -431,6 +432,7 @@ export default function DashboardLayout() {
       )}
       {buscando && <Protegido callado><Buscador onCerrar={cerrarBuscador} onPreguntar={preguntarAChiki} /></Protegido>}
       <Protegido callado><AvisoRecordatorios /></Protegido>
+      <Protegido callado><WhatsAppNoAbrio /></Protegido>
       <Protegido callado><Fiesta /></Protegido>
       <Protegido callado>{!asistente.abierto && chikiVisible() && <ChikiVivo onAbrir={abrirAsistente} onPreguntar={preguntarAChiki} />}</Protegido>
       {asistente.usado && (

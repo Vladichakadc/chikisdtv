@@ -64,10 +64,10 @@ export default function AnalisisInventarioPage() {
     estados: porEstado(filas),
     referencias: porReferencia(filas),
     proveedores: porProveedor(filas),
-    meses: porMes(filas),
+    meses: porMes(filas, 12, filtros.meses.length ? '' : todayStr().slice(0, 7)),
     antiguedad: antiguedadBodega(filas, todayStr()),
     costo: composicionCosto(filas),
-  }), [filas])
+  }), [filas, filtros.meses])
 
   const hayFiltros = Object.values(filtros).some(v => v.length > 0)
   const cambiar = (campo) => (valor) => setFiltros(f => ({ ...f, [campo]: valor }))

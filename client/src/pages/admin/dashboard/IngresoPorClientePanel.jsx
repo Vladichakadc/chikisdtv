@@ -105,7 +105,7 @@ export function IngresoPorClientePanel({ onClose }) {
                   placeholder="Buscar por cliente, nickname o ID…"
                   value={search}
                   onChange={e => setSearch(e.target.value)}
-                  className="w-full pl-10 pr-4 py-2 border border-orange-200 rounded-xl bg-white shadow-sm focus:ring-2 focus:ring-orange-400 focus:border-orange-400 outline-none transition-all text-sm"
+                  className="w-full pl-10 pr-4 py-2 border border-orange-200 rounded-xl bg-white shadow-sm focus:ring-2 focus:ring-orange-400 focus:border-orange-400 outline-none transition text-sm"
                 />
               </div>
             </div>

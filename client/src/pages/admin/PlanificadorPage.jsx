@@ -560,7 +560,7 @@ export default function PlanificadorPage() {
           <button
             onClick={() => (showEstatusPanel ? setShowEstatusPanel(false) : abrirEstatus())}
             className={cn(
-              'flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all whitespace-nowrap',
+              'flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-semibold transition whitespace-nowrap',
               showEstatusPanel
                 ? 'pl-estatus-btn-active'
                 : 'border border-purple-200 bg-white/80 text-purple-700 hover:bg-purple-50 hover:border-purple-400'

@@ -232,7 +232,7 @@ export function OfertaRapidaModal({ plan, planes = [], trmInicial, onClose }) {
           <button
             onClick={() => cambiarFormato('imagen')}
             className={cn(
-              'flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-lg text-[12px] font-bold transition-all',
+              'flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-lg text-[12px] font-bold transition',
               formato === 'imagen' ? 'bg-white text-orange-700 shadow-sm' : 'text-slate-500 hover:text-slate-700',
             )}
           >
@@ -241,7 +241,7 @@ export function OfertaRapidaModal({ plan, planes = [], trmInicial, onClose }) {
           <button
             onClick={() => cambiarFormato('texto')}
             className={cn(
-              'flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-lg text-[12px] font-bold transition-all',
+              'flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-lg text-[12px] font-bold transition',
               formato === 'texto' ? 'bg-white text-emerald-700 shadow-sm' : 'text-slate-500 hover:text-slate-700',
             )}
           >
@@ -260,7 +260,7 @@ export function OfertaRapidaModal({ plan, planes = [], trmInicial, onClose }) {
               onClick={() => elegirFamilia(f)}
               title={f.nombre}
               className={cn(
-                'px-1 py-1.5 rounded-lg text-[11px] font-bold transition-all truncate',
+                'px-1 py-1.5 rounded-lg text-[11px] font-bold transition truncate',
                 planSel?.nombre === f.nombre ? 'bg-white text-sky-700 shadow-sm' : 'text-slate-500 hover:text-slate-700',
               )}
             >
@@ -277,7 +277,7 @@ export function OfertaRapidaModal({ plan, planes = [], trmInicial, onClose }) {
                 onClick={() => seleccionarPlan(v)}
                 title={`${v.nombre} · ${v.numeroPantallas} pantalla${v.numeroPantallas === 1 ? '' : 's'} · ${formatCurrency(v.precio)}`}
                 className={cn(
-                  'h-8 px-2.5 rounded-lg text-[12px] font-bold border transition-all inline-flex items-center gap-1',
+                  'h-8 px-2.5 rounded-lg text-[12px] font-bold border transition inline-flex items-center gap-1',
                   planSel?.id === v.id
                     ? 'bg-sky-600 text-white border-sky-600 shadow-sm'
                     : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300',
@@ -291,7 +291,7 @@ export function OfertaRapidaModal({ plan, planes = [], trmInicial, onClose }) {
             <button
               onClick={() => setMoneda('COP')}
               className={cn(
-                'px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all',
+                'px-2.5 py-1 rounded-lg text-[11px] font-bold transition',
                 moneda === 'COP' ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500 hover:text-slate-700',
               )}
             >
@@ -300,7 +300,7 @@ export function OfertaRapidaModal({ plan, planes = [], trmInicial, onClose }) {
             <button
               onClick={() => setMoneda('USD')}
               className={cn(
-                'px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all',
+                'px-2.5 py-1 rounded-lg text-[11px] font-bold transition',
                 moneda === 'USD' ? 'bg-white text-emerald-700 shadow-sm' : 'text-slate-500 hover:text-slate-700',
               )}
             >
@@ -460,7 +460,7 @@ export function OfertaRapidaModal({ plan, planes = [], trmInicial, onClose }) {
               <button
                 onClick={handleCopiarImagen}
                 disabled={trabajando}
-                className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 hover:border-slate-300 transition-all disabled:opacity-50"
+                className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 hover:border-slate-300 transition disabled:opacity-50"
               >
                 {copiado ? <Check size={15} className="text-emerald-600" /> : <Copy size={15} />}
                 {copiado ? 'Copiado' : 'Copiar'}
@@ -468,7 +468,7 @@ export function OfertaRapidaModal({ plan, planes = [], trmInicial, onClose }) {
               <button
                 onClick={handleWhatsAppImagen}
                 disabled={trabajando || preparando}
-                className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold text-white transition-all disabled:opacity-50 shadow-sm hover:shadow-md"
+                className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold text-white transition disabled:opacity-50 shadow-sm hover:shadow-md"
                 style={{ background: 'linear-gradient(135deg,#22c55e,#16a34a)' }}
               >
                 {trabajando || preparando ? <Loader2 size={15} className="animate-spin" /> : <MessageCircle size={15} />}
@@ -498,14 +498,14 @@ export function OfertaRapidaModal({ plan, planes = [], trmInicial, onClose }) {
             <div className="grid grid-cols-2 gap-2.5 mt-4">
               <button
                 onClick={handleCopiarTexto}
-                className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 hover:border-slate-300 transition-all"
+                className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 hover:border-slate-300 transition"
               >
                 {copiado ? <Check size={15} className="text-emerald-600" /> : <Copy size={15} />}
                 {copiado ? 'Copiado' : 'Copiar'}
               </button>
               <button
                 onClick={handleWhatsAppTexto}
-                className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold text-white transition-all shadow-sm hover:shadow-md"
+                className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold text-white transition shadow-sm hover:shadow-md"
                 style={{ background: 'linear-gradient(135deg,#22c55e,#16a34a)' }}
               >
                 <MessageCircle size={15} />
