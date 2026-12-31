@@ -49,6 +49,19 @@ const PASOS = [
 ];
 
 const TERMINOS = [
+  [/\bestados? de (resultados?|perdidas|ganancias)\b|\bp ?y ?g\b/, 'El estado de resultados muestra si un período dejó ganancia o pérdida: ingresos, menos costos, menos gastos.', 'finanzas', ['Estado de resultados']],
+  [/\bbalance( general)?\b/, 'El balance general es la foto de un día: lo que tienes (activos), lo que debes (pasivos) y la diferencia, que es tu patrimonio.', 'finanzas', ['Balance general']],
+  [/\bflujo de (caja|efectivo)\b/, 'El flujo de caja es el dinero que entra y sale, y cuándo. Un negocio puede dar ganancia y quedarse sin caja si le pagan tarde.', 'gastos', ['¿Me alcanza la caja?', 'Escenarios de caja']],
+  [/\b(utilidad|ganancia|margen) net[oa]\b|\bneto\b/, 'Lo neto es lo que queda después de todo: recargas, equipos y también los gastos fijos. Lo bruto todavía no descuenta los gastos fijos.', 'gastos', ['Indicadores financieros', '¿Cuánto me queda después de los gastos fijos?']],
+  [/\b(utilidad|ganancia) bruta\b/, 'La ganancia bruta es lo que queda de las ventas después de pagar recargas, 4x1000 y equipos, antes de los gastos fijos.', 'finanzas', ['Estado de resultados']],
+  [/\bliquidez\b/, 'La liquidez es si tienes dinero a la mano para pagar lo que viene. Se puede ver con los meses de gastos que aguantaría tu caja.', 'gastos', ['Indicadores financieros']],
+  [/\bcapital de trabajo\b/, 'El capital de trabajo es el dinero que necesitas para operar mientras te pagan: caja y cartera, menos lo que debes pronto.', 'gastos', ['Balance general']],
+  [/\bcartera\b/, 'La cartera es el dinero que te deben tus clientes. Es tuya, pero no la puedes gastar hasta cobrarla.', 'planificador', ['¿Quién me debe?']],
+  [/\b(activos?|pasivos?|patrimonio)\b(?!.*\bclientes?\b)/, 'Los activos son lo que tienes, los pasivos lo que debes, y el patrimonio es la diferencia: lo que de verdad es tuyo.', 'finanzas', ['Balance general']],
+  [/\bcausacion\b|\bdevengo\b|\bdevengad[oa]\b/, 'Por causación se cuenta cada venta en los meses en que se presta el servicio; por caja, cuando entra el dinero. Aquí los ingresos van por caja.', 'finanzas', ['¿Cuánto me pagaron por adelantado?']],
+  [/\bdepreciacion\b/, 'La depreciación reparte el costo de un bien, como un computador, en los años que dura. La aplicación no la calcula: eso lo lleva tu contador.', 'finanzas'],
+  [/\b(costos?\b.*\bgastos?|gastos?\b.*\bcostos?)\b/, 'El costo es lo que pagas para poder vender, como recargas y equipos. El gasto es lo que pagas aunque no vendas, como internet o sueldos.', 'gastos', ['¿En qué se me van los costos?', '¿Cuáles son mis gastos fijos?']],
+  [/\b(roi|retorno( de (la )?inversion)?)\b/, 'El retorno (ROI) es cuánto ganas por cada peso que pones. Con 0,60, por cada $1.000 gastados te quedan $600 de ganancia.', 'finanzas', ['¿Cuánto gano por cada peso?']],
   [/\b(mrr|ingresos? recurrentes?|recurrente)\b/, 'El ingreso recurrente (MRR) es lo que te deja cada mes la venta de licencias, con cada plan repartido en sus meses. Un anual de $120.000 no cuenta completo en el mes en que lo pagan.', 'finanzas', ['¿Cuál es mi ingreso recurrente?']],
   [/\barr\b/, 'El ARR es el ingreso recurrente del último mes, hasta hoy, multiplicado por 12: lo que entraría en un año si se mantiene el ritmo.', 'finanzas', ['¿Cuál es mi ingreso recurrente?']],
   [/\b(ltv|valor de(l| un| cada) cliente)\b/, 'El valor de un cliente (LTV) es cuánto ha pagado en promedio cada cliente durante toda su relación contigo. Es ingreso, no ganancia.', 'finanzas', ['¿Cuánto vale un cliente?']],
