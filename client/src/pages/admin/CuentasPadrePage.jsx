@@ -213,7 +213,7 @@ function ConfirmDialog({ id, onConfirm, onCancel }) {
 function FieldLabel({ children }) {
   return <label className="block text-xs font-semibold text-slate-500 mb-1.5 uppercase tracking-wide">{children}</label>
 }
-const inputCls = "w-full px-3 py-2.5 border border-slate-200 rounded-xl text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-400 focus:border-indigo-400 transition-all"
+const inputCls = "w-full px-3 py-2.5 border border-slate-200 rounded-xl text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-400 focus:border-indigo-400 transition"
 const selectCls = inputCls
 
 function DrawerSection({ children }) {
@@ -245,7 +245,7 @@ function CuentaDrawer({ editing, form, f, onVerClave, onSubmit, onClose }) {
               </h2>
               <p className="text-slate-400 text-xs mt-0.5">Completa los datos operativos de la cuenta.</p>
             </div>
-            <button onClick={onClose} className="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-all mt-0.5"><X size={20} /></button>
+            <button onClick={onClose} className="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition mt-0.5"><X size={20} /></button>
           </div>
         </div>
 
@@ -406,7 +406,7 @@ function BiCardCP({ icon: Icon, label, value, sub, variant = 'light', tag, onCli
   const styles = { solid: 'bg-gradient-to-br from-indigo-500 to-blue-600 text-white shadow-md', light: 'bg-white border border-slate-200 text-indigo-700 shadow-sm', outline: 'bg-indigo-50/50 border border-indigo-100 text-indigo-800' }
   const iconBg  = { solid: 'bg-white/20', light: 'bg-indigo-50 text-indigo-500', outline: 'bg-indigo-100/50 text-indigo-500' }
   return (
-    <div className={`rounded-2xl p-5 transition-all hover:-translate-y-0.5 ${styles[variant]} ${onClick ? 'cursor-pointer hover:shadow-lg' : ''}`} onClick={onClick}>
+    <div className={`rounded-2xl p-5 transition hover:-translate-y-0.5 ${styles[variant]} ${onClick ? 'cursor-pointer hover:shadow-lg' : ''}`} onClick={onClick}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
           <p className={`text-xs font-bold uppercase tracking-wider mb-1 ${variant === 'solid' ? 'text-indigo-100' : 'text-slate-400'}`}>{label}</p>

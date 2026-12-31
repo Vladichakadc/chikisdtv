@@ -17,7 +17,7 @@ export function Button({ children, variant = 'primary', size = 'md', className, 
   return (
     <button
       className={cn(
-        'inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-all disabled:opacity-50 disabled:cursor-not-allowed',
+        'inline-flex items-center justify-center gap-2 rounded-lg font-medium transition disabled:opacity-50 disabled:cursor-not-allowed',
         'touch-manipulation select-none active:scale-[0.98]',
         variants[variant], sizes[size], className
       )}

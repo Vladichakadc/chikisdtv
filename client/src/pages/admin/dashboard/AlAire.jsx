@@ -23,7 +23,7 @@ function Segmento({ valor, titulo, detalle, tono, onClick, accion }) {
       <span className="min-w-0 flex-1">
         <span className="dash-txt block text-[15px] font-semibold text-brand-accent leading-snug">{titulo}</span>
         <span className="dash-txt block text-[13px] text-slate-500 leading-snug mt-0.5">{detalle}</span>
-        <span className="dash-txt hidden sm:inline-flex items-center gap-0.5 text-[13px] font-semibold text-brand-dark mt-2 group-hover:gap-1.5 transition-all">
+        <span className="dash-txt hidden sm:inline-flex items-center gap-0.5 text-[13px] font-semibold text-brand-dark mt-2 group-hover:gap-1.5 transition-[gap]">
           {accion} <ChevronRight size={14} />
         </span>
       </span>

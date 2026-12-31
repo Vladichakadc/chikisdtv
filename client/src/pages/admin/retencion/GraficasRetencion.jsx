@@ -59,7 +59,7 @@ export function MovimientoMensual({ movimientos = [], esMovil }) {
   const etiquetaRango = rango === 'todo' ? 'desde el inicio' : `en los últimos ${rango} meses`
   // Con muchas barras las cifras se montan: solo se etiquetan hasta 12 (móvil) o 24 meses
   const conCifras = datos.length <= (esMovil ? 12 : 24)
-  const cifra = (color, abajo) => function Cifra({ x, y, width, height, value }) {
+  const cifra = (color, abajo) => function Cifra({ x, y, width, height, value, index }) {
     const v = Math.abs(value || 0)
     if (!v || x == null) return null
     const arriba = Math.min(y, y + height), fondo = Math.max(y, y + height)
@@ -68,7 +68,7 @@ export function MovimientoMensual({ movimientos = [], esMovil }) {
     // Barras altas: la cifra va dentro, en blanco; barras bajas: fuera de la barra
     if (alto > 22) {
       const yy = abajo ? fondo - 6 : arriba + 13
-      return <text x={x + width / 2} y={yy} textAnchor="middle" fontSize={fs} fontWeight={700} fill="#fff">{v}</text>
+      return <text x={x + width / 2} y={yy} textAnchor="middle" fontSize={fs} fontWeight={700} fill={datos[index]?.parcial ? color : '#fff'}>{v}</text>
     }
     const yy = abajo ? fondo + 11 : arriba - 4
     return <text x={x + width / 2} y={yy} textAnchor="middle" fontSize={fs} fontWeight={700} fill={color} {...HALO}>{v}</text>

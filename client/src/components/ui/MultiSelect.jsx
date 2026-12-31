@@ -68,7 +68,7 @@ export function MultiSelect({ label, options, selected = [], onChange, placehold
         aria-haspopup="true"
         aria-expanded={open}
         className={cn(
-          'w-full px-3 py-2.5 md:py-2 min-h-[44px] md:min-h-0 text-base md:text-sm rounded-lg border border-ui-border bg-white flex items-center justify-between gap-2 shadow-sm transition-all',
+          'w-full px-3 py-2.5 md:py-2 min-h-[44px] md:min-h-0 text-base md:text-sm rounded-lg border border-ui-border bg-white flex items-center justify-between gap-2 shadow-sm transition',
           'focus:outline-none focus:ring-2 focus:ring-brand-primary focus:border-transparent',
           selected.length === 0 ? 'text-gray-400' : 'text-brand-accent font-medium',
           className

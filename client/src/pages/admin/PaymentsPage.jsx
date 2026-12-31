@@ -721,7 +721,7 @@ export default function PaymentsPage() {
             placeholder="Buscar por ID, nombre, nickname, pantalla, cuenta…"
             value={search}
             onChange={e => setSearch(e.target.value)}
-            className="w-full pl-10 pr-4 py-2.5 border border-emerald-200 rounded-xl bg-white shadow-sm focus:ring-2 focus:ring-emerald-400 focus:border-emerald-400 outline-none transition-all"
+            className="w-full pl-10 pr-4 py-2.5 border border-emerald-200 rounded-xl bg-white shadow-sm focus:ring-2 focus:ring-emerald-400 focus:border-emerald-400 outline-none transition"
           />
         </div>
 
@@ -999,12 +999,12 @@ export default function PaymentsPage() {
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1">ID Cliente</label>
                       <input value={form.customerId} onChange={f('customerId')}
-                        className="w-full px-3 py-2.5 border border-gray-200 rounded-xl bg-white focus:ring-2 focus:ring-emerald-400 focus:border-emerald-400 outline-none transition-all" />
+                        className="w-full px-3 py-2.5 border border-gray-200 rounded-xl bg-white focus:ring-2 focus:ring-emerald-400 focus:border-emerald-400 outline-none transition" />
                     </div>
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1">SKU</label>
                       <select value={form.sku} onChange={f('sku')}
-                        className="w-full px-3 py-2.5 border border-gray-200 rounded-xl bg-white focus:ring-2 focus:ring-emerald-400 focus:border-emerald-400 outline-none transition-all font-mono">
+                        className="w-full px-3 py-2.5 border border-gray-200 rounded-xl bg-white focus:ring-2 focus:ring-emerald-400 focus:border-emerald-400 outline-none transition font-mono">
                         <option value="">Seleccionar dispositivo…</option>
                         {form.sku && !skuOptions.includes(form.sku) && (
                           <option value={form.sku}>{form.sku} (actual)</option>
@@ -1018,17 +1018,17 @@ export default function PaymentsPage() {
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1">ID Pantalla</label>
                       <input value={form.idPantalla} onChange={f('idPantalla')}
-                        className="w-full px-3 py-2.5 border border-gray-200 rounded-xl bg-white focus:ring-2 focus:ring-emerald-400 focus:border-emerald-400 outline-none transition-all font-mono" />
+                        className="w-full px-3 py-2.5 border border-gray-200 rounded-xl bg-white focus:ring-2 focus:ring-emerald-400 focus:border-emerald-400 outline-none transition font-mono" />
                     </div>
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1">Cuenta ID</label>
                       <input value={form.cuentaId} onChange={f('cuentaId')}
-                        className="w-full px-3 py-2.5 border border-gray-200 rounded-xl bg-white focus:ring-2 focus:ring-emerald-400 focus:border-emerald-400 outline-none transition-all font-mono" />
+                        className="w-full px-3 py-2.5 border border-gray-200 rounded-xl bg-white focus:ring-2 focus:ring-emerald-400 focus:border-emerald-400 outline-none transition font-mono" />
                     </div>
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1">Cuenta</label>
                       <input value={form.cuenta} onChange={f('cuenta')}
-                        className="w-full px-3 py-2.5 border border-gray-200 rounded-xl bg-white focus:ring-2 focus:ring-emerald-400 focus:border-emerald-400 outline-none transition-all" />
+                        className="w-full px-3 py-2.5 border border-gray-200 rounded-xl bg-white focus:ring-2 focus:ring-emerald-400 focus:border-emerald-400 outline-none transition" />
                     </div>
                   </div>
                 </section>
@@ -1048,17 +1048,17 @@ export default function PaymentsPage() {
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1">Nombre</label>
                       <input value={form.nombre} onChange={f('nombre')}
-                        className="w-full px-3 py-2.5 border border-gray-200 rounded-xl bg-white focus:ring-2 focus:ring-emerald-400 focus:border-emerald-400 outline-none transition-all" />
+                        className="w-full px-3 py-2.5 border border-gray-200 rounded-xl bg-white focus:ring-2 focus:ring-emerald-400 focus:border-emerald-400 outline-none transition" />
                     </div>
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1">Apellido</label>
                       <input value={form.apellido} onChange={f('apellido')}
-                        className="w-full px-3 py-2.5 border border-gray-200 rounded-xl bg-white focus:ring-2 focus:ring-emerald-400 focus:border-emerald-400 outline-none transition-all" />
+                        className="w-full px-3 py-2.5 border border-gray-200 rounded-xl bg-white focus:ring-2 focus:ring-emerald-400 focus:border-emerald-400 outline-none transition" />
                     </div>
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1">Nickname</label>
                       <select value={form.nickname} onChange={f('nickname')}
-                        className="w-full px-3 py-2.5 border border-gray-200 rounded-xl bg-white focus:ring-2 focus:ring-emerald-400 focus:border-emerald-400 outline-none transition-all">
+                        className="w-full px-3 py-2.5 border border-gray-200 rounded-xl bg-white focus:ring-2 focus:ring-emerald-400 focus:border-emerald-400 outline-none transition">
                         <option value="">Seleccionar nickname…</option>
                         {form.nickname && !nicknames.some(n => n.nickname === form.nickname) && (
                           <option value={form.nickname}>{form.nickname} (actual)</option>
@@ -1071,7 +1071,7 @@ export default function PaymentsPage() {
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1">Tipo Fire</label>
                       <select value={form.tipoFire} onChange={f('tipoFire')}
-                        className="w-full px-3 py-2.5 border border-gray-200 rounded-xl bg-white focus:ring-2 focus:ring-emerald-400 focus:border-emerald-400 outline-none transition-all">
+                        className="w-full px-3 py-2.5 border border-gray-200 rounded-xl bg-white focus:ring-2 focus:ring-emerald-400 focus:border-emerald-400 outline-none transition">
                         <option value="">Seleccionar equipo…</option>
                         {form.tipoFire && ![
                           'FireTV Stick', 'FireTV Stick 4K', 'FireTV Stick 4K Max', 'FireTV Cube', 'FireTV TV',
@@ -1096,7 +1096,7 @@ export default function PaymentsPage() {
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1">Estado</label>
                       <select value={form.estado} onChange={f('estado')}
-                        className="w-full px-3 py-2.5 border border-gray-200 rounded-xl bg-white focus:ring-2 focus:ring-emerald-400 focus:border-emerald-400 outline-none transition-all">
+                        className="w-full px-3 py-2.5 border border-gray-200 rounded-xl bg-white focus:ring-2 focus:ring-emerald-400 focus:border-emerald-400 outline-none transition">
                         <option value="">—</option>
                         <option>Activo</option>
                         <option>Desactivado</option>
@@ -1106,7 +1106,7 @@ export default function PaymentsPage() {
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1">Cortesía</label>
                       <select value={form.cortesia} onChange={f('cortesia')}
-                        className="w-full px-3 py-2.5 border border-gray-200 rounded-xl bg-white focus:ring-2 focus:ring-emerald-400 focus:border-emerald-400 outline-none transition-all">
+                        className="w-full px-3 py-2.5 border border-gray-200 rounded-xl bg-white focus:ring-2 focus:ring-emerald-400 focus:border-emerald-400 outline-none transition">
                         <option value="">—</option>
                         <option>SI</option>
                         <option>NO</option>
@@ -1115,17 +1115,17 @@ export default function PaymentsPage() {
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1">Pantallas</label>
                       <input type="number" min="1" value={form.pantallas} onChange={f('pantallas')}
-                        className="w-full px-3 py-2.5 border border-gray-200 rounded-xl bg-white focus:ring-2 focus:ring-emerald-400 focus:border-emerald-400 outline-none transition-all" />
+                        className="w-full px-3 py-2.5 border border-gray-200 rounded-xl bg-white focus:ring-2 focus:ring-emerald-400 focus:border-emerald-400 outline-none transition" />
                     </div>
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1">Tipo Pantalla</label>
                       <input value={form.tipoPantalla} onChange={f('tipoPantalla')}
-                        className="w-full px-3 py-2.5 border border-gray-200 rounded-xl bg-white focus:ring-2 focus:ring-emerald-400 focus:border-emerald-400 outline-none transition-all" />
+                        className="w-full px-3 py-2.5 border border-gray-200 rounded-xl bg-white focus:ring-2 focus:ring-emerald-400 focus:border-emerald-400 outline-none transition" />
                     </div>
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1">Cuenta Dedicada</label>
                       <select value={form.cuentaDedicada} onChange={f('cuentaDedicada')}
-                        className="w-full px-3 py-2.5 border border-gray-200 rounded-xl bg-white focus:ring-2 focus:ring-emerald-400 focus:border-emerald-400 outline-none transition-all">
+                        className="w-full px-3 py-2.5 border border-gray-200 rounded-xl bg-white focus:ring-2 focus:ring-emerald-400 focus:border-emerald-400 outline-none transition">
                         <option value="">—</option>
                         <option>SI</option>
                         <option>NO</option>
@@ -1143,25 +1143,25 @@ export default function PaymentsPage() {
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1">Fecha <span className="text-red-500">*</span></label>
                       <input type="date" value={form.fecha} onChange={f('fecha')} required
-                        className="w-full px-3 py-2.5 border border-gray-200 rounded-xl bg-white focus:ring-2 focus:ring-emerald-400 focus:border-emerald-400 outline-none transition-all" />
+                        className="w-full px-3 py-2.5 border border-gray-200 rounded-xl bg-white focus:ring-2 focus:ring-emerald-400 focus:border-emerald-400 outline-none transition" />
                     </div>
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1">
                         Fecha de Alta <span className="text-gray-400 font-normal normal-case">(opcional)</span>
                       </label>
                       <input type="date" value={form.fechaAlta} onChange={f('fechaAlta')}
-                        className="w-full px-3 py-2.5 border border-gray-200 rounded-xl bg-white focus:ring-2 focus:ring-emerald-400 focus:border-emerald-400 outline-none transition-all" />
+                        className="w-full px-3 py-2.5 border border-gray-200 rounded-xl bg-white focus:ring-2 focus:ring-emerald-400 focus:border-emerald-400 outline-none transition" />
                     </div>
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1">Año</label>
                       <input value={form.anio} onChange={e => setForm(p => ({ ...p, anio: e.target.value.replace(/\D/g, '').slice(0, 4) }))}
                         inputMode="numeric" maxLength={4} placeholder="AAAA" aria-label="Año"
-                        className="w-full px-3 py-2.5 border border-gray-200 rounded-xl bg-white focus:ring-2 focus:ring-emerald-400 focus:border-emerald-400 outline-none transition-all" />
+                        className="w-full px-3 py-2.5 border border-gray-200 rounded-xl bg-white focus:ring-2 focus:ring-emerald-400 focus:border-emerald-400 outline-none transition" />
                     </div>
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1">Mes</label>
                       <select value={form.mes} onChange={f('mes')}
-                        className="w-full px-3 py-2.5 border border-gray-200 rounded-xl bg-white focus:ring-2 focus:ring-emerald-400 focus:border-emerald-400 outline-none transition-all">
+                        className="w-full px-3 py-2.5 border border-gray-200 rounded-xl bg-white focus:ring-2 focus:ring-emerald-400 focus:border-emerald-400 outline-none transition">
                         <option value="">—</option>
                         {MESES.map(m => (
                           <option key={m}>{m}</option>
@@ -1176,7 +1176,7 @@ export default function PaymentsPage() {
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1">Medio de Pago</label>
                       <select value={form.medioPago} onChange={f('medioPago')}
-                        className="w-full px-3 py-2.5 border border-gray-200 rounded-xl bg-white focus:ring-2 focus:ring-emerald-400 focus:border-emerald-400 outline-none transition-all">
+                        className="w-full px-3 py-2.5 border border-gray-200 rounded-xl bg-white focus:ring-2 focus:ring-emerald-400 focus:border-emerald-400 outline-none transition">
                         <option value="">—</option>
                         {form.medioPago && !medioPagoOptions.includes(form.medioPago) && (
                           <option value={form.medioPago}>{form.medioPago} (actual)</option>
@@ -1187,12 +1187,12 @@ export default function PaymentsPage() {
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1">Cantidad</label>
                       <input type="number" min="1" value={form.itemQuantity} onChange={f('itemQuantity')}
-                        className="w-full px-3 py-2.5 border border-gray-200 rounded-xl bg-white focus:ring-2 focus:ring-emerald-400 focus:border-emerald-400 outline-none transition-all" />
+                        className="w-full px-3 py-2.5 border border-gray-200 rounded-xl bg-white focus:ring-2 focus:ring-emerald-400 focus:border-emerald-400 outline-none transition" />
                     </div>
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1">Tipo de Pago</label>
                       <select value={form.tipoPago} onChange={f('tipoPago')}
-                        className="w-full px-3 py-2.5 border border-gray-200 rounded-xl bg-white focus:ring-2 focus:ring-emerald-400 focus:border-emerald-400 outline-none transition-all">
+                        className="w-full px-3 py-2.5 border border-gray-200 rounded-xl bg-white focus:ring-2 focus:ring-emerald-400 focus:border-emerald-400 outline-none transition">
                         <option value="">—</option>
                         {form.tipoPago && !['Renovacion', 'Activacion', 'Activacion Pantalla', 'Cortesia', 'Cambio de Plan'].includes(form.tipoPago) && (
                           <option value={form.tipoPago}>{form.tipoPago} (actual)</option>
@@ -1206,7 +1206,7 @@ export default function PaymentsPage() {
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1">Tipo de Plan</label>
                       <select value={form.tipoPlan} onChange={f('tipoPlan')}
-                        className="w-full px-3 py-2.5 border border-gray-200 rounded-xl bg-white focus:ring-2 focus:ring-emerald-400 focus:border-emerald-400 outline-none transition-all">
+                        className="w-full px-3 py-2.5 border border-gray-200 rounded-xl bg-white focus:ring-2 focus:ring-emerald-400 focus:border-emerald-400 outline-none transition">
                         <option value="">—</option>
                         {form.tipoPlan && !tipoPlanOptions.includes(form.tipoPlan) && (
                           <option value={form.tipoPlan}>{form.tipoPlan} (actual)</option>
@@ -1228,7 +1228,7 @@ export default function PaymentsPage() {
                 </button>
                 <button
                   type="submit"
-                  className="pg-cta px-6 py-2.5 rounded-xl text-sm font-bold text-white transition-all shadow-md hover:shadow-lg"
+                  className="pg-cta px-6 py-2.5 rounded-xl text-sm font-bold text-white transition shadow-md hover:shadow-lg"
                 >
                   {editing ? 'Guardar cambios' : 'Crear venta'}
                 </button>

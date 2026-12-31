@@ -233,7 +233,7 @@ function FieldLabel({ children }) {
   return <label className="block text-xs font-semibold text-slate-500 mb-1.5 uppercase tracking-wide">{children}</label>
 }
 
-const inputCls = "w-full px-3 py-2.5 border border-slate-200 rounded-xl text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-400 focus:border-teal-400 transition-all"
+const inputCls = "w-full px-3 py-2.5 border border-slate-200 rounded-xl text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-400 focus:border-teal-400 transition"
 const selectCls = inputCls
 
 function DrawerSection({ children, icon: Icon }) {
@@ -270,7 +270,7 @@ function ClientDrawer({ editing, form, f, rows, onSubmit, onClose }) {
               </h2>
               <p className="text-slate-400 text-xs mt-0.5">Gestión de datos demográficos y de contacto.</p>
             </div>
-            <button onClick={onClose} className="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-all mt-0.5">
+            <button onClick={onClose} className="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition mt-0.5">
               <X size={20} />
             </button>
           </div>

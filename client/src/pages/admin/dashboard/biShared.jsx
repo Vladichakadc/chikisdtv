@@ -101,7 +101,7 @@ export function ModuleStatCard({ icon: Icon, label, value, sub, variant, onClick
   return (
     <div
       className={cn(
-        styles[variant], 'rounded-xl p-5 shadow-md hover:shadow-lg transition-all hover:-translate-y-0.5',
+        styles[variant], 'rounded-xl p-5 shadow-md hover:shadow-lg transition hover:-translate-y-0.5',
         interactive && 'cursor-pointer'
       )}
       {...(interactive ? {
