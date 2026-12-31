@@ -133,13 +133,14 @@ export const porGarantia = (ventas) => [['Vigente', '#0b7a55'], ['Vencida', '#94
   .map(([nombre, color]) => ({ nombre, color, valor: ventas.filter(v => v._garantia === nombre).length }))
   .filter(g => g.valor > 0)
 
-// Últimos `max` meses hasta la venta más reciente, con los meses en cero
-export function porMes(ventas, max = 12) {
+// Últimos `max` meses con los meses en cero. `hasta`: el mes en curso, aunque aún no
+// tenga ventas; sin él llega hasta la venta más reciente
+export function porMes(ventas, max = 12, hasta = '') {
   const grupos = new Map(agrupar(ventas.filter(v => v._ym), '_ym').map(g => [g.nombre, g]))
   if (!grupos.size) return []
   const claves = [...grupos.keys()].sort()
   const out = []
-  let [a, m] = claves[claves.length - 1].split('-').map(Number)
+  let [a, m] = [claves[claves.length - 1], hasta].sort().at(-1).split('-').map(Number)
   while (out.length < max) {
     const mes = `${a}-${String(m).padStart(2, '0')}`
     if (mes < claves[0]) break

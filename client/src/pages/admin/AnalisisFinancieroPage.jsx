@@ -60,7 +60,7 @@ const METODOLOGIA = (
       <li><strong>Ganancia (EBITDA):</strong> ingresos menos costos. No descuenta los gastos fijos (internet, publicidad, sueldos): la ganancia después de pagarlos está en Gastos y Metas.</li>
       <li><strong>Por qué no hay filtro por plan:</strong> las recargas no se registran por plan, y el margen saldría falso. El margen estimado por plan está en Análisis Costo Pantalla.</li>
       <li><strong>Ingreso repartido por meses:</strong> solo licencias. Empieza en el mes del pago y no descuenta bajas. Los pagos sin un plan reconocido se dejan completos en su mes.</li>
-      <li><strong>Mes en curso:</strong> suma en los totales, pero no entra en promedios, mejor mes ni comparaciones.</li>
+      <li><strong>Mes en curso:</strong> suma en los totales y se compara con los mismos días del año anterior. No entra en los promedios por mes ni en el mes más bajo, porque aún no termina.</li>
     </ul>
   </Plegable>
 )
@@ -74,7 +74,7 @@ const PESTANAS = [
   { clave: 'detalle', texto: 'Detalle por mes', icon: CalendarDays },
 ]
 
-// Tendencia de los últimos 12 meses cerrados del período en cada tarjeta
+// Tendencia de los últimos 12 meses del período, con el que va en curso, en cada tarjeta
 const SERIE = { ingresos: 'ingresos', costos: 'costos', ganancia: 'ganancia', margen: 'margen', dolar: 'trm' }
 
 export default function AnalisisFinancieroPage() {
@@ -171,7 +171,7 @@ export default function AnalisisFinancieroPage() {
             <TarjetaIndicador key={k.clave} titulo={k.titulo} valor={k.valor} detalle={k.alerta ? `${k.nota ? `${k.nota} · ` : ''}${k.alerta}` : k.nota}
               tono={k.alerta || (k.clave === 'ganancia' && t.ganancia < 0) ? 'alerta' : undefined}
               cambio={{ valor: k.cambio, invertido: k.clave === 'costos', texto: c ? `vs ${c.anio}` : '' }}
-              serie={SERIE[k.clave] && data.serie.filter(m => !m.parcial && m[SERIE[k.clave]] != null).slice(-12).map(m => m[SERIE[k.clave]])}
+              serie={SERIE[k.clave] && data.serie.filter(m => m[SERIE[k.clave]] != null).slice(-12).map(m => m[SERIE[k.clave]])}
               onClick={() => setExplicar({ title: k.titulo, value: k.completo || k.valor, icon, queEs: k.queEs, comoSeCalcula: k.comoSeCalcula, origen: `Pagos, Venta de Equipos y Costo Pantalla · ${periodo}.` })} />
           )
         })}

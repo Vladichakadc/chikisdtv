@@ -61,3 +61,7 @@ it('por mes: orden cronológico, meses en cero y máximo', () => {
   expect(porMes(ventas, 2).map(m => m.mes)).toEqual(['2026-02', '2026-03'])
   expect(porMes([])).toEqual([])
 })
+
+it('por mes: el mes en curso aparece aunque aún no tenga ventas', () => {
+  expect(porMes(ventas, 3, '2026-04').map(m => [m.mes, m.unidades])).toEqual([['2026-02', 0], ['2026-03', 1], ['2026-04', 0]])
+})

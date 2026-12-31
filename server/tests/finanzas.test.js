@@ -25,6 +25,11 @@ const datos = {
 const calc = (f) => calcularFinanzas(datos, f, hoy);
 
 describe('Análisis Financiero', () => {
+  test('el mes en curso siempre aparece, aunque aún no tenga movimientos', () => {
+    const r = calcularFinanzas(datos, undefined, { anioActual: 2026, mesActual: 4, mesesCerrados: 3 });
+    assert.deepEqual([r.serie.at(-1).mes, r.serie.at(-1).ingresos, r.serie.at(-1).parcial], ['2026-04', 0, true]);
+    assert.deepEqual(calcularFinanzas({ ventas: [], equipos: [], costos: [] }, undefined, hoy).serie, []);
+  });
   test('sin filtros suma las dos líneas', () => {
     const r = calc();
     assert.equal(r.totales.ingLicencias, 1850);

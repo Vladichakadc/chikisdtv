@@ -114,10 +114,10 @@ function calcularFinanzas({ ventas, equipos, costos }, filtros = {}, periodo = g
     anotar(c, { recargas: num(c.costoCOP), impuesto: num(c.impuesto4x100COP) });
     if (num(c.trm) > 0) { m.trmSuma += num(c.trm); m.trmN += 1; }
   }
-  // Sin huecos: un mes sin ventas de la línea es un mes en $0, hasta el último
-  // mes con registros del negocio.
+  // Sin huecos: un mes sin ventas de la línea es un mes en $0, hasta el que
+  // va en curso (o el último con registros, si alguno quedó con fecha futura).
   const inicio = [...porMes.keys()].sort()[0];
-  const fin = [...ventas, ...equipos, ...costos].map(claveMes).filter(Boolean).sort().at(-1);
+  const fin = [...ventas, ...equipos, ...costos].map(claveMes).filter(Boolean).concat(inicio ? `${periodo.anioActual}-${String(periodo.mesActual).padStart(2, '0')}` : []).sort().at(-1);
   for (let ym = inicio; ym && ym <= fin; ym = sumarMeses(ym, 1)) mes(ym);
   const todos = [...porMes.keys()].sort().map(ym => {
     const { trmSuma, trmN, alDia, ...m } = porMes.get(ym);

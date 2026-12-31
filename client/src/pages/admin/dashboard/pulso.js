@@ -53,8 +53,9 @@ export function calcularPulso({ bi, operacion, retencion, stats } = {}, { compar
   const mov = (retencion?.movimientos || []).slice(-12)
   const ult3 = mov.slice(-3)
   const neto3 = ult3.reduce((s, m) => s + m.neto, 0)
-  const ultimo = mov[mov.length - 1]
-  const penultimo = mov[mov.length - 2]
+  const completos = mov.filter(m => !m.parcial), va = mov.find(m => m.parcial)
+  const ultimo = completos.at(-1)
+  const penultimo = completos.at(-2)
   const churnMes = ultimo && penultimo?.conServicio ? r1((ultimo.seVan / penultimo.conServicio) * 100) : null
   const churnSerie = mov.map((m, i) => ({ key: m.mes, etiqueta: MESES[Number(m.mes.slice(5)) - 1], valor: i > 0 && mov[i - 1].conServicio ? r1((m.seVan / mov[i - 1].conServicio) * 100) : 0 }))
 
@@ -135,7 +136,7 @@ export function calcularPulso({ bi, operacion, retencion, stats } = {}, { compar
       serie: mov.map(m => ({ key: m.mes, etiqueta: MESES[Number(m.mes.slice(5)) - 1], valor: m.neto })), serieFormato: 'entero', serieTipo: 'barras',
       explicacion: {
         queEs: 'Si la base de clientes está creciendo o encogiendo: clientes nuevos menos los que dejaron de renovar.',
-        comoSeCalcula: 'Suma de los últimos 3 meses ya terminados (quien aún no renueva este mes no se puede dar por perdido): clientes con su primera activación − clientes cuyo último plan terminó sin renovar.',
+        comoSeCalcula: 'Suma de los últimos 3 meses, con el que va en curso: clientes con su primera activación − clientes cuyo último plan terminó sin renovar. Este mes solo cuentan los que ya pasaron su día de renovar.',
         origen: 'Análisis de Retención (ventas de licencias).',
         action: { label: 'Ver Análisis de Retención', ruta: '/admin/retencion' },
       },
@@ -144,11 +145,11 @@ export function calcularPulso({ bi, operacion, retencion, stats } = {}, { compar
       id: 'churn', grupo: 'negocio', titulo: 'Abandono del último mes',
       valor: churnMes, formato: 'pct',
       delta: null, deltaTexto: '',
-      detalle: ultimo ? `${ultimo.seVan} de ${penultimo?.conServicio ?? 0} clientes no renovaron · meta: menos de 5%` : 'Sin datos',
+      detalle: ultimo ? `${ultimo.seVan} de ${penultimo?.conServicio ?? 0} clientes no renovaron${va ? ` · en ${MESES[Number(va.mes.slice(5)) - 1]} van ${va.seVan}` : ''} · meta: menos de 5%` : 'Sin datos',
       tono: churnMes == null ? 'neutro' : tono(churnMes < 5, churnMes < 8),
       serie: churnSerie, serieFormato: 'pct', invertido: true,
       explicacion: {
-        queEs: 'Qué parte de los clientes con servicio dejó de renovar en el último mes cerrado (churn).',
+        queEs: 'Qué parte de los clientes con servicio dejó de renovar en el último mes completo (churn). La gráfica muestra también el mes en curso, hasta hoy.',
         comoSeCalcula: 'Clientes que se fueron en el mes ÷ clientes con servicio al cierre del mes anterior. En suscripciones, menos de 5% mensual es sano.',
         origen: 'Análisis de Retención.',
         action: { label: 'Ver Análisis de Retención', ruta: '/admin/retencion' },

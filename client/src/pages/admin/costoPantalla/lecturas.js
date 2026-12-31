@@ -84,6 +84,9 @@ export function analizar(filas, filtros, hoy) {
   const sel = base.filter(f => (!anios.length || anios.includes(f.anio)) && (!meses.length || meses.includes(String(f.m))))
   const porClave = (a, b) => a.clave.localeCompare(b.clave)
   const serie = agrupar(sel, f => f.mes).sort(porClave).map(x => ({ ...x, mes: x.clave, parcial: x.clave === hoy.slice(0, 7) }))
+  // El mes en curso siempre aparece, aunque aún no tenga recargas
+  const mesHoy = hoy.slice(0, 7)
+  if (serie.length && serie.at(-1).mes < mesHoy && (!anios.length || anios.includes(mesHoy.slice(0, 4))) && (!meses.length || meses.includes(String(Number(mesHoy.slice(5)))))) serie.push({ ...resumir([]), clave: mesHoy, mes: mesHoy, parcial: true })
   const conCosto = serie.filter(x => x.porPantalla && !x.parcial)
   const anioMeta = anios.length === 1 ? anios[0] : anios.length ? null : hoy.slice(0, 4)
   return {
@@ -154,7 +157,7 @@ export function tarjetas(d, { comparaPeriodo, pantallas }) {
     },
     {
       clave: 'mejorMes', titulo: 'Mes más económico', valor: d.mejorMes ? nombreMes(d.mejorMes.mes, { corto: true }) : '—', nota: d.mejorMes ? `${fmtPesos(d.mejorMes.porPantalla)} por pantalla` : 'sin meses completos',
-      queEs: 'El mes cerrado con el menor costo por pantalla.', comoSeCalcula: d.peorMes ? `El más caro fue **${nombreMes(d.peorMes.mes)}**, con **${fmtPesos(d.peorMes.porPantalla)}** por pantalla.` : 'Aún no hay meses cerrados en este período.',
+      queEs: 'El mes completo con el menor costo por pantalla. El que va en curso no compite: una sola recarga lo haría ganar.', comoSeCalcula: d.peorMes ? `El más caro fue **${nombreMes(d.peorMes.mes)}**, con **${fmtPesos(d.peorMes.porPantalla)}** por pantalla.` : 'Aún no hay meses completos en este período.',
     },
     {
       clave: 'ahorro', titulo: ahorro == null || ahorro >= 0 ? 'Ahorro al año' : 'Sobrecosto al año', valor: ahorro == null ? '—' : fmtPesosCorto(Math.abs(ahorro) * 12), completo: ahorro == null ? '—' : fmtPesos(Math.abs(ahorro) * 12),

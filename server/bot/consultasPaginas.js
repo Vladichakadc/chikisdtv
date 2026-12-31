@@ -40,7 +40,7 @@ const grupoRetencion = (campo, que, unidad) => async () => {
   const r = await analisisRetencion({}), l = r[campo].filter(x => x.clientes);
   if (!l.length) return { texto: 'Aún no hay activaciones suficientes para medirlo.', enlaces: RETENCION };
   const buenos = l.filter(x => x.clientes >= POCOS && !/^sin /i.test(x.nombre)), mejor = [...buenos].sort((a, b) => b.pct - a.pct)[0];
-  return { texto: `${que(l, mejor)} Con corte a ${nombreMes(r.corte)}.`, ...recortar(l.map(x => fila(x.nombre, `${n(x.clientes, unidad, `${unidad}s`)} · ${x.siguen === 1 ? 'sigue 1' : `siguen ${x.siguen}`} (${pct(x.pct)})`))), enlaces: RETENCION };
+  return { texto: `${que(l, mejor)} Cuenta hasta hoy.`, ...recortar(l.map(x => fila(x.nombre, `${n(x.clientes, unidad, `${unidad}s`)} · ${x.siguen === 1 ? 'sigue 1' : `siguen ${x.siguen}`} (${pct(x.pct)})`))), enlaces: RETENCION };
 };
 const masSeQueda = (l, m) => (m ? `El grupo que más se queda es ${m.nombre}: siguen ${m.siguen} de ${m.clientes} (${pct(m.pct)}).` : `Ningún grupo tiene ${POCOS} clientes o más para comparar en serio.`);
 const planEntrada = grupoRetencion('porPlanEntrada', (l, m) => `La mayoría entra con ${l.reduce((a, b) => (b.clientes > a.clientes ? b : a)).nombre}. ${m && l.length > 1 ? masSeQueda(l, m) : ''}`.trim(), 'cliente');

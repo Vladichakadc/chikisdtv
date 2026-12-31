@@ -150,4 +150,46 @@ describe('calcularRetencion', () => {
     const valores = r3.curva.slice(0, 4).map(p => p.pct)
     assert.deepEqual([...valores].sort((a, b) => b - a), valores);
   });
+
+  // Con la fecha de hoy se ve el mes en curso, sin dar por perdido a quien aún no vence
+  describe('mes en curso', () => {
+    const lista = [
+      v('A', '2026-01-10', 'Activacion Pantalla'), v('A', '2026-05-28', 'Renovacion'), // vence el 28 de junio
+      v('B', '2026-02-05', 'Activacion Pantalla'), v('B', '2026-05-05', 'Renovacion'), // venció el 5 de junio
+      v('C', '2026-03-10', 'Activacion Pantalla'), v('C', '2026-06-10', 'Renovacion'), // ya renovó
+      v('D', '2026-06-12', 'Activacion Pantalla'), // llegó este mes
+      v('E', '2025-06-08', 'Activacion Pantalla'), v('F', '2025-06-25', 'Activacion Pantalla'), // hace un año: antes y después del día 15
+    ];
+    const h = calcularRetencion(lista, { hoy: '2026-06-15' });
+
+    test('llega hasta hoy y separa a quien aún no vence', () => {
+      assert.equal(h.hasta, '2026-06');
+      assert.equal(h.corte, '2026-05');
+      assert.deepEqual(h.movimientos.at(-1), { mes: '2026-06', llegan: 1, seVan: 1, neto: 0, conServicio: 3, parcial: true, porRenovar: 1 });
+      assert.equal(h.totalClientes, 6);
+      assert.equal(h.siguenHoy, 3); // A, C y D
+      assert.deepEqual(h.clientes.filter(c => c.sigue).map(c => c.id), ['A', 'C', 'D']);
+      assert.equal(h.antiguedad.reduce((s, a) => s + a.clientes, 0), 3);
+    });
+    test('los que siguen cuadran con el mes anterior más lo que entró y salió', () => {
+      const [antes, ahora] = h.movimientos.slice(-2);
+      assert.equal(ahora.conServicio, antes.conServicio + ahora.llegan - ahora.seVan);
+    });
+    test('12 meses contra los 12 anteriores, al mismo día', () => {
+      assert.deepEqual(h.ultimos12.llegan, { valor: 4, antes: 1 }); // de junio de 2025 solo cuenta el que llegó hasta el 15
+    });
+    test('quien se fue y volvió a pagar este mes cuenta como que sigue', () => {
+      const r2 = calcularRetencion([v('Z', '2026-01-10', 'Activacion Pantalla'), v('Z', '2026-06-02', 'Renovacion')], { hoy: '2026-06-15' });
+      assert.equal(r2.siguenHoy, 1);
+    });
+    test('las curvas siguen midiéndose con meses completos', () => {
+      const sin = calcularRetencion(lista.filter(x => x.customerId !== 'D'), { corte: '2026-05' });
+      assert.deepEqual(h.salidas, sin.salidas);
+    });
+    test('el día de vencer se ajusta en meses cortos', () => {
+      const r2 = calcularRetencion([v('Z', '2026-01-31', 'Activacion Pantalla')], { hoy: '2026-02-28' });
+      assert.equal(r2.siguenHoy, 1); // vence el 28 de febrero, no el 3 de marzo
+      assert.equal(calcularRetencion([v('Z', '2026-01-31', 'Activacion Pantalla')], { hoy: '2026-03-01' }).siguenHoy, 0);
+    });
+  });
 });
