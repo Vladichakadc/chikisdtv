@@ -69,8 +69,10 @@ export function sumarDias(iso, n) {
 }
 const primerNombre = (c) => String(c.nombre || c.nickname || '').trim().split(/\s+/)[0] || ''
 
-// Arma la oferta completa: opciones con precios y el texto para WhatsApp
-export function construirOferta(candidato, planes, { descuento, vigenciaDias = 7, recomendado, base: baseManual, hoy }) {
+// Arma la oferta completa: opciones con precios y el texto para WhatsApp. `ofrecer`:
+// los planes marcados (sin él, todos). `opciones` trae todos los que tienen precio y
+// `ofrecidas` solo los que van en el mensaje; ⭐ es uno de estos últimos.
+export function construirOferta(candidato, planes, { descuento, vigenciaDias = 7, recomendado, ofrecer = null, base: baseManual, hoy }) {
   const { base: baseCatalogo, respetado, pantallas, modUltima } = preciosBase(candidato, planes)
   const base = { ...baseCatalogo, ...(baseManual || {}) }
   const d = Math.min(DESCUENTO_MAXIMO, Math.max(0, Number(descuento) || 0))
@@ -85,16 +87,23 @@ export function construirOferta(candidato, planes, { descuento, vigenciaDias = 7
     return {
       clave: m.clave, nombre: m.nombre, pagas: m.pagas, regalo: m.regalo, meses,
       precioBase, precio, ahorroDescuento: precioBase - precio, porMes: Math.round(precio / meses),
-      ahorroVsMensual, respetado: !!respetado[m.clave], ultimo: m.clave === modUltima,
+      ahorroVsMensual, respetado: !!respetado[m.clave], ultimo: m.clave === modUltima, ofrecido: !ofrecer || ofrecer.includes(m.clave),
     }
   })
-  const destacado = opciones.find(o => o.clave === recomendado)?.clave
-    || opciones.find(o => o.ultimo)?.clave || opciones[0]?.clave || null
+  const ofrecidas = opciones.filter(o => o.ofrecido)
+  const destacado = ofrecidas.find(o => o.clave === recomendado)?.clave
+    || ofrecidas.find(o => o.ultimo)?.clave || ofrecidas[0]?.clave || null
   for (const o of opciones) o.recomendado = o.clave === destacado
 
   const validoHasta = sumarDias(hoy || new Date().toLocaleDateString('en-CA'), vigenciaDias)
-  const mensaje = mensajeOferta({ candidato, opciones, descuento: d, validoHasta, pantallas })
-  return { opciones, descuento: d, validoHasta, mensaje, pantallas }
+  const mensaje = mensajeOferta({ candidato, opciones: ofrecidas, descuento: d, validoHasta, pantallas })
+  return { opciones, ofrecidas, descuento: d, validoHasta, mensaje, pantallas }
+}
+
+// Marca o quita un plan de la oferta: siempre queda al menos uno, en el orden de siempre
+export function alternarModalidad(elegidas, clave) {
+  const nuevas = elegidas.includes(clave) ? elegidas.filter(c => c !== clave) : [...elegidas, clave]
+  return nuevas.length ? MODALIDADES.map(m => m.clave).filter(c => nuevas.includes(c)) : elegidas
 }
 
 const NUMEROS = ['1️⃣', '2️⃣', '3️⃣']
@@ -104,6 +113,8 @@ export function mensajeOferta({ candidato, opciones, descuento, validoHasta, pan
   const pant = pantallas === 1 ? 'tu pantalla' : `tus ${pantallas} pantallas`
   const ultimo = candidato.ultimaVenta?.tipoPlan || (candidato.tipoPlan !== 'Sin plan' ? candidato.tipoPlan : null)
 
+  // Con un solo plan no hay nada que numerar, comparar ni elegir
+  const varios = opciones.length > 1
   const lineas = opciones.map((o, i) => {
     const titulo = o.regalo ? `*${o.nombre}* (${o.pagas} meses + ${o.regalo} de regalo 🎁)` : `*${o.nombre}*`
     const precio = o.ahorroDescuento > 0 ? `~${pesos(o.precioBase)}~ *${pesos(o.precio)}*` : `*${pesos(o.precio)}*`
@@ -111,7 +122,7 @@ export function mensajeOferta({ candidato, opciones, descuento, validoHasta, pan
       o.meses > 1 ? `sale a ${pesos(o.porMes)}/mes` : null,
       o.respetado ? 'tu precio de siempre' : null,
     ].filter(Boolean).join(' · ')
-    return `${NUMEROS[i] || '•'} ${titulo} — ${precio}${extra ? `\n     ${extra}` : ''}${o.recomendado ? '  ⭐ *Recomendado*' : ''}`
+    return `${varios ? NUMEROS[i] || '•' : '👉'} ${titulo} — ${precio}${extra ? `\n     ${extra}` : ''}${varios && o.recomendado ? '  ⭐ *Recomendado*' : ''}`
   })
 
   const mejorAhorro = opciones.reduce((m, o) => (o.ahorroVsMensual > (m?.ahorroVsMensual || 0) ? o : m), null)
@@ -125,6 +136,6 @@ export function mensajeOferta({ candidato, opciones, descuento, validoHasta, pan
     '✨ Incluye +800 canales HD, deportes en vivo y +9.000 películas y series.\n🛠️ Te dejamos todo funcionando con soporte por videollamada de WhatsApp.',
     `💳 *Para activar, consigna a:*\n📲 Nequi: ${PAGO_NEQUI}\n🔑 Llave BreB: ${PAGO_LLAVE}\n🌎 PayPal (pagos internacionales)`,
     `⏳ *Solo hasta el ${fechaLarga(validoHasta)}.* Después vuelve al precio normal.`,
-    'Respóndeme *VUELVO* con el plan que prefieres y envíame el comprobante: te reactivo hoy mismo. 😉',
+    `Respóndeme *VUELVO*${varios ? ' con el plan que prefieres' : ''} y envíame el comprobante: te reactivo hoy mismo. 😉`,
   ].filter(Boolean).join('\n\n')
 }

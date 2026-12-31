@@ -1,5 +1,5 @@
 // Oferta de regreso para un cliente dado de baja: se ajusta el descuento, el
-// plan destacado y la vigencia, se ve cómo queda y se envía por WhatsApp
+// los planes que se ofrecen y la vigencia, se ve cómo queda y se envía por WhatsApp
 // (WhatsApp Web en computador) con el mensaje ya escrito.
 import { useEffect, useMemo, useState } from 'react'
 import { X, MessageCircle, Copy, Check, Gift, Star, ChevronDown, AlertTriangle, Sparkles } from 'lucide-react'
@@ -9,7 +9,7 @@ import { CurrencyInput } from '../../../components/ui/CurrencyInput'
 import { normalizarTelefono, abrirWhatsApp, avisoWhatsApp, esDispositivoMovil } from '../../../utils/telefono'
 import { ModoWhatsApp } from '../../../components/ui/ModoWhatsApp'
 import { formatDate } from '../../../utils/excelUtils'
-import { construirOferta, preciosBase, estrategiaDe, MODALIDADES } from './ofertaRetencion'
+import { alternarModalidad, construirOferta, preciosBase, estrategiaDe, MODALIDADES } from './ofertaRetencion'
 import { COLORES_MOTIVO } from './lecturas'
 
 const pesos = (v) => `$${Math.round(Number(v) || 0).toLocaleString('es-CO')}`
@@ -55,6 +55,7 @@ export function RetencionModal({ candidato, planes, onClose, onEnviada }) {
   const [descuento, setDescuento] = useState(est.descuento)
   const [vigencia, setVigencia] = useState(est.vigenciaDias)
   const [recomendado, setRecomendado] = useState(est.recomendado || modUltima || 'mensual')
+  const [ofrecer, setOfrecer] = useState(null) // null = todos
   const [base, setBase] = useState(baseCatalogo)
   const [verPrecios, setVerPrecios] = useState(false)
   const [telefono, setTelefono] = useState(candidato.telefono || '')
@@ -67,20 +68,19 @@ export function RetencionModal({ candidato, planes, onClose, onEnviada }) {
   }, [onClose])
 
   const oferta = useMemo(
-    () => construirOferta(candidato, planes, { descuento, vigenciaDias: vigencia, recomendado, base }),
-    [candidato, planes, descuento, vigencia, recomendado, base],
+    () => construirOferta(candidato, planes, { descuento, vigenciaDias: vigencia, recomendado, ofrecer, base }),
+    [candidato, planes, descuento, vigencia, recomendado, ofrecer, base],
   )
   const tel = useMemo(() => normalizarTelefono(telefono, candidato.pais), [telefono, candidato.pais])
-  const disponibles = MODALIDADES.filter(m => Number(base[m.clave]) > 0).map(m => m.clave)
   const faltan = MODALIDADES.filter(m => !(Number(base[m.clave]) > 0))
 
   // La oferta queda guardada con lo que se le ofreció, para saber si volvió
   const registrar = (medio) => {
-    const o = oferta.opciones.find(x => x.recomendado)
-    onEnviada?.(candidato, { medio, descuento: oferta.descuento, plan: o?.nombre, valor: o?.precio, validaHasta: oferta.validoHasta })
+    const o = oferta.ofrecidas.find(x => x.recomendado)
+    onEnviada?.(candidato, { medio, descuento: oferta.descuento, plan: oferta.ofrecidas.map(x => x.nombre).join(', '), valor: o?.precio, validaHasta: oferta.validoHasta })
   }
   const enviar = () => {
-    if (!oferta.opciones.length) return
+    if (!oferta.ofrecidas.length) return
     const r = abrirWhatsApp(tel.numero, oferta.mensaje)
     if (r.copiado || !r.abierta) { const aviso = avisoWhatsApp(r, { numero: tel.numero }); showToast(aviso.texto, aviso.tipo) }
     registrar('WhatsApp')
@@ -123,7 +123,7 @@ export function RetencionModal({ candidato, planes, onClose, onEnviada }) {
             )}
             <div className="rounded-xl bg-emerald-50 ring-1 ring-emerald-100 px-3.5 py-2.5 text-sm text-emerald-900 flex gap-2">
               <Sparkles size={16} className="shrink-0 mt-0.5 text-emerald-600" />
-              <p><strong>Estrategia de regreso agresiva:</strong> {est.descuento}% de descuento en el primer pago, plan anual destacado (2 meses de regalo) y solo {est.vigenciaDias} días para decidir. Es la misma para todos los clientes.</p>
+              <p><strong>Estrategia de regreso agresiva:</strong> {est.descuento}% de descuento en el primer pago, y solo {est.vigenciaDias} días para decidir. Es la misma para todos los clientes; abajo eliges qué planes le ofreces.</p>
             </div>
 
             <div className="grid sm:grid-cols-2 gap-3">
@@ -135,35 +135,44 @@ export function RetencionModal({ candidato, planes, onClose, onEnviada }) {
                 <span className="block text-xs font-semibold text-slate-600 mb-1">Oferta válida por</span>
                 <Segmentos etiqueta="Vigencia" opciones={VIGENCIAS} valor={vigencia} onCambio={setVigencia} formato={(v) => `${v} días`} />
               </div>
-              {disponibles.length > 1 && (
-                <div className="sm:col-span-2">
-                  <span className="block text-xs font-semibold text-slate-600 mb-1">Plan que se recomienda</span>
-                  <Segmentos etiqueta="Plan recomendado" opciones={disponibles} valor={recomendado} onCambio={setRecomendado}
-                    formato={(v) => MODALIDADES.find(m => m.clave === v).nombre} />
-                </div>
-              )}
             </div>
 
-            {/* Tarjetas de precio */}
-            <div className={cn('grid gap-2.5', oferta.opciones.length === 3 ? 'sm:grid-cols-3' : oferta.opciones.length === 2 ? 'sm:grid-cols-2' : '')}>
-              {oferta.opciones.map(o => (
-                <div key={o.clave} className={cn('relative rounded-2xl p-3.5 ring-1',
-                  o.recomendado ? 'ring-2 ring-emerald-500 bg-emerald-50/60' : 'ring-slate-200 bg-white')}>
-                  {o.recomendado && (
-                    <span className="absolute -top-2.5 left-3 inline-flex items-center gap-1 rounded-full bg-emerald-600 text-white text-[10px] font-bold px-2 py-0.5">
-                      <Star size={10} fill="currentColor" /> Recomendado
-                    </span>
-                  )}
-                  <p className="text-sm font-bold text-slate-800">{o.nombre}</p>
-                  <p className="text-[11px] text-slate-500">{o.regalo ? `${o.pagas} meses + ${o.regalo} de regalo` : '1 mes'} · {oferta.pantallas} pant.</p>
-                  {o.ahorroDescuento > 0 && <p className="text-xs text-slate-400 line-through mt-2">{pesos(o.precioBase)}</p>}
-                  <p className={cn('dash-num text-[26px] font-bold leading-none text-slate-900', o.ahorroDescuento > 0 ? 'mt-0.5' : 'mt-2')}>{pesos(o.precio)}</p>
-                  {o.meses > 1 && <p className="text-xs font-semibold text-emerald-700 mt-1">{pesos(o.porMes)} al mes</p>}
-                  {o.ahorroVsMensual > 0 && <p className="text-[11px] text-slate-500 mt-0.5">Ahorra {pesos(o.ahorroVsMensual)} vs. mes a mes</p>}
-                  {o.respetado && <p className="text-[11px] text-amber-700 mt-0.5">Su precio de siempre</p>}
+            {/* Cada tarjeta es una casilla: el mensaje lleva solo los planes marcados */}
+            {oferta.opciones.length > 0 && (
+              <fieldset>
+                <legend className="mb-1.5 text-xs font-semibold text-slate-600">Planes que le ofreces{oferta.opciones.length > 1 && <span className="font-normal text-slate-500"> · marca uno o varios</span>}</legend>
+                <div className={cn('grid gap-2.5', oferta.opciones.length === 3 ? 'sm:grid-cols-3' : oferta.opciones.length === 2 ? 'sm:grid-cols-2' : '')}>
+                  {oferta.opciones.map(o => {
+                    const va = o.ofrecido, unico = va && oferta.ofrecidas.length === 1
+                    return (
+                      <label key={o.clave} title={unico ? 'Debe quedar al menos un plan' : undefined}
+                        className={cn('relative block rounded-2xl p-3.5 ring-1 transition-colors touch-manipulation focus-within:ring-2 focus-within:ring-emerald-500',
+                          unico ? 'cursor-default' : 'cursor-pointer', va ? 'ring-2 ring-emerald-500 bg-emerald-50/60' : 'ring-slate-200 bg-white hover:ring-emerald-300')}>
+                        <input type="checkbox" className="sr-only" checked={va} aria-disabled={unico} onChange={() => setOfrecer(alternarModalidad(oferta.ofrecidas.map(x => x.clave), o.clave))} />
+                        <span className="flex items-center gap-2">
+                          <span aria-hidden="true" className={cn('flex h-5 w-5 shrink-0 items-center justify-center rounded-md border', va ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-slate-300 bg-white')}>{va && <Check size={13} strokeWidth={3.5} />}</span>
+                          <span className="text-sm font-bold text-slate-800">{o.nombre}</span>
+                          {o.recomendado && oferta.ofrecidas.length > 1 && <span className="ml-auto inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700"><Star size={11} fill="currentColor" aria-hidden="true" /> Destacado</span>}
+                        </span>
+                        <span className="mt-1 block text-[11px] text-slate-500">{o.regalo ? `${o.pagas} meses + ${o.regalo} de regalo` : '1 mes'} · {oferta.pantallas} pant.</span>
+                        {o.ahorroDescuento > 0 && <span className="mt-2 block text-xs text-slate-500 line-through">{pesos(o.precioBase)}</span>}
+                        <span className={cn('dash-num block text-[26px] font-bold leading-none', va ? 'text-slate-900' : 'text-slate-500', o.ahorroDescuento > 0 ? 'mt-0.5' : 'mt-2')}>{pesos(o.precio)}</span>
+                        {o.meses > 1 && <span className="mt-1 block text-xs font-semibold text-emerald-700">{pesos(o.porMes)} al mes</span>}
+                        {o.ahorroVsMensual > 0 && <span className="mt-0.5 block text-[11px] text-slate-500">Ahorra {pesos(o.ahorroVsMensual)} vs. mes a mes</span>}
+                        {o.respetado && <span className="mt-0.5 block text-[11px] text-amber-700">Su precio de siempre</span>}
+                      </label>
+                    )
+                  })}
                 </div>
-              ))}
-            </div>
+              </fieldset>
+            )}
+            {oferta.ofrecidas.length > 1 && (
+              <div>
+                <span className="mb-1 block text-xs font-semibold text-slate-600">Cuál destacas con ⭐</span>
+                <Segmentos etiqueta="Plan destacado" opciones={oferta.ofrecidas.map(o => o.clave)} valor={oferta.ofrecidas.find(o => o.recomendado)?.clave} onCambio={setRecomendado}
+                  formato={(v) => MODALIDADES.find(m => m.clave === v).nombre} />
+              </div>
+            )}
             {!oferta.opciones.length && (
               <p className="text-sm text-amber-700 flex items-center gap-1.5"><AlertTriangle size={14} /> No hay precios en el catálogo para {oferta.pantallas} pantallas: escríbelos en "Ajustar precios base".</p>
             )}
@@ -203,7 +212,7 @@ export function RetencionModal({ candidato, planes, onClose, onEnviada }) {
             </div>
 
             <div className="flex flex-col sm:flex-row gap-2">
-              <button type="button" onClick={enviar} disabled={!oferta.opciones.length}
+              <button type="button" onClick={enviar} disabled={!oferta.ofrecidas.length}
                 className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-[#25d366] hover:bg-[#1ebe5b] text-white text-sm font-bold shadow-sm disabled:opacity-40">
                 <MessageCircle size={16} /> Enviar por WhatsApp{movil ? '' : ' Web'}
               </button>
@@ -215,7 +224,7 @@ export function RetencionModal({ candidato, planes, onClose, onEnviada }) {
             <ModoWhatsApp className="justify-center" />
             <p className="text-[11px] text-slate-400">
               <span className="inline-block w-2 h-2 rounded-full mr-1 align-middle" style={{ background: COLORES_MOTIVO[candidato.categoria] || '#94a3b8' }} />
-              El descuento aplica al primer pago del plan que elija el cliente. Al enviarla o copiarla queda guardada en el historial del cliente.
+              El descuento aplica al primer pago {oferta.ofrecidas.length > 1 ? 'del plan que elija el cliente' : 'del plan'}. Al enviarla o copiarla queda guardada en el historial del cliente.
             </p>
           </div>
         </div>
