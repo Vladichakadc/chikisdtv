@@ -36,7 +36,7 @@ export function narrarTendenciaMensual(porMes, campo = 'ganancia', conPeriodo = 
   const alto = cerrados.reduce((a, b) => (b[campo] > a[campo] ? b : a)), bajo = cerrados.reduce((a, b) => (b[campo] < a[campo] ? b : a))
   const ult = cerrados.slice(-3), base = cerrados.slice(-12)
   return `El mes más alto para ${nombre} fue **${alto.label}** (${formatCurrency(alto[campo])}) y el más bajo **${bajo.label}** (${formatCurrency(bajo[campo])}).`
-    + (cerrados.length > 3 && !conPeriodo ? ` Los últimos ${ult.length} meses cerrados promedian **${formatCurrency(media(ult))}**, frente a ${formatCurrency(media(base))} de los últimos ${base.length}.` : '')
+    + (cerrados.length > 3 && !conPeriodo ? ` Los últimos ${ult.length} meses completos promedian **${formatCurrency(media(ult))}**, frente a ${formatCurrency(media(base))} de los últimos ${base.length}.` : '')
     + (!va ? '' : ` **${va.label}** va en ${formatCurrency(va[campo])}; ${cerrados.at(-1).label} llevaba ${formatCurrency(cerrados.at(-1).alDia?.[campo] ?? cerrados.at(-1)[campo])} el mismo día.`)
 }
 

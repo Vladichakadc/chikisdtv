@@ -30,7 +30,7 @@ function etiquetaMeses(meses) {
 }
 
 // Con el mes en curso adentro: "Ene–Dic, hasta hoy"
-const conHoy = ({ meses, hastaHoy }) => `${etiquetaMeses(meses)}${hastaHoy ? ', hasta hoy' : ''}`;
+const conHoy = ({ meses, hastaHoy }) => (hastaHoy ? `${meses.length === 12 ? 'Ene–Dic' : etiquetaMeses(meses)}, hasta hoy` : etiquetaMeses(meses));
 
 // ventas: pagos de licencias (sin filtrar) · cancelaciones: bajas reales
 async function resultadosNegocio({ ventas, cancelaciones }, filtros = {}, periodo = getPeriodoActual()) {
