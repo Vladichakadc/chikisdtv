@@ -53,7 +53,7 @@ function Titular({ data }) {
   const t = titular(data)
   return (
     <Lectura titulo={t ? `De cada 10 clientes que activamos, ${t.deDiez} ${t.deDiez === 1 ? 'sigue' : 'siguen'} con servicio al año` : '¿Cuántos clientes siguen con nosotros?'}
-      detalle={<>Hoy siguen con servicio <strong className="text-brand-accent">{data.siguenHoy}</strong> de los <strong className="text-brand-accent">{data.totalClientes}</strong> clientes que han activado una pantalla. Los datos llegan hasta hoy, el último mes cerrado.</>}>
+      detalle={<>Hoy siguen con servicio <strong className="text-brand-accent">{data.siguenHoy}</strong> de los <strong className="text-brand-accent">{data.totalClientes}</strong> clientes que han activado una pantalla. Los datos llegan hasta hoy.</>}>
       <div className="mt-4 grid gap-5 lg:grid-cols-2 lg:items-center">
         {t && <DiezPantallas encendidas={t.deDiez} />}
         {/* Línea de tiempo: 1 → 3 → 6 → 12 meses (es una secuencia real) */}
