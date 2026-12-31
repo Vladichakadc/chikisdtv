@@ -2,7 +2,7 @@
 // Sin React ni red: se prueba en renovacion.test.js. Decide qué precio ve el
 // cliente, así que cualquier cambio aquí debe venir con su prueba.
 import { formatDate, formatCurrency } from '../../../utils/excelUtils'
-import { MARCA_CLIENTE, PAGO_NEQUI, PAGO_LLAVE } from '../../../config/negocio'
+import { ICONO_CHIKI, MARCA_CLIENTE, PAGO_NEQUI, PAGO_LLAVE } from '../../../config/negocio'
 import { calcDias, esCortesia } from './rowHelpers'
 
 // Familias del catálogo que entran en la oferta (en este orden). Los meses que
@@ -154,7 +154,7 @@ export function construirMensaje({ row, pantallas, ofertas, combo, porPantalla, 
   }).join('\n')
 
   return [
-    nombre ? `¡Hola, ${nombre}! 📺 ¿Cómo estás?` : '¡Hola! 📺 ¿Cómo estás?',
+    `¡Hola${nombre ? `, ${nombre}` : ''}! ${ICONO_CHIKI} ¿Cómo estás?`,
     apertura,
     `${puente} ${intro}`,
     bullets,

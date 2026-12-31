@@ -3,9 +3,9 @@ import { listar, mensajeAvisoCredenciales, saludoDe, segmentosWhatsApp } from '.
 
 describe('aviso de cambio de credenciales', () => {
   test('saluda por el primer nombre, o por el nickname', () => {
-    expect(saludoDe({ nombre: 'Andrea Maestre' })).toBe('¡Hola, Andrea! 👋')
-    expect(saludoDe({ nickname: 'Tio Fermin' })).toBe('¡Hola, Tio Fermin! 👋')
-    expect(saludoDe({})).toBe('¡Hola! 👋')
+    expect(saludoDe({ nombre: 'Andrea Maestre' })).toBe('¡Hola, Andrea! 🤖')
+    expect(saludoDe({ nickname: 'Tio Fermin' })).toBe('¡Hola, Tio Fermin! 🤖')
+    expect(saludoDe({})).toBe('¡Hola! 🤖')
   })
 
   test('lista nicknames en negrita', () => {

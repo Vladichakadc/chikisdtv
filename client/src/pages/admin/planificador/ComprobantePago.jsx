@@ -5,7 +5,7 @@ import { Loader2, KeyRound, UserRound, CreditCard, Check, AlertTriangle, PenLine
 import { LogoChiki } from '../../../components/ui/LogoChiki'
 import { cn } from '../../../utils/cn'
 import { formatDate, formatCurrency } from '../../../utils/excelUtils'
-import { MARCA_CLIENTE, PAGO_LLAVE, PAGO_NEQUI } from '../../../config/negocio'
+import { PAGO_LLAVE, PAGO_NEQUI } from '../../../config/negocio'
 import { TIPOS, cuentasDe, conPago, seleccionInicial, atajos, armarComprobante, encabezadoAviso, encabezadoServicio, fechaClara, mesesDeServicio, planParaCliente } from './comprobante'
 import { planesParaRenovar } from './renovacion'
 
@@ -185,7 +185,8 @@ export function ComprobantePago({ soloEsta = false, row, datos, cargando, receip
         <div ref={receiptRef} className="rounded-xl overflow-hidden shadow-sm" style={{ fontFamily: "'Plus Jakarta Sans','Inter',sans-serif", background: '#fff' }}>
           <div style={{ background: t.fondo, color: '#fff', padding: '18px 20px 20px' }}>
             <div className="flex items-center justify-between gap-3">
-              <span className="flex items-center gap-2.5" style={{ fontSize: 15, fontWeight: 800 }}><LogoChiki size={34} /> {MARCA_CLIENTE}</span>
+              {/* Solo el ícono, sin el nombre: así lo pidió el dueño */}
+              <LogoChiki size={44} />
               <span style={{ fontSize: 11, opacity: 0.9 }}>{hoy()}</span>
             </div>
             <p style={{ fontSize: 19, fontWeight: 800, lineHeight: 1.2, marginTop: 14 }}>{aviso ? aviso.titulo : servicio ? servicio.titulo : `Comprobante ${t.titulo}`}</p>
@@ -257,7 +258,7 @@ export function ComprobantePago({ soloEsta = false, row, datos, cargando, receip
               <p style={{ fontSize: 12, color: '#334155', marginTop: 4 }}>Envíanos el pantallazo del pago y te dejamos activo.</p>
             </div>
           ) : <p style={{ padding: '10px 20px 16px', fontSize: 12, fontWeight: 600, color: '#334155', borderTop: '1px solid #f1f5f9' }}>
-            {c.tipo === 'activacion' ? `¡Bienvenido a ${MARCA_CLIENTE}!` : `¡Gracias por seguir con ${MARCA_CLIENTE}!`}
+            {c.tipo === 'activacion' ? '¡Gracias por elegirnos!' : '¡Gracias por seguir con nosotros!'}
           </p>}
         </div>
         {children(vacio)}

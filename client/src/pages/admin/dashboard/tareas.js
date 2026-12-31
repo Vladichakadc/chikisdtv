@@ -1,7 +1,7 @@
 // Lógica pura de "Tareas de hoy" (Dashboard): textos y mensaje de cobro.
 // La lista, el orden y lo pendiente los decide el servidor (tareasDiarias.js).
 import { formatCurrency } from '../../../utils/excelUtils'
-import { MARCA_CLIENTE, PAGO_NEQUI, PAGO_LLAVE } from '../../../config/negocio'
+import { ICONO_CHIKI, MARCA_CLIENTE, PAGO_NEQUI, PAGO_LLAVE } from '../../../config/negocio'
 
 export const TIPOS = {
   llamar:   { titulo: 'Ya vencieron', filtro: 'Vencidos' },
@@ -58,7 +58,7 @@ export function mensajeCobro(tarea) {
   const desde = fechas.every(f => f && f === fechas[0]) ? fechaLarga(fechas[0]) : null
   const nombre = String(deudas[0]?.nombre || '').trim()
   return [
-    nombre ? `¡Hola, ${nombre}! 👋 ¿Cómo estás?` : '¡Hola! 👋 ¿Cómo estás?',
+    `¡Hola${nombre ? `, ${nombre}` : ''}! ${ICONO_CHIKI} ¿Cómo estás?`,
     `Te escribo porque tienes un saldo pendiente${monto ? ` de *${monto}*` : ''} con ${MARCA_CLIENTE}${desde ? ` desde el ${desde}` : ''}.`,
     `Puedes ponerte al día por:\n📲 Nequi: ${PAGO_NEQUI}\n🔑 Llave: ${PAGO_LLAVE}`,
     'Me envías el pantallazo del pago y lo dejo registrado. Si ya pagaste, cuéntame y lo reviso. ¡Gracias! 🙏',

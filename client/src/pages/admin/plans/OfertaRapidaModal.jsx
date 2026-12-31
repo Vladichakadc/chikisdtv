@@ -17,7 +17,7 @@ import { cn } from '../../../utils/cn'
 import { useUi } from '../../../context/UiContext'
 import { formatCurrency, formatUSD } from '../../../utils/excelUtils'
 import { LogoChiki } from '../../../components/ui/LogoChiki'
-import { MARCA_CLIENTE, PAGO_NEQUI, PAGO_LLAVE } from '../../../config/negocio'
+import { ICONO_CHIKI, MARCA_CLIENTE, PAGO_NEQUI, PAGO_LLAVE } from '../../../config/negocio'
 import { abrirWhatsApp, avisoWhatsApp, esDispositivoMovil } from '../../../utils/telefono'
 import { ModoWhatsApp } from '../../../components/ui/ModoWhatsApp'
 import { compartirImagen, puedeCompartir } from '../../../utils/imagen'
@@ -82,7 +82,7 @@ function construirOferta({ plan, precio, moneda, trm }) {
     : `📲 Nequi: ${PAGO_NEQUI}\n🔑 Llave BreB: ${PAGO_LLAVE}\n🌎 PayPal (pagos internacionales)`
 
   return [
-    `📺 *${MARCA_CLIENTE} — Servicio de IPTV*\nToda la tele y el streaming en un solo servicio:`,
+    `${ICONO_CHIKI} *${MARCA_CLIENTE} — Servicio de IPTV*\nToda la tele y el streaming en un solo servicio:`,
     INCLUYE.map(i => `${i.emoji} ${i.texto}`).join('\n'),
     SERVICIO.map(s => `${s.emoji} ${s.texto}`).join('\n'),
     `💰 *${plan.nombre}: ${precioDe(precio)}*\n${detalle}`,
