@@ -199,7 +199,7 @@ function calcularFinanzas({ ventas, equipos, costos }, filtros = {}, periodo = g
   return {
     opciones: {
       lineas: Object.values(LINEAS),
-      anios: [...new Set([...ventas, ...equipos, ...costos].map(claveMes).filter(Boolean).map(ym => ym.slice(0, 4)))].sort().reverse(),
+      anios: [...new Set([...ventas, ...equipos, ...costos].map(claveMes).filter(Boolean).map(ym => ym.slice(0, 4)).concat(inicio ? String(periodo.anioActual) : []))].sort().reverse(),
     },
     serie, anual, totales, comparacion,
     promedioMensual: activos.length ? Math.round(sumar(activos).ganancia / activos.length) : null,
