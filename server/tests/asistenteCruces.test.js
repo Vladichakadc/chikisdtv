@@ -80,5 +80,26 @@ test('investiga ventas, bajas, un cliente y los datos que faltan', async () => {
   assert.match(JSON.stringify(d.filas), /Activos sin teléfono.*1 de 8/);
   assert.match(JSON.stringify(d.filas), /Bajas del último año sin motivo.*3 de 8/);
   assert.equal((await pedir('investiga las ventas')).intencion, 'investigar');
-  assert.doesNotMatch(JSON.stringify([b, c, d]), /secret/);
+  // Cada estudio dice sus fuentes, lo que no pudo saber y una sola acción
+  const v = await pedir('investiga las ventas'), g = await pedir('investiga el negocio');
+  for (const r of [b, c, d, v, g]) {
+    if (!r.filas?.length) continue; // sin datos para comparar no hay estudio
+    assert.match(r.estudio.fuentes, /\d/, r.texto);
+    assert.ok(Array.isArray(r.estudio.noSupe) && r.estudio.noSupe.every(x => typeof x === 'string'), r.texto);
+    assert.equal((r.estudio.accion.match(/[.!?](\s|$)/g) || []).length, 1, r.estudio.accion);
+    assert.doesNotMatch(JSON.stringify(r.estudio), /undefined|NaN|null|false/);
+  }
+  assert.match(b.estudio.noSupe.join(' '), /3 de 8 bajas/);
+  assert.match(c.estudio.accion, /Bruno Prueba por la deuda y la renovación/);
+  assert.doesNotMatch(JSON.stringify([b, c, d, v, g]), /secret/);
+});
+
+test('el estudio de ventas ordena por plata y dice a quién escribirle primero', async () => {
+  // Quince del mes pasado y del anterior: Bruno (vencido) pagó antes y no renovó
+  const mes = (k) => { const h = new Date(), d = new Date(h.getFullYear(), h.getMonth() + k, 15); return { fecha: d.toLocaleDateString('en-CA'), anio: String(d.getFullYear()), mes: MESES[d.getMonth()] }; };
+  await Venta.bulkCreate([['2', -2, 45000], ['4', -2, 15000], ['4', -1, 15000]].map(([id, k, p]) => venta(id, 0, p, 'Plan Mensual', { ...mes(k), cuentaId: null })));
+  const v = await pedir('investiga las ventas');
+  assert.match(v.estudio.accion, /^Escríbele hoy a Bruno Prueba: pagó \$[\d.]+ en .+ y venció hace 3 días\.$/);
+  assert.match(v.estudio.fuentes, /^Pagos: \d+ de .+ y \d+ de/);
+  assert.match(v.filas[0].titulo, /No renovaron a tiempo|Se fueron|No tenían que pagar aún/);
 });

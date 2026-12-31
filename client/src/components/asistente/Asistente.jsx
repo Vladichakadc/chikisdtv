@@ -66,6 +66,13 @@ function Mensaje({ m, ocupado, onPreguntar, onResolver, onNavegar, onEscuchar, s
         </div>
       )}
 
+      {m.estudio && (
+        <div className="w-full space-y-2 rounded-xl border border-ui-border bg-slate-50 px-3 py-2.5 text-[13px] leading-relaxed">
+          {m.estudio.accion && <p className="text-sm text-slate-800"><strong className="block text-brand-dark">Lo más importante ahora</strong>{m.estudio.accion}</p>}
+          {m.estudio.noSupe?.length > 0 && <div className="text-slate-600"><strong className="text-slate-700">Lo que no pude saber</strong><ul className="list-disc pl-4">{m.estudio.noSupe.map(x => <li key={x}>{x}</li>)}</ul></div>}
+          <p className="text-slate-600"><strong className="text-slate-700">De dónde lo saqué.</strong> {m.estudio.fuentes}</p>
+        </div>
+      )}
       {m.descarga && m.contexto && <BajarLista filas={m.descarga.filas} contexto={m.contexto} />}
       {m.recordatorios?.length > 0 && <ListaRecordatorios lista={m.recordatorios} onNavegar={onNavegar} />}
       {m.envioFalla && <EnvioFalla e={m.envioFalla} />}
