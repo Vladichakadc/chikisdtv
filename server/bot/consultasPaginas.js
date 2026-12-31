@@ -8,6 +8,8 @@ const { analisisRetencion } = require('../services/retencion');
 const { servicioClientes } = require('../services/servicioClientes');
 const { CostoPantalla, TablaCliente } = require('../models');
 const { ponderado } = require('./consultasNegocio');
+const { mesesCorridos } = require('../utils/corridos');
+const { todayStr } = require('../utils/dateUtils');
 const { periodoDe, nombreMes } = require('./entidades');
 const { limpio, seccionLlamada, enPantalla, responderMapa, pideMapa } = require('./mapa');
 const { conBarras } = require('./graficos');
@@ -24,11 +26,11 @@ const CLIENTES = ir('Análisis Clientes', '/admin/analisis-clientes'), EQUIPOS =
 const POCOS = 5; // con menos casos es una pista, no un patrón
 const pista = (k) => (k < POCOS ? ' Son pocos casos: tómalo como una pista.' : '');
 
-// ── Pagos: últimos 12 meses cerrados, como abre la página ──
+// ── Pagos: últimos 12 meses con el que va en curso, como abre la página ──
 const reparto = async (campo, que) => {
   const l = (await analisisPagos({})).distribucion.ultimos12[campo].filter(x => x.ventas);
-  if (!l.length) return { texto: 'No hay pagos de licencias en los últimos 12 meses cerrados.', enlaces: PAGOS };
-  return { texto: `${que(l[0])}: ${cop(l[0].ingresos)}, el ${pct(l[0].pct)} de lo que entró por licencias en los últimos 12 meses cerrados.`, ...recortar(l.map(x => fila(x.nombre, `${cop(x.ingresos)} · ${pct(x.pct)} · ${n(x.ventas, 'pago', 'pagos')}`))), enlaces: PAGOS };
+  if (!l.length) return { texto: 'No hay pagos de licencias en los últimos 12 meses.', enlaces: PAGOS };
+  return { texto: `${que(l[0])}: ${cop(l[0].ingresos)}, el ${pct(l[0].pct)} de lo que entró por licencias en los últimos 12 meses, hasta hoy.`, ...recortar(l.map(x => fila(x.nombre, `${cop(x.ingresos)} · ${pct(x.pct)} · ${n(x.ventas, 'pago', 'pagos')}`))), enlaces: PAGOS };
 };
 const ingresosPlan = () => reparto('planes', x => `El plan que más ingreso trae es ${x.nombre}`);
 const ingresosTipo = () => reparto('tiposCliente', x => (x.nombre === 'Sin tipo' ? 'La mayor parte viene de clientes sin tipo registrado' : `El tipo de cliente que más paga es ${x.nombre}`));
@@ -112,26 +114,25 @@ async function costoAnual() {
   return { texto: con.length ? `En ${con[0].a} cada pantalla cuesta en promedio ${cop(con[0].pantalla)} al mes${v == null ? '' : `, ${v >= 0 ? 'más' : 'menos'} que en ${con[1].a} (${v >= 0 ? '+' : ''}${pct(v)})`}.` : 'Las recargas no tienen costo por pantalla registrado.', filas: conBarras(g.map(x => fila(x.a, `${x.pantalla ? `${cop(x.pantalla)} por pantalla` : 'sin costo por pantalla'} · ${cop(x.gasto)} en ${n(x.k, 'recarga', 'recargas')}`)), g.map(x => x.pantalla || 0)), enlaces: COSTO };
 }
 
-// ── Vista para inversionistas: 12 meses cerrados contra los 12 anteriores ──
+// ── Vista para inversionistas: 12 meses hasta hoy contra los 12 anteriores ──
 const CAMPOS = [['Licencias', 'ingLicencias', 1], ['Equipos', 'ingEquipos', 1], ['Recargas', 'recargas', -1], ['4x1000', 'impuesto', -1], ['Costo de equipos', 'costoEquipos', -1]];
 async function docePor2() {
-  const mes = new Date(), serie = new Map((await analisisFinanciero({})).serie.map(m => [m.mes, m])), atras = (k) => { const d = new Date(mes.getFullYear(), mes.getMonth() - k, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
-  const primero = [...serie.keys()].sort()[0], de = (desde) => Array.from({ length: 12 }, (_, i) => serie.get(atras(desde + i))).filter(Boolean);
+  const serie = mesesCorridos((await analisisFinanciero({})).serie, ['ingresos', 'ganancia', ...CAMPOS.map(c => c[1])], todayStr().slice(0, 7));
   const total = (l) => ({ ingresos: suma(l, m => m.ingresos), ganancia: suma(l, m => m.ganancia), ...Object.fromEntries(CAMPOS.map(([, c]) => [c, suma(l, m => m[c])])) });
-  return { ahora: total(de(1)), antes: primero && primero <= atras(24) ? total(de(13)) : null };
+  return { ahora: total(serie.slice(-12)), antes: serie.length >= 24 ? total(serie.slice(-24, -12)) : null };
 }
-const FALTAN = { texto: 'Para eso se comparan 24 meses cerrados y todavía no los hay.', enlaces: FINANZAS };
+const FALTAN = { texto: 'Para eso se comparan 24 meses y todavía no los hay.', enlaces: FINANZAS };
 async function regla40() {
   const { ahora: a, antes: b } = await docePor2();
   if (!b || !(b.ingresos > 0) || !(a.ingresos > 0)) return FALTAN;
   const crece = ((a.ingresos - b.ingresos) / b.ingresos) * 100, margen = (a.ganancia / a.ingresos) * 100, t = Math.round((crece + margen) * 10) / 10;
-  return { texto: `Tu regla del 40 da ${String(t).replace('.', ',')}: ${t >= 40 ? 'está sana, porque pasa de 40' : 'está por debajo de 40, que es lo sano'}. Suma cuánto crecen los ingresos y qué margen dejan, en 12 meses cerrados.`, filas: [fila('Crecimiento de los ingresos', pct(crece)), fila('Margen, antes de gastos fijos', pct(margen))], enlaces: FINANZAS };
+  return { texto: `Tu regla del 40 da ${String(t).replace('.', ',')}: ${t >= 40 ? 'está sana, porque pasa de 40' : 'está por debajo de 40, que es lo sano'}. Suma cuánto crecen los ingresos y qué margen dejan, en 12 meses hasta hoy.`, filas: [fila('Crecimiento de los ingresos', pct(crece)), fila('Margen, antes de gastos fijos', pct(margen))], enlaces: FINANZAS };
 }
 async function puente() {
   const { ahora: a, antes: b } = await docePor2();
   if (!b) return { ...FALTAN, sugerencias: ['¿Por qué cambió el ingreso este mes?'] };
   const pasos = CAMPOS.map(([nombre, c, s]) => ({ nombre, efecto: s * (a[c] - b[c]) })).filter(p => p.efecto).sort((x, y) => Math.abs(y.efecto) - Math.abs(x.efecto)), d = a.ganancia - b.ganancia;
-  return { texto: d ? `La ganancia de 12 meses ${d > 0 ? 'subió' : 'bajó'} ${cop(Math.abs(d))}: de ${signo(b.ganancia)} a ${signo(a.ganancia)}. Lo que más pesó: ${pasos[0].nombre.toLowerCase()}, con ${pasos[0].efecto > 0 ? '+' : '-'}${cop(Math.abs(pasos[0].efecto))}.` : `La ganancia de 12 meses quedó igual: ${signo(a.ganancia)}.`, filas: pasos.map(p => fila(p.nombre, `${p.efecto > 0 ? 'suma' : 'resta'} ${cop(Math.abs(p.efecto))}`)), nota: 'Últimos 12 meses cerrados contra los 12 anteriores, antes de gastos fijos.', enlaces: FINANZAS };
+  return { texto: d ? `La ganancia de 12 meses ${d > 0 ? 'subió' : 'bajó'} ${cop(Math.abs(d))}: de ${signo(b.ganancia)} a ${signo(a.ganancia)}. Lo que más pesó: ${pasos[0].nombre.toLowerCase()}, con ${pasos[0].efecto > 0 ? '+' : '-'}${cop(Math.abs(pasos[0].efecto))}.` : `La ganancia de 12 meses quedó igual: ${signo(a.ganancia)}.`, filas: pasos.map(p => fila(p.nombre, `${p.efecto > 0 ? 'suma' : 'resta'} ${cop(Math.abs(p.efecto))}`)), nota: 'Últimos 12 meses, hasta hoy, contra los 12 anteriores, antes de gastos fijos.', enlaces: FINANZAS };
 }
 
 // [función, títulos de la página, otras maneras de pedirlo]

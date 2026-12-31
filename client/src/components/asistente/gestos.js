@@ -5,7 +5,7 @@ export const GESTO_MS = 3600, FIESTA_MS = 7000
 const DE = {
   saludo: ['saluda'], gracias: ['enamorado', 'bien', 'risa'], baila: ['baila'], animo: ['risa', 'enamorado'], ayuda: ['saluda', 'senala'], entendido: ['asiente'],
   clima: ['senala', 'curioso'], fecha: ['senala'], accesos: ['escudo'], ingresos_sesion: ['escudo'], accesos_claves: ['escudo'], copias: ['respaldo'], historial: ['consola', 'lee'], limite: ['niega'], correccion: ['triste', 'piensa'], por_confirmar: ['niega'],
-  mensaje: ['llama', 'escribe'], aviso_falla: ['tiquete', 'atiende'], avisados: ['tiquete'], mensaje_cliente: ['atiende', 'llama'], recordar: ['escribe'], recordatorios: ['lee'], excel: ['carga', 'escribe'],
+  mensaje: ['llama', 'escribe'], comprobante: ['escribe', 'tiquete'], aviso_falla: ['tiquete', 'atiende'], avisados: ['tiquete'], mensaje_cliente: ['atiende', 'llama'], recordar: ['escribe'], recordatorios: ['lee'], excel: ['carga', 'escribe'],
   guia_falla: ['atiende', 'conecta', 'reinicia', 'antena', 'consola'], como_equipo: ['reinicia', 'conecta', 'atiende'], cuentas_padre: ['servidor', 'monitorea'], cuenta: ['servidor', 'consola'], libres: ['monitorea', 'servidor'],
   noc: ['monitorea', 'consola', 'antena'], fallas_abiertas: ['tiquete', 'monitorea'], fallas_resumen: ['monitorea', 'consola'], fallas_de: ['tiquete', 'consola'], fallas_quien: ['monitorea', 'tiquete'], fallas_detalle: ['tiquete', 'consola'], bajas_tras_falla: ['monitorea', 'consola'], diagnostico: ['consola', 'monitorea'], como_se_hace: ['senala', 'lee'], mapa: ['senala', 'busca'],
   equipos: ['carga'], ventas_equipos: ['carga', 'cuenta'], gastos: ['calcula'], costos: ['calcula'], caja: ['cuenta', 'calcula'], pagos_lista: ['cuenta'], investigar: ['busca'], explorar: ['busca', 'consola'],

@@ -60,10 +60,16 @@ export const QUE_PASA = {
 // Si falló toda la cuenta no depende del cliente, así que solo van a quien reportó
 export const pasosPara = ({ etapa, tipo, reporto, equipo, control }) => (etapa === 'aviso' && reporto ? pasosNivel1(tipo, equipo, control) : null)
 
-export function mensajeFalla({ etapa, tipo, fecha, nombre, nicknames = [], reporto = false, nota, conPasos = true, equipo, control }) {
+export function mensajeFalla({ etapa, tipo, tipos = [tipo], desde, fecha, nombre, nicknames = [], reporto = false, nota, conPasos = true, equipo, control }) {
   const pasos = conPasos && pasosPara({ etapa, tipo, reporto, equipo, control })
   const cual = nicknames.length ? ` (${listar(nicknames)})` : ''
-  const cuerpo = etapa === 'arreglada'
+  const cuerpo = etapa === 'confirmar'
+    ? [
+        '🔎 *¿Tu servicio ya quedó funcionando?*',
+        `${reporto ? `El ${formatDate(desde || fecha)} nos reportaste que` : `Te escribimos por la falla del ${formatDate(desde || fecha)}:`} tu servicio${cual} ${tipos.length === 1 && QUE_PASA[tipos[0]] ? QUE_PASA[tipos[0]] : 'está presentando fallas'}. Queremos confirmar que todo quedó bien.`,
+        'Abre la aplicación, prueba un canal y respóndenos con un número:\n*1* si ya funciona\n*2* si sigue igual y quieres que nos conectemos contigo para resolverlo. Dinos a qué hora te queda bien.',
+      ]
+    : etapa === 'arreglada'
     ? [
         '✅ *Tu servicio ya está funcionando*',
         `Ya arreglamos la falla del ${formatDate(fecha)} en tu servicio${cual}.`,
@@ -97,5 +103,6 @@ export function mensajeComo({ tipo, nombre, nicknames = [], equipo }) {
 // arreglarse, los que sí supieron de la falla y aún no saben que ya quedó.
 export function clientesPorAvisar(clientes, etapa, quienes) {
   if (quienes === 'todos') return clientes
+  if (etapa === 'confirmar') return clientes.filter(c => !c.preguntado)
   return clientes.filter(c => (etapa === 'arreglada' ? (c.avisado || c.reporto) && !c.arreglada : !c.avisado))
 }

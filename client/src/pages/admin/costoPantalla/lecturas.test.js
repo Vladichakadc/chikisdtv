@@ -26,16 +26,18 @@ describe('análisis de costo pantalla', () => {
     expect(d.total.porPantalla).toBe(8000)
   })
 
-  test('la meta compara solo los mismos meses cerrados', () => {
+  test('la meta compara los mismos meses, con el que va en curso hasta el mismo día', () => {
     const { meta } = analizar(datos, SIN, HOY)
-    expect([meta.anio, meta.tope]).toEqual(['2026', 2])
+    expect([meta.anio, meta.tope]).toEqual(['2026', 3])
     expect(meta.previo.porPantalla).toBe(10000) // junio de 2025 no entra
-    expect(meta.actual.porPantalla).toBe(9000) // marzo de 2026 está en curso
-    expect(meta.varPct).toBe(-10)
-    expect(mesesDeMeta(meta, [])).toBe('enero a febrero')
-    expect(mesesDeMeta(meta, ['1', '3'])).toBe('enero')
+    expect(meta.actual.porPantalla).toBe(7400) // con lo que va de marzo
+    expect(meta.varPct).toBe(-26)
+    expect(mesesDeMeta(meta, [])).toBe('enero a marzo, hasta hoy')
+    expect(mesesDeMeta(meta, ['1', '3'])).toBe('enero, marzo, hasta hoy')
     expect(analizar(datos, { ...SIN, anios: ['2025', '2026'] }, HOY).meta).toBeNull()
-    expect(analizar(datos, SIN, '2026-01-10').meta).toBeNull()
+    expect(analizar(datos, SIN, '2026-01-10').meta.previo.porPantalla).toBe(10000)
+    const conFecha = normalizar([r('2025', 'MARZO', 9000, { fecha: '2025-03-20' }), r('2025', 'ENERO', 10000), r('2026', 'MARZO', 1000)])
+    expect(analizar(conFecha, SIN, HOY).meta.previo.porPantalla).toBe(10000) // el 20 aún no llega
   })
 
   test('separa el efecto del dólar del precio del proveedor', () => {
@@ -64,9 +66,9 @@ describe('análisis de costo pantalla', () => {
   test('las tarjetas comparan solo con un año elegido', () => {
     const d = analizar(datos, { ...SIN, anios: ['2026'] }, HOY)
     const de = (o) => Object.fromEntries(tarjetas(d, o).map(t => [t.clave, t]))
-    expect(de({ comparaPeriodo: true, pantallas: 100 }).pantalla.cambio).toBe(-10)
+    expect(de({ comparaPeriodo: true, pantallas: 100 }).pantalla.cambio).toBe(-26)
     expect(de({ comparaPeriodo: false, pantallas: 100 }).pantalla.cambio).toBeUndefined()
-    expect(de({ comparaPeriodo: true, pantallas: 100 }).ahorro).toMatchObject({ titulo: 'Ahorro al año', completo: '$1.200.000' })
+    expect(de({ comparaPeriodo: true, pantallas: 100 }).ahorro).toMatchObject({ titulo: 'Ahorro al año', completo: '$3.120.000' })
     expect(de({ comparaPeriodo: true, pantallas: 0 }).ahorro.valor).toBe('—')
   })
 

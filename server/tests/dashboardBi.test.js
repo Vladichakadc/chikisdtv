@@ -68,9 +68,9 @@ test('Dashboard y Análisis Financiero muestran las mismas cifras', () => {
   assert.equal(k.concentracionTop20Pct, fin.concentracion.curva.find(p => p.pctClientes === 20).pctIngresos);
   assert.equal(k.arpu, fin.concentracion.porCliente);
 });
-test('el año en curso crece contra los mismos meses cerrados del anterior', () => {
+test('el año en curso crece contra los mismos meses del anterior', () => {
   const c = bi.porAnio.at(-1).comparacion, y = bi.comparativoYTD;
-  if (!c) return assert.equal(y?.crecimientoIngresosPct ?? null, null); // enero: aún no hay meses cerrados
+  if (!c) return assert.equal(y?.crecimientoIngresosPct ?? null, null); // aún no hay meses en los dos años
   assert.deepEqual([c.ingresos, c.ingresosAnterior, c.etiqueta, c.crecimientoIngresosPct], [y.ingresosActual, y.ingresosAnterior, y.etiqueta, y.crecimientoIngresosPct]);
   assert.deepEqual([c.costos, c.costosAnterior, c.crecimientoCostosPct], [y.costosActual, y.costosAnterior, y.crecimientoCostosPct]);
   assert.equal(bi.porAnio[0].comparacion, null); // antes del primer año no hay nada

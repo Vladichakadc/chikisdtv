@@ -11,6 +11,7 @@ import BajarLista from './BajarLista'
 import { chikiVisible, guardarChiki } from './chikiVisible'
 import { ChikiAlLado, ChikiSeAsoma, useGesto } from './ChikiResponde'
 import Grafico, { Avance, Barra, Indicador } from './Grafico'
+import ComprobanteListo from './ComprobanteListo'
 import EnvioFalla from './EnvioFalla'
 import MensajeListo from './MensajeListo'
 import Opinion from './Opinion'
@@ -41,6 +42,7 @@ function Mensaje({ m, ocupado, onPreguntar, onResolver, onNavegar, onEscuchar, s
       {m.grafico && <Grafico g={m.grafico} />}
       {m.nota && <p className="leading-relaxed text-slate-600">{m.nota}</p>}
       {m.accesos?.map(a => <AccesosCuenta key={`${a.cuentaId}|${a.customerId}`} a={a} />)}
+      {m.comprobante && <ComprobanteListo c={m.comprobante} />}
       {m.mensajes?.map((x, i) => <MensajeListo key={i} m={x} />)}
 
       {m.filas?.length > 0 && (

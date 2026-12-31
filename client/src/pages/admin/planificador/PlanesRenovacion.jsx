@@ -20,6 +20,17 @@ function Tarjeta({ titulo, plan, elegida, onElegir }) {
   )
 }
 
+// Solo lo que tiene hoy, en una línea: para el mensaje de renovación
+export function PlanActual({ plan, className }) {
+  if (!plan) return null
+  return (
+    <div className={cn('flex flex-wrap items-baseline justify-between gap-x-3 rounded-xl border border-slate-200 bg-white px-3 py-2', className)}>
+      <span className="text-xs text-slate-500">Plan actual <strong className="ml-1 text-sm font-semibold text-slate-800">{planParaCliente(plan.tipoPlan, plan.meses)}</strong></span>
+      <span className="text-xs tabular-nums text-slate-500">{plan.precio != null && <strong className="text-sm text-slate-900">{formatCurrency(plan.precio)}</strong>}{plan.pagado != null && ` · pagó ${formatCurrency(plan.pagado)} la última vez`}</span>
+    </div>
+  )
+}
+
 export function PlanesRenovacion({ planes, elegido, onElegir, className }) {
   const { actual, siguiente } = planes
   if (!actual) return null

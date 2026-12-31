@@ -32,8 +32,9 @@ async function fallasCuenta() {
     causas: CAUSAS_FALLA, gruposCausas: GRUPOS_CAUSA, causasProbables: CAUSAS_PROBABLES,
     gruposSoluciones: GRUPOS_SOLUCION, solucionesProbables: SOLUCIONES_PROBABLES, guias: GUIA_FALLA,
     fallas: fallas.map((f) => {
-      const avisados = claves(f.id, 'aviso'), contados = claves(f.id, 'arreglada');
-      return { ...f, origen: origenDe(f), clientes: f.clientes ? JSON.parse(f.clientes) : [], avisados: avisados.length, porContar: avisados.filter(c => !contados.includes(c)).length };
+      // Preguntarle si ya quedó también es haberle escrito
+      const preguntados = claves(f.id, 'confirmar'), avisados = [...new Set([...claves(f.id, 'aviso'), ...preguntados])], contados = claves(f.id, 'arreglada');
+      return { ...f, origen: origenDe(f), clientes: f.clientes ? JSON.parse(f.clientes) : [], avisados: avisados.length, preguntados: preguntados.length, porContar: avisados.filter(c => !contados.includes(c)).length };
     }),
     cuentas: cuentas.map(c => c.cuentaId).sort(porId),
     pantallas: pantallas.map(p => ({ idPantalla: p.idPantalla, cuentaId: p.cuentaId, customerId: p.customerId, nickname: p.nickname, pantallas: Number(p.pantallas) || 1, cliente: nombreCompleto(p) }))

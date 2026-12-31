@@ -4,7 +4,7 @@ import { titular, tarjetas, recomendaciones, fmtPesosCorto, fmtCompacto, nombreM
 const datos = () => ({
   resumen: {
     ultimoMes: { mes: '2026-10', ingresos: 4200000, ventas: 70, ticket: 60000, vsMesPrevio: 12.5, vsAnioAnterior: -3 },
-    enCurso: { mes: '2026-11', dia: 10, diasMes: 30, ingresos: 1000000, proyeccion: 3000000, mismaAlturaMesAnterior: 1500000, vsMismaAltura: -33.3 },
+    enCurso: { mes: '2026-11', dia: 10, diasMes: 30, ventas: 20, ticket: 50000, ingresos: 1000000, proyeccion: 3000000, mismaAlturaMesAnterior: 1500000, vsMismaAltura: -33.3 },
     doceMeses: { desde: '2025-11', hasta: '2026-10', ingresos: 40000000, ventas: 700, ticket: 57143, promedioMensual: 3333333, vsAnterior: 5, ticketVsAnterior: 8, anterior: { ingresos: 38000000, ticket: 52900 } },
     porTipo: { renovacion: { pctIngresos: 70, ventas: 600, ingresos: 28000000 }, activacion: { pctIngresos: 30, ventas: 100, ingresos: 12000000, ticket: 120000 } },
     activaciones: { actuales: 100, anteriores: 130, vsAnterior: -23.1 },
@@ -25,12 +25,12 @@ const datos = () => ({
 })
 
 describe('lecturas del análisis de pagos', () => {
-  it('titular con el recaudo del último mes cerrado y sus comparaciones', () => {
+  it('titular con lo que va del mes, contra el anterior al mismo día', () => {
     const t = titular(datos())
-    expect(t.titulo).toBe('En octubre entraron $4.200.000')
-    expect(t.detalle).toContain('12,5% más que el mes anterior')
-    expect(t.detalle).toContain('3% menos que en octubre 2025')
-    expect(t.tono).toBe('bien')
+    expect(t.titulo).toBe('En noviembre van $1.000.000')
+    expect(t.detalle).toContain('33,3% menos que en octubre a la misma fecha')
+    expect(t.detalle).toContain('Octubre cerró en $4.200.000')
+    expect(t.tono).toBe('mal')
   })
   it('ocho tarjetas con las cifras del período y su comparación', () => {
     const ts = tarjetas(datos())

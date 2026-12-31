@@ -4,9 +4,9 @@
 //
 // Lo que es solo de licencias (ticket, renovación, tipo de pago, MRR) usa los
 // pagos del mismo período. El crecimiento de las tarjetas solo mide años
-// completos; `comparacion` mide cada año contra los mismos meses del anterior,
-// ya cerrados, y así también sirve para el año en curso.
-const { analisisFinanciero, claveMes } = require('./finanzas');
+// completos; `comparacion` mide cada año contra los mismos meses del anterior. El
+// mes en curso también cuenta, contra ese mes del año pasado hasta el mismo día.
+const { analisisFinanciero, claveMes, diaDe } = require('./finanzas');
 const { getPeriodoActual } = require('../utils/dateUtils');
 const { esPago } = require('../utils/ingresos');
 
@@ -28,6 +28,9 @@ function etiquetaMeses(meses) {
   if (meses.length > 1 && meses.at(-1) - meses[0] === meses.length - 1) return `${MES_LABEL[meses[0]]}–${MES_LABEL[meses.at(-1)]}`;
   return meses.map(m => MES_LABEL[m]).join(', ');
 }
+
+// Con el mes en curso adentro: "Ene–Dic, hasta hoy"
+const conHoy = ({ meses, hastaHoy }) => (hastaHoy ? `${meses.length === 12 ? 'Ene–Dic' : etiquetaMeses(meses)}, hasta hoy` : etiquetaMeses(meses));
 
 // ventas: pagos de licencias (sin filtrar) · cancelaciones: bajas reales
 async function resultadosNegocio({ ventas, cancelaciones }, filtros = {}, periodo = getPeriodoActual()) {
@@ -52,10 +55,12 @@ async function resultadosNegocio({ ventas, cancelaciones }, filtros = {}, period
   // ─── Por mes ──────────────────────────────────────────────────────────────
   const activaciones = conLicencias ? ventas.filter(v => v.tipoPago === 'Activacion Pantalla') : [];
   const activacionesPorMes = contar(activaciones, claveMes);
-  const mrr = {};
-  for (const v of pagosLinea) { const k = claveMes(v); mrr[k] = (mrr[k] || 0) + mrrDe(v); }
+  const mrr = {}, mrrAlDia = {}, tope = periodo.dia || 31;
+  for (const v of pagosLinea) { const k = claveMes(v); mrr[k] = (mrr[k] || 0) + mrrDe(v); if (diaDe(v) <= tope) mrrAlDia[k] = (mrrAlDia[k] || 0) + mrrDe(v); }
+  const activacionesAlDia = contar(activaciones.filter(v => diaDe(v) <= tope), claveMes);
   const aMeses = (serie) => serie.map(conLinea).map(m => ({
     ...m,
+    alDia: { ...conLinea(m.alDia), numVentas: m.alDia.ventas, movimientos: m.alDia.ventas + m.alDia.unidades, numActivaciones: activacionesAlDia[m.mes] || 0, mrr: Math.round(mrrAlDia[m.mes] || 0) },
     key: m.mes,
     label: `${MES_LABEL[Number(m.numMes)]} ${m.anio.slice(2)}`,
     numVentas: m.ventas, // pagos de licencias
@@ -65,17 +70,20 @@ async function resultadosNegocio({ ventas, cancelaciones }, filtros = {}, period
   }));
   const porMes = aMeses(fin.serie);
 
-  // Un año contra el anterior, en los meses ya cerrados que existen en los dos
+  // Un año contra el anterior, en los meses que existen en los dos. En el mes en
+  // curso, el del año pasado va hasta el mismo día
   const contraAnterior = (anio) => {
-    const cerrados = mesesSel.filter(m => anio < periodo.anioActual || (anio === periodo.anioActual && m <= periodo.mesesCerrados));
+    const cerrados = mesesSel.filter(m => anio < periodo.anioActual || (anio === periodo.anioActual && m <= periodo.mesActual));
     const enAmbos = cerrados.filter(m => existe(anio - 1, m));
     const comparable = enAmbos.length > 0;
     const usados = comparable ? enAmbos : cerrados;
+    const hastaHoy = anio === periodo.anioActual && usados.includes(periodo.mesActual);
     const sumarAnio = (a) => base.serie.filter(m => Number(m.anio) === a && usados.includes(Number(m.numMes)))
+      .map(m => (hastaHoy && a < anio && Number(m.numMes) === periodo.mesActual ? m.alDia : m))
       .reduce((t, m) => ({ ingresos: t.ingresos + m.ingresos, costos: t.costos + m.costos, ganancia: t.ganancia + m.ganancia }), { ingresos: 0, costos: 0, ganancia: 0 });
     const act = sumarAnio(anio), ant = sumarAnio(anio - 1);
     return {
-      comparable, meses: usados, act, ant,
+      comparable, hastaHoy, meses: usados, act, ant,
       crecimientoIngresosPct: comparable ? variacion(act.ingresos, ant.ingresos) : null,
       crecimientoCostosPct: comparable ? variacion(act.costos, ant.costos) : null,
       crecimientoGananciaPct: comparable ? variacion(act.ganancia, ant.ganancia) : null,
@@ -100,7 +108,7 @@ async function resultadosNegocio({ ventas, cancelaciones }, filtros = {}, period
     a.crecimientoGananciaPct = comparable ? variacion(a.ganancia, ant.ganancia) : null;
     const c = contraAnterior(Number(a.anio));
     a.comparacion = !c.comparable ? null : {
-      anioAnterior: Number(a.anio) - 1, etiqueta: etiquetaMeses(c.meses), todos: c.meses.length === mesesSel.length,
+      anioAnterior: Number(a.anio) - 1, etiqueta: conHoy(c), hastaHoy: c.hastaHoy, todos: c.meses.length === mesesSel.length,
       ingresos: Math.round(c.act.ingresos), ingresosAnterior: Math.round(c.ant.ingresos),
       ganancia: Math.round(c.act.ganancia), gananciaAnterior: Math.round(c.ant.ganancia),
       costos: Math.round(c.act.costos), costosAnterior: Math.round(c.ant.costos),
@@ -112,15 +120,16 @@ async function resultadosNegocio({ ventas, cancelaciones }, filtros = {}, period
   const anterior = ultimo ? aniosBase[aniosBase.indexOf(ultimo) - 1] || null : null;
 
   // ─── Contra el año anterior: el más reciente elegido (o el año en curso), en
-  // sus meses ya cerrados, frente a los mismos meses del año anterior ─────────
+  // sus meses hasta hoy, frente a los mismos meses del año anterior ───────────
   const anioComp = anios.length ? Math.max(...anios.map(Number)) : periodo.anioActual;
-  const { comparable, meses: mesesComp, act, ant, ...crecimiento } = contraAnterior(anioComp);
-  const bajasDe = (anio) => cancelaciones.filter(b => Number(b.anio) === anio && mesesComp.includes(Number(claveMes(b)?.slice(5)))).length;
+  const { comparable, hastaHoy, meses: mesesComp, act, ant, ...crecimiento } = contraAnterior(anioComp);
+  const bajasDe = (anio) => cancelaciones.filter(b => Number(b.anio) === anio && mesesComp.includes(Number(claveMes(b)?.slice(5)))
+    && !(hastaHoy && anio < anioComp && Number(claveMes(b).slice(5)) === periodo.mesActual && diaDe(b, b.fechaBaja) > tope)).length;
   const comparativoYTD = mesesComp.length && (act.ingresos > 0 || ant.ingresos > 0) ? {
-    etiqueta: etiquetaMeses(mesesComp),
+    etiqueta: conHoy({ meses: mesesComp, hastaHoy }), hastaHoy,
     anioActual: anioComp,
     anioAnterior: anioComp - 1,
-    mesesCerrados: mesesComp.length,
+    meses: mesesComp.length,
     ingresosActual: Math.round(act.ingresos), costosActual: Math.round(act.costos), gananciaActual: Math.round(act.ganancia),
     ingresosAnterior: Math.round(ant.ingresos), costosAnterior: Math.round(ant.costos), gananciaAnterior: Math.round(ant.ganancia),
     bajasActual: bajasDe(anioComp), bajasAnterior: bajasDe(anioComp - 1),

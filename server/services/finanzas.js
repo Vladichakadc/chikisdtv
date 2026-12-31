@@ -28,6 +28,8 @@ function claveMes(r) {
   const m = MESES.indexOf(String(r.mes || '').trim().toUpperCase()) + 1;
   return m && r.anio ? `${r.anio}-${String(m).padStart(2, '0')}` : null;
 }
+// Día del mes de un registro; sin fecha del mismo mes cuenta como del día 1
+const diaDe = (r, fecha = r.fecha) => (String(fecha || '').slice(0, 7) === claveMes(r) ? Number(String(fecha).slice(8, 10)) || 1 : 1);
 const nombrePlan = (p) => String(p || '').replace(/^Plan\s+/i, '').trim() || 'Sin plan';
 
 const VACIO = { ingLicencias: 0, ingEquipos: 0, recargas: 0, impuesto: 0, costoEquipos: 0 };
@@ -98,14 +100,18 @@ function calcularFinanzas({ ventas, equipos, costos }, filtros = {}, periodo = g
 
   const porMes = new Map();
   const mes = (ym) => {
-    if (!porMes.has(ym)) porMes.set(ym, { ...VACIO, ventas: 0, unidades: 0, trmSuma: 0, trmN: 0 });
+    if (!porMes.has(ym)) porMes.set(ym, { ...VACIO, ventas: 0, unidades: 0, trmSuma: 0, trmN: 0, alDia: { ...VACIO, ventas: 0, unidades: 0 } });
     return porMes.get(ym);
   };
-  for (const v of lic) { const m = mes(v.ym); m.ingLicencias += num(v.precioVenta); m.ventas += 1; }
-  for (const e of equ) { const m = mes(e.ym); m.ingEquipos += num(e.precioVenta); m.costoEquipos += num(e.costo); m.unidades += num(e.itemQuantity) || 1; }
+  // `alDia`: lo mismo, pero hasta el día de hoy de ese mes. Con eso el mes en curso se
+  // compara contra otros sin enfrentar un mes a medias con uno completo.
+  const dia = periodo.dia || 31;
+  const anotar = (r, sumas) => { const m = mes(r.ym); for (const x of diaDe(r) <= dia ? [m, m.alDia] : [m]) for (const [k, v] of Object.entries(sumas)) x[k] += v; };
+  for (const v of lic) anotar(v, { ingLicencias: num(v.precioVenta), ventas: 1 });
+  for (const e of equ) anotar(e, { ingEquipos: num(e.precioVenta), costoEquipos: num(e.costo), unidades: num(e.itemQuantity) || 1 });
   for (const c of rec) {
     const m = mes(c.ym);
-    m.recargas += num(c.costoCOP); m.impuesto += num(c.impuesto4x100COP);
+    anotar(c, { recargas: num(c.costoCOP), impuesto: num(c.impuesto4x100COP) });
     if (num(c.trm) > 0) { m.trmSuma += num(c.trm); m.trmN += 1; }
   }
   // Sin huecos: un mes sin ventas de la línea es un mes en $0, hasta el último
@@ -114,9 +120,9 @@ function calcularFinanzas({ ventas, equipos, costos }, filtros = {}, periodo = g
   const fin = [...ventas, ...equipos, ...costos].map(claveMes).filter(Boolean).sort().at(-1);
   for (let ym = inicio; ym && ym <= fin; ym = sumarMeses(ym, 1)) mes(ym);
   const todos = [...porMes.keys()].sort().map(ym => {
-    const { trmSuma, trmN, ...m } = porMes.get(ym);
+    const { trmSuma, trmN, alDia, ...m } = porMes.get(ym);
     const [anio, mm] = ym.split('-');
-    return { mes: ym, anio, numMes: String(Number(mm)), ...m, trm: trmN ? Math.round(trmSuma / trmN) : null, parcial: esMesParcial(anio, mm, periodo) };
+    return { mes: ym, anio, numMes: String(Number(mm)), ...m, trm: trmN ? Math.round(trmSuma / trmN) : null, parcial: esMesParcial(anio, mm, periodo), alDia: conTotales(alDia) };
   });
 
   const enPeriodo = (ym) => elegido('anios', ym.slice(0, 4)) && elegido('meses', String(Number(ym.slice(5))));
@@ -128,19 +134,20 @@ function calcularFinanzas({ ventas, equipos, costos }, filtros = {}, periodo = g
   });
   const cerrados = serie.filter(m => !m.parcial);
   const totales = sumar(serie);
-  const totCerrados = sumar(cerrados);
 
-  // Con un solo año elegido: los mismos meses, ya cerrados, del año anterior
+  // Con un solo año elegido: los mismos meses del año anterior. El mes en curso
+  // también cuenta, contra ese mes del año pasado hasta el mismo día
   let comparacion = null;
-  if (filtros.anios?.length === 1 && cerrados.length) {
+  if (filtros.anios?.length === 1 && serie.length) {
     const anio = Number(filtros.anios[0]);
     // Un mes sin movimientos este año también cuenta: quitarlo del año anterior escondería la caída
-    const limite = anio === periodo.anioActual ? periodo.mesesCerrados : 12;
+    const limite = anio === periodo.anioActual ? periodo.mesActual : 12;
     const meses = Array.from({ length: limite }, (_, i) => String(i + 1))
       // Antes del primer registro de la línea no hay dato que comparar
       .filter(m => elegido('meses', m) && `${anio - 1}-${m.padStart(2, '0')}` >= inicio);
-    const antes = todos.filter(m => m.anio === String(anio - 1) && meses.includes(m.numMes));
-    if (antes.length) comparacion = { anio: String(anio - 1), meses: meses.length, actual: sumar(cerrados.filter(m => meses.includes(m.numMes))), antes: sumar(antes) };
+    const enCurso = (m) => anio === periodo.anioActual && Number(m.numMes) === periodo.mesActual;
+    const antes = todos.filter(m => m.anio === String(anio - 1) && meses.includes(m.numMes)).map(m => (enCurso(m) ? m.alDia : m));
+    if (antes.length) comparacion = { anio: String(anio - 1), meses: meses.length, hastaHoy: anio === periodo.anioActual && meses.includes(String(periodo.mesActual)), actual: sumar(serie.filter(m => meses.includes(m.numMes))), antes: sumar(antes) };
   }
 
   // Un año en curso ya no es parcial si solo se eligieron meses cerrados
@@ -183,7 +190,8 @@ function calcularFinanzas({ ventas, equipos, costos }, filtros = {}, periodo = g
   };
 
   const activos = cerrados.filter(m => m.ingresos > 0 || m.costos > 0);
-  const mejor = activos.reduce((a, m) => (!a || m.ganancia > a.ganancia ? m : a), null);
+  // Un mes en curso ya puede ser el mejor; el peor o el promedio, no: está a medias
+  const mejor = serie.filter(m => m.ingresos > 0 || m.costos > 0).reduce((a, m) => (!a || m.ganancia > a.ganancia ? m : a), null);
   const peor = activos.reduce((a, m) => (!a || m.ganancia < a.ganancia ? m : a), null);
   // Primer mes desde el que lo acumulado ya no vuelve a ser negativo
   const ultimoNegativo = serie.reduce((u, m, i) => (m.acumulado < 0 ? i : u), -1);
@@ -216,13 +224,13 @@ function calcularFinanzas({ ventas, equipos, costos }, filtros = {}, periodo = g
 async function analisisFinanciero(filtros = {}) {
   const tablas = await enCache('finanzas', async () => {
     const [ventas, equipos, costos] = await Promise.all([
-      Venta.findAll({ attributes: ['anio', 'mes', 'precioVenta', 'tipoPago', 'tipoPlan', 'customerId'], raw: true }),
-      VentaEquipo.findAll({ attributes: ['anio', 'mes', 'precioVenta', 'costo', 'tipoFire', 'itemQuantity', 'customerId'], raw: true }),
-      CostoPantalla.findAll({ attributes: ['anio', 'mes', 'costoCOP', 'impuesto4x100COP', 'trm'], raw: true }),
+      Venta.findAll({ attributes: ['anio', 'mes', 'precioVenta', 'tipoPago', 'tipoPlan', 'customerId', 'fecha'], raw: true }),
+      VentaEquipo.findAll({ attributes: ['anio', 'mes', 'precioVenta', 'costo', 'tipoFire', 'itemQuantity', 'customerId', 'fecha'], raw: true }),
+      CostoPantalla.findAll({ attributes: ['anio', 'mes', 'costoCOP', 'impuesto4x100COP', 'trm', 'fecha'], raw: true }),
     ]);
     return { ventas, equipos, costos };
   });
   return calcularFinanzas(tablas, filtros);
 }
 
-module.exports = { analisisFinanciero, calcularFinanzas, claveMes, leerFiltros, tir };
+module.exports = { analisisFinanciero, calcularFinanzas, claveMes, diaDe, leerFiltros, tir };

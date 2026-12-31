@@ -1,10 +1,10 @@
-// Los tres mensajes de una falla, con las plantillas de Fallas y Soporte
+// Los mensajes de una falla, con las plantillas de Fallas y Soporte
 import { clientesPorAvisar, mensajeFalla } from '../../pages/admin/fallas/mensajes'
 
-export const etapaDe = (cual) => (cual === 'arreglada' ? 'arreglada' : 'aviso')
+export const etapaDe = (cual) => (['arreglada', 'confirmar'].includes(cual) ? cual : 'aviso')
 
 // Los pasos solo sirven a quien reportó: si falló toda la cuenta no dependen de él
-export const opcionesEnvio = (e) => [['recibido', 'Lo revisamos'], ...(e.clientes.some(c => c.reporto) ? [['pasos', 'Pasos']] : []), ['arreglada', 'Ya quedó']]
+export const opcionesEnvio = (e) => [['recibido', 'Lo revisamos'], ...(e.clientes.some(c => c.reporto) ? [['pasos', 'Pasos']] : []), ['confirmar', '¿Ya quedó?'], ['arreglada', 'Ya quedó']]
 
 // Con uno solo siempre se puede volver a escribir; con varios, los que faltan
 export function colaDe(e, cual) {
@@ -15,4 +15,4 @@ export function colaDe(e, cual) {
 }
 
 export const armarEnvio = (e, c, cual, { equipo, control } = {}) =>
-  mensajeFalla({ ...c, etapa: etapaDe(cual), tipo: e.tipo, fecha: e.fecha, conPasos: cual === 'pasos', equipo, control })
+  mensajeFalla({ ...c, tipos: c.tipos || [e.tipo], etapa: etapaDe(cual), tipo: e.tipo, fecha: e.fecha, conPasos: cual === 'pasos', equipo, control })

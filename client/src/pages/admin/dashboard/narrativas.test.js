@@ -17,11 +17,12 @@ describe('lecturas de los gráficos del Dashboard', () => {
     limpio(t)
     expect(narrarIngresosCostosAnio([{ anio: '2025', completo: true, ganancia: 1, margenPct: 1 }])).toContain('dos años completos')
   })
-  it('por mes: usa la medida elegida, admite pérdidas y deja fuera el mes en curso', () => {
+  it('por mes: usa la medida elegida, admite pérdidas y separa el mes en curso', () => {
     const m = (label, ganancia, x = {}) => ({ label, ganancia, ingresos: 100, costos: 100, ...x })
     const t = narrarTendenciaMensual([m('Ene', -500), m('Feb', 900), m('Mar', 300), m('Abr', 300), m('May', 9999, { parcial: true })])
     expect(t).toContain('**Feb** ($900)')
     expect(t).toContain('**Ene** (-$500)')
+    expect(t).toContain('**May** va en $9.999')
     limpio(t)
   })
   it('contra el año anterior: solo los meses que existen en los dos años', () => {
@@ -30,9 +31,9 @@ describe('lecturas de los gráficos del Dashboard', () => {
       { label: 'Oct', ingresos: 150, ingresosAnterior: 100, comparable: true },
       { label: 'Nov', ingresos: 50, ingresosAnterior: 100, comparable: true },
     ], 2025)
-    expect(t).toContain('1 de 2 meses cerrados')
+    expect(t).toContain('1 de 2 meses')
     expect(t).toContain('$200 frente a $200: **igual**')
-    expect(narrarVentasComparativo([], 2025)).toContain('No hay meses cerrados')
+    expect(narrarVentasComparativo([], 2025)).toContain('No hay meses con datos')
   })
   it('composición en español', () => {
     expect(narrarComposicion([{ nombre: 'Equipos', valor: 315 }, { nombre: 'Renovaciones', valor: 685 }])).toContain('**Renovaciones** trae el 68,5%')

@@ -23,15 +23,18 @@ const REPORTE = /\breportes?\b|\bfallas?\b|\bproblemas?\b|\bdanos?\b/;
 const DE_OTRA_COSA = /\b(ventas?|ingresos?|pagos?|cobr\w*|deud\w*|debe\w*|renov\w*|bajas?|gastos?|recargas?|ofertas?|claves?|contrasenas?|usuario|vence\w*)\b/;
 const PREGUNTA = /^(y )?(a )?(quien|quienes|cuant|cuando|como|donde|que|cual|por que)\b/;
 
-// 'arreglada' | 'pasos' | 'recibido' | null: no pide avisar de una falla
+const CONFIRMA = /\bpregunta(r|le|les|rle|rles)\b.*\b(si|como)\b.*\b(ya|quedo|funciona\w*|sirve\w*|soluciono|solucionaron|arreglo|sigue|conect\w*|servicio|falla)\b|\bconfirma(r|le|les|rle|rles)?\b.*\b(quedo|funciona\w*|falla|solucion\w*|arregl\w*)\b/;
+
+// 'arreglada' | 'confirmar' | 'pasos' | 'recibido' | null: no pide avisar de una falla
 function pideAviso(texto) {
   const t = plano(texto).replace(/[¿?¡!.,;:]+/g, ' ').replace(/ +/g, ' ').trim();
   // "me pueden mandar los pasos" lo escribe un cliente, no quien atiende
+  if (!PREGUNTA.test(t) && CONFIRMA.test(t) && !DE_OTRA_COSA.test(t)) return 'confirmar';
   if (PREGUNTA.test(t) || !VERBO.test(t) || /\bme (puede|podria|envia|manda)\w*/.test(t) || DE_OTRA_COSA.test(t)) return null;
   return YA_QUEDO.test(t) ? 'arreglada' : PASOS.test(t) ? 'pasos' : REPORTE.test(t) ? 'recibido' : null;
 }
 
-const VOCABULARIO = new Set('todos todas afectados afectado afectadas general recibimos recibido servicio whatsapp wasap paso pasos solucion soluciones solucionar solucionado solucionada arreglar arreglado arreglada arreglo quedo quedaron listo lista reporte reportes instrucciones resuelto resuelta sirve volvio funciona funcionando resolver mensaje chat favor porfa'.split(' '));
+const VOCABULARIO = new Set('pregunta preguntar preguntale preguntales confirma confirmar confirmale confirmales quedo sigue conectar conectamos conectemos todos todas afectados afectado afectadas general recibimos recibido servicio whatsapp wasap paso pasos solucion soluciones solucionar solucionado solucionada arreglar arreglado arreglada arreglo quedo quedaron listo lista reporte reportes instrucciones resuelto resuelta sirve volvio funciona funcionando resolver mensaje chat favor porfa'.split(' '));
 const sobra = (w) => VOCABULARIO.has(w) || VERBO.test(w);
 
 // Si dijo un nombre que no está, nunca se usa el cliente del que se venía hablando
@@ -52,7 +55,7 @@ async function aQuien(texto, previoId) {
   return l.length > 1 ? { varios: l } : { id: txt(l[0].customerId), nombre: l[0].nombre };
 }
 
-const PEDIR = { pasos: (x) => `Envíale la solución a ${x}`, recibido: (x) => `Envíale el reporte de la falla a ${x}`, arreglada: (x) => `Avísale a ${x} que ya quedó` };
+const PEDIR = { confirmar: (x) => `Pregúntale a ${x} si ya quedó`, pasos: (x) => `Envíale la solución a ${x}`, recibido: (x) => `Envíale el reporte de la falla a ${x}`, arreglada: (x) => `Avísale a ${x} que ya quedó` };
 
 // La abierta más nueva; para contar que ya quedó, primero la recién arreglada
 function elegir(fallas, etapa, tipo) {
@@ -67,7 +70,7 @@ async function avisoFalla(texto, { previoId } = {}) {
   const todas = await FallaCuenta.findAll({ order: [['fecha', 'DESC'], ['id', 'DESC']], raw: true });
 
   if (!q.id) {
-    const generales = todas.filter(f => !f.idPantalla && (!q.cuenta || f.cuentaId === q.cuenta)), deLaCuenta = (id) => `Avísales a los clientes de la cuenta ${id} ${pedido === 'arreglada' ? 'que ya quedó' : 'de la falla'}`;
+    const generales = todas.filter(f => !f.idPantalla && (!q.cuenta || f.cuentaId === q.cuenta)), deLaCuenta = (id) => pedido === 'confirmar' ? `Pregúntales a los clientes de la cuenta ${id} si ya quedó` : `Avísales a los clientes de la cuenta ${id} ${pedido === 'arreglada' ? 'que ya quedó' : 'de la falla'}`;
     const utiles = [...new Map(generales.map(f => [f.cuentaId, null])).keys()].map(id => elegir(generales.filter(f => f.cuentaId === id), pedido, tipo)).filter(Boolean);
     if (!q.cuenta && !q.todos) {
       const l = todas.filter(f => !f.solucionada && f.customerId).slice(0, 5);
@@ -86,7 +89,7 @@ async function avisoFalla(texto, { previoId } = {}) {
   if (falla) return armar(falla, pedido, { id: q.id, nombre, otras: deEl.filter(f => !f.solucionada && f.id !== falla.id && f.tipo !== falla.tipo).length });
   // Sin registrar, los pasos igual se pueden enviar: los da el soporte de nivel 1
   const r = await soporte(texto, { clienteId: q.id });
-  if (tipo && pedido !== 'arreglada') return { ...r, texto: `${nombre} no tiene esta falla registrada. Puedes enviarle los pasos desde aquí. ${r.texto}` };
+  if (tipo && !['arreglada', 'confirmar'].includes(pedido)) return { ...r, texto: `${nombre} no tiene esta falla registrada. Puedes enviarle los pasos desde aquí. ${r.texto}` };
   return { texto: `${nombre} no tiene fallas ${pedido === 'arreglada' ? 'abiertas ni recién arregladas' : 'abiertas'}${tipo ? ` de "${tipo}"` : ''}.${tipo ? '' : ' ¿Qué le pasa?'}`, sugerencias: tipo ? undefined : r.sugerencias, enlaces: ENLACES, clienteId: q.id };
 }
 
@@ -120,7 +123,7 @@ async function avisados(texto) {
   const tipos = new Map(fallas.map(f => [f.id, f.tipo])), nombres = new Map([...filas.map(f => [`p:${f.idPantalla}`, nombreCompleto(f) || f.nickname]), ...clientes.map(c => [`c:${c.customerId}`, c.nombre])]);
   return {
     texto: `${cuando[0].toUpperCase()}${cuando.slice(1)} se le escribió por fallas a ${nClientes(new Set(l.map(a => a.clave)).size)}. ${nota}`,
-    ...recortar(l.map(a => ({ titulo: nombres.get(a.clave) || a.clave.slice(2), detalle: `${a.etapa === 'arreglada' ? 'ya quedó' : 'aviso o pasos'}: ${tipos.get(a.fallaId) || 'falla borrada'}, ${dia(a.createdAt)}`, a: a.clave.startsWith('c:') ? ruta(a.clave.slice(2)) : undefined }))), enlaces: ENLACES,
+    ...recortar(l.map(a => ({ titulo: nombres.get(a.clave) || a.clave.slice(2), detalle: `${{ arreglada: 'ya quedó', confirmar: 'le preguntamos si ya quedó' }[a.etapa] || 'aviso o pasos'}: ${tipos.get(a.fallaId) || 'falla borrada'}, ${dia(a.createdAt)}`, a: a.clave.startsWith('c:') ? ruta(a.clave.slice(2)) : undefined }))), enlaces: ENLACES,
   };
 }
 

@@ -111,11 +111,13 @@ export function LineaMensual({ datos, campo, formato, color, area, desdeCero, mo
   const Grafica = area ? AreaChart : LineChart
   const comun = {
     dataKey: campo, stroke: color, strokeWidth: 2, isAnimationActive: false, connectNulls: true,
-    dot: filas.length <= 14 ? { r: 3.5, fill: color, stroke: '#fff', strokeWidth: 1.5 } : false,
+    // El mes en curso va con el punto vacío: todavía puede cambiar
+    dot: ({ key, cx, cy, payload }) => (cx == null || cy == null || (filas.length > 14 && !payload.parcial) ? <g key={key} />
+      : <circle key={key} cx={cx} cy={cy} r={payload.parcial ? 4 : 3.5} fill={payload.parcial ? '#fff' : color} stroke={payload.parcial ? color : '#fff'} strokeWidth={payload.parcial ? 2 : 1.5} />),
     children: <LabelList dataKey={campo} content={({ x, y, index, value }) => (x == null || !rotular(index) ? null
       : <text x={x} y={index === bajo && bajo !== fin && !(desdeCero && value >= 0) ? y + 18 : y - 10} textAnchor={index === fin ? 'end' : index === 0 ? 'start' : 'middle'} fontSize={11} fontWeight={700} fill={TEXTO} {...HALO}>{formato(value)}</text>)} />,
   }
-  return (
+  return (<>
     <ResponsiveContainer width="100%" height={250}>
       <Grafica data={filas} margin={{ top: 24, right: 14, left: 0, bottom: 0 }}>
         {cuadricula({ vertical: false })}
@@ -126,7 +128,8 @@ export function LineaMensual({ datos, campo, formato, color, area, desdeCero, mo
         {area ? <Area {...comun} fill={color} fillOpacity={0.12} /> : <Line {...comun} />}
       </Grafica>
     </ResponsiveContainer>
-  )
+    {filas.at(-1).parcial && <p className="text-[11px] text-slate-500 mt-1">El punto vacío es el mes en curso, hasta hoy.</p>}
+  </>)
 }
 
 // Qué parte del ingreso acumulan los clientes, contra un reparto parejo

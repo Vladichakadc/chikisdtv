@@ -10,6 +10,8 @@ const { claveCliente } = require('./dashboardOperacion');
 const { segmentosLtv } = require('./ltvSegmentos');
 const { claveMes } = require('./finanzas');
 const { resultadosNegocio, mrrDe } = require('./resultadosNegocio');
+const { mesesCorridos } = require('../utils/corridos');
+const { todayStr } = require('../utils/dateUtils');
 
 const esCancelacion = (b) => categoriaMotivo(b.motivo).clave !== 'cambio_cuenta';
 
@@ -41,10 +43,11 @@ async function calcularDashboardBi() {
     mrrPorTipoPlanMap[planKey] = (mrrPorTipoPlanMap[planKey] || 0) + mrrDe(v);
   }
 
-  // KPIs de MRR: mes más reciente CERRADO, anterior, crecimiento MoM, ARR — el mes
-  // en curso (parcial) queda fuera: si ya tiene 1 venta el día 1, aparecería como
-  // "mrrActual" con una caída falsa frente a un mes anterior completo.
-  const mesesConMrr = porMes.filter(m => m.mrr > 0 && !m.parcial);
+  // KPIs de MRR: el último mes corrido, hasta hoy, contra el anterior. Incluye lo
+  // que va del mes sin la caída falsa de comparar unos días con un mes completo
+  // (utils/corridos.js).
+  const corridos = mesesCorridos(porMes, ['mrr'], todayStr().slice(0, 7));
+  const mesesConMrr = corridos.filter(m => m.mrr > 0);
   const ultimoMesObj  = mesesConMrr[mesesConMrr.length - 1] || null;
   const penultimoMesObj = mesesConMrr[mesesConMrr.length - 2] || null;
   const mrrActual   = ultimoMesObj?.mrr || 0;
@@ -62,9 +65,9 @@ async function calcularDashboardBi() {
     }))
     .sort((a, b) => b.mrr - a.mrr);
 
-  // Ritmo del recurrente: últimos 3 meses cerrados contra los 3 anteriores
-  const primerMrr = porMes.findIndex(m => m.mrr > 0);
-  const momentumMrrPct = primerMrr < 0 ? null : cambioTrimestral(porMes.slice(primerMrr).filter(m => !m.parcial).map(m => m.mrr));
+  // Ritmo del recurrente: últimos 3 meses, hasta hoy, contra los 3 anteriores
+  const primerMrr = corridos.findIndex(m => m.mrr > 0);
+  const momentumMrrPct = primerMrr < 0 ? null : cambioTrimestral(corridos.slice(primerMrr).map(m => m.mrr));
 
   // pantallas = SUM(columna #): una fila puede representar más de una pantalla
   // cuando un cliente tiene varias configuradas. Usar COUNT(*) subestima el total.
@@ -291,7 +294,7 @@ async function calcularDashboardBi() {
       // MRR / ARR normalizados
       mrrActual,
       arrActual,
-      mrrMesLabel: ultimoMesObj?.label || null,
+      mrrMesLabel: ultimoMesObj ? 'último mes, hasta hoy' : null,
       crecimientoMrrMomPct,
       momentumMrrPct,
     },

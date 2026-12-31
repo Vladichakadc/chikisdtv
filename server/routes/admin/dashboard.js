@@ -144,8 +144,8 @@ router.get('/dashboard-bi/resultados', asyncHandler(async (req, res) => {
   const filtros = leerFiltrosFinanzas(req.query.filtros);
   if (!filtros) return res.status(400).json({ error: 'Los filtros no tienen un formato válido.' });
   const tablas = await enCache('resultados', async () => ({
-    ventas: await Venta.findAll({ attributes: ['anio', 'mes', 'precioVenta', 'tipoPago', 'tipoPlan'], raw: true }),
-    cancelaciones: (await Baja.findAll({ attributes: ['anio', 'mes', 'motivo'], raw: true })).filter(esCancelacion),
+    ventas: await Venta.findAll({ attributes: ['anio', 'mes', 'fecha', 'precioVenta', 'tipoPago', 'tipoPlan'], raw: true }),
+    cancelaciones: (await Baja.findAll({ attributes: ['anio', 'mes', 'fechaBaja', 'motivo'], raw: true })).filter(esCancelacion),
   }));
   res.json(await resultadosNegocio(tablas, filtros));
 }));

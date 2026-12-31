@@ -178,7 +178,7 @@ export default function FallasPage() {
 
       <PanelPestana clave="noc" activa={pestana}>
         {cargando ? <Vacio>Cargando…</Vacio> : <CentroOperaciones datos={data} movil={movil} actualizado={actualizado} onCuenta={verCuenta}
-          onAvisar={(x) => setAvisar({ ids: [x.id], nivel1: !!x.idPantalla })} onArreglar={(x) => setModal({ falla: x, arreglar: true })} />}
+          onAvisar={(x) => setAvisar({ ids: [x.id], nivel1: !!x.idPantalla })} onConfirmar={(l) => setAvisar({ ids: l.map(x => x.id), confirmar: true })} onArreglar={(x) => setModal({ falla: x, arreglar: true })} />}
       </PanelPestana>
 
       <PanelPestana clave="guias" activa={pestana}>{cargando ? <Vacio>Cargando…</Vacio> : <GuiasSoporte datos={data} />}</PanelPestana>

@@ -1,7 +1,7 @@
 // Textos de la ficha del cliente
 export const TIPO_MENSAJE = {
   renovacion: 'Recordatorio de renovación', comprobante: 'Comprobante', cobro: 'Cobro de deuda',
-  falla: 'Aviso de falla', falla_arreglada: 'Falla arreglada', oferta: 'Oferta para volver',
+  falla: 'Aviso de falla', falla_arreglada: 'Falla arreglada', falla_confirmar: 'Pregunta de si ya quedó', oferta: 'Oferta para volver',
 }
 export const CANAL_MENSAJE = { whatsapp: 'WhatsApp', copiado: 'Copiado', manual: 'Por otro medio' }
 

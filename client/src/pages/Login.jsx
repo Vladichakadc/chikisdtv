@@ -1,9 +1,10 @@
 import { useState, useEffect } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
-import { Tv, Loader2, Lock, Mail, Eye, EyeOff } from 'lucide-react'
+import { Loader2, Lock, Mail, Eye, EyeOff } from 'lucide-react'
 import api from '../config/api'
 import { Button } from '../components/ui/Button'
 import { Input } from '../components/ui/Input'
+import { LogoChiki } from '../components/ui/LogoChiki'
 
 const STYLES = `
   @keyframes fadeInUp {
@@ -95,9 +96,7 @@ export default function Login() {
           <div className="p-8 sm:p-10">
             {/* Logo Section */}
             <div className="text-center mb-8">
-              <div className="inline-flex items-center justify-center w-20 h-20 bg-gradient-to-br from-brand-primary to-blue-600 rounded-2xl text-white mb-4 shadow-lg hover:shadow-xl transition-shadow">
-                <Tv size={40} className="floating" />
-              </div>
+              <LogoChiki size={80} className="floating mx-auto mb-4" />
               <h1 className="text-4xl font-bold text-brand-accent">
                 Chikids<span className="text-brand-primary">TV</span>
               </h1>

@@ -2,6 +2,7 @@
 const { test, describe } = require('node:test');
 const assert = require('node:assert/strict');
 const { calcularFinanzas, leerFiltros, tir } = require('../services/finanzas');
+const { mesesCorridos } = require('../utils/corridos');
 
 const hoy = { anioActual: 2026, mesActual: 3, mesesCerrados: 2 };
 const v = (anio, mes, precioVenta, extra = {}) => ({ anio, mes, precioVenta, tipoPago: 'Renovacion', tipoPlan: 'Plan Mensual', customerId: '1', ...extra });
@@ -78,14 +79,28 @@ describe('Análisis Financiero', () => {
     assert.deepEqual(equ.serie.map(m => [m.mes, m.ingresos]), [['2026-01', 600], ['2026-02', 0], ['2026-03', 0]]);
   });
 
-  test('un año se compara con los mismos meses cerrados del anterior', () => {
+  test('un año se compara con los mismos meses del anterior, también el que va en curso', () => {
     const c = calc({ anios: ['2026'], lineas: ['Licencias TV'] }).comparacion;
     assert.equal(c.anio, '2025');
-    assert.equal(c.meses, 2);
-    assert.equal(c.actual.ingresos, 600); // sin marzo, que está en curso
-    assert.equal(c.antes.ingresos, 300); // sin marzo de 2025
+    assert.deepEqual([c.meses, c.hastaHoy], [3, true]);
+    assert.equal(c.actual.ingresos, 650); // con lo que va de marzo
+    assert.equal(c.antes.ingresos, 1200); // marzo de 2025 sin fecha: no se puede cortar
     assert.equal(calc({ anios: ['2025', '2026'] }).comparacion, null);
     assert.equal(calc({ anios: ['2025'] }).comparacion, null);
+  });
+
+  test('el mes en curso se compara hasta el mismo día del año anterior', () => {
+    const f = (anio, dia, precioVenta) => v(anio, 'MARZO', precioVenta, { fecha: `${anio}-03-${dia}` });
+    const r = (dia) => calcularFinanzas({ ventas: [f('2025', '05', 100), f('2025', '20', 700), f('2026', '10', 150)], equipos: [], costos: [] }, { anios: ['2026'] }, { ...hoy, dia });
+    assert.deepEqual([r(12).comparacion.actual.ingresos, r(12).comparacion.antes.ingresos], [150, 100]);
+    assert.equal(r(31).comparacion.antes.ingresos, 800); // último día: el mes entero
+    assert.equal(r(12).serie.at(-1).alDia.ingresos, 150);
+  });
+
+  test('los meses corridos terminan hoy y suman exactamente los últimos 12 meses', () => {
+    const l = mesesCorridos([{ mes: '2026-01', a: 100, alDia: { a: 40 } }, { mes: '2026-03', a: 30, alDia: { a: 30 } }, { mes: '2026-02', a: 50, alDia: { a: 10 } }], ['a'], '2026-03');
+    assert.deepEqual(l.map(m => [m.mes, m.a]), [['2026-01', 40], ['2026-02', 70], ['2026-03', 70]]);
+    assert.deepEqual(mesesCorridos([], ['a'], '2026-03'), []);
   });
 
   test('el mes en curso no entra en el promedio ni en el mejor mes', () => {
@@ -128,7 +143,7 @@ test('un mes sin ventas este año también se compara con el del año anterior',
     { anios: ['2026'] }, { anioActual: 2026, mesActual: 3, mesesCerrados: 2 });
   assert.equal(r.comparacion.antes.ingresos, 200);
   assert.equal(r.comparacion.actual.ingresos, 100);
-  assert.equal(r.comparacion.meses, 2);
+  assert.equal(r.comparacion.meses, 3);
   assert.equal(r.anual[0].parcial, true); // marzo aún no tiene datos, pero 2026 no ha terminado
 });
 
@@ -136,5 +151,5 @@ test('si el año anterior empezó tarde, solo compara los meses que existen en l
   const v = (anio, mes, precioVenta) => ({ anio, mes, precioVenta, tipoPago: 'Renovacion', tipoPlan: 'Plan Mensual', customerId: 'c' });
   const r = calcularFinanzas({ ventas: [v('2025', 'Febrero', 100), v('2026', 'Enero', 900), v('2026', 'Febrero', 150)], equipos: [], costos: [] },
     { anios: ['2026'] }, { anioActual: 2026, mesActual: 3, mesesCerrados: 2 });
-  assert.deepEqual([r.comparacion.meses, r.comparacion.actual.ingresos, r.comparacion.antes.ingresos], [1, 150, 100]);
+  assert.deepEqual([r.comparacion.meses, r.comparacion.actual.ingresos, r.comparacion.antes.ingresos], [2, 150, 100]);
 });

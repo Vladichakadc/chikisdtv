@@ -1,28 +1,33 @@
-// Qué plan se ofrece en el mensaje de renovación: todos o solo el de 1, 6 o 12 meses.
-// Salen los que el Catálogo de venta tiene para las pantallas de la cuenta.
-import { useId } from 'react'
+// Qué planes se ofrecen en el mensaje de renovación: uno o varios, de los que el
+// Catálogo de venta tiene para las pantallas de la cuenta.
+import { Check } from 'lucide-react'
 import { cn } from '../../../utils/cn'
 import { formatCurrency } from '../../../utils/excelUtils'
+import { alternarPlan } from './renovacion'
 
 const nMeses = (n) => `${n} ${n === 1 ? 'mes' : 'meses'}`
 
 export function SelectorPlan({ ofertas, meses, onElegir, className }) {
-  const id = useId()
   if (ofertas.length < 2) return null
-  const opciones = [[null, 'Todos', `${ofertas.length} planes`], ...ofertas.map(o => [o.mesesPago, nMeses(o.mesesPago), formatCurrency(o.precio), o.mesesGratis])]
   return (
     <fieldset className={className}>
-      <legend className="mb-1 text-xs font-semibold text-slate-600">Plan que le ofreces</legend>
-      <div className="grid grid-cols-4 gap-1.5">
-        {opciones.map(([valor, titulo, detalle, gratis]) => (
-          <label key={titulo} className={cn('flex min-h-[56px] min-w-0 cursor-pointer flex-col items-center justify-center rounded-xl border px-1 py-1.5 text-center transition-colors touch-manipulation focus-within:ring-2 focus-within:ring-emerald-400',
-            meses === valor ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-slate-200 bg-white text-slate-700 hover:border-emerald-300')}>
-            <input type="radio" name={id} className="sr-only" checked={meses === valor} onChange={() => onElegir(valor)} />
-            <span className="text-[13px] font-bold leading-tight">{titulo}</span>
-            <span className={cn('text-xs leading-tight tabular-nums', meses === valor ? 'text-white' : 'text-slate-500')}>{detalle}</span>
-            {gratis > 0 && <span className={cn('text-xs font-semibold leading-tight', meses === valor ? 'text-white' : 'text-emerald-700')}>+{gratis} gratis</span>}
-          </label>
-        ))}
+      <legend className="mb-1 text-xs font-semibold text-slate-600">Planes que le ofreces <span className="font-normal text-slate-500">· marca uno o varios</span></legend>
+      <div className="grid grid-cols-3 gap-1.5">
+        {ofertas.map(({ mesesPago, precio, mesesGratis }) => {
+          const va = meses.includes(mesesPago), unico = va && meses.length === 1
+          return (
+            <label key={mesesPago} title={unico ? 'Debe quedar al menos un plan' : undefined} className={cn('flex min-h-[60px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl border px-1 py-1.5 text-center transition-colors touch-manipulation focus-within:ring-2 focus-within:ring-emerald-400',
+              unico ? 'cursor-default' : 'cursor-pointer', va ? 'border-emerald-600 bg-emerald-50 text-emerald-950' : 'border-slate-200 bg-white text-slate-600 hover:border-emerald-300')}>
+              <input type="checkbox" className="sr-only" checked={va} aria-disabled={unico} onChange={() => onElegir(alternarPlan(meses, mesesPago))} />
+              <span className="flex items-center gap-1.5">
+                <span aria-hidden="true" className={cn('flex h-4 w-4 shrink-0 items-center justify-center rounded border', va ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-slate-300 bg-white')}>{va && <Check size={11} strokeWidth={3.5} />}</span>
+                <span className="text-[13px] font-bold leading-tight">{nMeses(mesesPago)}</span>
+              </span>
+              <span className="text-xs leading-tight tabular-nums">{formatCurrency(precio)}</span>
+              {mesesGratis > 0 && <span className="text-xs font-semibold leading-tight text-emerald-700">+{mesesGratis} gratis</span>}
+            </label>
+          )
+        })}
       </div>
     </fieldset>
   )

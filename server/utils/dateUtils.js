@@ -32,7 +32,9 @@ function getPeriodoActual() {
   const hoy = new Date()
   const anioActual = hoy.getFullYear()
   const mesActual = hoy.getMonth() + 1 // 1-based
-  return { anioActual, mesActual, mesesCerrados: mesActual - 1 }
+  // El último día del mes ya lo cubre entero: 28 de febrero contra 29 o 30 de otro mes
+  const ultimo = new Date(anioActual, mesActual, 0).getDate()
+  return { anioActual, mesActual, mesesCerrados: mesActual - 1, dia: hoy.getDate() === ultimo ? 31 : hoy.getDate() }
 }
 
 const esMesParcial = (anio, mes, ref = getPeriodoActual()) =>

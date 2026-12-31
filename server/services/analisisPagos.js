@@ -77,14 +77,15 @@ function normalizarFiltros(f = {}) {
 }
 
 // Cifras de un período para las tarjetas
-function resumirPeriodo(lista) {
+function resumirPeriodo(lista, { mesHoy, parteDelMes = 1 } = {}) {
   const r = resumenDe(lista);
   const porCliente = new Map();
   for (const p of lista) if (p.cliente) porCliente.set(p.cliente, (porCliente.get(p.cliente) || 0) + 1);
   const recurrentes = [...porCliente.values()].filter(n => n >= 2).length;
-  const meses = new Set(lista.map(p => p.mes)).size;
+  const conPagos = new Set(lista.map(p => p.mes)), meses = conPagos.size;
+  const equivale = meses - (conPagos.has(mesHoy) ? 1 - parteDelMes : 0);
   return {
-    ...r, meses, promedioMensual: meses ? Math.round(r.ingresos / meses) : 0,
+    ...r, meses, promedioMensual: meses ? Math.round(r.ingresos / equivale) : 0,
     clientes: porCliente.size, recurrentes, pctRecurrentes: pct(recurrentes, porCliente.size),
     porTipo: Object.fromEntries(['renovacion', 'activacion', 'otros'].map(t => {
       const g = resumenDe(lista.filter(p => p.tipo === t));
@@ -124,13 +125,19 @@ function calcularAnalisisPagos(ventas, { hoy = hoyISO(), filtros: filtrosEntrada
 
   const mesHoy = ym(hoy);
   const corte = sumarMeses(mesHoy, -1); // último mes cerrado
-  const desde12 = sumarMeses(corte, -11);
-  const desde24 = sumarMeses(corte, -23);
-  const ult12 = pagos.filter(p => p.mes >= desde12 && p.mes <= corte);
-  const ant12 = pagos.filter(p => p.mes >= desde24 && p.mes < desde12);
+  // 12 meses con el que va en curso, contra los mismos del año anterior hasta el
+  // mismo día. El último día del mes ya cubre el mes entero
+  const desde12 = sumarMeses(mesHoy, -11);
+  const desde24 = sumarMeses(mesHoy, -23);
+  const diaHoy = Number(hoy.slice(8, 10)) === diasDelMes(mesHoy) ? 31 : Number(hoy.slice(8, 10));
+  const antesDeHoy = (p, m) => p.mes < m || (p.mes === m && Number(p.fecha.slice(8, 10)) <= diaHoy);
+  const ult12 = pagos.filter(p => p.mes >= desde12);
+  const ant12 = pagos.filter(p => p.mes >= desde24 && antesDeHoy(p, sumarMeses(mesHoy, -12)));
+  // Meses que cubre una selección: el que va en curso pesa los días que lleva
+  const parteDelMes = Number(hoy.slice(8, 10)) / diasDelMes(mesHoy);
   const enMes = (m) => pagos.filter(p => p.mes === m);
 
-  // ── Serie mensual: 24 meses cerrados + mes en curso ──
+  // ── Serie mensual: 24 meses, con el que va en curso ──
   const meses = [];
   for (let m = desde24; m <= mesHoy; m = sumarMeses(m, 1)) meses.push(m);
   const filaSerie = (m) => {
@@ -148,7 +155,7 @@ function calcularAnalisisPagos(ventas, { hoy = hoyISO(), filtros: filtrosEntrada
   const proyeccion = dia > 0 ? Math.round((enCurso.ingresos / dia) * diasDelMes(mesHoy)) : 0;
   // A la misma altura del mes anterior (para comparar ritmo)
   const mesAnt = corte;
-  const mismaAltura = Math.round(enMes(mesAnt).filter(p => Number(p.fecha.slice(8, 10)) <= dia).reduce((s, p) => s + p.monto, 0));
+  const mismaAltura = Math.round(enMes(mesAnt).filter(p => Number(p.fecha.slice(8, 10)) <= diaHoy).reduce((s, p) => s + p.monto, 0));
 
   // ── Último mes cerrado ──
   const rCorte = resumenDe(enMes(corte));
@@ -229,7 +236,7 @@ function calcularAnalisisPagos(ventas, { hoy = hoyISO(), filtros: filtrosEntrada
   // con el anterior hasta la misma fecha, para no enfrentar un año incompleto
   // con uno completo. Con varios años o todo el historial no hay comparación.
   let anterior = null;
-  if (filtros.periodo === '12m') anterior = { texto: 'los 12 meses anteriores', pagos: ant12 };
+  if (filtros.periodo === '12m') anterior = { texto: 'los 12 meses anteriores, hasta la misma fecha', pagos: ant12 };
   else if (personalizado && filtros.anios.length === 1) {
     const previo = String(Number(filtros.anios[0]) - 1);
     const enCurso = filtros.anios[0] === hoy.slice(0, 4);
@@ -266,14 +273,12 @@ function calcularAnalisisPagos(ventas, { hoy = hoyISO(), filtros: filtrosEntrada
   }));
 
   // ── Comparativo año contra año (acumulado por mes) ──
-  const anioHoy = hoy.slice(0, 4);
   const comparativo = (filtros.anios.length ? anios : anios.slice(-3)).map(a => {
     let acc = 0;
     return {
       anio: a,
       puntos: Array.from({ length: 12 }, (_, i) => {
         const m = `${a}-${String(i + 1).padStart(2, '0')}`;
-        if (m > corte && a === anioHoy) return null; // solo meses cerrados del año en curso
         if (m > mesHoy) return null;
         if (!enMesesSel(m)) return null; // con filtro de meses, solo los meses elegidos
         acc += enMes(m).reduce((s, p) => s + p.monto, 0);
@@ -287,14 +292,14 @@ function calcularAnalisisPagos(ventas, { hoy = hoyISO(), filtros: filtrosEntrada
     resumen: {
       ultimoMes: { mes: corte, ...rCorte, vsMesPrevio: variacion(rCorte.ingresos, rMesPrevio.ingresos), vsAnioAnterior: variacion(rCorte.ingresos, rMismoMesAnioAnt.ingresos), mesPrevio: rMesPrevio.ingresos, mismoMesAnioAnt: rMismoMesAnioAnt.ingresos },
       enCurso: { mes: mesHoy, dia, diasMes: diasDelMes(mesHoy), ...enCurso, proyeccion, mismaAlturaMesAnterior: mismaAltura, vsMismaAltura: variacion(enCurso.ingresos, mismaAltura), vsMesAnterior: variacion(proyeccion, rCorte.ingresos) },
-      doceMeses: { desde: desde12, hasta: corte, ...r12, anterior: rAnt12, vsAnterior: variacion(r12.ingresos, rAnt12.ingresos), ticketVsAnterior: variacion(r12.ticket, rAnt12.ticket), promedioMensual: Math.round(r12.ingresos / 12) },
+      doceMeses: { desde: desde12, hasta: mesHoy, ...r12, anterior: rAnt12, vsAnterior: variacion(r12.ingresos, rAnt12.ingresos), ticketVsAnterior: variacion(r12.ticket, rAnt12.ticket), promedioMensual: Math.round(r12.ingresos / (11 + parteDelMes)) },
       porTipo: porTipo12,
       activaciones: { actuales: porTipo12.activacion.ventas, anteriores: activacionesAnt12, vsAnterior: variacion(porTipo12.activacion.ventas, activacionesAnt12) },
       clientes: { pagaron: clientes12, anteriores: clientesAnt12, vsAnterior: variacion(clientes12, clientesAnt12), recurrentes: recurrentes12, pctRecurrentes: pct(recurrentes12, clientes12) },
     },
     serie,
     distribucion: { ultimos12: distribuciones(ult12), seleccion: distribuciones(seleccion) },
-    seleccion: { ...resumirPeriodo(seleccion), anterior: anterior && { texto: anterior.texto, ...resumirPeriodo(anterior.pagos) } },
+    seleccion: { ...resumirPeriodo(seleccion, { mesHoy, parteDelMes }), anterior: anterior && { texto: anterior.texto, ...resumirPeriodo(anterior.pagos) } },
     filtros,
     opciones,
     estacionalidad,

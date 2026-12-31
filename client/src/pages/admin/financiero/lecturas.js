@@ -39,7 +39,7 @@ export function titular(d) {
 export function tarjetas(d) {
   const { totales: t, comparacion: c, retorno: r } = d
   const cambio = (k) => (c ? variacion(c.actual[k], c.antes[k]) : undefined)
-  const contra = (k) => (c ? ` En los mismos ${c.meses} meses de ${c.anio}: **${fmtPesos(c.antes[k])}**.` : '')
+  const contra = (k) => (c ? ` En los mismos ${c.meses} meses de ${c.anio}${c.hastaHoy ? ', hasta el mismo día' : ''}: **${fmtPesos(c.antes[k])}**.` : '')
   const conTrm = d.serie.filter(m => m.trm)
   const trmProm = conTrm.length ? conTrm.reduce((s, m) => s + m.trm, 0) / conTrm.length : null
   const partes = (lista) => lista.filter(([, v]) => v > 0).map(([n, v]) => `${n} **${fmtPesos(v)}**`).join(' · ') || 'Sin movimientos'
@@ -72,13 +72,13 @@ export function tarjetas(d) {
     },
     {
       clave: 'promedio', titulo: 'Ganancia al mes', valor: d.promedioMensual == null ? '—' : fmtPesosCorto(d.promedioMensual),
-      completo: d.promedioMensual == null ? '—' : fmtPesos(d.promedioMensual), nota: `promedio de ${d.mesesCerrados} ${d.mesesCerrados === 1 ? 'mes cerrado' : 'meses cerrados'}`,
-      queEs: 'Cuánto deja el negocio en un mes normal.', comoSeCalcula: 'Ganancia de los meses cerrados ÷ número de meses. El mes en curso no cuenta porque está incompleto.',
+      completo: d.promedioMensual == null ? '—' : fmtPesos(d.promedioMensual), nota: `promedio de ${d.mesesCerrados} ${d.mesesCerrados === 1 ? 'mes completo' : 'meses completos'}`,
+      queEs: 'Cuánto deja el negocio en un mes normal.', comoSeCalcula: 'Ganancia de los meses completos ÷ número de meses. El mes en curso no entra en el promedio porque sus pocos días lo bajarían; en todas las demás cifras sí cuenta.',
     },
     {
-      clave: 'mejorMes', titulo: 'Mejor mes', valor: d.mejorMes ? nombreMes(d.mejorMes.mes, { corto: true }) : '—', nota: d.mejorMes ? `quedaron ${fmtPesosCorto(d.mejorMes.ganancia)}` : 'sin meses cerrados',
-      queEs: 'El mes cerrado con mayor ganancia.',
-      comoSeCalcula: d.peorMes ? `El más bajo fue **${nombreMes(d.peorMes.mes)}**, con **${fmtPesos(d.peorMes.ganancia)}**.` : 'Aún no hay meses cerrados en este período.',
+      clave: 'mejorMes', titulo: 'Mejor mes', valor: d.mejorMes ? nombreMes(d.mejorMes.mes, { corto: true }) : '—', nota: d.mejorMes ? `quedaron ${fmtPesosCorto(d.mejorMes.ganancia)}` : 'sin movimientos',
+      queEs: 'El mes con mayor ganancia. Puede ser el que va en curso, si ya superó a los demás.',
+      comoSeCalcula: d.peorMes ? `El más bajo fue **${nombreMes(d.peorMes.mes)}**, con **${fmtPesos(d.peorMes.ganancia)}**.` : 'Aún no hay meses completos en este período.',
     },
     {
       clave: 'retorno', titulo: 'Retorno por peso', valor: r.porPeso == null ? '—' : `$${r.porPeso.toLocaleString('es-CO')}`, nota: 'de ganancia por cada $1 gastado',

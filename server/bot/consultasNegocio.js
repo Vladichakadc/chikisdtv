@@ -166,7 +166,7 @@ const consultasNegocio = {
     const filasDe = (a, b, na, nb) => [['Ingresos', 'ingresos'], ['Costos', 'costos'], ['Ganancia', 'ganancia']].flatMap(([t, k]) => [fila(`${t} ${na}`, signo(a[k])), fila(`${t} ${nb}`, signo(b[k]))]);
     const frase = (a, b) => cambio(a.ingresos, b.ingresos) || 'no se puede comparar porque antes no hubo ingresos';
 
-    // Años: solo los meses cerrados que existen en los dos. "Este año contra
+    // Años: los meses que existen en los dos; el que va en curso, hasta el mismo día. "Este año contra
     // 2024" son esos dos; "compara 2025" es contra el anterior.
     if (!meses.length && !mencionaMes(texto) && (anios.length || /\banos?\b/.test(t))) {
       const uno = Number(anios[0]) || p.anioActual;
@@ -174,12 +174,13 @@ const consultasNegocio = {
       const [y, x] = par.map(String).sort().reverse();
       const { serie } = await analisisFinanciero({ anios: [y, x] });
       const de = (a) => serie.filter(m => m.anio === a);
-      const tope = Number(y) === p.anioActual ? p.mesesCerrados : 12;
+      const tope = Number(y) === p.anioActual ? p.mesActual : 12;
       const comunes = de(y).map(m => Number(m.numMes)).filter(n => n <= tope && de(x).some(m => Number(m.numMes) === n));
-      if (!comunes.length) return { texto: `No hay meses cerrados con datos en ${y} y en ${x} para comparar.`, enlaces };
-      const suma = (a) => de(a).filter(m => comunes.includes(Number(m.numMes))).reduce((s, m) => ({ ingresos: s.ingresos + m.ingresos, costos: s.costos + m.costos, ganancia: s.ganancia + m.ganancia }), { ingresos: 0, costos: 0, ganancia: 0 });
+      if (!comunes.length) return { texto: `No hay meses con datos en ${y} y en ${x} para comparar.`, enlaces };
+      const abierto = Number(y) === p.anioActual && comunes.includes(p.mesActual);
+      const suma = (a) => de(a).filter(m => comunes.includes(Number(m.numMes))).map(m => (abierto && a === x && Number(m.numMes) === p.mesActual ? m.alDia : m)).reduce((s, m) => ({ ingresos: s.ingresos + m.ingresos, costos: s.costos + m.costos, ganancia: s.ganancia + m.ganancia }), { ingresos: 0, costos: 0, ganancia: 0 });
       const a = suma(y), b = suma(x);
-      return { texto: `El ingreso de ${y} ${frase(a, b)} frente a ${x}, comparando los ${comunes.length} meses cerrados que tienen datos en los dos años.`, indicador: indicador(`Ingresos de ${y}`, a.ingresos, b.ingresos, x), filas: filasDe(a, b, y, x), festejo: Number(y) === Number(x) + 1 ? festejoDe(`ingresos_${y}`, `ingresos de ${y}`, a.ingresos, b.ingresos, `en ${x}, en los mismos meses`) : undefined, enlaces };
+      return { texto: `El ingreso de ${y} ${frase(a, b)} frente a ${x}, comparando ${comunes.length === 1 ? 'el mes que tiene' : `los ${comunes.length} meses que tienen`} datos en los dos años${abierto ? ', hasta el mismo día' : ''}.`, indicador: indicador(`Ingresos de ${y}`, a.ingresos, b.ingresos, x), filas: filasDe(a, b, y, x), festejo: Number(y) === Number(x) + 1 ? festejoDe(`ingresos_${y}`, `ingresos de ${y}`, a.ingresos, b.ingresos, `en ${x}, en ${abierto ? 'las mismas fechas' : 'los mismos meses'}`) : undefined, enlaces };
     }
 
     // Meses: los dos que diga; si dice uno o ninguno (el mes en curso), contra el

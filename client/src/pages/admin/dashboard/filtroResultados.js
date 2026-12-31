@@ -48,14 +48,18 @@ export function ventasDelAnio(historial, anio, { meses = [], mes = null } = {}) 
         mes: n, label, ingresos: m?.ingresos || 0, movimientos: m?.movimientos || 0,
         ingLicencias: m?.ingLicencias || 0, ingEquipos: m?.ingEquipos || 0, pagos: m?.numVentas || 0, unidades: m?.unidades || 0,
         parcial: key === enCurso,
+        // El mes en curso se compara contra lo que llevaba ese mes del año pasado el mismo día
+        ingresosRef: !hayAnterior ? null : (key === enCurso ? a?.alDia || a : a)?.ingresos || 0,
+        movimientosRef: !hayAnterior ? null : (key === enCurso ? a?.alDia || a : a)?.movimientos || 0,
         cerrado: key >= primero && key <= ultimo && key !== enCurso,
         ingresosAnterior: hayAnterior ? a?.ingresos || 0 : null,
         movimientosAnterior: hayAnterior ? a?.movimientos || 0 : null,
-        comparable: hayAnterior && key <= ultimo && key !== enCurso,
+        comparable: hayAnterior && key <= ultimo,
       }
     })
   const cerrados = filas.filter(f => f.cerrado) // un mes sin ventas baja el promedio
   const conVentas = cerrados.filter(f => f.movimientos > 0)
+  const hastaHoy = filas.some(f => f.comparable && f.parcial)
   const comparables = filas.filter(f => f.comparable)
   const totalIngresos = suma(filas, 'ingresos'), totalVentas = suma(filas, 'movimientos')
   const actual = mes == null ? null : filas.find(f => f.mes === mes)
@@ -65,18 +69,19 @@ export function ventasDelAnio(historial, anio, { meses = [], mes = null } = {}) 
     ticketPromedio: totalVentas ? Math.round(totalIngresos / totalVentas) : 0,
     promedioMensual: cerrados.length ? Math.round(suma(cerrados, 'ingresos') / cerrados.length) : 0,
     promedioVentas: cerrados.length ? Number((suma(cerrados, 'movimientos') / cerrados.length).toFixed(1)) : 0,
-    mejorMes: conVentas.reduce((a, b) => (!a || b.ingresos > a.ingresos ? b : a), null),
+    // El mes en curso ya puede ser el mejor; el más bajo, no: está a medias
+    mejorMes: filas.filter(f => (f.cerrado || f.parcial) && f.movimientos > 0).reduce((a, b) => (!a || b.ingresos > a.ingresos ? b : a), null),
     peorMes: conVentas.reduce((a, b) => (!a || b.ingresos < a.ingresos ? b : a), null),
-    periodo: !comparables.length ? null : comparables.length === 1 ? comparables[0].label
-      : comparables.at(-1).mes - comparables[0].mes === comparables.length - 1 ? `${comparables[0].label} a ${comparables.at(-1).label}` : comparables.map(c => c.label).join(', '),
-    crecimientoIngresosPct: variacion(suma(comparables, 'ingresos'), suma(comparables, 'ingresosAnterior')),
-    crecimientoVentasPct: variacion(suma(comparables, 'movimientos'), suma(comparables, 'movimientosAnterior')),
+    periodo: !comparables.length ? null : (comparables.length === 1 ? comparables[0].label
+      : comparables.at(-1).mes - comparables[0].mes === comparables.length - 1 ? `${comparables[0].label} a ${comparables.at(-1).label}` : comparables.map(c => c.label).join(', ')) + (hastaHoy ? ', hasta hoy' : ''),
+    crecimientoIngresosPct: variacion(suma(comparables, 'ingresos'), suma(comparables, 'ingresosRef')),
+    crecimientoVentasPct: variacion(suma(comparables, 'movimientos'), suma(comparables, 'movimientosRef')),
     mesDetalle: actual && {
       ...actual,
       ticket: actual.movimientos ? Math.round(actual.ingresos / actual.movimientos) : 0,
       pctDelAnio: totalIngresos ? Number(((actual.ingresos / totalIngresos) * 100).toFixed(1)) : 0,
-      crecimientoIngresosPct: actual.comparable ? variacion(actual.ingresos, actual.ingresosAnterior) : null,
-      crecimientoVentasPct: actual.comparable ? variacion(actual.movimientos, actual.movimientosAnterior) : null,
+      crecimientoIngresosPct: actual.comparable ? variacion(actual.ingresos, actual.ingresosRef) : null,
+      crecimientoVentasPct: actual.comparable ? variacion(actual.movimientos, actual.movimientosRef) : null,
     },
   }
 }
@@ -91,7 +96,7 @@ export function ventasDeAnios(historial, anios, { meses = [] } = {}) {
     ticketPromedio: totalVentas ? Math.round(totalIngresos / totalVentas) : 0,
     promedioMensual: cerrados.length ? Math.round(suma(cerrados, 'ingresos') / cerrados.length) : 0,
     promedioVentas: cerrados.length ? Number((suma(cerrados, 'movimientos') / cerrados.length).toFixed(1)) : 0,
-    mejorMes: cerrados.filter(m => m.movimientos > 0).reduce((a, b) => (!a || b.ingresos > a.ingresos ? b : a), null),
+    mejorMes: porAnio.flatMap(a => a.filas.filter(m => m.cerrado || m.parcial).map(m => ({ ...m, anio: a.anio }))).filter(m => m.movimientos > 0).reduce((a, b) => (!a || b.ingresos > a.ingresos ? b : a), null),
   }
 }
 

@@ -65,7 +65,7 @@ export default function EnvioFalla({ e }) {
           <p className="text-[13px] text-slate-600">
             {tel.numero ? `Chat: +${tel.numero}` : 'No tiene teléfono guardado: elige el chat en WhatsApp.'}
             {tel.numero && !tel.conIndicativo && ' Falta el indicativo del país.'}
-            {(etapaDe(cual) === 'arreglada' ? c.arreglada : c.avisado) && ' Ya le habías escrito de esta falla.'}
+            {({ arreglada: c.arreglada, confirmar: c.preguntado }[cual] ?? c.avisado) && ' Ya le habías escrito de esta falla.'}
           </p>
           <div className="flex flex-wrap gap-2">
             <Button size="sm" disabled={!texto.trim()} onClick={enviar}><MessageCircle size={15} /> Abrir WhatsApp</Button>

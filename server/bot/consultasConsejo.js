@@ -5,8 +5,9 @@ const { Venta, VentaEquipo, Baja, FallaCuenta, CuentaPadre } = require('../model
 const { indicadoresOperacion } = require('../services/dashboardOperacion');
 const { tareasDiarias } = require('../services/tareasDiarias');
 const { planFinanciero } = require('../services/planFinanciero');
-const { analisisFinanciero, claveMes } = require('../services/finanzas');
+const { analisisFinanciero, claveMes, diaDe } = require('../services/finanzas');
 const { analisisPagos, medioNormal, familiaPlan } = require('../services/analisisPagos');
+const { getPeriodoActual } = require('../utils/dateUtils');
 const { categoriaMotivo } = require('../utils/motivosBaja');
 const { esPago } = require('../utils/ingresos');
 const { calcDias } = require('../utils/planificadorAlerta');
@@ -14,7 +15,7 @@ const { enCache } = require('../utils/cacheDashboard');
 const { ventanaVence, periodoDe, mesesHastaHoy, enPeriodo, nombreMes } = require('./entidades');
 const { medioDicho } = require('./medios');
 const { notaMes } = require('./consultasCalculo');
-const { festejoDe, mesesComunes } = require('./superados');
+const { alMismoDia, festejoDe, mesesComunes } = require('./superados');
 const { columnas, conBarras, mesCorto } = require('./graficos');
 const { plano, dias, cop, deuda, recortar, ruta } = require('./texto');
 
@@ -81,9 +82,9 @@ const consultasConsejo = {
     } else if (parcial) cierre = ' Incluye el mes en curso, que aún no cierra.';
     // Contra el año pasado. Un mes abierto solo se menciona si ya lo pasó
     const anio = Number(l[0].anio), unMes = p.tipo === 'mes', van = unMes ? l : p.tipo === 'anio' ? l.filter(m => mesesComunes(serie, anio).includes(m.mes.slice(5))) : [];
-    const antes = van.map(m => serie.find(x => x.mes === `${anio - 1}-${m.mes.slice(5)}`)), a = sumar(van).ingresos, b = van.length && antes.every(Boolean) ? sumar(antes).ingresos : 0;
-    const festejo = festejoDe(unMes ? `mes_${l[0].mes}` : `ingresos_${anio}`, `ingresos de ${p.nombre}`, a, b, unMes ? `en ${nombreMes(antes[0]?.mes || l[0].mes)}` : `en ${anio - 1}, en los mismos meses cerrados`);
-    if (b > 0 && a !== b && (a > b || !(unMes && parcial))) cierre += ` ${unMes ? `Frente a ${nombreMes(antes[0].mes)}` : `En los mismos meses cerrados, frente a ${anio - 1}`}, los ingresos ${a > b ? 'subieron' : 'bajaron'} ${pct(Math.abs((a - b) / b) * 100)}.`;
+    const antes = van.map(m => { const x = serie.find(y => y.mes === `${anio - 1}-${m.mes.slice(5)}`); return unMes ? x : alMismoDia(x); }), hoyMismo = van.some(m => m.parcial), a = sumar(van).ingresos, b = van.length && antes.every(Boolean) ? sumar(antes).ingresos : 0;
+    const festejo = festejoDe(unMes ? `mes_${l[0].mes}` : `ingresos_${anio}`, `ingresos de ${p.nombre}`, a, b, unMes ? `en ${nombreMes(antes[0]?.mes || l[0].mes)}` : `en ${anio - 1}, en ${hoyMismo ? 'las mismas fechas' : 'los mismos meses'}`);
+    if (b > 0 && a !== b && (a > b || !(unMes && parcial))) cierre += ` ${unMes ? `Frente a ${nombreMes(antes[0].mes)}` : `En ${hoyMismo ? 'las mismas fechas' : 'los mismos meses'}, frente a ${anio - 1}`}, los ingresos ${a > b ? 'subieron' : 'bajaron'} ${pct(Math.abs((a - b) / b) * 100)}.`;
     // Finanzas usa el mes facturado; Pagos, la fecha en que entró la plata
     const porFecha = (await pagos()).filter(v => v.fecha && enPeriodo(p, v.fecha)).reduce((s, v) => s + num(v.precioVenta), 0);
     return {
@@ -98,14 +99,14 @@ const consultasConsejo = {
   async explicar(texto) {
     const enlaces = enlace('Abrir Análisis Pagos', '/admin/analisis-pagos');
     const { serie } = await analisisFinanciero({});
-    const p = periodoDe(texto), cerrados = serie.filter(m => !m.parcial);
-    // Un mes sin terminar siempre "baja": se explica el último cerrado
-    const i = p.dicho && p.tipo === 'mes' && !p.enCurso ? cerrados.findIndex(m => m.mes === p.desde) : cerrados.length - 1;
-    const a = cerrados[i], b = cerrados[i - 1];
-    if (!a || !b) return { texto: 'Aún no hay dos meses cerrados para comparar.', enlaces };
+    const p = periodoDe(texto), conDato = serie.filter(m => !m.parcial || m.ingresos > 0);
+    // El mes en curso se compara con el anterior hasta el mismo día: entero, siempre "baja"
+    const i = p.dicho && p.tipo === 'mes' && !p.enCurso ? conDato.findIndex(m => m.mes === p.desde) : conDato.length - 1;
+    const a = conDato[i], va = !!a?.parcial, previo = conDato[i - 1], b = va && previo?.alDia ? { ...previo.alDia, mes: previo.mes } : previo, { dia } = getPeriodoActual();
+    if (!a || !b) return { texto: 'Aún no hay dos meses para comparar.', enlaces };
     const todos = await pagos();
     const parte = (m) => {
-      const l = todos.filter(v => claveMes(v) === m.mes), g = { renovaciones: [], 'activaciones nuevas': [], 'otros pagos': [] };
+      const l = todos.filter(v => claveMes(v) === m.mes && (!va || diaDe(v) <= dia)), g = { renovaciones: [], 'activaciones nuevas': [], 'otros pagos': [] };
       for (const v of l) g[/^renov/i.test(v.tipoPago || '') ? 'renovaciones' : /^activ/i.test(v.tipoPago || '') ? 'activaciones nuevas' : 'otros pagos'].push(v);
       return [...Object.entries(g).map(([k, x]) => [k, x.reduce((s, v) => s + num(v.precioVenta), 0), x.length]), ['equipos', m.ingEquipos, null]];
     };
@@ -114,9 +115,9 @@ const consultasConsejo = {
     // Lo que más empujó en la misma dirección que el total
     const fuerte = [...partes].sort((x, y) => (dif < 0 ? x.d - y.d : y.d - x.d))[0];
     const [na, nb] = await Promise.all([a, b].map(m => bajasDe(m.mes)));
-    if (!dif || !fuerte) return { texto: `${mayus(nombreMes(a.mes))} y ${nombreMes(b.mes)} tuvieron el mismo ingreso.`, enlaces };
+    if (!dif || !fuerte) return { texto: `${mayus(nombreMes(a.mes))} y ${nombreMes(b.mes)} tuvieron el mismo ingreso${va ? ' a esta altura' : ''}.`, enlaces };
     return {
-      texto: `En ${nombreMes(a.mes)} entraron ${cop(a.ingresos)}, ${cop(Math.abs(dif))} ${dif < 0 ? 'menos' : 'más'} que en ${nombreMes(b.mes)}. `
+      texto: `En ${nombreMes(a.mes)} ${va ? 'van' : 'entraron'} ${cop(a.ingresos)}, ${cop(Math.abs(dif))} ${dif < 0 ? 'menos' : 'más'} que en ${nombreMes(b.mes)}${va ? ' el mismo día' : ''}. `
         + `Lo que más pesó: ${fuerte.k}, con ${cop(Math.abs(fuerte.d))} ${fuerte.d < 0 ? 'menos' : 'más'}${fuerte.c == null ? '' : ` (${n(fuerte.c, 'pago', 'pagos')}, antes ${fuerte.cAntes})`}. Esto muestra dónde está la diferencia, no el motivo de cada cliente.`,
       filas: [...partes.map(x => fila(mayus(x.k), `${cop(x.v)}, antes ${cop(x.antes)}`)), fila('Bajas de clientes', `${na}, antes ${nb}`)],
       enlaces, sugerencias: [`Investiga las ventas de ${nombreMes(a.mes)}`, '¿Por qué se van los clientes?', '¿A quién puedo recuperar?'],
@@ -129,7 +130,7 @@ const consultasConsejo = {
       FallaCuenta.findAll({ where: { solucionada: null }, attributes: ['fecha'], raw: true }),
       CuentaPadre.findAll({ attributes: ['fechaFin'], raw: true }),
     ]);
-    const cerrados = f.serie.filter(m => !m.parcial), [b, a] = [cerrados.at(-2), cerrados.at(-1)];
+    const cerrados = f.serie.filter(m => !m.parcial), [b, a] = [cerrados.at(-2), cerrados.at(-1)], va = f.serie.find(m => m.parcial);
     const hacer = []; // en orden: primero lo que entra o se pierde ya
     const x = t.totales, porVencerPadre = padres.map(c => calcDias(c.fechaFin)).filter(d => d != null && d <= 7).length;
     if (p.caja.primeraEnRojo) hacer.push(fila('Cuidar la caja', `la semana del ${p.caja.primeraEnRojo} quedaría en rojo`, '/admin/gastos-y-metas'));
@@ -140,7 +141,8 @@ const consultasConsejo = {
     if (o.capacidad.libres) hacer.push(fila('Vender pantallas libres', `${o.capacidad.libres} de ${o.capacidad.total}`, '/admin/planificador'));
     const falta = p.meta?.ingresos > 0 ? p.meta.ingresos - p.actual.ingresos : 0;
     const partes = [];
-    if (a) partes.push(`En ${nombreMes(a.mes)}, el último mes cerrado, entraron ${cop(a.ingresos)} y la ganancia fue ${signo(a.ganancia)}${b && contra(a.ingresos, b.ingresos) ? `: ${contra(a.ingresos, b.ingresos)} ingresos que el mes anterior` : ''}.`);
+    if (va) partes.push(`En ${nombreMes(va.mes)}, hasta hoy, van ${cop(va.ingresos)}${a?.alDia && contra(va.ingresos, a.alDia.ingresos) ? `: ${contra(va.ingresos, a.alDia.ingresos)} que el mes pasado el mismo día` : ''}.`);
+    if (a) partes.push(`En ${nombreMes(a.mes)}, el último mes completo, entraron ${cop(a.ingresos)} y la ganancia fue ${signo(a.ganancia)}${b && contra(a.ingresos, b.ingresos) ? `: ${contra(a.ingresos, b.ingresos)} ingresos que el mes anterior` : ''}.`);
     if (falta > 0) partes.push(`Para la meta de este mes faltan ${cop(falta)}.`);
     partes.push(hacer.length ? `Yo empezaría por ${hacer[0].titulo.toLowerCase()}: ${hacer[0].detalle}.` : 'No veo nada urgente por atender.');
     return { texto: partes.join(' '), filas: hacer, enlaces: enlace('Abrir Dashboard', '/admin'), sugerencias: ['¿Qué cambió frente al mes anterior?', '¿A quién llamo hoy?', '¿Cuánto entra si todos renuevan?'] };
@@ -192,12 +194,12 @@ const consultasConsejo = {
 
   async mejor_mes(texto) {
     const { serie } = await analisisFinanciero({}), p = periodoDe(texto), peor = /\b(peor|menos|mas bajo|mas malo|flojo)\b/.test(plano(texto));
-    const l = serie.filter(m => !m.parcial && m.ingresos > 0 && (p.tipo !== 'anio' || enPeriodo(p, m.mes))).sort((a, b) => (peor ? a.ingresos - b.ingresos : b.ingresos - a.ingresos));
-    if (!l.length) return { texto: 'Aún no hay meses cerrados con ventas.' };
+    const l = serie.filter(m => (!m.parcial || !peor) && m.ingresos > 0 && (p.tipo !== 'anio' || enPeriodo(p, m.mes))).sort((a, b) => (peor ? a.ingresos - b.ingresos : b.ingresos - a.ingresos));
+    if (!l.length) return { texto: 'Aún no hay meses con ventas.' };
     const gana = [...l].sort((a, b) => (peor ? a.ganancia - b.ganancia : b.ganancia - a.ganancia))[0];
     return {
-      texto: `El ${peor ? 'mes con menos' : 'mes con más'} ingresos${p.tipo === 'anio' ? ` de ${p.nombre}` : ''} fue ${nombreMes(l[0].mes)}, con ${cop(l[0].ingresos)}.${gana.mes === l[0].mes ? ` También fue el de ${peor ? 'menor' : 'mayor'} ganancia: ${signo(gana.ganancia)}.` : ` El de ${peor ? 'menor' : 'mayor'} ganancia fue ${nombreMes(gana.mes)}, con ${signo(gana.ganancia)}.`}${await notaMes([l[0]])}`,
-      grafico: columnas([...l].sort((a, b) => (a.mes < b.mes ? -1 : 1)).map(m => ({ nombre: mesCorto(m.mes), titulo: mayus(nombreMes(m.mes)), valor: m.ingresos, marcado: m === l[0] }))),
+      texto: `El ${peor ? 'mes con menos' : 'mes con más'} ingresos${p.tipo === 'anio' ? ` de ${p.nombre}` : ''} fue ${nombreMes(l[0].mes)}, con ${cop(l[0].ingresos)}${l[0].parcial ? ', y aún no termina' : ''}.${gana.mes === l[0].mes ? ` También fue el de ${peor ? 'menor' : 'mayor'} ganancia: ${signo(gana.ganancia)}.` : ` El de ${peor ? 'menor' : 'mayor'} ganancia fue ${nombreMes(gana.mes)}, con ${signo(gana.ganancia)}.`}${await notaMes([l[0]])}`,
+      grafico: columnas([...l].sort((a, b) => (a.mes < b.mes ? -1 : 1)).map(m => ({ nombre: mesCorto(m.mes), titulo: mayus(nombreMes(m.mes)), valor: m.ingresos, marcado: m === l[0], parcial: m.parcial }))),
       filas: l.slice(0, 5).map(m => fila(mayus(nombreMes(m.mes)), `${cop(m.ingresos)} · ganancia ${signo(m.ganancia)}`)), enlaces: enlace('Abrir Análisis Financiero', '/admin/analisis-financiero'),
     };
   },
