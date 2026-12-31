@@ -1,6 +1,6 @@
 // Ingreso recurrente (MRR) y valor de los clientes (LTV). Datos de
 // GET /admin/dashboard-bi: miden la vida completa de cada cliente y el último
-// mes cerrado, por eso no cambian con los filtros del período.
+// mes hasta hoy, por eso no cambian con los filtros del período.
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Repeat, PiggyBank, TrendingUp, Gem, Wallet, Clock, AlertCircle, Tv } from 'lucide-react'
@@ -23,12 +23,12 @@ export function ValorClientes({ bi: datos, movil }) {
   const [explicar, setExplicar] = useState(null)
   const { kpis: k, ltv } = bi
   const cards = [
-    { icon: Repeat, titulo: 'Ingreso recurrente (MRR)', valor: fmtPesosCorto(k.mrrActual), completo: fmtPesos(k.mrrActual), nota: k.mrrMesLabel ? `de ${k.mrrMesLabel}, por mes` : 'sin meses cerrados', trend: k.crecimientoMrrMomPct,
+    { icon: Repeat, titulo: 'Ingreso recurrente (MRR)', valor: fmtPesosCorto(k.mrrActual), completo: fmtPesos(k.mrrActual), nota: k.mrrMesLabel ? `de ${k.mrrMesLabel}, por mes` : 'sin pagos', trend: k.crecimientoMrrMomPct,
       queEs: 'Cuánto entra de verdad cada mes si se reparte cada plan en su duración.', como: 'Cada venta se **divide por los meses de su plan**: un anual de $190.000 aporta $15.833 al mes.' },
     { icon: PiggyBank, titulo: 'Proyección a un año (ARR)', valor: fmtPesosCorto(k.arrActual), completo: fmtPesos(k.arrActual), nota: 'si se mantiene el ritmo',
-      queEs: 'Cuánto entraría en 12 meses con el ingreso recurrente actual.', como: '**MRR del último mes cerrado × 12**.' },
+      queEs: 'Cuánto entraría en 12 meses con el ingreso recurrente actual.', como: '**MRR del último mes, hasta hoy, × 12**.' },
     { icon: TrendingUp, tone: k.momentumMrrPct == null ? 'indigo' : k.momentumMrrPct >= 0 ? 'emerald' : 'red', titulo: 'Ritmo del recurrente', valor: signo(k.momentumMrrPct), nota: k.momentumMrrPct == null ? 'faltan meses para comparar' : 'últimos 3 meses contra los 3 anteriores',
-      queEs: 'Si el ingreso recurrente viene creciendo o cayendo.', como: 'Suma del MRR de los **últimos 3 meses cerrados** frente a la de los 3 anteriores.' },
+      queEs: 'Si el ingreso recurrente viene creciendo o cayendo.', como: 'Suma del MRR de los **últimos 3 meses, hasta hoy,** frente a la de los 3 anteriores.' },
     { icon: Tv, titulo: 'Ingreso por pantalla', valor: fmtPesosCorto(k.ingresoPorPantalla), completo: fmtPesos(k.ingresoPorPantalla), nota: `costo ${fmtPesosCorto(k.costoPorPantalla)} · ${k.totalPantallas} pantallas`,
       queEs: 'Cuánto ha producido en promedio cada pantalla del Planificador.', como: `Ingresos de todo el historial ÷ **${k.totalPantallas}** pantallas. El costo por pantalla es **${fmtPesos(k.costoPorPantalla)}**.` },
     { icon: Gem, titulo: 'Valor de un cliente (LTV)', valor: fmtPesosCorto(ltv.ltvPromedio), completo: fmtPesos(ltv.ltvPromedio), nota: `promedio de ${ltv.numClientes} clientes`,

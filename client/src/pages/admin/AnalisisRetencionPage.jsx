@@ -53,7 +53,7 @@ function Titular({ data }) {
   const t = titular(data)
   return (
     <Lectura titulo={t ? `De cada 10 clientes que activamos, ${t.deDiez} ${t.deDiez === 1 ? 'sigue' : 'siguen'} con servicio al año` : '¿Cuántos clientes siguen con nosotros?'}
-      detalle={<>Hoy siguen con servicio <strong className="text-brand-accent">{data.siguenHoy}</strong> de los <strong className="text-brand-accent">{data.totalClientes}</strong> clientes que han activado una pantalla. Los datos llegan hasta {nombreMes(data.corte)}, el último mes cerrado.</>}>
+      detalle={<>Hoy siguen con servicio <strong className="text-brand-accent">{data.siguenHoy}</strong> de los <strong className="text-brand-accent">{data.totalClientes}</strong> clientes que han activado una pantalla. Los datos llegan hasta hoy, el último mes cerrado.</>}>
       <div className="mt-4 grid gap-5 lg:grid-cols-2 lg:items-center">
         {t && <DiezPantallas encendidas={t.deDiez} />}
         {/* Línea de tiempo: 1 → 3 → 6 → 12 meses (es una secuencia real) */}
@@ -318,7 +318,7 @@ export default function AnalisisRetencionPage() {
             pestanas={<Pestanas etiqueta="Secciones del análisis" opciones={PESTANAS} activa={pestana} onChange={abrirPestana} />}>
             <FiltrosPagina modulo="analisis-retencion" valores={filtros} vacios={SIN_FILTROS} onLimpiar={() => setFiltros(SIN_FILTROS)} columnas={4} cargando={cargando}
               estado={<>
-                Analizando <strong>{clientesTxt(data.totalClientes)}</strong>{hayFiltros ? ` de ${data.sinFiltrar.toLocaleString('es-CO')}, con filtros` : ''} · hasta {nombreMes(data.corte)}.
+                Analizando <strong>{clientesTxt(data.totalClientes)}</strong>{hayFiltros ? ` de ${data.sinFiltrar.toLocaleString('es-CO')}, con filtros` : ''} · hasta hoy.
                 {data.totalClientes > 0 && data.totalClientes < 20 && ' Son pocos clientes: toma los porcentajes como una guía.'}
               </>}>
               {Object.keys(SIN_FILTROS).map(k => (
@@ -346,7 +346,7 @@ export default function AnalisisRetencionPage() {
                 const icon = ICONOS[t.clave]
                 return (
                   <TarjetaIndicador key={t.clave} titulo={t.titulo} valor={t.valor} detalle={t.nota} cambio={{ valor: t.cambio }}
-                    onClick={() => setExplicar({ title: t.titulo, value: t.valor, icon, queEs: t.queEs, comoSeCalcula: t.comoSeCalcula, origen: `Ventas de licencias (Pagos), hasta ${nombreMes(data.corte)}${hayFiltros ? ', con los filtros actuales' : ''}.` })} />
+                    onClick={() => setExplicar({ title: t.titulo, value: t.valor, icon, queEs: t.queEs, comoSeCalcula: t.comoSeCalcula, origen: `Ventas de licencias (Pagos), hasta hoy${hayFiltros ? ', con los filtros actuales' : ''}.` })} />
                 )
               })}
             </div>
@@ -372,7 +372,7 @@ export default function AnalisisRetencionPage() {
                 <Torta movil={esMovil} formato={clientesTxt} centro={{ valor: data.totalClientes.toLocaleString('es-CO'), texto: 'clientes' }}
                   datos={Object.keys(COLORES_PLAN).map(p => ({ nombre: p, color: COLORES_PLAN[p], valor: data.porPlanEntrada.find(g => g.nombre === p)?.clientes || 0 })).filter(p => p.valor)} />
               </Panel>
-              <Panel titulo="¿Siguen o se fueron?" detalle={`Todos los clientes activados, según tengan servicio en ${nombreMes(data.corte)}.`}>
+              <Panel titulo="¿Siguen o se fueron?" detalle={`Todos los clientes activados, según tengan servicio hoy.`}>
                 <Torta movil={esMovil} formato={clientesTxt} centro={{ valor: fmtPct((data.siguenHoy / data.totalClientes) * 100), texto: 'siguen' }}
                   datos={[{ nombre: 'Siguen', color: '#0b7a55', valor: data.siguenHoy }, { nombre: 'Se fueron', color: '#c2500a', valor: data.totalClientes - data.siguenHoy }].filter(d => d.valor)} />
               </Panel>
@@ -421,7 +421,7 @@ export default function AnalisisRetencionPage() {
               <li>Cada cliente entra en el mes de su <strong>primera venta "Activación pantalla"</strong>, con el plan de esa venta.</li>
               <li>Cada venta (menos las cortesías) cubre los meses de su plan: <strong>mensual 1</strong>, <strong>semestral 7</strong> (6 + 1 gratis) y <strong>anual 14</strong> (12 + 2 gratis). Un cliente <strong>sigue con nosotros</strong> mientras alguna venta lo cubra.</li>
               <li>Si alguien paga tarde y vuelve, cuenta como que siguió: la curva nunca "revive".</li>
-              <li>El mes en curso no se mide (los datos van hasta {nombreMes(data.corte)}) para no contar como perdidos a quienes aún no renuevan este mes.</li>
+              <li>Quién llegó, quién sigue y quién se fue llega <strong>hasta hoy</strong>. En el mes en curso solo cuenta como ido quien ya pasó su día de renovar. Las curvas y los porcentajes por mes de vida van hasta {nombreMes(data.corte)}, porque necesitan el mes completo.</li>
               <li>Los porcentajes combinan a todos los clientes según cuántos vivieron cada mes (curva de supervivencia), así un grupo pequeño no distorsiona el promedio.</li>
             </ul>
             <p className="dash-txt text-xs text-slate-400 mt-3 flex items-center gap-1.5"><Info size={13} /> Fuente: ventas de licencias del módulo Pagos.</p>

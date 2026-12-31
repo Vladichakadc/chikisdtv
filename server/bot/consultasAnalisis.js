@@ -84,12 +84,12 @@ async function bajasTrasFalla(texto) {
   };
 }
 
-// Movimiento de los últimos 12 meses terminados (quien aún no renueva este mes no se puede dar por perdido), como en la vista para inversionistas
+// Movimiento de los últimos 12 meses terminados y, aparte, cómo va el que está en curso, como en la vista para inversionistas
 async function abandono() {
-  const { movimientos: m } = await analisisRetencion({}), enlaces = enlace('Abrir Análisis Retención', '/admin/retencion'), l = m.slice(-12);
+  const { movimientos } = await analisisRetencion({}), m = movimientos.filter(x => !x.parcial), va = movimientos.find(x => x.parcial), enlaces = enlace('Abrir Análisis Retención', '/admin/retencion'), l = m.slice(-12);
   const base = suma(m.slice(-13, -1).slice(-l.length), x => x.conServicio), van = suma(m.length > 12 ? l : m.slice(1), x => x.seVan);
   if (!base) return { texto: 'Aún no hay suficientes meses para medir cuántos clientes se van.', enlaces };
-  return { texto: `Cada mes se va en promedio el ${pct((van / base) * 100)} de los clientes. En ${n(l.length, 'mes', 'meses')} ya terminados ${suma(l, x => x.llegan) === 1 ? 'llegó 1' : `llegaron ${suma(l, x => x.llegan)}`} y se ${suma(l, x => x.seVan) === 1 ? 'fue 1' : `fueron ${suma(l, x => x.seVan)}`}. Cuenta solo a quienes tienen activación registrada.`, ...recortar([...l].reverse().map(x => fila(mayus(nombreMes(x.mes)), `llegaron ${x.llegan}, se fueron ${x.seVan}`))), enlaces };
+  return { texto: `Cada mes se va en promedio el ${pct((van / base) * 100)} de los clientes. En ${n(l.length, 'mes', 'meses')} ya terminados ${suma(l, x => x.llegan) === 1 ? 'llegó 1' : `llegaron ${suma(l, x => x.llegan)}`} y se ${suma(l, x => x.seVan) === 1 ? 'fue 1' : `fueron ${suma(l, x => x.seVan)}`}. ${va ? `En ${nombreMes(va.mes)}, hasta hoy, ${va.llegan === 1 ? 'llegó 1' : `llegaron ${va.llegan}`} y ${va.seVan === 1 ? 'no ha renovado 1' : `no han renovado ${va.seVan}`}. ` : ''}Cuenta solo a quienes tienen activación registrada.`, ...recortar([...l, ...(va ? [va] : [])].reverse().map(x => fila(mayus(nombreMes(x.mes)), `llegaron ${x.llegan}, se fueron ${x.seVan}${x.parcial ? ' · en curso' : ''}`))), enlaces };
 }
 
 // ── Fallas ──

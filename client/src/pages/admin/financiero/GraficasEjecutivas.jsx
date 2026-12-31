@@ -78,13 +78,14 @@ export function LleganYSeVan({ c, movil }) {
           {cuadricula({ vertical: false })}
           <XAxis dataKey="mes" tick={EJE} axisLine={false} tickLine={false} tickFormatter={tickMes} minTickGap={movil ? 10 : 6} />
           <YAxis tick={EJE} axisLine={false} tickLine={false} width={34} allowDecimals={false} tickFormatter={(v) => Math.abs(v)} />
-          <Tooltip cursor={{ fill: '#f8fafc' }} content={<Caja render={(d) => <><p className="font-bold text-slate-900">{nombreMes(d.mes)}</p><p>Llegaron: {d.llegan}</p><p>Se fueron: {d.seVan}</p><p>Con servicio al cierre: {d.conServicio}</p></>} />} />
+          <Tooltip cursor={{ fill: '#f8fafc' }} content={<Caja render={(d) => <><p className="font-bold text-slate-900">{nombreMes(d.mes)}{d.parcial ? ' · en curso' : ''}</p><p>Llegaron: {d.llegan}</p><p>{d.parcial ? 'Sin renovar' : 'Se fueron'}: {d.seVan}</p>{d.porRenovar > 0 && <p>Aún por renovar: {d.porRenovar}</p>}<p>Con servicio {d.parcial ? 'hoy' : 'al cierre'}: {d.conServicio}</p></>} />} />
           <ReferenceLine y={0} stroke="#94a3b8" />
-          <Bar dataKey="llegan" stackId="m" fill={COLOR.ganancia} maxBarSize={30} isAnimationActive={false}><LabelList dataKey="llegan" content={cifra} /></Bar>
-          <Bar dataKey="salen" stackId="m" fill={COLOR.perdida} maxBarSize={30} isAnimationActive={false}><LabelList dataKey="salen" content={cifra} /></Bar>
+          <Bar dataKey="llegan" stackId="m" fill={COLOR.ganancia} maxBarSize={30} isAnimationActive={false}>{filas.map(f => <Cell key={f.mes} fillOpacity={f.parcial ? 0.5 : 1} />)}<LabelList dataKey="llegan" content={cifra} /></Bar>
+          <Bar dataKey="salen" stackId="m" fill={COLOR.perdida} maxBarSize={30} isAnimationActive={false}>{filas.map(f => <Cell key={f.mes} fillOpacity={f.parcial ? 0.5 : 1} />)}<LabelList dataKey="salen" content={cifra} /></Bar>
         </BarChart>
       </ResponsiveContainer>
       <Leyenda items={[{ nombre: 'Llegan', color: COLOR.ganancia }, { nombre: 'Se van', color: COLOR.perdida }]} />
+      {filas.at(-1).parcial && <p className="mt-1 text-[12px] text-slate-500">El mes en curso va en tono claro: cuenta a quienes ya se les pasó el día de renovar{filas.at(-1).porRenovar ? ` y deja aparte ${filas.at(-1).porRenovar} que aún no vencen` : ''}.</p>}
     </>
   )
 }

@@ -76,12 +76,13 @@ export function MovimientoMensual({ movimientos = [], esMovil }) {
   return (
     <Tarjeta
       titulo="Clientes que llegan y que se van cada mes"
-      bajada="Barras verdes: clientes nuevos (primera activación). Barras rojas: clientes cuyo último plan terminó y no renovaron. La línea es cuántos clientes tenían servicio al cierre de cada mes."
+      bajada="Barras verdes: clientes nuevos (primera activación). Barras rojas: clientes cuyo último plan terminó y no renovaron. La línea es cuántos clientes tenían servicio al cierre de cada mes. El mes en curso va en tono claro, hasta hoy."
       acciones={<Selector valor={rango} onCambio={setRango} opciones={[{ valor: 12, etiqueta: '12 meses' }, { valor: 24, etiqueta: '24 meses' }, { valor: 'todo', etiqueta: 'Todo' }]} />}
     >
       <p className="dash-txt text-[15px] text-slate-700 mb-3">
         {etiquetaRango.charAt(0).toUpperCase() + etiquetaRango.slice(1)} llegaron <strong className="text-emerald-700">{totales.llegan}</strong> y se fueron <strong className="text-red-700">{totales.seVan}</strong>:
         la base {neto >= 0 ? 'creció' : 'se redujo'} en <strong className={neto >= 0 ? 'text-emerald-700' : 'text-red-700'}>{Math.abs(neto)}</strong> {Math.abs(neto) === 1 ? 'cliente' : 'clientes'}.
+        {datos.at(-1)?.parcial && <> Este mes llegaron <strong>{datos.at(-1).llegan}</strong>, a <strong>{datos.at(-1).seVan}</strong> se les pasó el día y no han renovado{datos.at(-1).porRenovar > 0 && <>, y <strong>{datos.at(-1).porRenovar}</strong> aún no vencen</>}.</>}
       </p>
       <ResponsiveContainer width="100%" height={esMovil ? 250 : 300}>
         <ComposedChart data={datos} margin={{ top: 22, right: esMovil ? 26 : 34, left: 0, bottom: 6 }} stackOffset="sign">
@@ -92,13 +93,15 @@ export function MovimientoMensual({ movimientos = [], esMovil }) {
           <ReferenceLine yAxisId="mov" y={0} stroke="#94a3b8" />
           <Tooltip
             formatter={(v, name) => [name === 'Se van' ? Math.abs(v) : v, name]}
-            labelFormatter={(l, p) => (p?.[0]?.payload ? `${l} · neto ${p[0].payload.neto >= 0 ? '+' : ''}${p[0].payload.neto}` : l)}
+            labelFormatter={(l, p) => (p?.[0]?.payload ? `${l}${p[0].payload.parcial ? ' (en curso)' : ''} · neto ${p[0].payload.neto >= 0 ? '+' : ''}${p[0].payload.neto}` : l)}
           />
           <Legend wrapperStyle={{ fontSize: 12 }} />
           <Bar yAxisId="mov" dataKey="llegan" name="Llegan" stackId="m" fill={VERDE} radius={[4, 4, 0, 0]} maxBarSize={26} isAnimationActive={false}>
+            {datos.map(m => <Cell key={m.mes} fillOpacity={m.parcial ? 0.5 : 1} />)}
             {conCifras && <LabelList dataKey="llegan" content={cifra('#047857', false)} />}
           </Bar>
           <Bar yAxisId="mov" dataKey="salida" name="Se van" stackId="m" fill={ROJO} radius={[0, 0, 4, 4]} maxBarSize={26} isAnimationActive={false}>
+            {datos.map(m => <Cell key={m.mes} fillOpacity={m.parcial ? 0.5 : 1} />)}
             {conCifras && <LabelList dataKey="salida" content={cifra('#b91c1c', true)} />}
           </Bar>
           <Line yAxisId="base" type="monotone" dataKey="conServicio" name="Con servicio" stroke={TINTA} strokeWidth={2.5} isAnimationActive={false}

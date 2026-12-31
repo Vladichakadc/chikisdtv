@@ -50,7 +50,7 @@ const consultasNegocio = {
     const r = await analisisRetencion({});
     if (!r.totalClientes) return { texto: 'Aún no hay activaciones suficientes para medir la retención.', enlaces };
     return {
-      texto: `De ${plural(r.totalClientes, 'cliente activado', 'clientes activados')}, ${r.siguenHoy} ${r.siguenHoy === 1 ? 'sigue' : 'siguen'} contigo (${pct((r.siguenHoy / r.totalClientes) * 100)}), con corte a ${nombreMes(r.corte)}.`,
+      texto: `De ${plural(r.totalClientes, 'cliente activado', 'clientes activados')}, ${r.siguenHoy} ${r.siguenHoy === 1 ? 'sigue' : 'siguen'} contigo (${pct((r.siguenHoy / r.totalClientes) * 100)}), hasta hoy.`,
       filas: [
         ...r.hitos.filter(h => h.pct != null && h.medidos).map(h => fila(`Siguen a ${h.mes === 1 ? '1 mes' : `${h.mes} meses`}`, pct(h.pct))).map((f, i, todas) => (todas.length > 1 ? { ...f, barra: r.hitos.filter(h => h.pct != null && h.medidos)[i].pct / 100 } : f)),
         fila('Se fueron en 12 meses', `${r.ultimos12.seVan.valor}, antes ${r.ultimos12.seVan.antes}`),

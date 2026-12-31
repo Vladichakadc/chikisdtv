@@ -92,8 +92,9 @@ export function porProveedor(filas) {
   return [...mapa.values()].sort((a, b) => b.inversion - a.inversion)
 }
 
-// Unidades compradas y vendidas por mes, sin saltarse los meses en cero
-export function porMes(filas, maxMeses = 12) {
+// Unidades compradas y vendidas por mes, sin saltarse los meses en cero. `hasta`: el
+// mes en curso, aunque aún no tenga movimientos
+export function porMes(filas, maxMeses = 12, hasta = '') {
   const mapa = new Map()
   const sumar = (mes, clave, u) => {
     if (!mes) return
@@ -107,7 +108,7 @@ export function porMes(filas, maxMeses = 12) {
   if (!mapa.size) return []
   const claves = [...mapa.keys()].sort()
   const out = []
-  let [a, m] = claves[claves.length - 1].split('-').map(Number)
+  let [a, m] = [claves[claves.length - 1], hasta].sort().at(-1).split('-').map(Number)
   while (out.length < maxMeses) {
     const mes = `${a}-${String(m).padStart(2, '0')}`
     if (mes < claves[0]) break

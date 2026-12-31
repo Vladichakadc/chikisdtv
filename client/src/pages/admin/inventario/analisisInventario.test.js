@@ -68,3 +68,8 @@ it('composición del costo: solo importados, multiplicado por unidades', () => {
   expect(r.equipos).toBe(2)
   expect(r.partes.map(p => [p.nombre, p.valor])).toEqual([['Equipo (USD)', 160000], ['Envío (USD)', 40000], ['Transporte (COP)', 2000]])
 })
+
+it('por mes: el mes en curso aparece aunque aún no tenga movimientos', () => {
+  expect(porMes(filas, 12, '2027-01').at(-1)).toEqual({ mes: '2027-01', compradas: 0, vendidas: 0 })
+  expect(porMes(filas, 12, '2026-11').at(-1).mes).toBe('2026-12')
+})

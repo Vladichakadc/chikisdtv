@@ -48,7 +48,7 @@ export function Inversionistas({ bi, retencion, operacion, concentracion, movil 
   return (
     <div className="space-y-5">
       <Lectura {...titularEjecutivo(d, c)} />
-      <p className="text-[13px] text-slate-600">Últimos 12 meses cerrados{d.texto && ` (${d.texto})`}. Esta pestaña muestra todo el negocio y <strong>no cambia con los filtros</strong>.</p>
+      <p className="text-[13px] text-slate-600">Últimos 12 meses, hasta hoy{d.texto && ` (${d.texto})`}. Esta pestaña muestra todo el negocio y <strong>no cambia con los filtros</strong>.</p>
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         {cards.map(({ queEs, como, completo, ...t }) => (
           <TarjetaIndicador key={t.titulo} {...t} onClick={() => setExplicar({ title: t.titulo, value: completo || t.valor, queEs, comoSeCalcula: como, origen: 'Pagos, Venta de Equipos, Costo Pantalla y Retención.' })} />
@@ -63,10 +63,10 @@ export function Inversionistas({ bi, retencion, operacion, concentracion, movil 
           <Puente pasos={pasos} movil={movil} />
           {frase && <ChartInsight text={frase} />}
         </Panel>
-        <Panel titulo="Ingreso recurrente mensual" detalle="MRR de cada mes cerrado">
+        <Panel titulo="Ingreso recurrente mensual" detalle="MRR de cada mes, hasta hoy">
           <LineaMensual datos={d.mrr} campo="mrr" formato={fmtPesosCorto} color={COLOR.licencias} area desdeCero movil={movil} vacio="Se necesitan al menos dos meses." />
         </Panel>
-        <Panel titulo="Clientes que llegan y que se van" detalle="Últimos 12 meses cerrados">
+        <Panel titulo="Clientes que llegan y que se van" detalle="Últimos 12 meses, hasta hoy">
           <LleganYSeVan c={c} movil={movil} />
         </Panel>
         <Panel titulo="¿Cuánto deja cada pantalla al mes?" detalle="Licencias, promedio de los últimos 12 meses">
