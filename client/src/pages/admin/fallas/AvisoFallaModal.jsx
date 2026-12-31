@@ -130,7 +130,7 @@ export function AvisoFallaModal({ ids, nivel1 = false, confirmar = false, onClos
                 : arreglada && !datos.clientes.some(x => x.avisado) ? 'A nadie se le avisó de esta falla.' : confirmar ? 'Ya les preguntaste a todos.' : 'Ya les avisaste a todos.'}
           </p>
           {!nivel1 && cola.length > enviados && <p className="text-sm text-slate-500 mt-1">Los que saltaste siguen pendientes.</p>}
-          {confirmar && enviados > 0 && <p className="text-sm text-slate-500 mt-1">A quien responda 1, márcale la falla con “Ya se arregló”.</p>}
+          {confirmar && enviados > 0 && <p className="text-sm text-slate-500 mt-1">A quien responda 1, márcale la falla con “Arreglada”.</p>}
           <Button type="button" variant="secondary" className="mt-4" onClick={cerrar}>Cerrar</Button>
         </div>
       )}
