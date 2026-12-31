@@ -81,7 +81,7 @@ async function fichaCliente(customerId) {
     bajas: bajas.sort(recientes('fechaBaja')).map(b => ({ id: b.idBaja || b.id, fechaBaja: b.fechaBaja, nickname: b.nickname, tipoPlan: b.tipoPlan, pantallas: b.pantallas, motivo: b.motivo, observaciones: b.observaciones })),
     mensajes: [
       ...recordatorios.map(r => ({ id: `r${r.id}`, fecha: dia(r.createdAt), tipo: r.tipo, canal: r.canal, detalle: r.nickname || r.idPantalla })),
-      ...avisos.map(a => ({ id: `a${a.id}`, fecha: dia(a.createdAt), tipo: a.etapa === 'arreglada' ? 'falla_arreglada' : 'falla', canal: a.canal, detalle: [fallaDe.get(a.fallaId)?.tipo, fallaDe.get(a.fallaId)?.cuentaId].filter(Boolean).join(' · ') })),
+      ...avisos.map(a => ({ id: `a${a.id}`, fecha: dia(a.createdAt), tipo: { arreglada: 'falla_arreglada', confirmar: 'falla_confirmar' }[a.etapa] || 'falla', canal: a.canal, detalle: [fallaDe.get(a.fallaId)?.tipo, fallaDe.get(a.fallaId)?.cuentaId].filter(Boolean).join(' · ') })),
       ...ofertas.map(o => ({ id: `o${o.id}`, fecha: o.fecha, tipo: 'oferta', canal: o.medio, detalle: [o.plan, o.descuento ? `${o.descuento}% de descuento` : null].filter(Boolean).join(' · ') })),
     ].sort(recientes('fecha')),
     sinId,

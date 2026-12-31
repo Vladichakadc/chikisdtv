@@ -5,7 +5,8 @@ const { FallaCuenta, AvisoFalla } = require('../models');
 const { nombreCompleto, pantallasEnUso } = require('./fallasCuenta');
 const { contactosDe } = require('./avisoCredenciales');
 
-const ETAPAS = ['aviso', 'arreglada'];
+// 'confirmar': la pregunta de si ya quedó o si nos conectamos para resolverlo
+const ETAPAS = ['aviso', 'arreglada', 'confirmar'];
 const CANALES = ['whatsapp', 'copiado'];
 const claveDe = (p) => (p.customerId ? `c:${p.customerId}` : `p:${p.idPantalla}`);
 const idCliente = (clave) => (clave.startsWith('c:') ? clave.slice(2) : null);
@@ -20,10 +21,11 @@ async function datosAvisoFallas(ids) {
   const grupos = new Map();
   const agregar = (falla, p, nickname) => {
     const clave = claveDe(p);
-    if (!grupos.has(clave)) grupos.set(clave, { clave, customerId: p.customerId || null, nombre: nombreCompleto(p), nicknames: [], fallas: [], reporto: false });
+    if (!grupos.has(clave)) grupos.set(clave, { clave, customerId: p.customerId || null, nombre: nombreCompleto(p), nicknames: [], fallas: [], tipos: [], desde: falla.fecha, reporto: false });
     const g = grupos.get(clave);
     if (nickname && !g.nicknames.includes(nickname)) g.nicknames.push(nickname);
     if (!g.fallas.includes(falla.id)) g.fallas.push(falla.id);
+    if (!g.tipos.includes(falla.tipo)) g.tipos.push(falla.tipo);
     if (falla.idPantalla) g.reporto = true;
   };
   for (const f of fallas) {
@@ -45,7 +47,7 @@ async function datosAvisoFallas(ids) {
   return {
     etapa: fallas.every(f => f.solucionada) ? 'arreglada' : 'aviso',
     tipo: fallas[0].tipo, fecha: fallas[0].fecha, cuentas: [...new Set(fallas.map(f => f.cuentaId))],
-    clientes: lista.map(g => ({ ...g, ...(contactos.get(g.customerId) || { telefono: null, pais: null }), avisado: enviado(g, 'aviso'), arreglada: enviado(g, 'arreglada') }))
+    clientes: lista.map(g => ({ ...g, ...(contactos.get(g.customerId) || { telefono: null, pais: null }), avisado: enviado(g, 'aviso'), arreglada: enviado(g, 'arreglada'), preguntado: enviado(g, 'confirmar') }))
       .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')),
   };
 }

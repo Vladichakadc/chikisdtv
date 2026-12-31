@@ -108,3 +108,11 @@ test('la clave y los mensajes sueltos siguen igual', async () => {
   assert.equal((await pedir('mándale la clave a Abel')).intencion, 'accesos');
   assert.equal((await pedir('envíale un saludo a Abel')).intencion, 'limite');
 });
+
+test('preguntar si ya quedó: se reconoce y no se confunde con avisar que ya quedó', async () => {
+  for (const [t, v] of [['pregúntale a Abel si ya quedó', 'confirmar'], ['pregúntales a los clientes de la cuenta M1 si ya funciona', 'confirmar'], ['avísale a Abel que ya quedó', 'arreglada'], ['pregúntale a Abel si va a renovar', null], ['¿cómo quedó la falla de Abel?', null]]) assert.equal(pideAviso(t), v, t);
+  const r = await pedir('pregúntale a Abel si ya quedó');
+  assert.equal(r.intencion, 'aviso_falla');
+  assert.equal(r.envioFalla.mensaje, 'confirmar');
+  assert.equal(r.envioFalla.clientes[0].preguntado, false);
+});
