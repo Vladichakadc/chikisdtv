@@ -89,7 +89,7 @@ export function RecordatorioLote({ directo = false, titulo, screens, recordatori
 
   const enviar = () => {
     if (!listo) return
-    // Sin await antes de window.open: debe ocurrir dentro del clic
+    // Sin await antes de abrir WhatsApp: debe ocurrir dentro del clic
     const r = abrirWhatsApp(tel.numero, prep.mensaje)
     if (r.copiado || !r.abierta) { const aviso = avisoWhatsApp(r, { numero: tel.numero }); showToast(aviso.texto, aviso.tipo) }
     registrar(actual, 'whatsapp', etapa)

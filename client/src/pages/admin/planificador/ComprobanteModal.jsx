@@ -166,7 +166,7 @@ export function ComprobanteModal({ row, onClose, onRegistrado, ultimoRecordatori
   }
 
   const handleWhatsAppMensaje = () => {
-    // Sin await antes de window.open: se mantiene dentro del gesto del usuario.
+    // Sin await antes de abrir WhatsApp: se mantiene dentro del gesto del usuario.
     // Computador → WhatsApp Web; celular → app (ver utils/telefono.js)
     const numero = numeroWhatsApp()
     const aviso = avisoWhatsApp(abrirWhatsApp(numero, mensaje), { numero })
