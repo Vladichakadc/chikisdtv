@@ -7,7 +7,7 @@ const { EJEMPLO_DE } = require('./intenciones');
 const { aprende } = require('./limites');
 const { recortar } = require('./texto');
 
-const TEMA = { graficar: 'Gráficas', comparar_fechas: 'Comparar semanas y días', falta_para: 'Cuánto falta para un valor', precio: 'Cambiar el precio', ventas_mes: 'Ventas por mes', de_esos: 'Seguir con una lista', riesgo: '¿Qué clientes podrían irse?', al_dia: 'Ponme al día', anio_pasado: '¿En qué superamos el año pasado?', seccion: 'Secciones de los análisis', mapa: '¿Dónde veo…?', como_equipo: 'Pasos en el equipo', mensaje_cliente: 'Mensajes de clientes', como_se_hace: '¿Cómo hago…?', cliente: 'Datos de un cliente', explorar: 'Cruces de datos', investigar: 'Investigaciones' };
+const TEMA = { graficar: 'Gráficas', comparar_fechas: 'Comparar semanas y días', falta_para: 'Cuánto falta para un valor', precio: 'Cambiar el precio', ventas_mes: 'Ventas por mes', de_esos: 'Seguir con una lista', riesgo: '¿Qué clientes podrían irse?', al_dia: 'Ponme al día', anio_pasado: '¿En qué superamos el año pasado?', bajas_activas: 'Bajas que siguen activas', seccion: 'Secciones de los análisis', mapa: '¿Dónde veo…?', como_equipo: 'Pasos en el equipo', mensaje_cliente: 'Mensajes de clientes', como_se_hace: '¿Cómo hago…?', cliente: 'Datos de un cliente', explorar: 'Cruces de datos', investigar: 'Investigaciones' };
 const n = (k, uno, varios) => `${k} ${k === 1 ? uno : varios}`;
 
 async function opinar({ intencion, util, pregunta }) {

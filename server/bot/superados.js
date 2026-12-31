@@ -90,6 +90,15 @@ async function anioPasado() {
   return { texto: partes.join(' ') || `Los ${r.mes.nombre} todavía no pasan a los de ${r.mes.frente}; el mes no ha cerrado.`, filas: [...gana, ...pierde, ...(r.mes ? [r.mes] : [])].map(x => fila(r, x)), festejo: f ? { clave: f.claves[0], texto: f.texto } : undefined, enlaces, sugerencias: ['Compara este año con el año pasado', '¿Por qué se van los clientes?'] };
 }
 
-const pideAnioPasado = (t) => /\b(super\w*|gan(amos|ando)|pas(amos|ado)) (al?|el) (ano (pasado|anterior))\b|\b(que|cuales|cuantos) indicadores\b.*\b(super\w*|mejor\w*|subi\w*|gan\w*|ano (pasado|anterior))\b|\ben que (vamos|estamos|voy|superamos|mejoramos|hemos mejorado)\b.*\bano (pasado|anterior)\b/.test(t);
+const SUPERA = /\b(super\w*|gan(amos|ando)|pas(amos|ado)) (al?|el) (ano (pasado|anterior))\b|\b(que|cuales|cuantos) indicadores\b.*\b(super\w*|mejor\w*|subi\w*|gan\w*|ano (pasado|anterior))\b|\ben que (vamos|estamos|voy|superamos|mejoramos|hemos mejorado)\b.*\bano (pasado|anterior)\b/;
+// "¿cómo vamos contra el año pasado?", sin decir de qué: todos los indicadores. Si
+// nombra las ventas, un mes o una semana, lo contesta `comparar`.
+const DE_TODO = /\b(como|que tal|cuanto|vamos|voy|estamos)\b|\b(bajas|activaciones|indicadores)\b/;
+function pideAnioPasado(t) {
+  if (SUPERA.test(t)) return true;
+  const previo = getPeriodoActual().anioActual - 1;
+  return new RegExp(`\\b(contra|versus|vs|frente a|compar\\w*( con| a)?|(como|que tal) (vamos|voy|estamos|va|van) con|igual que) (el )?(ano (pasado|anterior)|(ano )?${previo})\\b`).test(t)
+    && DE_TODO.test(t) && !/\b(ventas?|vend\w*|ingres\w*|factur\w*|gan\w*|entr\w*|costos?|mes|meses|semanas?|trimestre|quincena)\b/.test(t) && !MESES.some(m => t.includes(m));
+}
 
 module.exports = { alMismoDia, anioPasado, festejoDe, festejoDelAnio, mesesComunes, pideAnioPasado, resumir, superados };
