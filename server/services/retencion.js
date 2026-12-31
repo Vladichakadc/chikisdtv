@@ -111,7 +111,7 @@ function calcularRetencion(ventas, { hoy = null, corte = hoy ? sumarMeses(ym(hoy
   const texto = (v, vacio) => String(v || '').trim() || vacio;
   const clientes = new Map(); // customerId → { cohorte, plan, hasta }
   // 1. Cohorte y plan inicial
-  const ordenadas = ventas.filter(v => v.fecha && v.customerId).sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)));
+  const ordenadas = ventas.filter(v => v.fecha && v.customerId && (!hoy || String(v.fecha).slice(0, 10) <= hoy)).sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)));
   for (const v of ordenadas) {
     if (v.tipoPago !== 'Activacion Pantalla') continue;
     const id = String(v.customerId).trim();
@@ -258,7 +258,8 @@ function calcularRetencion(ventas, { hoy = null, corte = hoy ? sumarMeses(ym(hoy
   const haceUnAnio = hoy && sumarMeses(tope, -12), dia = hoy && (Number(hoy.slice(8)) === new Date(Number(hoy.slice(0, 4)), Number(hoy.slice(5, 7)), 0).getDate() ? '31' : hoy.slice(8));
   const alMismoDia = hoy && {
     llegan: medibles.filter(c => c.cohorte === haceUnAnio && c.activo.slice(8) <= dia).length,
-    seVan: medibles.filter(c => !vigente(c) && sumarMeses(c.hasta, 1) === haceUnAnio && c.vence.slice(8) <= dia).length,
+    // Quien vence hoy aún sigue: hace un año tampoco se cuenta al que vencía este mismo día
+    seVan: medibles.filter(c => !vigente(c) && sumarMeses(c.hasta, 1) === haceUnAnio && c.vence.slice(8) < hoy.slice(8)).length,
   };
   const ultimos12 = Object.fromEntries(['llegan', 'seVan'].map(k => [k, {
     valor: sumaDe(sumarMeses(tope, -11), tope, k),

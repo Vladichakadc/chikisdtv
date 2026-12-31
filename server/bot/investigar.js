@@ -61,7 +61,7 @@ async function ventas(texto) {
     ],
     nota: 'Si le quedaba plan pago lo calculo con la fecha y los meses de su último pago, así que es aproximado.',
     estudio: {
-      fuentes: `Pagos: ${a.length} de ${nombreMes(mes)} y ${b.length} de ${nombreMes(antes)}. Planificador y Bajas: quién sigue y quién se fue.`,
+      fuentes: `Pagos: ${n(a.length, 'registro', 'registros')} en ${nombreMes(mes)} y ${b.length} en ${nombreMes(antes)}. Planificador y Bajas: quién sigue y quién se fue.`,
       noSupe: [sinCliente && `De quién ${sinCliente === 1 ? 'es 1 pago que no tiene' : `son ${sinCliente} pagos que no tienen`} cliente escrito.`, grupos.pendientes.length > 0 && 'Por qué no renovaron: eso solo te lo dicen ellos.'].filter(Boolean),
       accion: recuperar.length ? `Escríbele hoy a ${recuperar[0].nombre}: pagó ${cop(pagado([recuperar[0]]))} en ${nombreMes(antes)} y ${vence(recuperar[0].vence)}.`
         : grupos.fueron.length ? `Envíales la oferta de regreso a los que se fueron (${grupos.fueron.length}): pagaban ${cop(pagado(grupos.fueron))}.`

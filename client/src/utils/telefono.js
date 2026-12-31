@@ -104,23 +104,28 @@ export function urlWhatsAppApp(numero, texto) {
 
 // En el celular se llama directo a la app con whatsapp://. Antes se abría una pestaña
 // de api.whatsapp.com: el teléfono saltaba a WhatsApp y la pestaña quedaba en blanco.
-// Si en unos segundos la página sigue a la vista es que la app no respondió: solo
-// entonces, el siguiente toque usa el enlace de siempre, en una pestaña.
-const ESPERA_APP = 4000, VALE_INTENTO = 60000
-let sinRespuesta = 0
+// Se toca un enlace de verdad, y no location.href, porque Chrome en iPhone pregunta
+// menos cuando la salida viene de un enlace. Si la página sigue a la vista no se sabe
+// si falló o si falta aceptar el permiso: se avisa con ESE mensaje para abrirlo por el
+// enlace web (WhatsAppNoAbrio.jsx), porque en una cola ya se pasó al siguiente cliente.
+export const NO_ABRIO = 'chikisdtv:whatsapp-no-abrio'
+const ESPERA_APP = 3000
+let reloj = null
 function abrirEnCelular(numero, texto) {
-  if (sinRespuesta && Date.now() - sinRespuesta < VALE_INTENTO) {
-    sinRespuesta = 0
-    return !!window.open(urlWhatsAppTexto(numero, texto, { movil: true }), '_blank')
-  }
-  sinRespuesta = 0
+  clearTimeout(reloj)
+  const a = document.createElement('a')
+  a.href = urlWhatsAppApp(numero, texto)
+  a.style.display = 'none'
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
   let salio = false
-  const alSalir = () => { if (document.hidden) { salio = true; sinRespuesta = 0; document.removeEventListener('visibilitychange', alSalir) } }
+  const alSalir = () => { salio = salio || document.hidden }
   document.addEventListener('visibilitychange', alSalir)
-  setTimeout(() => { if (!salio && !document.hidden) sinRespuesta = Date.now() }, ESPERA_APP)
-  // Si tarda en aceptar el permiso del navegador, al salir se olvida el fallo
-  setTimeout(() => document.removeEventListener('visibilitychange', alSalir), VALE_INTENTO)
-  window.location.href = urlWhatsAppApp(numero, texto)
+  reloj = setTimeout(() => {
+    document.removeEventListener('visibilitychange', alSalir)
+    if (!salio && !document.hidden) window.dispatchEvent(new CustomEvent(NO_ABRIO, { detail: { url: urlWhatsAppTexto(numero, texto, { movil: true }) } }))
+  }, ESPERA_APP)
   return true
 }
 
@@ -156,7 +161,7 @@ export function avisoWhatsApp(r, { numero, imagen = false } = {}) {
   const chat = numero ? `el chat de +${numero}` : 'el chat del cliente'
   if (r.modo === 'abierta') return { tipo: 'success', texto: `${que} — ve a tu pestaña de WhatsApp, abre ${chat} y ${imagen ? "pégala" : "pégalo"} con Ctrl+V.` }
   if (r.modo === 'app') return { tipo: 'success', texto: imagen ? `${que} — WhatsApp se abre en ${chat}: pégala con Ctrl+V.` : 'Abriendo la app de WhatsApp con el mensaje listo. Si no se abre, elige “Abrir WhatsApp Web”.' }
-  if (r.modo === 'movil') return { tipo: 'success', texto: 'Abriendo WhatsApp. Si no se abrió, toca el botón otra vez.' }
+  if (r.modo === 'movil') return { tipo: 'success', texto: 'Abriendo WhatsApp…' }
   if (!r.abierta) return { tipo: 'warning', texto: `${imagen || r.copiado ? `${que}, pero el` : 'El'} navegador bloqueó la ventana de WhatsApp: permite las ventanas emergentes de este sitio.` }
   if (imagen) return { tipo: 'success', texto: `${que} — pégala en el chat de WhatsApp con Ctrl+V.` }
   if (r.copiado) return { tipo: 'success', texto: `${que} — abre ${chat} en WhatsApp Web y ${imagen ? "pégala" : "pégalo"} con Ctrl+V.` }

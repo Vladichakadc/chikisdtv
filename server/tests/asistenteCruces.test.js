@@ -100,6 +100,6 @@ test('el estudio de ventas ordena por plata y dice a quién escribirle primero',
   await Venta.bulkCreate([['2', -2, 45000], ['4', -2, 15000], ['4', -1, 15000]].map(([id, k, p]) => venta(id, 0, p, 'Plan Mensual', { ...mes(k), cuentaId: null })));
   const v = await pedir('investiga las ventas');
   assert.match(v.estudio.accion, /^Escríbele hoy a Bruno Prueba: pagó \$[\d.]+ en .+ y venció hace 3 días\.$/);
-  assert.match(v.estudio.fuentes, /^Pagos: \d+ de .+ y \d+ de/);
+  assert.match(v.estudio.fuentes, /^Pagos: \d+ registros? en .+ y \d+ en/);
   assert.match(v.filas[0].titulo, /No renovaron a tiempo|Se fueron|No tenían que pagar aún/);
 });

@@ -1,5 +1,6 @@
 // Cálculos del Análisis de Dispositivos (ventas de equipos). Reciben las ventas
 // ya filtradas. Una venta = un equipo, igual que en Venta de Equipos.
+import { todayStr } from '../../../utils/dateUtils'
 import { medioDe } from '../pagos/resumenPagos'
 
 const num = (v) => Number(v) || 0
@@ -133,6 +134,19 @@ export const porGarantia = (ventas) => [['Vigente', '#0b7a55'], ['Vencida', '#94
   .map(([nombre, color]) => ({ nombre, color, valor: ventas.filter(v => v._garantia === nombre).length }))
   .filter(g => g.valor > 0)
 
+// ¿Los filtros dejan ver el mes en curso?
+export function incluyeMesActual({ anios = [], meses = [] }, hoy = todayStr()) {
+  return (!anios.length || anios.includes(hoy.slice(0, 4))) && (!meses.length || meses.includes(MESES[Number(hoy.slice(5, 7)) - 1]))
+}
+
+// Hasta dónde llega una serie: el mes en curso, salvo que lo último sea tan viejo que
+// solo se verían ceros. Entonces termina en el último mes con datos
+export function finDeSerie(ultimo, hasta, max) {
+  if (!hasta || hasta <= ultimo) return ultimo
+  const n = (ym) => Number(ym.slice(0, 4)) * 12 + Number(ym.slice(5, 7))
+  return n(hasta) - n(ultimo) < max ? hasta : ultimo
+}
+
 // Últimos `max` meses con los meses en cero. `hasta`: el mes en curso, aunque aún no
 // tenga ventas; sin él llega hasta la venta más reciente
 export function porMes(ventas, max = 12, hasta = '') {
@@ -140,7 +154,7 @@ export function porMes(ventas, max = 12, hasta = '') {
   if (!grupos.size) return []
   const claves = [...grupos.keys()].sort()
   const out = []
-  let [a, m] = [claves[claves.length - 1], hasta].sort().at(-1).split('-').map(Number)
+  let [a, m] = finDeSerie(claves.at(-1), hasta, max).split('-').map(Number)
   while (out.length < max) {
     const mes = `${a}-${String(m).padStart(2, '0')}`
     if (mes < claves[0]) break

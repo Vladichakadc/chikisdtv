@@ -1,6 +1,7 @@
 // Cálculos del Análisis de Inventario. Todos reciben las filas ya filtradas:
 // tarjetas, gráficas y tabla salen siempre de los mismos equipos.
 import { estadoVisible } from './resumenInventario'
+import { finDeSerie } from '../dispositivos/analisisDispositivos'
 
 const num = (v) => Number(v) || 0
 const unidadesDe = (r) => Number(r.cantidad) || 1
@@ -108,7 +109,7 @@ export function porMes(filas, maxMeses = 12, hasta = '') {
   if (!mapa.size) return []
   const claves = [...mapa.keys()].sort()
   const out = []
-  let [a, m] = [claves[claves.length - 1], hasta].sort().at(-1).split('-').map(Number)
+  let [a, m] = finDeSerie(claves.at(-1), hasta, maxMeses).split('-').map(Number)
   while (out.length < maxMeses) {
     const mes = `${a}-${String(m).padStart(2, '0')}`
     if (mes < claves[0]) break

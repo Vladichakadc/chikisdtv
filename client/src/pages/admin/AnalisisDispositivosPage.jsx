@@ -17,7 +17,7 @@ import { Panel, SelectorMedida } from '../../components/ui/Panel'
 import { fmtPesosCorto, fmtPct } from './pagos/lecturas'
 import { Torta, Ranking, Vacio } from './inventario/GraficasInventario'
 import { UnidadesPorMes, IngresosYCosto, IngresosPorAnio } from './dispositivos/GraficasDispositivos'
-import { prepararVentas, filtrarVentas, opcionesVentas, resumenVentas, porTipo, porMedio, porAnio, porMarca, porGarantia, porMes, SIN_FILTROS } from './dispositivos/analisisDispositivos'
+import { incluyeMesActual, prepararVentas, filtrarVentas, opcionesVentas, resumenVentas, porTipo, porMedio, porAnio, porMarca, porGarantia, porMes, SIN_FILTROS } from './dispositivos/analisisDispositivos'
 import { todayStr } from '../../utils/dateUtils'
 import { filtrosIniciales } from '../../utils/filtrosGuardados'
 
@@ -76,7 +76,7 @@ export default function AnalisisDispositivosPage() {
   const filas = useMemo(() => filtrarVentas(ventas, filtros), [ventas, filtros])
   const d = useMemo(() => ({
     resumen: resumenVentas(filas), tipos: porTipo(filas), marcas: porMarca(filas), garantia: porGarantia(filas),
-    medios: porMedio(filas), anios: porAnio(filas), meses: porMes(filas, movil ? 6 : 12, filtros.meses.length || (filtros.anios.length && !filtros.anios.includes(todayStr().slice(0, 4))) ? '' : todayStr().slice(0, 7)),
+    medios: porMedio(filas), anios: porAnio(filas), meses: porMes(filas, movil ? 6 : 12, incluyeMesActual(filtros) ? todayStr().slice(0, 7) : ''),
   }), [filas, movil, filtros])
 
   if (error) return <p role="alert" className="p-8 text-center text-red-600">No se pudo cargar el análisis: {error}</p>

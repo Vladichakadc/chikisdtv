@@ -86,6 +86,7 @@ export function RetencionModal({ candidato, planes, onClose, onEnviada }) {
     registrar('WhatsApp')
   }
   const copiar = async () => {
+    if (!oferta.ofrecidas.length) return
     try {
       await navigator.clipboard.writeText(oferta.mensaje)
       setCopiado(true); setTimeout(() => setCopiado(false), 1800)
@@ -216,8 +217,8 @@ export function RetencionModal({ candidato, planes, onClose, onEnviada }) {
                 className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-[#25d366] hover:bg-[#1ebe5b] text-white text-sm font-bold shadow-sm disabled:opacity-40">
                 <MessageCircle size={16} /> Enviar por WhatsApp{movil ? '' : ' Web'}
               </button>
-              <button type="button" onClick={copiar}
-                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg border border-slate-300 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+              <button type="button" onClick={copiar} disabled={!oferta.ofrecidas.length}
+                className="disabled:opacity-40 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg border border-slate-300 text-sm font-semibold text-slate-700 hover:bg-slate-50">
                 {copiado ? <Check size={15} /> : <Copy size={15} />} {copiado ? 'Copiado' : 'Copiar mensaje'}
               </button>
             </div>

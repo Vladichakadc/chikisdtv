@@ -178,6 +178,14 @@ describe('calcularRetencion', () => {
     test('12 meses contra los 12 anteriores, al mismo día', () => {
       assert.deepEqual(h.ultimos12.llegan, { valor: 4, antes: 1 }); // de junio de 2025 solo cuenta el que llegó hasta el 15
     });
+    test('quien vence hoy no cuenta, ni este año ni en la comparación del anterior', () => {
+      const tres = ['2025-05-15', '2026-05-15'].flatMap(f => [1, 2, 3].map(i => v(`${f}${i}`, f, 'Activacion Pantalla')));
+      assert.deepEqual(calcularRetencion(tres, { hoy: '2026-06-15' }).ultimos12.seVan, { valor: 0, antes: 0 });
+      assert.deepEqual(calcularRetencion(tres, { hoy: '2026-06-16' }).ultimos12.seVan, { valor: 3, antes: 3 });
+    });
+    test('una venta con fecha futura todavía no cuenta', () => {
+      assert.equal(calcularRetencion([...lista, v('Y', '2026-06-28', 'Activacion Pantalla')], { hoy: '2026-06-15' }).totalClientes, 6);
+    });
     test('quien se fue y volvió a pagar este mes cuenta como que sigue', () => {
       const r2 = calcularRetencion([v('Z', '2026-01-10', 'Activacion Pantalla'), v('Z', '2026-06-02', 'Renovacion')], { hoy: '2026-06-15' });
       assert.equal(r2.siguenHoy, 1);

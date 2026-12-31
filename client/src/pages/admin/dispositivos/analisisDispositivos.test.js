@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  mesVenta, prepararVentas, filtrarVentas, opcionesVentas, resumenVentas, porTipo, porMedio, porAnio, porMarca, porGarantia, porMes, SIN_FECHA, SIN_FILTROS,
+  mesVenta, prepararVentas, filtrarVentas, opcionesVentas, resumenVentas, porTipo, porMedio, porAnio, porMarca, porGarantia, porMes, SIN_FECHA, SIN_FILTROS, incluyeMesActual,
 } from './analisisDispositivos'
 
 const v = (tipoFire, fecha, precioVenta, costo, extra = {}) => ({ tipoFire, fecha, precioVenta, costo, estado: 'Activo', garantia: 'SI', medioPago: 'Nequi', ...extra })
@@ -64,4 +64,12 @@ it('por mes: orden cronológico, meses en cero y máximo', () => {
 
 it('por mes: el mes en curso aparece aunque aún no tenga ventas', () => {
   expect(porMes(ventas, 3, '2026-04').map(m => [m.mes, m.unidades])).toEqual([['2026-02', 0], ['2026-03', 1], ['2026-04', 0]])
+})
+
+it('si lo último es muy viejo no muestra puros ceros, y los filtros deciden si va el mes actual', () => {
+  expect(porMes(ventas, 3, '2027-08').at(-1).mes).toBe('2026-03')
+  expect(incluyeMesActual({ anios: [], meses: [] }, '2026-12-31')).toBe(true)
+  expect(incluyeMesActual({ anios: ['2026'], meses: ['diciembre'] }, '2026-12-31')).toBe(true)
+  expect(incluyeMesActual({ anios: ['2025'], meses: [] }, '2026-12-31')).toBe(false)
+  expect(incluyeMesActual({ anios: [], meses: ['enero'] }, '2026-12-31')).toBe(false)
 })

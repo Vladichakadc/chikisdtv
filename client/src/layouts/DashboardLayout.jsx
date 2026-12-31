@@ -13,6 +13,7 @@ import Protegido from '../components/ui/Protegido'
 import BajarParaActualizar from '../components/ui/BajarParaActualizar'
 import { LogoChiki } from '../components/ui/LogoChiki'
 import Buscador from '../components/buscador/Buscador'
+import WhatsAppNoAbrio from '../components/ui/WhatsAppNoAbrio'
 import AvisoRecordatorios from '../components/asistente/AvisoRecordatorios'
 
 /* ─── Estilos propios del shell: scrollbar fino, revelado del drawer,
@@ -132,7 +133,7 @@ export default function DashboardLayout() {
       {/* ─── Sidebar ─────────────────────────────────────────────────────── */}
       <aside
         className={cn(
-          'cx-motion relative z-50 flex flex-col text-white transition duration-300',
+          'cx-motion relative z-50 flex flex-col text-white transition-[width,transform] duration-300',
           'bg-gradient-to-b from-slate-900 via-slate-900 to-[#0a1120]',
           // Mobile: drawer fijo con borde redondeado
           'fixed inset-y-0 left-0 w-[19rem] max-w-[85vw]',
@@ -431,6 +432,7 @@ export default function DashboardLayout() {
       )}
       {buscando && <Protegido callado><Buscador onCerrar={cerrarBuscador} onPreguntar={preguntarAChiki} /></Protegido>}
       <Protegido callado><AvisoRecordatorios /></Protegido>
+      <Protegido callado><WhatsAppNoAbrio /></Protegido>
       <Protegido callado><Fiesta /></Protegido>
       <Protegido callado>{!asistente.abierto && chikiVisible() && <ChikiVivo onAbrir={abrirAsistente} onPreguntar={preguntarAChiki} />}</Protegido>
       {asistente.usado && (
