@@ -49,6 +49,11 @@ const PASOS = [
 ];
 
 const TERMINOS = [
+  [/\btasa de renovacion(es)?\b/, 'La tasa de renovación (Renewal Rate) es qué parte de los planes que vencieron se volvió a pagar. Cuento quien pagó a tiempo y quien pagó hasta 60 días después.', 'retencion', ['¿Cuál es la tasa de renovación?']],
+  [/\btasa de recuperacion\b/, 'La tasa de recuperación (Recovery Rate) mira solo a los que se pasaron de la fecha: cuántos de ellos pagaron después de vencer.', 'retencion', ['¿Cuál es la tasa de recuperación?']],
+  [/\barpu\b/, 'El ARPU es cuánto te paga en promedio un cliente por cada mes que está contigo. Un anual se reparte entre sus meses.', 'retencion', ['¿Cuál es mi ARPU?']],
+  [/\bdinero perdido por cancelaciones\b/, 'El ingreso perdido (Revenue Lost) es lo que dejó de entrar cada mes por los clientes que se fueron. Es un estimado con el último pago de cada uno.', 'bajas', ['¿Cuánta plata perdí por las cancelaciones?']],
+  [/\bdistribucion de (dispositivos|equipos)\b/, 'La distribución de dispositivos dice en qué equipo ven el servicio tus clientes: Fire TV, TV Box, ONN y otros.', 'retencion', ['¿Qué equipos usan mis clientes?']],
   [/\bembudo\b/, 'El embudo de renovaciones muestra cuántos clientes activaron y cuántos llegaron a la 1.ª, la 2.ª y la 3.ª renovación. Sirve para saber en cuál se pierden y escribirles antes.', 'retencion', ['¿En qué renovación se pierden?']],
   [/\bfactor(es)?\b|\binfluenciador(es)?\b/, 'Un factor es un dato que puede ir junto con que un cliente se vaya: su plan, su equipo, si paga tarde, si tuvo fallas. Comparo cuántos se van en cada grupo contra el promedio. Que vayan juntos no prueba que sea la causa.', 'retencion', ['¿Quiénes se van más?']],
   [/\barbol\b|\bdescomposicion\b/, 'El árbol parte el cambio del ingreso en pedazos: primero por un dato, como el plan o el país, y luego cada pedazo por otro. Así llegas al grupo que lo hizo subir o bajar.', 'finanzas', ['¿Por qué cambió el ingreso?', '¿Por qué cambió el ingreso por país?']],

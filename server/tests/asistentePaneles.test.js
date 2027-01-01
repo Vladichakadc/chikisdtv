@@ -123,3 +123,17 @@ test('"¿y el mes pasado?" sigue el tema', async () => {
   assert.equal(b.intencion, 'ventas_dia');
   assert.notEqual(a.texto, b.texto);
 });
+
+test('los 8 indicadores de la suscripción: los mismos de la página, también con su nombre en inglés', async () => {
+  const d = await require('../services/indicadoresSuscripcion').indicadoresSuscripcion(), x = d.renovacion.doce, p = (v) => `${String(v).replace('.', ',')}%`;
+  const k = await pedir('indicadores de suscripción');
+  assert.equal(k.intencion, 'kpis');
+  assert.equal(k.filas.length, 8);
+  assert.ok(k.filas[2].detalle.startsWith(p(x.renovacion)));
+  for (const [t, intencion] of [['renewal rate', 'tasa_renovacion'], ['¿qué porcentaje renueva?', 'tasa_renovacion'], ['recovery rate', 'tasa_recuperacion'], ['¿cuántos pagan después de vencer?', 'tasa_recuperacion'], ['ARPU', 'arpu'], ['customer lifetime value', 'valor_cliente'], ['churn rate', 'abandono'], ['revenue lost', 'bajas_detalle'], ['device distribution', 'equipos_clientes'], ['¿qué equipos usan mis clientes?', 'equipos_clientes'], ['mrr', 'recurrente'], ['¿qué es el renewal rate?', 'como_se_hace'], ['¿qué es el ARPU?', 'como_se_hace']]) assert.equal((await pedir(t)).intencion, intencion, t);
+  assert.ok((await pedir('tasa de renovación')).texto.includes(`se renovó el ${p(x.renovacion)}: ${x.tiempo + x.tarde} de ${x.vencian}`));
+  assert.match((await pedir('tasa de renovación del plan anual')).texto, /No hay planes del plan Anual/i);
+  assert.match((await pedir('¿cuántos clientes usan Fire TV?')).texto, /^6 clientes usan Fire TV, el 54,5% de 11/);
+  // Pedir que renueve sigue siendo algo que no hace
+  assert.equal((await pedir('renueva a Cliente1')).intencion, 'limite');
+});

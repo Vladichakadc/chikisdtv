@@ -10,6 +10,8 @@ const { bajasConVentas } = require('../services/analisisBajas');
 const { factoresBaja } = require('../services/factoresBaja');
 const { fallasCuenta } = require('../services/fallasCuenta');
 const { porEquipo, contar, SIN_EQUIPO, POCOS } = require('../services/fallasEquipo');
+const { indicadoresSuscripcion, renovacion, equiposEnUso, resumir } = require('../services/indicadoresSuscripcion');
+const { sumarMesesDia } = require('../services/retencion');
 const { planFinanciero } = require('../services/planFinanciero');
 const { retencionBajas } = require('../services/retencionBajas');
 const { Venta, TablaCliente } = require('../models');
@@ -195,12 +197,68 @@ async function ingresosPais(texto) {
   if (!l.length) return { texto: `No hay pagos de licencias${cual} de clientes de ${pais} ${cuandoEs(p)}.`, enlaces };
   return { texto: `De ${pais} entraron ${cop(Math.round(total))} por licencias${cual} ${cuandoEs(p)}: ${n(l.length, 'pago', 'pagos')} de ${n(new Set(l.map(v => v.customerId)).size, 'cliente', 'clientes')}. Es el ${pct((total / suma(todos, v => v.precioVenta)) * 100)} de lo que entró.`, enlaces, sugerencias: ['Ingresos por país', '¿Por qué cambió el ingreso por país?'] };
 }
+// ── Indicadores de la suscripción (Análisis Retención → Indicadores) ──
+const INDICADORES = ir('Indicadores', '/admin/retencion?vista=indicadores');
+// Los vencimientos del período y del plan que se pidieron
+async function vencidosDe(texto) {
+  const dicho = periodoDe(texto), plan = planDe(texto), r = await renovacion(), p = dicho.dicho ? dicho : null;
+  const doce = p ? null : r.lista.filter(v => v.vence > sumarMesesDia(r.hoy, -12)), l = (doce || r.lista.filter(v => enPeriodo(p, v.vence))).filter(v => !plan || v.plan === plan);
+  return { r, plan, l, x: resumir(l), cuando: p ? cuandoEs(p) : 'en los últimos 12 meses', cual: plan ? ` del plan ${plan}` : '' };
+}
+const POCOS_CASOS = (k) => (k < POCOS ? ' Son pocos casos: tómalo como una pista.' : '');
+async function tasaRenovacion(texto) {
+  const { r, plan, x, cuando, cual } = await vencidosDe(texto);
+  if (!x.vencian) return { texto: `No hay planes${cual} que hayan vencido ${cuando}, o todavía están a tiempo de renovar.`, enlaces: INDICADORES };
+  const antes = !plan && cuando === 'en los últimos 12 meses' && r.antes.vencian >= POCOS ? r.antes.renovacion : null, dif = antes == null ? 0 : Math.round((x.renovacion - antes) * 10) / 10, conDato = r.meses.filter(m => m.vencian);
+  return {
+    texto: `${mayus(cuando)} se renovó el ${pct(x.renovacion)}: ${x.tiempo + x.tarde} de ${n(x.vencian, `plan${cual} que venció`, `planes${cual} que vencieron`)}.${dif ? ` Son ${String(Math.abs(dif)).replace('.', ',')} puntos ${dif > 0 ? 'más' : 'menos'} que en los 12 meses anteriores.` : ''}${POCOS_CASOS(x.vencian)}`,
+    filas: [fila('Pagaron a tiempo', `${x.tiempo} · ${pct((x.tiempo / x.vencian) * 100)}`), fila('Pagaron después de vencer', `${x.tarde} · ${pct((x.tarde / x.vencian) * 100)}`), fila('No han renovado', `${x.perdidos} · ${pct((x.perdidos / x.vencian) * 100)}`),
+      ...(!plan && cuando === 'en los últimos 12 meses' ? conDato.slice(-3).reverse().map(m => fila(`${mayus(nombreMes(m.mes))}${m.parcial ? ', hasta hoy' : ''}`, `${pct(m.renovacion)} · ${m.tiempo + m.tarde} de ${m.vencian}`)) : [])],
+    nota: 'A tiempo es hasta 3 días después de vencer. Quien venció hace menos aún no cuenta.', enlaces: INDICADORES, sugerencias: ['¿Cuál es la tasa de recuperación?', '¿En qué renovación se pierden?'],
+  };
+}
+async function tasaRecuperacion(texto) {
+  const { x, cuando, cual } = await vencidosDe(texto), pasaron = x.tarde + x.perdidos;
+  if (!pasaron) return { texto: `${x.vencian ? 'Nadie se pasó de la fecha' : `No hay planes${cual} que hayan vencido`} ${cuando}, así que no hay a quién recuperar.`, enlaces: INDICADORES };
+  return {
+    texto: `${mayus(cuando)}, de ${n(pasaron, `plan${cual} que se pasó de la fecha`, `planes${cual} que se pasaron de la fecha`)}, ${x.tarde ? `${x.tarde} ${x.tarde === 1 ? 'se pagó' : 'se pagaron'} después de vencer: el ${pct(x.recuperacion)}` : 'ninguno se ha pagado'}.${x.tarde && x.perdidos ? ` ${x.perdidos === 1 ? 'Uno no ha renovado' : `${x.perdidos} no han renovado`}.` : ''}${POCOS_CASOS(pasaron)}`,
+    filas: [fila('Pagaron después de vencer', String(x.tarde)), fila('No han renovado', String(x.perdidos))],
+    nota: 'Cuenta de 4 a 60 días después de vencer. Los que se dieron de baja y volvieron meses después están en Análisis de Bajas.', enlaces: INDICADORES, sugerencias: ['¿Quién está vencido?', '¿Cuántos clientes recuperé este año?'],
+  };
+}
+async function equiposClientes(texto) {
+  const t = plano(texto), d = await equiposEnUso(), con = d.equipos.filter(e => e.nombre !== 'Sin anotar'), sin = d.sinAnotar ? ` De ${n(d.sinAnotar, 'cliente', 'clientes')} no está anotado.` : '';
+  if (!con.length) return { texto: 'Ningún cliente con servicio tiene el equipo anotado. Se escoge al registrar o renovar el pago.', enlaces: INDICADORES };
+  const pide = [['Fire TV', /\bfire/], ['TV Box', /\btv ?box\b|\bandroid\b/], ['ONN', /\bonn\b/], ['Xiaomi', /\bxiaomi\b/], ['Smart TV', /\bsmart\b|\btelevisor/]].find(([, re]) => re.test(t))?.[0], suyo = con.find(e => e.nombre === pide);
+  return {
+    texto: `${pide ? (suyo ? `${n(suyo.clientes, 'cliente usa', 'clientes usan')} ${pide}, el ${pct(suyo.pct)} de ${d.clientes} con servicio.` : `No hay clientes con servicio que tengan ${pide} anotado.`) : `El equipo que más usan tus clientes es ${con[0].nombre}: ${con[0].clientes} de ${d.clientes} con servicio, el ${pct(con[0].pct)}.`}${sin}`,
+    filas: conBarras(d.equipos.map(e => fila(e.nombre, `${n(e.clientes, 'cliente', 'clientes')} · ${pct(e.pct)}`)), d.equipos.map(e => e.clientes)), nota: 'Es el equipo del último pago de cada cliente o, si no lo dice, el que te compró.', enlaces: INDICADORES, sugerencias: ['¿Qué equipo falla más?', '¿Qué marca se vende más?'],
+  };
+}
+async function arpu() {
+  const d = await indicadoresSuscripcion();
+  if (!d.arpu) return { texto: 'Aún no hay clientes con activación y pagos registrados para medir cuánto pagan.', enlaces: INDICADORES };
+  return { texto: `Cada cliente te paga en promedio ${cop(d.arpu)} por mes que está contigo (ARPU). Es el promedio de ${n(d.ltv.clientes, 'cliente', 'clientes')}, con cada plan repartido en sus meses.`, filas: [fila('Duran pagando, en promedio', `${String(d.ltv.meses).replace('.', ',')} meses`), fila('Dejan en total (LTV)', cop(d.ltv.valor))], enlaces: INDICADORES, sugerencias: ['¿Cuánto vale un cliente?', '¿Cuál es mi ingreso recurrente?'] };
+}
+async function kpis() {
+  const d = await indicadoresSuscripcion(), r = d.renovacion.doce, e = d.equipos.equipos.find(x => x.nombre !== 'Sin anotar'), a = d.abandono.pct;
+  const filas = [fila('Ingreso recurrente (MRR)', `${cop(d.mrr.valor)} al mes`), fila('Abandono (Churn Rate)', a == null ? 'aún sin meses para medir' : `${pct(a)} al mes`), fila('Tasa de renovación (Renewal Rate)', r.vencian ? `${pct(r.renovacion)} · ${r.tiempo + r.tarde} de ${r.vencian}` : 'sin vencimientos'), fila('Pago mensual por cliente (ARPU)', cop(d.arpu)), fila('Valor de un cliente (LTV)', cop(d.ltv.valor)),
+    fila('Recuperación después de vencer (Recovery Rate)', r.recuperacion == null ? 'nadie se pasó de la fecha' : `${pct(r.recuperacion)} · ${r.tarde} de ${r.tarde + r.perdidos}`), fila('Ingreso perdido (Revenue Lost)', `${cop(d.perdido.alMes)} al mes · ${n(d.perdido.bajas, 'baja', 'bajas')}`), fila('Equipo más usado (Device Distribution)', e ? `${e.nombre} · ${pct(e.pct)}` : 'sin anotar')];
+  return { texto: `Estos son los 8 indicadores de tu suscripción. ${r.vencian ? `Renueva el ${pct(r.renovacion)} de los planes que vencen` : 'Aún no hay vencimientos para medir la renovación'}${a == null ? '.' : ` y cada mes se va el ${pct(a)} de los clientes, ${a < 5 ? 'dentro de lo sano, que es menos de 5%' : 'por encima de lo sano, que es menos de 5%'}.`}`, filas, nota: 'Renovación, recuperación e ingreso perdido son de los últimos 12 meses, hasta hoy.', enlaces: INDICADORES, sugerencias: ['¿Cuál es la tasa de renovación?', '¿Qué equipos usan mis clientes?'] };
+}
 const vendedor = async () => ({ texto: 'No puedo separar las ventas por vendedor: los pagos no guardan quién vendió. Sí te digo cuánto entra por plan, país, medio de pago, tipo de cliente o cómo llegó cada uno.', enlaces: ir('Pagos', '/admin/payments'), sugerencias: ['¿Por qué cambió el ingreso por país?', 'Ingresos por plan'] });
 
 // Qué consulta de este archivo pide el mensaje; null si ninguna
 function panelDe(t) {
   const dice = (re) => re.test(t), falla = dice(/\b(fallas?|fallan|fallaron|problemas?|incidencias?|incidentes?|reportes?|danos?|casos?|reclamos?)\b/);
   if (dice(/\b(vendedor(es|a|as)?|asesor(es|a|as)?)\b/) || dice(/^(quien|quienes) (me )?vend(e|en|io|ieron) mas$/)) return 'vendedor';
+  if (!dice(/^(y )?que (es|son|significa|quiere decir)\b/)) {
+    if (dice(/\b(indicadores|kpis?|metricas)\b.*\b(suscripcion(es)?|iptv|clave|especiales|importantes|principales)\b|^((dame|muestrame|ver|cuales son|dime) )?(los |mis |las )?(kpis?|indicadores|metricas)( del negocio de iptv)?$/)) return 'kpis';
+    if (dice(/\barpu\b|\bingreso (promedio|medio) (por|de cada) (cliente|usuario)\b|\bcuanto (me )?paga (en promedio )?(cada|un) cliente (al|por) mes\b/)) return 'arpu';
+    if (dice(/\btasa de recuperacion\b|\b(pagan|pagaron|pago|pagado|renuevan|renovaron|recuper\w*)\b.*\b(despues de (vencer|vencid\w*|vencen|la fecha|que (se )?(les |le )?venc\w*)|ya vencid\w*)\b/)) return 'tasa_recuperacion';
+    if (dice(/\btasa de renovacion(es)?\b|\b(que )?porcentaje\b.*\brenuev\w*\b|\bporcentaje\b.*\brenov(aron|o|ar)\b|\bcuantos renuevan de (los|cada)\b|\bde los que (vencen|vencieron|se vencen|se vencieron)\b.*\b(renuevan|renovaron|pagan|pagaron)\b/)) return 'tasa_renovacion';
+    if (dice(/\bdistribucion (de |por )?(los )?(dispositivos|equipos|aparatos)\b|\b(equipos?|dispositivos?|aparatos?)\b.*\b(usan?|utilizan?|tienen|ven)\b.*\bclientes?\b|\bclientes?\b.*\b(usan?|utilizan?|tienen|ven (el servicio )?(en|con))\b.*\b(equipos?|dispositivos?|fire ?(tv|stick)?|tv ?box|onn|xiaomi|smart)\b|\bclientes? por (equipo|dispositivo|aparato)s?\b|\b(que|cual) (equipo|dispositivo|aparato)s? (usan|utilizan) mas\b|\ben que (ven|miran) (el servicio|la tele\w*|los canales)\b/) && !dice(/\b(garantia|fall\w*|problemas?|vencid\w*|deben?)\b/)) return 'equipos_clientes';
+  }
   if (metaDe(t)) return 'meta';
   if (paisDe(t) && dice(/\b(ingresos?|ventas|vend\w*|recaudo|plata|entro|entra|entraron|deja|dejan|pagan|pagaron|factur\w*)\b/) && !dice(/\b(hora|clima|tiempo|quien(es)?|equipos?|por que|ciudad(es)?)\b/)) return 'ingresos_pais';
   if (dice(/\b(ofertas?|descuentos?|promocion(es)?)\b/) && dice(/\b(sirv\w*|funcion\w*|efectiv\w*|resultados?|mejor|dan? resultado|traen?)\b/) && (dice(/\bofertas?\b/) || dice(/\b(regreso|volver|vuelvan|recuper\w*|funciona mejor|trae mas)\b/))) return 'ofertas_sirven';
@@ -223,5 +281,5 @@ function panelDe(t) {
   return null;
 }
 
-const consultasPaneles = { ventas_dia: ventasDia, fallas_equipo: fallasEquipo, fallas_lugar: fallasLugar, fallas_resueltas: fallasResueltas, factor, renovacion_paso: renovacionPaso, meta, cambio_ingreso: cambioIngreso, repiten, recuperados, ofertas_sirven: ofertasSirven, ingresos_pais: ingresosPais, vendedor };
+const consultasPaneles = { ventas_dia: ventasDia, fallas_equipo: fallasEquipo, fallas_lugar: fallasLugar, fallas_resueltas: fallasResueltas, factor, renovacion_paso: renovacionPaso, meta, cambio_ingreso: cambioIngreso, repiten, recuperados, ofertas_sirven: ofertasSirven, ingresos_pais: ingresosPais, tasa_renovacion: tasaRenovacion, tasa_recuperacion: tasaRecuperacion, equipos_clientes: equiposClientes, arpu, kpis, vendedor };
 module.exports = { consultasPaneles, panelDe };

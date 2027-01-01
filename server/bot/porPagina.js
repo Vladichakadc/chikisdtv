@@ -6,7 +6,7 @@ const POR_PAGINA = {
   '/admin/planificador': ['¿Quién vence esta semana?', '¿Hay pantallas libres?', '¿Quién está vencido?'],
   '/admin/clients': ['¿Cuántos clientes tengo?', '¿Qué clientes no tienen teléfono?', '¿Quiénes podrían irse?'],
   '/admin/analisis-clientes': ['¿Quiénes son mis mejores clientes?', '¿De qué ciudad son mis clientes?', '¿Quién ha referido clientes?'],
-  '/admin/retencion': ['¿Quiénes podrían irse?', '¿Quiénes se van más?', '¿En qué renovación se pierden?'],
+  '/admin/retencion': ['¿Cuál es la tasa de renovación?', '¿Quiénes podrían irse?', '¿Quiénes se van más?'],
   '/admin/fallas': ['¿Qué fallas hay abiertas?', '¿Qué equipo falla más?', '¿Dónde estuvo el problema de las fallas?'],
   '/admin/subscriptions': ['¿Quién vence esta semana?', '¿Quién está vencido?', '¿Qué plan se vende más?'],
   '/admin/bajas': ['¿Por qué se van los clientes?', '¿A quién puedo recuperar?', '¿Cuántas bajas hubo cada mes?'],
