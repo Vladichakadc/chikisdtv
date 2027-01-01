@@ -12,6 +12,7 @@ const { tareasDiarias } = require('../../services/tareasDiarias');
 const { analisisRetencion, leerFiltros } = require('../../services/retencion');
 const { factoresBaja } = require('../../services/factoresBaja');
 const { arbolIngresos, leerOpciones } = require('../../services/arbolIngresos');
+const { indicadoresSuscripcion } = require('../../services/indicadoresSuscripcion');
 const { enRiesgo } = require('../../bot/riesgo');
 const { analisisFinanciero, leerFiltros: leerFiltrosFinanzas } = require('../../services/finanzas');
 const { resultadosNegocio } = require('../../services/resultadosNegocio');
@@ -179,6 +180,9 @@ router.get('/dashboard-bi/factores-baja', asyncHandler(async (req, res) => {
   if (!filtros) return res.status(400).json({ error: 'Los filtros no son válidos' });
   res.json(await factoresBaja({ filtros }));
 }));
+
+// Los 8 indicadores de una suscripción (services/indicadoresSuscripcion.js)
+router.get('/dashboard-bi/suscripcion', asyncHandler(async (_req, res) => res.json(await indicadoresSuscripcion())));
 
 // Quién podría irse y por qué: la misma lista que da Chiki (bot/riesgo.js)
 router.get('/dashboard-bi/podrian-irse', asyncHandler(async (_req, res) => {
