@@ -34,7 +34,7 @@ before(async () => {
     eq('in3', 'TV Box Onn 4K', 'Walmart', 80000, 160000, 'En Bodega', 10, { serie: 'S3' }),
     eq('in4', 'TV Box Onn 4K', 'Walmart', 80000, 160000, 'Averiado', 10, { serie: 'S4' })]);
   await VentaEquipo.create({ idVM: 'E1', customerId: '1', tipoFire: 'Fire TV Stick HD', serial: 'S2', ...deFecha(fecha(1)), precioVenta: 150000, costo: 100000, itemQuantity: 1 });
-  await CostoPantalla.bulkCreate([[1, 100000, 4000, 'Nequi'], [2, 300000, 4200, 'Tarjeta']].map(([m, c, trm, medioPago]) => ({ accion: 'Recarga', ...deFecha(fecha(m)), costoCOP: c, impuesto4x100COP: 400, costoUSD: 50, trm, itemQuantity: 1, costoPantallaCOP: 5000, medioPago })));
+  await CostoPantalla.bulkCreate([[1, 100000, 4000, 'Nequi', 100], [2, 300000, 4200, 'Tarjeta', 215]].map(([m, c, trm, medioPago, creditos]) => ({ accion: 'Recarga', creditos, ...deFecha(fecha(m)), costoCOP: c, impuesto4x100COP: 400, costoUSD: 50, trm, itemQuantity: 1, costoPantallaCOP: 5000, medioPago })));
   await Venta.bulkCreate([[1, 'Plan Mensual', 20000], [2, 'Plan Mensual', 20000], [1, 'Plan Anual', 1200000]].map(([m, tipoPlan, precioVenta], i) => ({ idVM: `V${i}`, customerId: '1', ...deFecha(fecha(m)), precioVenta, tipoPlan, tipoPago: 'Renovacion', pantallas: 1, idPantalla: 'M1-1' })));
   await Planificador.bulkCreate([{ idPantalla: 'M1-1', cuentaId: 'M1', customerId: '1', nombre: 'Ana', apellido: 'Rojas', nickname: 'ana', pantallas: 1, duracionReal: daysFromNow(20) }, { idPantalla: 'M1-2', cuentaId: 'M1', nickname: 'Libre', pantallas: 1 }]);
 });
@@ -62,6 +62,14 @@ test('recargas: última, gasto, dólar y medio, no pagos de clientes', async () 
   assert.match((await pedir('¿con qué medio pagué las recargas en los últimos 3 meses?')).texto, /Tarjeta: \$300\.400/);
   assert.match((await pedir('¿cuánto gasté en recargas en los últimos 3 meses?')).texto, /\$400\.800 en 2 recargas/);
   assert.notEqual((await pedir('¿cuántos créditos necesito?')).intencion, 'recargas_hechas');
+});
+
+test('recargas: créditos comprados, sin confundirlos con los que hacen falta', async () => {
+  const r = await pedir('¿cuántos créditos recargué en los últimos 3 meses?');
+  assert.match(r.texto, /recargaste 315 créditos en 2 recargas: alcanzan para 52 cuentas/);
+  assert.match(r.texto, /no el saldo/);
+  assert.equal((await pedir('¿cuántos créditos recargué cada año?')).intencion, 'recargas_hechas');
+  for (const q of ['¿cuántos créditos me faltan para recargar todo?', '¿cuántos créditos debo comprar?']) assert.notEqual((await pedir(q)).intencion, 'recargas_hechas');
 });
 
 test('márgenes: por plan como en Planes, del negocio y por pantalla', async () => {

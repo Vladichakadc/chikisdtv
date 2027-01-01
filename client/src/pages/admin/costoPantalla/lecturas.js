@@ -4,6 +4,7 @@ import { fmtPesos, fmtPesosCorto, fmtPct, nombreMes, colorMedio } from '../pagos
 
 export const NOMBRES_MES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre']
 const num = (v) => Number(v) || 0
+const entero = (v) => Math.round(v || 0).toLocaleString('es-CO')
 const mm = (m) => String(m).padStart(2, '0')
 const variacion = (a, b) => (b > 0 ? ((a - b) / b) * 100 : undefined)
 
@@ -127,7 +128,6 @@ export function tarjetas(d, { comparaPeriodo, pantallas }) {
   // Las flechas solo salen con un año elegido: con varios no hay contra qué comparar
   const cambio = (k) => (comparaPeriodo && m ? variacion(m.actual[k], m.previo[k]) : undefined)
   const contra = (k, f = fmtPesos) => (comparaPeriodo && m ? ` En los mismos meses de ${m.antes}: **${f(m.previo[k])}**.` : '')
-  const entero = (v) => Math.round(v || 0).toLocaleString('es-CO')
   const ahorro = m && pantallas ? -m.cambio * pantallas : null
   return [
     {
@@ -144,12 +144,12 @@ export function tarjetas(d, { comparaPeriodo, pantallas }) {
       queEs: 'La TRM a la que se pagaron las recargas.', comoSeCalcula: `Promedio de la TRM; pesa más la recarga con más dólares.${contra('trm')}`,
     },
     {
-      clave: 'cuenta', titulo: 'Costo por cuenta', valor: t.porCuenta ? fmtPesos(t.porCuenta) : '—', nota: 'por cuenta recargada', cambio: cambio('porCuenta'), costo: true,
-      queEs: 'Lo que cuesta recargar una cuenta completa.', comoSeCalcula: `Promedio del costo unitario por cuenta, según las cuentas de cada recarga.${contra('porCuenta')}`,
+      clave: 'cuenta', titulo: 'Costo por cuenta', valor: t.porCuenta ? fmtPesos(t.porCuenta) : '—', nota: 'al mes, lo que vale un crédito', cambio: cambio('porCuenta'), costo: true,
+      queEs: 'Lo que cuesta tener una cuenta activa un mes. Es lo mismo que cuesta un crédito, sin el 4x1000.', comoSeCalcula: `En cada recarga, el costo dividido entre los créditos. Se promedian según las cuentas de cada recarga.${contra('porCuenta')}`,
     },
     {
-      clave: 'cuentas', titulo: 'Cuentas recargadas', valor: entero(t.cuentas), nota: `${entero(t.creditos)} créditos`, cambio: cambio('cuentas'),
-      queEs: 'Cuántas cuentas se cubrieron con las recargas.', comoSeCalcula: `Suma de la cantidad de cada recarga. Una cuenta recargada varias veces cuenta cada vez.${contra('cuentas', entero)}`,
+      clave: 'cuentas', titulo: 'Cuentas recargadas', valor: entero(t.cuentas), nota: 'casilla «Cantidad»', cambio: cambio('cuentas'),
+      queEs: 'Cuántas cuentas se cubrieron con las recargas.', comoSeCalcula: `Suma de la casilla «Cantidad» de cada recarga. Una cuenta recargada varias veces cuenta cada vez.${contra('cuentas', entero)}`,
     },
     {
       clave: 'impuesto', titulo: 'Impuesto 4x1000', valor: fmtPesosCorto(t.impuesto), completo: fmtPesos(t.impuesto), nota: t.gasto ? `${fmtPct((t.impuesto / t.gasto) * 100, 2)} del gasto` : 'sin gasto', cambio: cambio('impuesto'), costo: true,
@@ -164,6 +164,56 @@ export function tarjetas(d, { comparaPeriodo, pantallas }) {
       nota: ahorro == null ? (m ? 'sin pantallas vigentes' : 'sin año para comparar') : `si se mantiene, frente a ${m.antes}`, malo: ahorro < 0,
       queEs: 'Cuánto se ahorraría o se pagaría de más en 12 meses con el cambio de costo por pantalla.',
       comoSeCalcula: ahorro == null ? 'Se necesitan pantallas vigentes en el Planificador y un solo año elegido, o ninguno, con datos del año anterior en los mismos meses.' : `Diferencia por pantalla (**${fmtPesos(Math.abs(m.cambio))}**) × **${pantallas}** pantallas vigentes hoy × 12 meses.`,
+    },
+  ]
+}
+
+// Créditos por cuenta en cada recarga: igual que Proyección de Recargas
+const CREDITOS_POR_CUENTA = 6
+const diasEntre = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5)
+const haceDias = (n) => (n === 0 ? 'hoy' : n === 1 ? 'ayer' : `hace ${entero(n)} días`)
+
+// La última recarga con créditos del período; dos del mismo día se suman.
+// Sin fecha exacta queda solo el mes.
+export function ultimaRecarga(filas, hoy) {
+  const con = filas.filter(f => f.creditos > 0), cuando = (f) => (/^\d{4}-\d{2}-\d{2}/.test(f.fecha) ? f.fecha.slice(0, 10) : f.mes)
+  if (!con.length) return null
+  const ultima = con.map(cuando).sort().at(-1), dia = ultima.length === 10
+  return {
+    creditos: con.filter(f => cuando(f) === ultima).reduce((s, f) => s + f.creditos, 0),
+    texto: dia ? `${Number(ultima.slice(8))} de ${nombreMes(ultima.slice(0, 7), { corto: true })}` : nombreMes(ultima, { corto: true }),
+    hace: dia && ultima <= hoy ? haceDias(diasEntre(ultima, hoy)) : null,
+  }
+}
+
+// Tarjetas de la parte "Créditos recargados"
+export function tarjetasCreditos(d, { comparaPeriodo, hoy }) {
+  const { total: t, meta: m } = d
+  const contra = comparaPeriodo && m ? ` En los mismos meses de ${m.antes}: **${entero(m.previo.creditos)}**.` : ''
+  const con = d.filas.filter(f => f.creditos > 0), sin = d.filas.length - con.length
+  // El mes en curso no entra al promedio: todavía puede recargar más
+  const meses = d.serie.filter(x => x.creditos > 0 && !x.parcial), suma = meses.reduce((s, x) => s + x.creditos, 0)
+  const mayor = meses.reduce((a, x) => (!a || x.creditos > a.creditos ? x : a), null)
+  const ultima = ultimaRecarga(d.filas, hoy), cuentas = Math.floor(t.creditos / CREDITOS_POR_CUENTA)
+  return [
+    {
+      clave: 'creditos', titulo: 'Total de créditos', valor: con.length ? entero(t.creditos) : '—', cambio: comparaPeriodo && m ? variacion(m.actual.creditos, m.previo.creditos) : undefined,
+      nota: !con.length ? 'sin créditos anotados' : `en ${entero(con.length)} ${con.length === 1 ? 'recarga' : 'recargas'}${sin ? `; ${entero(sin)} sin anotar` : ''}`,
+      queEs: 'Los créditos que le compraste al proveedor en el período. No es el saldo que te queda.',
+      comoSeCalcula: `Suma de la casilla «Créditos» de cada recarga.${sin ? ` Hay **${entero(sin)}** sin ese dato, así que el total real puede ser mayor.` : ''}${contra}`,
+    },
+    {
+      clave: 'creditosMes', titulo: 'Créditos por mes', valor: meses.length ? entero(suma / meses.length) : '—', nota: meses.length ? 'en los meses con recargas' : 'sin meses completos',
+      queEs: 'Cuántos créditos recargas en un mes normal.',
+      comoSeCalcula: meses.length ? `**${entero(suma)}** créditos entre **${meses.length}** ${meses.length === 1 ? 'mes terminado' : 'meses terminados'} con recargas. El mes en curso no entra. El mayor fue **${nombreMes(mayor.mes)}**, con **${entero(mayor.creditos)}**.` : 'Aún no hay meses terminados con créditos en este período.',
+    },
+    {
+      clave: 'creditosUltima', titulo: 'Última recarga', valor: ultima ? entero(ultima.creditos) : '—', nota: ultima ? [ultima.texto, ultima.hace].filter(Boolean).join(', ') : 'sin créditos anotados',
+      queEs: 'Los créditos de la recarga más reciente del período elegido.', comoSeCalcula: 'La recarga con la fecha más nueva. Si ese día hubo varias, se suman.',
+    },
+    {
+      clave: 'creditosCuentas', titulo: 'Alcanzan para', valor: con.length ? `${entero(cuentas)} ${cuentas === 1 ? 'cuenta' : 'cuentas'}` : '—', nota: `a ${CREDITOS_POR_CUENTA} créditos cada una`,
+      queEs: 'Cuántas recargas de cuentas padre se pueden hacer con esos créditos.', comoSeCalcula: `**${entero(t.creditos)}** créditos ÷ **${CREDITOS_POR_CUENTA}** por cuenta, lo mismo que usa Proyección de Recargas. Una cuenta recargada dos veces cuenta dos.`,
     },
   ]
 }
