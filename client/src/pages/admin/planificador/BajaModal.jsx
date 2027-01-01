@@ -170,7 +170,7 @@ export function BajaModal({ row, onClose, onRegistrada }) {
                   <Campo label="Tipo de plan"><input value={form.tipoPlan} onChange={set('tipoPlan')} className={inputCls} /></Campo>
                   <Campo label="Tipo de pantalla">
                     <select value={form.tipoPantalla} onChange={set('tipoPantalla')} className={inputCls}>
-                      {['', 'Individual', 'Familiar', 'Revendedor'].map(v => <option key={v} value={v}>{v || '—'}</option>)}
+                      {['', 'Final', 'Familiar', 'Revendedor'].map(v => <option key={v} value={v}>{v || '—'}</option>)}
                     </select>
                   </Campo>
                   <Campo label="SKU"><input value={form.sku} onChange={set('sku')} className={inputCls} /></Campo>

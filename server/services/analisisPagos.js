@@ -13,6 +13,7 @@
 const { Venta, TablaCliente } = require('../models');
 const { enCache } = require('../utils/cacheDashboard');
 const { esPago } = require('../utils/ingresos');
+const { unificarTipoCliente } = require('../utils/tipoCliente');
 const { nombrador } = require('../utils/lugares');
 
 const ym = (f) => String(f || '').slice(0, 7);
@@ -43,9 +44,9 @@ const medioNormal = (m) => {
   return t;
 };
 const esUSD = (m) => /(^|[^a-z])(usd|d[oó]lar|paypal|western?\s*union)/i.test(String(m || ''));
-// "individual " e "Individual" son el mismo tipo de cliente
+// "Individual" y "Final" son el mismo tipo de cliente (utils/tipoCliente.js)
 const tipoClienteDe = (t) => {
-  const s = String(t || '').trim().toLowerCase();
+  const s = String(unificarTipoCliente(t) || '').trim().toLowerCase();
   return s ? s[0].toUpperCase() + s.slice(1) : 'Sin tipo';
 };
 const clienteDe = (v) => String(v.customerId || '').trim() || (v.nickname ? `nick:${String(v.nickname).trim().toLowerCase()}` : null);

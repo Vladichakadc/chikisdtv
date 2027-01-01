@@ -66,7 +66,7 @@ async function prepararBaja(idPantalla) {
       nombre: p.nombre || '', apellido: p.apellido || '', nickname: p.nickname || '',
       pantallas,
       tipoPlan: p.tipoPlan || PLAN_POR_DURACION[Math.floor(Number(p.duracionPlan))] || u.tipoPlan || '',
-      tipoPantalla: u.tipoPantalla || (pantallas === 1 ? 'Individual' : pantallas <= 3 ? 'Familiar' : 'Revendedor'),
+      tipoPantalla: u.tipoPantalla || (pantallas === 1 ? 'Final' : pantallas <= 3 ? 'Familiar' : 'Revendedor'),
       sku: u.sku || '', tipoFire: u.tipoFire || '',
       cuentaDedicada: u.cuentaDedicada || (pantallas >= 3 ? 'SI' : 'NO'),
       cortesia: p.cortesia ? 'SI' : (u.cortesia || 'NO'),

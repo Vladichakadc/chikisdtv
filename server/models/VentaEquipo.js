@@ -1,6 +1,7 @@
 const { DataTypes } = require('sequelize');
 const sequelize = require('../config/database');
 const { normalizarMedioPago } = require('../utils/medioPago');
+const { columnaTipoCliente } = require('../utils/tipoCliente');
 
 const VentaEquipo = sequelize.define('VentaEquipo', {
   idVM:           { type: DataTypes.STRING, primaryKey: true },
@@ -28,7 +29,7 @@ const VentaEquipo = sequelize.define('VentaEquipo', {
   itemQuantity:   DataTypes.INTEGER,
   tipoPago:       DataTypes.STRING,
   tipoPlan:       DataTypes.STRING,
-  tipoPantalla:   DataTypes.STRING,
+  tipoPantalla:   columnaTipoCliente('tipoPantalla'),
   cuentaDedicada: DataTypes.STRING,
   debe:           DataTypes.STRING,   // "SI" / "NO" — la venta quedó con saldo pendiente
   saldoDebe:      DataTypes.FLOAT,    // monto COP que el cliente aún debe (solo si debe = SI)

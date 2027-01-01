@@ -88,6 +88,12 @@ function copiaDelDia() {
   return enCurso;
 }
 
+// Para antes de corregir datos en bloque: lanza si hoy no hay copia
+async function asegurarCopiaDeHoy() {
+  await copiaDelDia();
+  if (listarCopias()[0]?.fecha !== todayStr()) throw new Error(`sin copia de seguridad de hoy (${ultimoError || 'motivo desconocido'})`);
+}
+
 const estadoCopias = () => ({ hoy: todayStr(), copias: listarCopias(), error: ultimoError, diarias: DIARIAS, mensuales: MENSUALES });
 
 function programarCopias() {
@@ -121,4 +127,4 @@ async function restaurarSiSePidio() {
   console.warn(`[COPIA] Base restaurada desde ${fecha}. La anterior quedó en ${apartada} — vacía RESTAURAR_COPIA en Railway`);
 }
 
-module.exports = { programarCopias, copiaDelDia, estadoCopias, rutaDeCopia, fechasAConservar, restaurarSiSePidio, DIR };
+module.exports = { programarCopias, copiaDelDia, asegurarCopiaDeHoy, estadoCopias, rutaDeCopia, fechasAConservar, restaurarSiSePidio, DIR };

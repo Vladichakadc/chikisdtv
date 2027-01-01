@@ -1,5 +1,6 @@
 const { DataTypes } = require('sequelize');
 const sequelize = require('../config/database');
+const { columnaTipoCliente } = require('../utils/tipoCliente');
 
 const TablaCliente = sequelize.define('TablaCliente', {
   customerId:  { type: DataTypes.STRING, primaryKey: true },
@@ -8,7 +9,7 @@ const TablaCliente = sequelize.define('TablaCliente', {
   genero:      DataTypes.STRING,
   pais:        DataTypes.STRING,
   ciudad:      DataTypes.STRING,
-  tipoCliente: DataTypes.STRING,
+  tipoCliente: columnaTipoCliente('tipoCliente'),
   concatenar:  DataTypes.STRING,
   referido:    DataTypes.STRING,
   movil:       DataTypes.STRING,

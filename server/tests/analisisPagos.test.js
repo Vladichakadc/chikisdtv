@@ -125,10 +125,10 @@ test('selección: cifras del período y con qué se compara', () => {
 })
 
 test('tipo de cliente: se normaliza, se filtra y sale en la distribución', () => {
-  const conTipo = [v('2026-10-02', 100, { tipoPantalla: 'individual ' }), v('2026-10-03', 200, { tipoPantalla: 'Individual' }), v('2026-10-04', 400, { tipoPantalla: 'Revendedor' }), v('2026-10-05', 50)]
+  const conTipo = [v('2026-10-02', 100, { tipoPantalla: 'individual ' }), v('2026-10-03', 200, { tipoPantalla: 'Final' }), v('2026-10-04', 400, { tipoPantalla: 'Revendedor' }), v('2026-10-05', 50)]
   const r = calcularAnalisisPagos(conTipo, { hoy: '2026-11-10' })
-  assert.deepEqual(r.distribucion.seleccion.tiposCliente.map(t => [t.nombre, t.ingresos]), [['Revendedor', 400], ['Individual', 300], ['Sin tipo', 50]])
-  const f = calcularAnalisisPagos(conTipo, { hoy: '2026-11-10', filtros: { clientes: 'Individual' } })
+  assert.deepEqual(r.distribucion.seleccion.tiposCliente.map(t => [t.nombre, t.ingresos]), [['Revendedor', 400], ['Final', 300], ['Sin tipo', 50]])
+  const f = calcularAnalisisPagos(conTipo, { hoy: '2026-11-10', filtros: { clientes: 'Final' } })
   assert.equal(f.seleccion.ingresos, 300)
   assert.equal(f.opciones.clientes.length, 3)
 })

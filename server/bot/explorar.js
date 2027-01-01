@@ -70,7 +70,7 @@ function leerConsulta(texto, { lugares, medios }) {
   const canal = CANALES.filter(c => c !== 'Otro').map(c => [c, c === 'Referido' ? busca(/\b(por |de )?(referid[oa]s|recomendad[oa]s|recomendacion)\b/) : busca(new RegExp(`\\b(?:por|de|desde|en) ${escapar(plano(c).split(' ')[0])}\\b`))]).find(([, m]) => m);
   if (canal && !busca(/\brefer\w* mas\b|\bmas (clientes )?(referid|recomendad)/)) poner('canal', canal[0] === 'Referido' ? 'que llegaron referidos' : `que llegaron por ${canal[0]}`, x => { const c = x.pantallas ? x : x.cliente; return !!c && plano(c.canal) === plano(canal[0]); }, canal[1]);
   const tipo = busca(/\b(revendedor(?:es)?|revenden|familiar(?:es)?|individual(?:es)?|clientes? final(?:es)?)\b/);
-  if (tipo) { const r = tipo[1].startsWith('reven') ? 'revend' : tipo[1].startsWith('fam') ? 'famil' : tipo[1].startsWith('ind') ? 'indiv' : 'final'; poner('tipo', `de tipo ${{ revend: 'revendedor', famil: 'familiar', indiv: 'individual', final: 'final' }[r]}`, x => { const c = x.pantallas ? x : x.cliente; return !!c && plano(c.tipo).startsWith(r); }, tipo); }
+  if (tipo) { const r = tipo[1].startsWith('reven') ? 'revend' : tipo[1].startsWith('fam') ? 'famil' : 'final'; poner('tipo', `de tipo ${{ revend: 'revendedor', famil: 'familiar', final: 'final' }[r]}`, x => { const c = x.pantallas ? x : x.cliente; return !!c && plano(c.tipo).startsWith(r); }, tipo); }
   if (tema === 'pagos') {
     const clase = busca(/\b(renovaciones|activaciones)\b/);
     if (clase) { const k = clase[1].startsWith('renov') ? 'renovacion' : 'activacion'; usar(clase); filtros.push({ clave: 'clase', dice: `de ${clase[1]}`, pasa: v => v.tipo === k, leve: true }); }
