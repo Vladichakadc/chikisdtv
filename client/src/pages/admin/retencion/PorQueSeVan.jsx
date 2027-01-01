@@ -71,7 +71,7 @@ export function PorQueSeVan({ filtros }) {
     <div className={cn('transition-opacity', cargando && 'opacity-60')}>
       {lectura && <Lectura {...lectura} />}
       <div className="grid gap-5 lg:grid-cols-2">
-        <Panel titulo="¿Quiénes se van más?" className="lg:col-span-2" totales={[...total(d.promedio, fmtPct1, 'Promedio'), ...total(d.seFueron, clientes, 'Se fueron'), ...total(d.clientes, clientes, 'De')]}
+        <Panel titulo="¿Quiénes se van más?" className="lg:col-span-2" totales={[...total(d.promedio, fmtPct1, 'Promedio'), ...total(d.seFueron, clientes, 'Se fueron'), ...total(d.clientes, clientes, 'Con servicio en 12 meses')]}
           detalle={`De los clientes con servicio en los últimos 12 meses, qué parte se fue en cada grupo. La raya marca el promedio. Solo grupos de ${d.minGrupo} clientes o más.`}>
           {d.factores.length ? (
             <div className="grid gap-x-8 gap-y-6 md:grid-cols-2">
