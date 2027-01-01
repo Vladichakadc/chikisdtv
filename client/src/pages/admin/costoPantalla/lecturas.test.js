@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { analizar, coloresDeMedios, escenariosDolar, margenPorPlan, mesesDeMeta, normalizar, recomendaciones, tarjetas, tarjetasCreditos, textoPeriodo, titular } from './lecturas'
+import { analizar, coloresDeMedios, escenariosDolar, margenPorPlan, mesesDeMeta, normalizar, recomendaciones, tarjetas, tarjetasCreditos, textoPeriodo, titular, totalesDe, totalesPlanes } from './lecturas'
 
 const HOY = '2026-03-15'
 const SIN = { anios: [], meses: [], medios: [], acciones: [] }
@@ -102,6 +102,20 @@ describe('análisis de costo pantalla', () => {
     expect(ver([r('2026', 'ENERO', 9000)])[2].nota).not.toMatch(/hace/)
     expect(ver([r('2026', 'ENERO', 9000, { creditos: 0 })]).map(c => c.valor)).toEqual(['—', '—', '—', '—'])
     expect(ver([]).map(c => c.valor)).toEqual(['—', '—', '—', '—'])
+  })
+
+  test('el total de las gráficas es la suma de lo filtrado, y lo que no se suma va como promedio', () => {
+    const ver = (f) => totalesDe(analizar(datos, { ...SIN, ...f }, HOY).total)
+    const d = analizar(datos, { ...SIN, anios: ['2026'] }, HOY), t = ver({ anios: ['2026'] })
+    expect(t.gasto[0]).toEqual(['Total', '$301.200'])
+    expect(d.serie.reduce((s, m) => s + m.gasto, 0)).toBe(301200) // lo mismo que suman las barras
+    expect(t.creditos[0]).toEqual(['Total', '90 créditos'])
+    expect(t.porPantalla[0]).toEqual(['Promedio', '$7.400'])
+    expect(ver({}).creditos[0][1]).toBe('180 créditos')
+    expect(ver({ anios: ['2020'] }).gasto).toEqual([])
+    const p = totalesPlanes([{ ingresos: 100, costo: 90 }, { ingresos: 300, costo: 110 }])
+    expect(p.margen[0][1]).toBe('50%') // de las sumas, no el promedio de 10% y 63%
+    expect(totalesPlanes([]).pesos).toEqual([])
   })
 
   test('sin recargas no inventa cifras', () => {

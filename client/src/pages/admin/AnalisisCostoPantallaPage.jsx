@@ -18,7 +18,7 @@ import { Panel, SelectorMedida } from '../../components/ui/Panel'
 import { DataTable } from '../../components/ui/DataTable'
 import { Columnas, Ranking, Torta } from './inventario/GraficasInventario'
 import { fmtPesos, fmtPesosCorto, fmtPct } from './pagos/lecturas'
-import { NOMBRES_MES, analizar, coloresDeMedios, escenariosDolar, margenPorPlan, mesesDeMeta, normalizar, recomendaciones, tarjetas, tarjetasCreditos, textoPeriodo, titular } from './costoPantalla/lecturas'
+import { NOMBRES_MES, analizar, coloresDeMedios, escenariosDolar, margenPorPlan, mesesDeMeta, normalizar, recomendaciones, tarjetas, tarjetasCreditos, textoPeriodo, titular, totalesDe, totalesPlanes } from './costoPantalla/lecturas'
 import { COLOR, IngresoVsCosto, LineaDolar, MesAMes, MetaDelAnio } from './costoPantalla/GraficasCosto'
 import { filtrosIniciales } from '../../utils/filtrosGuardados'
 
@@ -45,6 +45,7 @@ const METODOLOGIA = (
   <Plegable titulo="Cómo se calcula" icon={Info} className="mt-5">
     <ul className="list-disc space-y-1.5 pl-5">
       <li><strong>Costo por pantalla:</strong> promedio de las recargas; pesa más la que cubre más cuentas, igual que en Planes.</li>
+      <li><strong>Total de cada gráfica:</strong> la suma de lo que elijas en los filtros. El costo por pantalla, por cuenta y el dólar no se suman: ahí va el promedio.</li>
       <li><strong>Créditos recargados:</strong> los que se compraron, no el saldo. Una cuenta gasta 6 por recarga, igual que en Proyección de Recargas.</li>
       <li><strong>Meta del año:</strong> compara los mismos meses del año anterior. El mes en curso cuenta, contra ese mes hasta el mismo día.</li>
       <li><strong>Dólar y proveedor:</strong> el efecto del dólar es lo que habría cambiado el costo si el precio en dólares siguiera igual; el resto se atribuye al proveedor.</li>
@@ -96,6 +97,7 @@ export default function AnalisisCostoPantallaPage() {
   const cardsCreditos = tarjetasCreditos(d, { comparaPeriodo, hoy: todayStr() })
   const recos = recomendaciones(d, perf)
   const margenes = margenPorPlan(perf)
+  const totales = totalesDe(t), deTodos = totalesPlanes(margenes)
   const escenarios = escenariosDolar(perf)
   const cabeza = titular(d)
   const tortaMedios = d.porMedio.map(m => ({ nombre: m.clave, color: colores[m.clave], valor: m.gasto })).filter(m => m.valor > 0)
@@ -151,7 +153,7 @@ export default function AnalisisCostoPantallaPage() {
                 <MetaDelAnio meta={meta} />
               </Panel>
             )}
-            <Panel titulo={{ porPantalla: '¿Cuánto cuesta una pantalla cada mes?', gasto: '¿Cuánto se gasta cada mes?', creditos: '¿Cuántos créditos se recargan cada mes?', cuentas: '¿Cuántas cuentas se recargan cada mes?' }[medida]} detalle={periodo} className="lg:col-span-2"
+            <Panel titulo={{ porPantalla: '¿Cuánto cuesta una pantalla cada mes?', gasto: '¿Cuánto se gasta cada mes?', creditos: '¿Cuántos créditos se recargan cada mes?', cuentas: '¿Cuántas cuentas se recargan cada mes?' }[medida]} detalle={periodo} totales={totales[medida]} className="lg:col-span-2"
               accion={<SelectorMedida opciones={[['porPantalla', 'Por pantalla'], ['gasto', 'Gasto'], ['creditos', 'Créditos'], ['cuentas', 'Cuentas']]} valor={medida} onChange={setMedida} />}>
               <MesAMes serie={d.serie} medida={medida} movil={movil} />
             </Panel>
@@ -163,24 +165,24 @@ export default function AnalisisCostoPantallaPage() {
         {sinDatos || (
           <div className="grid gap-5 lg:grid-cols-2">
             {d.porAnio.length > 1 && (
-              <Panel titulo="Costo por pantalla, año por año" detalle={`Promedio de los meses elegidos${d.porAnio.some(a => a.parcial) ? '. * Año en curso, incompleto' : ''}`}>
+              <Panel titulo="Costo por pantalla, año por año" detalle={`Promedio de los meses elegidos${d.porAnio.some(a => a.parcial) ? '. * Año en curso, incompleto' : ''}`} totales={totales.porPantalla}>
                 <Columnas datos={d.porAnio} campo="anio" valor="porPantalla" formato={fmtPesos} eje={fmtPesosCorto} anchoEje={60} color={COLOR.costo} etiqueta={(a) => (d.porAnio.find(x => x.anio === a)?.parcial ? `${a}*` : a)}
                   detalle={(a) => [a.anio, `Por pantalla: ${fmtPesos(a.porPantalla)}`, `TRM promedio: ${fmtPesos(a.trm)}`, `${a.recargas} recargas`]} vacio="Sin costo por pantalla registrado." />
               </Panel>
             )}
             {d.porAnio.length > 1 && (
-              <Panel titulo="Gasto total, año por año" detalle="Recargas más 4x1000">
+              <Panel titulo="Gasto total, año por año" detalle="Recargas más 4x1000" totales={totales.gasto}>
                 <Columnas datos={d.porAnio} campo="anio" valor="gasto" formato={fmtPesosCorto} anchoEje={60} color={COLOR.cuentas} etiqueta={(a) => (d.porAnio.find(x => x.anio === a)?.parcial ? `${a}*` : a)}
                   detalle={(a) => [a.anio, `Recargas: ${fmtPesos(a.directo)}`, `4x1000: ${fmtPesos(a.impuesto)}`, `Total: ${fmtPesos(a.gasto)}`]} vacio="Sin gasto registrado." />
               </Panel>
             )}
             {d.porAnio.length > 1 && (
-              <Panel titulo="Créditos recargados, año por año" detalle="Suma de los créditos de cada recarga">
+              <Panel titulo="Créditos recargados, año por año" detalle="Suma de los créditos de cada recarga" totales={totales.creditos}>
                 <Columnas datos={d.porAnio} campo="anio" valor="creditos" formato={(v) => Math.round(v).toLocaleString('es-CO')} anchoEje={48} color={COLOR.creditos} etiqueta={(a) => (d.porAnio.find(x => x.anio === a)?.parcial ? `${a}*` : a)}
                   detalle={(a) => [a.anio, `${a.creditos.toLocaleString('es-CO')} créditos`, `${a.recargas} recargas`, `Gasto: ${fmtPesos(a.gasto)}`]} vacio="Sin créditos anotados." />
               </Panel>
             )}
-            <Panel className={d.porAnio.length > 1 ? undefined : 'lg:col-span-2'} titulo="¿A cuánto pagamos el dólar?" detalle="TRM promedio de las recargas de cada mes. El eje no arranca en cero para que se vea el cambio.">
+            <Panel className={d.porAnio.length > 1 ? undefined : 'lg:col-span-2'} titulo="¿A cuánto pagamos el dólar?" detalle="TRM promedio de las recargas de cada mes. El eje no arranca en cero para que se vea el cambio." totales={totales.dolar}>
               <LineaDolar serie={d.serie} movil={movil} />
             </Panel>
           </div>
@@ -190,14 +192,14 @@ export default function AnalisisCostoPantallaPage() {
       <PanelPestana clave="medios" activa={pestana}>
         {sinDatos || (
           <div className="grid gap-5 lg:grid-cols-2">
-            <Panel titulo="¿Con qué se pagan las recargas?" detalle={`Gasto por medio de pago · ${periodo}`}>
+            <Panel titulo="¿Con qué se pagan las recargas?" detalle={`Gasto por medio de pago · ${periodo}`} totales={totales.gasto}>
               <Torta movil={movil} datos={tortaMedios} formato={fmtPesos} centro={{ valor: fmtPesosCorto(t.gasto), texto: 'gastados' }} />
             </Panel>
-            <Panel titulo="¿Qué medio sale más barato?" detalle={`Costo promedio por cuenta · ${periodo}`}>
+            <Panel titulo="¿Qué medio sale más barato?" detalle={`Costo promedio por cuenta · ${periodo}`} totales={totales.porCuenta}>
               <Ranking datos={d.porMedio.filter(m => m.porCuenta).sort((a, b) => a.porCuenta - b.porCuenta)} campo="clave" valor="porCuenta" formato={fmtPesos} eje={fmtPesosCorto} color={COLOR.costo} movil={movil} vacio="Sin costo por cuenta registrado."
                 detalle={(m) => [`Por cuenta: ${fmtPesos(m.porCuenta)}`, `${m.recargas} recargas`, `TRM promedio: ${fmtPesos(m.trm)}`]} />
             </Panel>
-            <Panel className="lg:col-span-2" titulo="¿Conviene recargar más cuentas a la vez?" detalle={`Costo por cuenta según las cuentas de cada recarga · ${periodo}`}>
+            <Panel className="lg:col-span-2" titulo="¿Conviene recargar más cuentas a la vez?" detalle={`Costo por cuenta según las cuentas de cada recarga · ${periodo}`} totales={totales.porCuenta}>
               <Columnas datos={d.porTamano} campo="nombre" valor="porCuenta" formato={fmtPesos} eje={fmtPesosCorto} anchoEje={60} color={COLOR.costo}
                 detalle={(x) => [`${x.nombre} cuentas`, `Por cuenta: ${fmtPesos(x.porCuenta)}`, `${x.recargas} recargas`]} vacio="Sin costo por cuenta registrado." />
             </Panel>
@@ -212,12 +214,12 @@ export default function AnalisisCostoPantallaPage() {
             <h2 id="hoy" className="dash-num text-2xl font-bold text-slate-900">Qué deja cada plan y qué pasa si sube el dólar</h2>
             <p className="text-sm text-slate-600 mt-1 mb-4">Usa todas las ventas y las pantallas vigentes hoy: esta parte <strong>no cambia con los filtros de arriba</strong>.</p>
             <div className="grid gap-5 lg:grid-cols-2">
-              <Panel titulo="¿Qué plan deja mejor margen?" detalle="Porcentaje de cada venta que queda después del costo estimado">
+              <Panel titulo="¿Qué plan deja mejor margen?" detalle="Porcentaje de cada venta que queda después del costo estimado" totales={deTodos.margen}>
                 {margenes.some(m => m.margen < 0) && <p className="text-xs text-red-700 mb-1">Hay planes con margen negativo: cuestan más de lo que se cobra.</p>}
                 <Ranking datos={margenes} campo="plan" valor="margen" formato={(v) => fmtPct(v, 1)} eje={(v) => `${v}%`} color={COLOR.bien} movil={movil} vacio="Sin planes con costo estimado."
                   detalle={(p) => [`Margen: ${fmtPct(p.margen, 1)}`, `Ingresos: ${fmtPesos(p.ingresos)}`, `Costo estimado: ${fmtPesos(p.costo)}`]} />
               </Panel>
-              <Panel titulo="Ingresos y costo por plan" detalle="Todas las ventas registradas">
+              <Panel titulo="Ingresos y costo por plan" detalle="Todas las ventas registradas" totales={deTodos.pesos}>
                 <IngresoVsCosto planes={margenes} />
               </Panel>
               {escenarios.length > 0 && (
