@@ -32,6 +32,9 @@ const cambio = (a, b) => (b > 0 ? ((a - b) / b) * 100 : null);
 const mayus = (t) => t[0].toUpperCase() + t.slice(1);
 const verDia = (f) => String(f || '').slice(0, 10).split('-').reverse().join('-');
 const fila = (titulo, detalle, a) => ({ titulo, detalle, a });
+// Licencias vendidas sin ninguna recarga anotada: ese costo falta, y su ganancia no sirve para comparar
+const sinCosto = (x) => x.ingLicencias > 0 && !(x.recargas > 0);
+const SIN_RECARGAS = 'Si la ganancia mejoró frente al período anterior: ahí no hay recargas registradas, así que solo comparo ingresos.';
 const movio = (v) => (Math.abs(v) < 0.05 ? 'quedaron iguales' : `${v > 0 ? 'subieron' : 'bajaron'} ${pct(Math.abs(v))}`);
 // `alto`: más es mejor. Sin él, menos es mejor.
 const nivel = (v, [bien, mal], alto = true) => (alto ? (v >= bien ? 'bien' : v >= mal ? 'ojo' : 'mal') : (v < bien ? 'bien' : v < mal ? 'ojo' : 'mal'));
@@ -67,9 +70,10 @@ async function conclusiones() {
   if (mn != null && neto < 0) poner('mal', 'Resultado final', `Después de gastos fijos se perdieron ${cop(-neto)} en ${conGastos.length === 1 ? nombreMes(conGastos[0].mes) : `los ${conGastos.length} meses con gastos registrados`}.`, 'Baja el gasto fijo más grande o vende hasta pasar el punto de equilibrio.');
 
   if (b?.ingresos) {
-    const vi = cambio(a.ingresos, b.ingresos), vc = cambio(a.costos, b.costos), menos = a.ganancia < b.ganancia, t = nivel(vi, VARAS.crecimiento);
-    poner(t === 'bien' && menos ? 'ojo' : t, 'Crecimiento', `Los ingresos ${movio(vi)} frente a los 12 meses anteriores${vc == null ? '' : ` y los costos ${movio(vc)}`}. La ganancia pasó de ${signo(b.ganancia)} a ${signo(a.ganancia)}.`,
+    const vi = cambio(a.ingresos, b.ingresos), falta = sinCosto(b), vc = falta ? null : cambio(a.costos, b.costos), menos = !falta && a.ganancia < b.ganancia, t = nivel(vi, VARAS.crecimiento);
+    poner(t === 'bien' && menos ? 'ojo' : t, 'Crecimiento', `Los ingresos ${movio(vi)} frente a los 12 meses anteriores${vc == null ? '' : ` y los costos ${movio(vc)}`}.${falta ? '' : ` La ganancia pasó de ${signo(b.ganancia)} a ${signo(a.ganancia)}.`}`,
       vi < 0 ? 'Recupera ingresos: escríbeles primero a los clientes vencidos y a los que se fueron.' : 'Cuida el costo: entra más, pero queda menos que hace un año.');
+    if (falta) noSupe.push(SIN_RECARGAS);
   } else noSupe.push('Si el negocio crece de un año a otro: hacen falta 24 meses de historia.');
 
   const c = cobertura(p);
@@ -129,7 +133,7 @@ async function estadoResultados(texto) {
   const con = (v) => `${signo(v)}${x.ingresos > 0 ? ` · ${pct(parte(v, x.ingresos))} de las ventas` : ''}`;
   const vi = y && cambio(x.ingresos, y.ingresos);
   return {
-    texto: `En ${cuando}${/hasta hoy$/.test(cuando) ? ',' : ''} entraron ${cop(x.ingresos)}, los costos fueron ${cop(x.costos)} y la ganancia bruta ${signo(x.ganancia)}.${neto == null ? '' : ` Después de ${cop(fijos)} de gastos fijos ${neto >= 0 ? `quedaron ${cop(neto)}` : `se perdieron ${cop(-neto)}`}.`}${vi == null ? '' : ` Las ventas ${movio(vi)} frente a ${suelto ? 'los 12 meses anteriores' : 'lo mismo del año anterior'}, y la ganancia bruta era de ${signo(y.ganancia)}.`}${porDias ? ' Los costos se guardan por mes: te muestro el mes en curso.' : ''}`,
+    texto: `En ${cuando}${/hasta hoy$/.test(cuando) ? ',' : ''} entraron ${cop(x.ingresos)}, los costos fueron ${cop(x.costos)} y la ganancia bruta ${signo(x.ganancia)}.${neto == null ? '' : ` Después de ${cop(fijos)} de gastos fijos ${neto >= 0 ? `quedaron ${cop(neto)}` : `se perdieron ${cop(-neto)}`}.`}${vi == null ? '' : ` Las ventas ${movio(vi)} frente a ${suelto ? 'los 12 meses anteriores' : 'lo mismo del año anterior'}${sinCosto(y) ? '. Entonces no había recargas registradas, así que no comparo la ganancia' : `, y la ganancia bruta era de ${signo(y.ganancia)}`}.`}${porDias ? ' Los costos se guardan por mes: te muestro el mes en curso.' : ''}`,
     filas: [
       fila('Ventas de licencias', cop(x.ingLicencias)), fila('Ventas de equipos', cop(x.ingEquipos)), fila('Total de ingresos', cop(x.ingresos)),
       fila('Recargas de créditos', con(x.recargas)), fila('Impuesto 4x1000', con(x.impuesto)), fila('Costo de los equipos vendidos', con(x.costoEquipos)),
@@ -145,13 +149,13 @@ async function estadoResultados(texto) {
 async function indicadores(texto) {
   const { p, op, meses, a, b, neto, ingNeto } = await base();
   if (!a.ingresos) return SIN_DATOS;
-  const mb = parte(a.ganancia, a.ingresos), mbAntes = b && parte(b.ganancia, b.ingresos), mn = p.gastoMensual ? parte(neto, ingNeto) : null, c = cobertura(p), m = await mayorCliente();
+  const mb = parte(a.ganancia, a.ingresos), mbAntes = b && !sinCosto(b) && parte(b.ganancia, b.ingresos), mn = p.gastoMensual ? parte(neto, ingNeto) : null, c = cobertura(p), m = await mayorCliente();
   const lee = (v, vara, alto) => ESTADO[nivel(v, vara, alto)], cartera = op.deuda.cop / (a.ingresos / 365), salidas = p.caja.totales.sale / (p.caja.dias / 30), reserva = p.caja.saldo && salidas > 0 ? p.caja.saldo.monto / salidas : null;
   // Si pide uno, se contesta ese; los demás van en la lista
   const t = plano(texto), pide = /\bliquidez\b/.test(t) ? (reserva == null ? 'Para medir tu liquidez falta saber cuánto dinero tienes hoy y qué pagos vienen: escríbelos en Gastos y Metas.' : `Tu caja aguantaría ${num(reserva)} meses de gastos y recargas sin que entre nada: es ${reserva < 1 ? 'poca reserva' : 'una reserva aceptable'}.`)
     : /\bneto\b/.test(t) ? (mn == null ? 'El margen neto no lo sé todavía: faltan los gastos fijos en Gastos y Metas.' : `Tu margen neto es de ${pct(mn)}: de cada $100 que entran quedan $${num(mn, 0)} después de recargas, equipos y gastos fijos.`) : null;
   return {
-    texto: pide || `Tu margen bruto es de ${pct(mb)}${mbAntes == null ? '' : `, ${Math.abs(mb - mbAntes) < 0.05 ? 'igual que' : `${num(Math.abs(mb - mbAntes))} puntos ${mb > mbAntes ? 'más' : 'menos'} que`} hace un año`}${mn == null ? '' : `, y el neto, de ${pct(mn)}`}. Son los indicadores que se pueden sacar con lo que registras.`,
+    texto: pide || `Tu margen bruto es de ${pct(mb)}${!mbAntes ? '' : `, ${Math.abs(mb - mbAntes) < 0.05 ? 'igual que' : `${num(Math.abs(mb - mbAntes))} puntos ${mb > mbAntes ? 'más' : 'menos'} que`} hace un año`}${mn == null ? '' : `, y el neto, de ${pct(mn)}`}. Son los indicadores que se pueden sacar con lo que registras.`,
     filas: [
       fila('Margen bruto', `${pct(mb)}, ${lee(mb, VARAS.margen)} · lo que queda después de recargas y equipos`),
       ...(mn == null ? [] : [fila('Margen neto', `${pct(mn)} · lo que queda después de gastos fijos`)]),
@@ -164,7 +168,7 @@ async function indicadores(texto) {
     ],
     estudio: {
       fuentes: `Análisis Financiero (${meses} ${meses === 1 ? 'mes' : 'meses'}, hasta hoy), Gastos y Metas y la cartera del Planificador.`,
-      noSupe: [mn == null && 'El margen neto: faltan los gastos fijos.', reserva == null && 'Los meses de reserva: falta escribir cuánto dinero hay en caja.', 'Endeudamiento y rentabilidad del patrimonio: la aplicación no guarda préstamos ni bienes.'].filter(Boolean),
+      noSupe: [b && sinCosto(b) && SIN_RECARGAS, mn == null && 'El margen neto: faltan los gastos fijos.', reserva == null && 'Los meses de reserva: falta escribir cuánto dinero hay en caja.', 'Endeudamiento y rentabilidad del patrimonio: la aplicación no guarda préstamos ni bienes.'].filter(Boolean),
       accion: mn == null ? 'Registra tus gastos fijos para conocer el margen neto.' : reserva == null ? 'Escribe cuánto dinero tienes hoy en Gastos y Metas para medir tu reserva.' : reserva < 1 ? 'Junta una reserva de al menos un mes de gastos y recargas.' : 'Compara estos indicadores el mes que viene: lo que importa es hacia dónde se mueven.',
     },
     enlaces: [FINANCIERO, GASTOS], sugerencias: ['Dame conclusiones financieras', 'Estado de resultados', '¿Qué es el margen neto?'],

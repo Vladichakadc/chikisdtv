@@ -20,7 +20,7 @@ const POR_PAGINA = {
   '/admin/analisis-inventario': ['¿Cuánto capital tengo en bodega?', '¿Qué referencia deja más utilidad?', '¿Cuánto lleva guardado cada equipo?'],
   '/admin/cuentas-padre': ['¿Qué cuentas padre vencen?', '¿Qué cuentas fallan más?', 'Mapa de cuentas'],
   '/admin/costo-pantalla': ['¿Cuáles fueron las últimas recargas?', '¿Cuánto cuesta cada pantalla?', '¿Cuánto gasté en recargas este año?'],
-  '/admin/analisis-costo-pantalla': ['¿Cuánto cuesta cada pantalla?', '¿Cuánto gasté en recargas este año?', '¿Cuáles fueron las últimas recargas?'],
+  '/admin/analisis-costo-pantalla': ['¿Cuánto cuesta cada pantalla?', '¿Cuántos créditos recargué?', '¿Cuáles fueron las últimas recargas?'],
   '/admin/proyeccion-recargas': ['¿Qué cuentas padre vencen?', '¿Cuánto cuesta cada pantalla?', '¿Cuáles fueron las últimas recargas?'],
   '/admin/analisis-financiero': ['Dame conclusiones financieras', 'Estado de resultados', 'Indicadores financieros'],
   '/admin/gastos-y-metas': ['¿Cómo voy con la meta?', '¿Cuánto me queda después de los gastos fijos?', 'Escenarios de caja'],
