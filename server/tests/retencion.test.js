@@ -107,7 +107,7 @@ describe('calcularRetencion', () => {
     assert.deepEqual(f.opciones.planes, ['Plan Mensual', 'Plan Semestral', 'Plan Anual']);
     assert.deepEqual(f.opciones.paises, ['Colombia', 'España', 'Sin país']);
     assert.deepEqual(con({ tipos: ['Final'], paises: ['Colombia'] }).clientes, [
-      { id: 'A', nombre: 'Ana Paz', activo: '2026-01', plan: 'Plan Mensual', tipo: 'Final', pais: 'Colombia', hasta: '2026-03', sigue: false, meses: 3 },
+      { id: 'A', nombre: 'Ana Paz', activo: '2026-01', plan: 'Plan Mensual', tipo: 'Final', pais: 'Colombia', hasta: '2026-03', vence: '2026-04-10', sigue: false, meses: 3 },
     ]);
     const vacio = con({ anios: ['2020'] });
     assert.equal(vacio.totalClientes, 0);

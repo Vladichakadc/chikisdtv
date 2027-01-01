@@ -269,7 +269,7 @@ function calcularRetencion(ventas, { hoy = null, corte = hoy ? sumarMeses(ym(hoy
   // Quiénes son: meses con servicio desde que activaron hasta que se fueron (o hasta el corte)
   const detalle = medibles.map(c => {
     const sigue = vigente(c);
-    return { id: c.id, nombre: c.nombre, activo: c.cohorte, plan: c.plan, tipo: c.tipo, pais: c.pais, hasta: c.hasta, sigue, meses: mesesEntre(c.cohorte, sigue ? tope : c.hasta) + 1 };
+    return { id: c.id, nombre: c.nombre, activo: c.cohorte, plan: c.plan, tipo: c.tipo, pais: c.pais, hasta: c.hasta, vence: c.vence, sigue, meses: mesesEntre(c.cohorte, sigue ? tope : c.hasta) + 1 };
   });
 
   return {
@@ -316,4 +316,4 @@ async function analisisRetencion(opciones) {
   return calcularRetencion(ventas, { hoy: todayStr(), fichas, ...opciones });
 }
 
-module.exports = { analisisRetencion, leerFiltros, calcularRetencion, mesesDePlan, ultimoMesCerrado, HITOS };
+module.exports = { analisisRetencion, leerFiltros, calcularRetencion, mesesDePlan, ultimoMesCerrado, sumarMeses, sumarMesesDia, mesesEntre, HITOS };
