@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Activity, AlertTriangle, BookOpen, Check, Clock, ClipboardList, LifeBuoy, MessageCircle, MessageSquareWarning, Pencil, Plus, Search, Trash2, UserX, X } from 'lucide-react'
+import { Activity, GitBranch, AlertTriangle, BookOpen, Check, Clock, ClipboardList, LifeBuoy, MessageCircle, MessageSquareWarning, Pencil, Plus, Search, Trash2, UserX, X } from 'lucide-react'
 import { EnlaceCliente } from '../../components/ui/EnlaceCliente'
 import api from '../../config/api'
 import { useUi } from '../../context/UiContext'
@@ -20,6 +20,7 @@ import { Ranking, Vacio } from './inventario/GraficasInventario'
 import { AvisoFallaModal } from './fallas/AvisoFallaModal'
 import { CentroOperaciones } from './fallas/CentroOperaciones'
 import { GuiasSoporte } from './fallas/GuiasSoporte'
+import { ArbolCasos } from './bajas/ArbolCasos'
 import { PorEquipo } from './fallas/PorEquipo'
 import { FallaModal } from './fallas/FallaModal'
 import { DIAS_BAJA, MUCHAS, SIN_CAUSA, VENTANA, bajasTrasFalla, contar, diasEnResolver, estadoDe, filtrarFallas, pantallasAfectadas, porCliente, porCuenta, porEquipo } from './fallas/resumen'
@@ -68,6 +69,7 @@ const cuantas = (l, texto) => (l.length > MAX_BARRAS ? `Las ${MAX_BARRAS} más r
 const PESTANAS = [
   { clave: 'noc', texto: 'Centro de operaciones', icon: Activity },
   { clave: 'registros', texto: 'Registros y análisis', icon: ClipboardList },
+  { clave: 'arbol', texto: 'Árbol', icon: GitBranch },
   { clave: 'guias', texto: 'Guías de soporte', icon: BookOpen },
 ]
 const CADA = 60000 // el centro de operaciones se mantiene al día solo
@@ -182,6 +184,8 @@ export default function FallasPage() {
         {cargando ? <Vacio>Cargando…</Vacio> : <CentroOperaciones datos={data} movil={movil} actualizado={actualizado} onCuenta={verCuenta}
           onAvisar={(x) => setAvisar({ ids: [x.id], nivel1: !!x.idPantalla })} onConfirmar={(l) => setAvisar({ ids: l.map(x => x.id), confirmar: true })} onArreglar={(x) => setModal({ falla: x, arreglar: true })} />}
       </PanelPestana>
+
+      <PanelPestana clave="arbol" activa={pestana}><ArbolCasos de="fallas" titulo="¿De dónde salen las fallas?" /></PanelPestana>
 
       <PanelPestana clave="guias" activa={pestana}>{cargando ? <Vacio>Cargando…</Vacio> : <GuiasSoporte datos={data} />}</PanelPestana>
 

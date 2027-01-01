@@ -137,3 +137,25 @@ test('los 8 indicadores de la suscripción: los mismos de la página, también c
   // Pedir que renueve sigue siendo algo que no hace
   assert.equal((await pedir('renueva a Cliente1')).intencion, 'limite');
 });
+
+test('calendario, cascada, árbol y cambios de plan: las cifras de su página', async () => {
+  const { calendario } = require('../services/calendario'), { movimientoClientes } = require('../services/movimientoClientes'), { analisisRetencion } = require('../services/retencion'), { renovacion } = require('../services/indicadoresSuscripcion');
+  const m = (await movimientoClientes()).meses.at(-1), r = await pedir('¿con cuántos clientes empecé el mes?');
+  assert.equal(r.intencion, 'cascada');
+  assert.ok(r.texto.includes(`con ${m.inicial} cliente`) && r.texto.includes(`hoy vas en ${m.final}`), r.texto);
+  assert.equal(m.final, (await analisisRetencion({})).siguenHoy);
+  // Vence el D(10)…D(20): siempre hay alguno en este mes o en el que viene
+  const mes = D(12).slice(0, 7), dias = (await calendario(mes)).dias, c = await pedir(`calendario de vencimientos de ${MES[Number(mes.slice(5)) - 1]}`);
+  assert.equal(c.intencion, 'calendario');
+  const cuentan = mes === todayStr().slice(0, 7) ? dias.filter(d => d.fecha >= todayStr()) : dias;
+  assert.ok(c.texto.includes(`vencen ${cuentan.reduce((s, d) => s + d.vencen.length, 0)} plan`), c.texto);
+  const a = await pedir('¿de dónde salen las fallas por equipo y causa?');
+  assert.equal(a.intencion, 'arbol_casos');
+  assert.match(a.texto, /hubo 4 fallas\. El camino que más pesa: TV Box \(3\) → /);
+  const k = (await renovacion()).cambios, p = await pedir('¿a qué plan se pasan?');
+  assert.ok(p.texto.startsWith(`De ${k.total} planes`), p.texto);
+  assert.match((await pedir('¿cuántos pasaron de mensual a anual?')).texto, /^Nadie pasó de Mensual a Anual/);
+  for (const t of ['¿quién bajó de plan?', 'cambios de plan']) assert.equal((await pedir(t)).intencion, 'cambios_plan', t);
+  for (const t of ['¿qué días vencen más planes?', 'días con más fallas']) assert.equal((await pedir(t)).intencion, 'calendario', t);
+  assert.equal((await pedir('mapa de calor de fallas')).intencion, 'noc');
+});
