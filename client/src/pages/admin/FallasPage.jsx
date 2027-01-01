@@ -20,8 +20,9 @@ import { Ranking, Vacio } from './inventario/GraficasInventario'
 import { AvisoFallaModal } from './fallas/AvisoFallaModal'
 import { CentroOperaciones } from './fallas/CentroOperaciones'
 import { GuiasSoporte } from './fallas/GuiasSoporte'
+import { PorEquipo } from './fallas/PorEquipo'
 import { FallaModal } from './fallas/FallaModal'
-import { DIAS_BAJA, MUCHAS, SIN_CAUSA, VENTANA, bajasTrasFalla, contar, diasEnResolver, estadoDe, filtrarFallas, pantallasAfectadas, porCliente, porCuenta } from './fallas/resumen'
+import { DIAS_BAJA, MUCHAS, SIN_CAUSA, VENTANA, bajasTrasFalla, contar, diasEnResolver, estadoDe, filtrarFallas, pantallasAfectadas, porCliente, porCuenta, porEquipo } from './fallas/resumen'
 
 const VACIOS = { buscar: '', estados: [], cuentas: [], tipos: [], causas: [], periodo: 90 }
 const PERIODOS = [[90, '90 días'], [365, '12 meses'], [0, 'Todo']]
@@ -106,6 +107,7 @@ export default function FallasPage() {
       fallas, abiertas: fallas.filter(x => !x.solucionada), afectadas: pantallasAfectadas(fallas), promedio: diasEnResolver(fallas),
       cuentas: porCuenta(fallas, data.pantallas, data.hoy), clientes: porCliente(fallas),
       tipos: contar(fallas, 'tipo', 'Otra'), causas: contar(fallas, 'causa', SIN_CAUSA),
+      equipos: porEquipo(fallas, data.pantallas), lugares: contar(fallas, 'lugar', 'Sin causa anotada'),
       bajas: bajasTrasFalla(data.bajas, paraBajas, f.periodo, data.hoy),
     }
   }, [data, f])
@@ -234,6 +236,18 @@ export default function FallasPage() {
                 detalle={(x) => [plural(x.reportes, 'reporte', 'reportes'), `${Math.round((x.reportes / d.fallas.length) * 100)}% del total`]} />
             </Panel>
           ))}
+        </div>
+      )}
+
+      {d.fallas.length > 0 && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <Panel titulo="¿Qué equipo falla más?" detalle="De los clientes que usan cada equipo, cuántos reportaron algo">
+            <PorEquipo filas={d.equipos} />
+          </Panel>
+          <Panel titulo="¿Dónde estuvo el problema?" detalle="Según la causa anotada al cerrar cada falla">
+            <Ranking datos={d.lugares} campo="nombre" valor="reportes" formato={(v) => String(v)} color="#2a6fd6" movil={movil} nombresLargos
+              detalle={(x) => [plural(x.reportes, 'reporte', 'reportes'), `${Math.round((x.reportes / d.fallas.length) * 100)}% del total`]} />
+          </Panel>
         </div>
       )}
 

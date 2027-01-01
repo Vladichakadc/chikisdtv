@@ -10,21 +10,13 @@ const { claveMes, diaDe } = require('./finanzas');
 const { familiaPlan, medioNormal } = require('./analisisPagos');
 const { sumarMeses } = require('./retencion');
 const { esPago } = require('../utils/ingresos');
+const { nombrador } = require('../utils/lugares');
 const { enCache } = require('../utils/cacheDashboard');
 const { getPeriodoActual } = require('../utils/dateUtils');
 
 const txt = (v) => String(v ?? '').trim();
 const mayus = (t) => (t ? t[0].toUpperCase() + t.slice(1).toLowerCase() : t);
 const MAX_GRUPOS = 8;
-// «Bogota», «BOGOTÁ» y «bogotá» son el mismo lugar: se usa la forma más escrita
-const clave = (t) => txt(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-const palabras = (t) => txt(t).toLowerCase().replace(/(^|\s)\S/g, x => x.toUpperCase());
-function nombrador(valores) {
-  const m = new Map();
-  for (const v of valores.map(txt).filter(Boolean)) { const k = clave(v), n = palabras(v); if (!m.has(k)) m.set(k, new Map()); m.get(k).set(n, (m.get(k).get(n) || 0) + 1); }
-  const elegido = new Map([...m].map(([k, l]) => [k, [...l].sort((a, b) => b[1] - a[1] || b[0].localeCompare(a[0], 'es'))[0][0]]));
-  return (v) => elegido.get(clave(v)) || null;
-}
 // meses: cuántos; fin: 0 = hasta hoy, -1 = hasta el mes pasado completo
 const PERIODOS = { mes: { meses: 1, fin: 0 }, cerrado: { meses: 1, fin: -1 }, tres: { meses: 3, fin: 0 }, doce: { meses: 12, fin: 0 } };
 const DIMENSIONES = [['plan', 'Plan'], ['pago', 'Tipo de pago'], ['cliente', 'Tipo de cliente'], ['pais', 'País'], ['ciudad', 'Ciudad'], ['medio', 'Medio de pago'], ['canal', 'Cómo llegó'], ['persona', 'Cliente']];

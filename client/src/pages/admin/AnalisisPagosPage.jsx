@@ -14,7 +14,7 @@ import { Panel, SelectorMedida } from '../../components/ui/Panel'
 import { DataTable } from '../../components/ui/DataTable'
 import { Torta, Ranking, Columnas } from './inventario/GraficasInventario'
 import { titular, tarjetas, recomendaciones, fmtPesos, fmtPesosCorto, fmtCompacto, fmtPct, nombreMes, NOMBRE_TIPO } from './pagos/lecturas'
-import { EvolucionMensual, AnioContraAnio, MediosDePago, MixDePlanes, DiasDePago, MapaEstacionalidad, ConcentracionClientes } from './pagos/GraficasPagos'
+import { EvolucionMensual, AnioContraAnio, MediosDePago, MixDePlanes, DiasDePago, VentasPorDia, MapaEstacionalidad, ConcentracionClientes } from './pagos/GraficasPagos'
 import { FiltrosPagos, FILTROS_VACIOS, aParametros, textoPeriodo, alternar, filtrosActivos } from './pagos/FiltrosPagos'
 import { filtrosIniciales } from '../../utils/filtrosGuardados'
 import { sumaDe, total } from '../../utils/totales'
@@ -101,7 +101,7 @@ export default function AnalisisPagosPage() {
   if (error && !data) return <div className="p-6 text-sm text-red-600">{error}</div>
   if (!data) return <div className="p-16 flex justify-center text-slate-400"><Loader2 className="animate-spin" /></div>
 
-  const d = data.distribucion.seleccion
+  const d = data.distribucion.seleccion, diario = data.diario
   const sel = data.seleccion
   const etiqueta = textoPeriodo(filtros, `últimos 12 meses (${nombreMes(data.resumen.doceMeses.desde, { corto: true })} – ${nombreMes(data.resumen.doceMeses.hasta, { corto: true })})`)
   const variables = filtros.medios.length || filtros.tipos.length || filtros.planes.length || filtros.clientes.length
@@ -200,6 +200,10 @@ export default function AnalisisPagosPage() {
               className="lg:col-span-2">
               <ConcentracionClientes clientes={d.clientes} movil={movil} />
             </Panel>
+            <Panel className="lg:col-span-2" titulo="¿De qué país entra más?" totales={recaudo} detalle={`Recaudo según el país de la ficha de cada cliente, en pesos · ${etiqueta}`}>
+              <Ranking datos={d.paises.filter(p => p.ingresos > 0)} campo="nombre" valor="ingresos" formato={fmtPesosCorto} color="#2a6fd6" movil={movil}
+                detalle={(p) => [`${fmtPesos(p.ingresos)} (${fmtPct(p.pct, 1)})`, pagosTxt(p.ventas), `Ticket: ${fmtPesos(p.ticket)}`]} vacio="Sin pagos." />
+            </Panel>
             <Panel className="lg:col-span-2" titulo="¿Qué tipo de cliente paga más?" totales={recaudo} detalle={`Recaudo por tipo de cliente · ${etiqueta}`}>
               <Ranking datos={d.tiposCliente.filter(t => t.ingresos > 0)} campo="nombre" valor="ingresos" formato={fmtPesosCorto} color="#7c4ddb" movil={movil}
                 detalle={(t) => [`${fmtPesos(t.ingresos)} (${fmtPct(t.pct, 1)})`, pagosTxt(t.ventas), `Ticket: ${fmtPesos(t.ticket)}`]} vacio="Sin pagos." />
@@ -211,6 +215,10 @@ export default function AnalisisPagosPage() {
       <PanelPestana clave="meses" activa={pestana}>
         {sinDatos || (
           <div className={cn('grid gap-5 lg:grid-cols-2 transition-opacity', cargando && 'opacity-60')}>
+            <Panel titulo="¿Cuánto entra cada día?" className="lg:col-span-2" totales={[...total(sumaDe(diario.dias, 'ingresos'), fmtPesos), ...total(sumaDe(diario.dias, 'ingresos') / (diario.dias.length || 1), fmtPesos, 'Promedio por día')]}
+              detalle={`Recaudo de cada día${variables ? ', con los filtros elegidos' : ''} · ${diario.dias.length ? (filtros.periodo === 'personalizado' ? nombreMes(diario.hasta.slice(0, 7)) : `últimos ${diario.dias.length} días`) : 'sin pagos'}. Toca una columna para ver el detalle.`}>
+              <VentasPorDia dias={diario.dias} movil={movil} />
+            </Panel>
             <Panel titulo="¿Qué días del mes pagan?" totales={recaudo} detalle={`Recaudo según el día del pago · ${etiqueta}`}>
               <DiasDePago dias={d.dias} movil={movil} />
             </Panel>

@@ -6,13 +6,13 @@ const POR_PAGINA = {
   '/admin/planificador': ['¿Quién vence esta semana?', '¿Hay pantallas libres?', '¿Quién está vencido?'],
   '/admin/clients': ['¿Cuántos clientes tengo?', '¿Qué clientes no tienen teléfono?', '¿Quiénes podrían irse?'],
   '/admin/analisis-clientes': ['¿Quiénes son mis mejores clientes?', '¿De qué ciudad son mis clientes?', '¿Quién ha referido clientes?'],
-  '/admin/retencion': ['¿Cuántos de los que se fueron volvieron?', '¿Quiénes podrían irse?', '¿Por qué se van los clientes?'],
-  '/admin/fallas': ['¿Qué fallas hay abiertas?', '¿Qué cuentas fallan más?', '¿Qué causa se repite más en las fallas?'],
+  '/admin/retencion': ['¿Quiénes podrían irse?', '¿Quiénes se van más?', '¿En qué renovación se pierden?'],
+  '/admin/fallas': ['¿Qué fallas hay abiertas?', '¿Qué equipo falla más?', '¿Dónde estuvo el problema de las fallas?'],
   '/admin/subscriptions': ['¿Quién vence esta semana?', '¿Quién está vencido?', '¿Qué plan se vende más?'],
   '/admin/bajas': ['¿Por qué se van los clientes?', '¿A quién puedo recuperar?', '¿Cuántas bajas hubo cada mes?'],
-  '/admin/analisis-bajas': ['¿Por qué se van los clientes?', '¿A quién puedo recuperar?', '¿Qué motivo se recupera más?'],
+  '/admin/analisis-bajas': ['¿Por qué se van los clientes?', '¿A quién puedo recuperar?', '¿Funcionan las ofertas de regreso?'],
   '/admin/payments': ['¿Cuánto entró este mes?', '¿Quién me debe?', '¿Por qué medio me pagan más?'],
-  '/admin/analisis-pagos': ['¿Cuál fue el mejor mes?', '¿Por qué medio me pagan más?', '¿Renovaciones o clientes nuevos, qué entra más?'],
+  '/admin/analisis-pagos': ['Ventas por día', 'Ingresos por país', '¿Por qué medio me pagan más?'],
   '/admin/plans': ['¿Qué plan se vende más?', '¿Qué plan deja más margen?', 'Gráfica de ventas por plan'],
   '/admin/ventas-dispositivos': ['¿Cuántos equipos vendí este año?', '¿Quiénes tienen equipos en garantía?', '¿Cuántos equipos hay en bodega?'],
   '/admin/analisis-dispositivos': ['¿Cuántos equipos vendí este año?', '¿Quiénes tienen equipos en garantía?', '¿Qué referencia deja más utilidad?'],
@@ -22,8 +22,8 @@ const POR_PAGINA = {
   '/admin/costo-pantalla': ['¿Cuáles fueron las últimas recargas?', '¿Cuánto cuesta cada pantalla?', '¿Cuánto gasté en recargas este año?'],
   '/admin/analisis-costo-pantalla': ['¿Cuánto cuesta cada pantalla?', '¿Cuántos créditos recargué?', '¿Cuáles fueron las últimas recargas?'],
   '/admin/proyeccion-recargas': ['¿Qué cuentas padre vencen?', '¿Cuánto cuesta cada pantalla?', '¿Cuáles fueron las últimas recargas?'],
-  '/admin/analisis-financiero': ['Dame conclusiones financieras', 'Estado de resultados', 'Indicadores financieros'],
-  '/admin/gastos-y-metas': ['¿Cómo voy con la meta?', '¿Cuánto me queda después de los gastos fijos?', 'Escenarios de caja'],
+  '/admin/analisis-financiero': ['Dame conclusiones financieras', '¿Por qué cambió el ingreso?', 'Estado de resultados'],
+  '/admin/gastos-y-metas': ['¿Cómo voy con la meta?', '¿Cómo va la meta de renovaciones?', 'Escenarios de caja'],
 };
 const preguntasDe = (ruta) => (Object.hasOwn(POR_PAGINA, String(ruta)) ? POR_PAGINA[ruta] : []);
 

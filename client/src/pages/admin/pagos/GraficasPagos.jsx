@@ -27,6 +27,11 @@ function RotuloArriba({ x, y, width, value }) {
   if (!value || x == null) return null
   return <text x={x + width / 2} y={y - 6} textAnchor="middle" fontSize={11} fontWeight={700} fill="#334155" {...HALO}>{value}</text>
 }
+// Pegado a la derecha de la gráfica, centrado se cortaría: termina donde la columna
+function RotuloAlBorde({ x, y, width, value }) {
+  if (!value || x == null) return null
+  return <text x={x + width} y={y - 6} textAnchor="end" fontSize={11} fontWeight={700} fill="#334155" {...HALO}>{value}</text>
+}
 function Leyenda({ items }) {
   return (
     <ul className="flex flex-wrap gap-x-4 gap-y-1 mt-2 text-xs text-slate-600" aria-label="Leyenda">
@@ -222,6 +227,32 @@ export function DiasDePago({ dias, movil }) {
         <Bar dataKey="ingresos" radius={[6, 6, 0, 0]} maxBarSize={60} isAnimationActive={false}>
           {filas.map(f => <Cell key={f.tramo} fill={f.ingresos === max ? '#059669' : '#a7d8c6'} />)}
           <LabelList dataKey="rotulo" content={RotuloArriba} />
+        </Bar>
+      </BarChart>
+    </ResponsiveContainer>
+  )
+}
+
+// ── Día por día: con 30 columnas solo se rotula la más alta; lo demás está en el
+// detalle al tocarla y en los totales de arriba ──
+const diaDe = (f) => `${Number(f.slice(8))} ${MESES_CORTOS[Number(f.slice(5, 7)) - 1]}`
+export function VentasPorDia({ dias, movil }) {
+  const max = Math.max(0, ...dias.map(d => d.ingresos)), primera = dias.findIndex(d => d.ingresos === max)
+  if (!max) return <Vacio texto="Sin pagos en estos días." />
+  const filas = dias.map((d, i) => ({ ...d, rotulo: i === primera ? fmtPesosCorto(d.ingresos) : '' }))
+  return (
+    <ResponsiveContainer width="100%" height={movil ? 230 : 250}>
+      <BarChart data={filas} margin={{ top: 24, right: 8, left: movil ? -6 : 4, bottom: 0 }} barCategoryGap={2}>
+        {GRID}
+        <XAxis dataKey="fecha" tick={EJE} axisLine={false} tickLine={false} tickFormatter={diaDe} interval="preserveStartEnd" minTickGap={movil ? 26 : 34} />
+        <YAxis tick={EJE} axisLine={false} tickLine={false} tickFormatter={fmtPesosCorto} width={movil ? 62 : 72} {...ejeY(max)} />
+        <Tooltip cursor={{ fill: '#f8fafc' }} content={<Caja render={(d) => (<>
+          <p className="font-bold text-slate-900 capitalize">{new Date(`${d.fecha}T12:00:00`).toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+          <p>{d.ventas ? `${fmtPesos(d.ingresos)} · ${d.ventas} ${d.ventas === 1 ? 'pago' : 'pagos'}` : 'Sin pagos'}</p>
+        </>)} />} />
+        <Bar dataKey="ingresos" radius={[4, 4, 0, 0]} maxBarSize={28} isAnimationActive={false}>
+          {filas.map((f, i) => <Cell key={f.fecha} fill={i === primera ? '#059669' : '#7cc5a9'} />)}
+          <LabelList dataKey="rotulo" content={primera > dias.length * 0.85 ? RotuloAlBorde : RotuloArriba} />
         </Bar>
       </BarChart>
     </ResponsiveContainer>

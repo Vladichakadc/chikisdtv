@@ -132,3 +132,22 @@ test('tipo de cliente: se normaliza, se filtra y sale en la distribución', () =
   assert.equal(f.seleccion.ingresos, 300)
   assert.equal(f.opciones.clientes.length, 3)
 })
+
+test('día por día: salen todos los días, también sin pagos, y suman lo del mes', () => {
+  const v = [['2026-11-02', 10000], ['2026-11-02', 5000], ['2026-11-09', 20000], ['2026-10-05', 7000], ['2026-10-31', 1000]].map(([fecha, precioVenta], i) => ({ fecha, precioVenta, tipoPago: 'Renovacion', tipoPlan: 'Plan Mensual', customerId: String(i) }))
+  const d = calcularAnalisisPagos(v, { hoy: '2026-11-10' }).diario
+  assert.deepEqual([d.desde, d.hasta, d.dias.length], ['2026-10-12', '2026-11-10', 30])
+  assert.deepEqual(d.dias.find(x => x.fecha === '2026-11-02'), { fecha: '2026-11-02', ingresos: 15000, ventas: 2 })
+  assert.equal(d.dias.reduce((s, x) => s + x.ingresos, 0), 36000)
+  // Con un mes elegido, ese mes entero; el que va en curso, hasta hoy
+  const oct = calcularAnalisisPagos(v, { hoy: '2026-11-10', filtros: { anios: '2026', meses: '10' } }).diario
+  assert.deepEqual([oct.desde, oct.hasta, oct.dias.reduce((s, x) => s + x.ingresos, 0)], ['2026-10-01', '2026-10-31', 8000])
+  assert.equal(calcularAnalisisPagos(v, { hoy: '2026-11-10', filtros: { anios: '2026' } }).diario.hasta, '2026-11-10')
+  assert.deepEqual(calcularAnalisisPagos([], { hoy: '2026-11-10', filtros: { anios: '2026' } }).diario.dias, [])
+})
+
+test('por país: junta las formas de escribirlo y no pierde a quien no tiene ficha', () => {
+  const v = ['1', '2', '3'].map((customerId, i) => ({ fecha: '2026-11-02', precioVenta: 10000 * (i + 1), tipoPago: 'Renovacion', customerId }))
+  const p = calcularAnalisisPagos(v, { hoy: '2026-11-10', fichas: [{ customerId: 1, pais: 'honduras' }, { customerId: '2', pais: 'Honduras ' }] }).distribucion.seleccion.paises
+  assert.deepEqual(p.map(x => [x.nombre, x.ingresos]), [['Honduras', 30000], ['Sin país', 30000]])
+})

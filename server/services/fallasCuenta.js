@@ -6,7 +6,9 @@ const { FallaCuenta, AvisoFalla, CuentaPadre, Planificador, Baja } = require('..
 const { todayStr } = require('../utils/dateUtils');
 const { fechaValida } = require('../utils/validaciones');
 const { categoriaMotivo } = require('../utils/motivosBaja');
-const { GRUPOS_FALLA, TIPOS_FALLA, GRUPOS_CAUSA, CAUSAS_FALLA, CAUSAS_PROBABLES, GRUPOS_SOLUCION, SOLUCIONES_PROBABLES, GUIA_FALLA, origenDe } = require('../utils/catalogoFallas');
+const { GRUPOS_FALLA, TIPOS_FALLA, GRUPOS_CAUSA, CAUSAS_FALLA, CAUSAS_PROBABLES, GRUPOS_SOLUCION, SOLUCIONES_PROBABLES, GUIA_FALLA, origenDe, lugarFalla } = require('../utils/catalogoFallas');
+
+const { equiposPorCliente } = require('./equipoCliente');
 
 const enUso = (p) => !!p.nickname && !/libre/i.test(p.nickname);
 const nombreCompleto = (p) => [p.nombre, p.apellido].map(v => String(v || '').trim()).filter(Boolean).join(' ') || p.nickname || null;
@@ -19,13 +21,15 @@ async function pantallasEnUso(where = {}) {
 }
 
 async function fallasCuenta() {
-  const [fallas, cuentas, pantallas, bajas, avisos] = await Promise.all([
+  const [fallas, cuentas, pantallas, bajas, avisos, equipos] = await Promise.all([
     FallaCuenta.findAll({ order: [['fecha', 'DESC'], ['id', 'DESC']], raw: true }),
     CuentaPadre.findAll({ attributes: ['cuentaId'], raw: true }),
     pantallasEnUso(),
     Baja.findAll({ attributes: ['idBaja', 'customerId', 'nombre', 'apellido', 'nickname', 'fechaBaja', 'motivo'], raw: true }),
     AvisoFalla.findAll({ attributes: ['fallaId', 'clave', 'etapa'], raw: true }),
+    equiposPorCliente(),
   ]);
+  const equipoDe = (id) => equipos.get(String(id ?? '').trim()) || null;
   const claves = (id, etapa) => avisos.filter(a => a.fallaId === id && a.etapa === etapa).map(a => a.clave);
   return {
     hoy: todayStr(), tipos: TIPOS_FALLA, gruposTipos: GRUPOS_FALLA,
@@ -34,10 +38,10 @@ async function fallasCuenta() {
     fallas: fallas.map((f) => {
       // Preguntarle si ya quedó también es haberle escrito
       const preguntados = claves(f.id, 'confirmar'), avisados = [...new Set([...claves(f.id, 'aviso'), ...preguntados])], contados = claves(f.id, 'arreglada');
-      return { ...f, origen: origenDe(f), clientes: f.clientes ? JSON.parse(f.clientes) : [], avisados: avisados.length, preguntados: preguntados.length, porContar: avisados.filter(c => !contados.includes(c)).length };
+      return { ...f, origen: origenDe(f), lugar: lugarFalla(f), equipo: equipoDe(f.customerId), clientes: f.clientes ? JSON.parse(f.clientes) : [], avisados: avisados.length, preguntados: preguntados.length, porContar: avisados.filter(c => !contados.includes(c)).length };
     }),
     cuentas: cuentas.map(c => c.cuentaId).sort(porId),
-    pantallas: pantallas.map(p => ({ idPantalla: p.idPantalla, cuentaId: p.cuentaId, customerId: p.customerId, nickname: p.nickname, pantallas: Number(p.pantallas) || 1, cliente: nombreCompleto(p) }))
+    pantallas: pantallas.map(p => ({ idPantalla: p.idPantalla, cuentaId: p.cuentaId, customerId: p.customerId, nickname: p.nickname, pantallas: Number(p.pantallas) || 1, cliente: nombreCompleto(p), equipo: equipoDe(p.customerId) }))
       .sort((a, b) => a.cliente.localeCompare(b.cliente, 'es') || porId(a.idPantalla, b.idPantalla)),
     // Un cambio de cuenta no es un cliente que se fue
     bajas: bajas.filter(b => b.fechaBaja).map(b => ({ idBaja: b.idBaja, customerId: b.customerId, cliente: nombreCompleto(b), fechaBaja: b.fechaBaja, motivo: b.motivo, clave: categoriaMotivo(b.motivo).clave }))
