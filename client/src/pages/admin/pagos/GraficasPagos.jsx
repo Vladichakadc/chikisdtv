@@ -27,6 +27,11 @@ function RotuloArriba({ x, y, width, value }) {
   if (!value || x == null) return null
   return <text x={x + width / 2} y={y - 6} textAnchor="middle" fontSize={11} fontWeight={700} fill="#334155" {...HALO}>{value}</text>
 }
+// Pegado a la derecha de la gráfica, centrado se cortaría: termina donde la columna
+function RotuloAlBorde({ x, y, width, value }) {
+  if (!value || x == null) return null
+  return <text x={x + width} y={y - 6} textAnchor="end" fontSize={11} fontWeight={700} fill="#334155" {...HALO}>{value}</text>
+}
 function Leyenda({ items }) {
   return (
     <ul className="flex flex-wrap gap-x-4 gap-y-1 mt-2 text-xs text-slate-600" aria-label="Leyenda">
@@ -247,7 +252,7 @@ export function VentasPorDia({ dias, movil }) {
         </>)} />} />
         <Bar dataKey="ingresos" radius={[4, 4, 0, 0]} maxBarSize={28} isAnimationActive={false}>
           {filas.map((f, i) => <Cell key={f.fecha} fill={i === primera ? '#059669' : '#7cc5a9'} />)}
-          <LabelList dataKey="rotulo" content={RotuloArriba} />
+          <LabelList dataKey="rotulo" content={primera > dias.length * 0.85 ? RotuloAlBorde : RotuloArriba} />
         </Bar>
       </BarChart>
     </ResponsiveContainer>
