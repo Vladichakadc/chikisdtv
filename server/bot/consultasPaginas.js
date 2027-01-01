@@ -5,6 +5,8 @@ const { analisisPagos } = require('../services/analisisPagos');
 const { analisisBajas } = require('../services/analisisBajas');
 const { analisisFinanciero, claveMes } = require('../services/finanzas');
 const { analisisRetencion } = require('../services/retencion');
+const { factoresBaja } = require('../services/factoresBaja');
+const { arbolIngresos } = require('../services/arbolIngresos');
 const { servicioClientes } = require('../services/servicioClientes');
 const { CostoPantalla, TablaCliente } = require('../models');
 const { ponderado } = require('./consultasNegocio');
@@ -49,6 +51,34 @@ async function mesEnQueSeVan() {
   const r = await analisisRetencion({}), c = r.momentoCritico, l = r.salidas.filter(s => s.base && s.seVan);
   if (!c || !l.length) return { texto: 'Aún no hay salidas suficientes para saber en qué mes se van.', enlaces: RETENCION };
   return { texto: `El momento más delicado es el mes ${c.mes} con el servicio: ahí se va el ${pct(c.pct)}, ${c.seVan} de ${c.base}.${pista(c.seVan)}`, ...recortar(l.map(s => fila(`A los ${s.mes === 1 ? '1 mes' : `${s.mes} meses`}`.replace('los 1', '1'), `se ${s.seVan === 1 ? 'fue 1' : `fueron ${s.seVan}`} de ${s.base} · ${pct(s.pct)}`))), enlaces: RETENCION, sugerencias: ['¿Cuántas bajas hubo cada mes?'] };
+}
+// Mismos números de la pestaña «Por qué se van». Solo afirma lo que es claro
+async function quienesSeVan() {
+  const d = await factoresBaja(), enlaces = ir('Por qué se van', '/admin/retencion?vista=factores');
+  if (!d.clientes || !d.factores.length) return { texto: 'Aún no hay clientes suficientes para comparar quiénes se van más.', enlaces };
+  const todos = d.factores.flatMap(f => f.grupos.map(g => ({ ...g, factor: f.titulo, promedio: f.promedio }))), claros = todos.filter(g => g.clara && g.dif > 0).sort((a, b) => b.dif - a.dif), p = claros[0];
+  return {
+    texto: `En 12 meses se fueron ${d.seFueron} de ${d.clientes} clientes con servicio, el ${pct(d.promedio)}. ${p ? `Donde más se van es en «${p.nombre}» (${p.factor.toLowerCase()}): ${p.seFueron} de ${p.clientes}, el ${pct(p.pct)}. Van juntos, pero eso no prueba que sea la causa.` : 'Ningún grupo se va claramente más que los demás: con estos casos, las diferencias pueden ser casualidad.'}`,
+    ...recortar((claros.length ? claros : [...todos].sort((a, b) => b.dif - a.dif)).map(g => fila(`${g.factor}: ${g.nombre}`, `${pct(g.pct)} · ${g.seFueron} de ${g.clientes}${g.clara ? '' : ' · puede ser casualidad'}`))), enlaces, sugerencias: ['¿En qué renovación se pierden?', '¿Quién podría irse?'],
+  };
+}
+async function embudoRenovaciones() {
+  const { embudo: e } = await factoresBaja(), enlaces = ir('Por qué se van', '/admin/retencion?vista=factores');
+  if (!e.activaron) return { texto: 'Aún no hay clientes con activación registrada.', enlaces };
+  const con = e.pasos.filter(p => p.pct != null && p.renovaron + p.noVolvieron >= 5), peor = con.length ? con.reduce((a, p) => (p.pct < a.pct ? p : a)) : null;
+  return {
+    texto: `Activaron ${n(e.activaron, 'cliente', 'clientes')}. ${peor ? `Donde más se pierden es en la ${peor.renovacion}.ª renovación: de ${peor.renovaron + peor.noVolvieron} a quienes ya les tocaba, ${peor.noVolvieron} no ${peor.noVolvieron === 1 ? 'volvió' : 'volvieron'}.` : 'Aún hay muy pocos a los que ya les tocaba renovar.'}`,
+    filas: e.pasos.map(p => fila(`${p.renovacion}.ª renovación`, `${p.renovaron} renovaron · ${p.noVolvieron} no volvieron · a ${p.pendientes} aún no les toca`)), enlaces,
+  };
+}
+async function porQueCambio() {
+  const a = await arbolIngresos({ periodo: 'doce', contra: 'anterior', camino: [] }), t = a.niveles[0], enlaces = ir('Por qué cambió', '/admin/analisis-financiero?vista=cambio');
+  if (!t.antes) return { texto: 'Para eso se comparan 24 meses y todavía no los hay.', enlaces, sugerencias: ['¿Por qué cambió el ingreso este mes?'] };
+  const plan = a.dimensiones.find(d => d.clave === 'plan'), m = plan.grupos.find(g => Math.sign(g.cambio) === Math.sign(t.cambio));
+  return {
+    texto: `${t.cambio ? `El ingreso de 12 meses ${t.cambio > 0 ? 'subió' : 'bajó'} ${cop(Math.abs(t.cambio))}: de ${cop(t.antes)} a ${cop(t.ahora)}.` : `El ingreso de 12 meses quedó igual: ${cop(t.ahora)}.`}${m && t.cambio ? ` Lo que más pesó: ${m.valor}, con ${m.cambio > 0 ? '+' : '-'}${cop(Math.abs(m.cambio))}.` : ''} En la página puedes abrirlo por país, tipo de cliente o medio de pago.`,
+    ...recortar(plan.grupos.map(g => fila(g.valor, `${g.cambio > 0 ? '+' : ''}${signo(g.cambio)} · de ${cop(g.antes)} a ${cop(g.ahora)}`))), enlaces,
+  };
 }
 async function antiguedad() {
   const l = (await analisisRetencion({})).antiguedad, total = suma(l, x => x.clientes);
@@ -141,6 +171,9 @@ const PROPIAS = [
   [ingresosTipo, ['¿Qué tipo de cliente paga más?'], null],
   [planEntrada, ['¿Con qué plan entran?', 'Según el plan con el que entran'], /\bcon que plan(es)? (entran|empiezan|llegan|arrancan|comienzan)\b|\bactivaciones por plan\b/],
   [tipoSeQueda, ['¿Qué tipo de cliente se queda más?'], null], [paisSeQueda, ['¿En qué país se quedan más?'], null],
+  [quienesSeVan, ['¿Quiénes se van más?'], /\b(quienes|que (tipo de )?clientes?) se (va|van) mas\b|\bque (influye|afecta|tienen en comun)\b.*\b(bajas|cancelaciones|se (van|fueron))\b|\bfactores de (las )?(bajas|cancelacion(es)?)\b/],
+  [embudoRenovaciones, ['¿En qué renovación se pierden?'], /\bembudo( de renovaciones)?\b|\b(en )?(que|cual) renovacion se (pierden|van|caen)\b/],
+  [porQueCambio, ['¿Por qué cambió el ingreso?'], null],
   [mesEnQueSeVan, ['¿En qué mes se van?'], /\ba los cuantos meses se van\b/],
   [antiguedad, ['¿Hace cuánto están con nosotros?'], /\b(antiguedad de (los|mis) clientes|clientes por antiguedad)\b/],
   [nuevosSeQuedan, ['¿Los clientes nuevos se quedan más?'], null],

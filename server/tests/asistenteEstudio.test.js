@@ -105,3 +105,13 @@ test('no se mete en otras preguntas', async () => {
   for (const [t, i] of [['¿dónde vive Ana Rojas?', 'cliente'], ['¿cómo pongo la meta?', 'como_se_hace'], ['¿cuánto vendí este mes?', 'finanzas'], ['¿quién me debe?', 'deudas'], ['¿qué cuentas padre vencen?', 'cuentas_padre']]) assert.equal((await pedir(t)).intencion, i, t);
   assert.equal((await pedir('ingresos por plan en noviembre')).intencion, 'planes_vendidos');
 });
+
+test('por qué se van y por qué cambió: los mismos números de las páginas', async () => {
+  const { factoresBaja } = require('../services/factoresBaja'), { arbolIngresos } = require('../services/arbolIngresos');
+  const d = await factoresBaja(), a = await arbolIngresos({ periodo: 'doce', contra: 'anterior', camino: [] });
+  const decir = async (t) => (await responder(t, { id: 1, email: 'a@test.com' })).texto;
+  assert.match(await decir('¿Quiénes se van más?'), new RegExp(d.factores.length ? `${d.seFueron} de ${d.clientes} clientes` : 'Aún no hay'));
+  assert.match(await decir('¿qué clientes se van más?'), /12 meses se fueron|Aún no hay/);
+  assert.match(await decir('embudo de renovaciones'), new RegExp(d.embudo.activaron ? `Activaron ${d.embudo.activaron} ` : 'Aún no hay'));
+  assert.match(await decir('¿Por qué cambió el ingreso?'), a.niveles[0].antes ? /ingreso de 12 meses/ : /24 meses/);
+});

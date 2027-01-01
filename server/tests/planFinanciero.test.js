@@ -57,6 +57,11 @@ describe('probabilidad de renovar', () => {
   });
 });
 
+test('recuperados: cada cliente una vez, el mes en que volvió a pagar', () => {
+  const f = (customerId, fechaRegreso, categoria = 'precio') => ({ customerId, fechaRegreso, categoria });
+  assert.deepEqual(s.recuperadosPorMes([f('1', '2026-03-02'), f('1', '2026-03-02'), f('2', '2026-03-09'), f('3', null), f('4', '2026-04-01'), f('5', '2026-04-01', 'cambio_cuenta')]), { '2026-03': 2, '2026-04': 1 });
+});
+
 describe('caja de 90 días', () => {
   test('un pago que cubre dos pantallas entra una vez; libres, cortesías y vencidas no', () => {
     const c = s.armarCaja({
@@ -112,7 +117,7 @@ describe('meses, meta y punto de equilibrio', () => {
     assert.equal(r.actual.cierreEsperado, 700);
     assert.equal(r.referencia.promedio3, 1000);
     assert.equal(r.referencia.anioAnterior, 700);
-    assert.deepEqual(r.historialMetas, [{ mes: '2026-02', meta: 900, metaActivaciones: null, ingresos: 1000, activaciones: 4 }]);
+    assert.deepEqual(r.historialMetas, [{ mes: '2026-02', meta: 900, metaActivaciones: null, ingresos: 1000, activaciones: 4, metaRenovaciones: null, renovaciones: 0, metaRecuperados: null, recuperados: 0 }]);
   });
 });
 
@@ -161,6 +166,15 @@ describe('API', () => {
     assert.equal((await pedir('PUT', `/metas/${mes}`, { ingresos: -1 })).status, 400);
     await pedir('PUT', `/metas/${mes}`, { ingresos: '500000', activaciones: '' });
     assert.equal((await pedir('GET', '/plan-financiero')).body.meta.ingresos, 500000);
+    await pedir('PUT', `/metas/${mes}`, {});
+    assert.equal(await MetaMes.count(), 0);
+  });
+  test('metas de renovaciones y de recuperados: se guardan solas y se validan', async () => {
+    assert.equal((await pedir('PUT', `/metas/${mes}`, { renovaciones: 2.5 })).status, 400);
+    assert.match((await pedir('PUT', `/metas/${mes}`, { recuperados: -1 })).body.error, /clientes recuperados/);
+    await pedir('PUT', `/metas/${mes}`, { renovaciones: '40', recuperados: '3' });
+    const { meta } = (await pedir('GET', '/plan-financiero')).body;
+    assert.deepEqual([meta.ingresos, meta.activaciones, meta.renovaciones, meta.recuperados], [null, null, 40, 3]);
     await pedir('PUT', `/metas/${mes}`, {});
     assert.equal(await MetaMes.count(), 0);
   });
