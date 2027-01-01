@@ -20,6 +20,7 @@ import { Torta, Ranking, Columnas } from './inventario/GraficasInventario'
 import { causaDelMes, duracionDeIdos, gruposConfiables, recomendaciones, tarjetas, textoDeDiez, textoMes, titular } from './retencion/lecturas'
 import { HALO, etiquetaEnIndices, fmtCorto } from './retencion/etiquetas'
 import { AntiguedadActual, COLORES_PLAN, CurvasPorPlan, MovimientoMensual, RetencionPorAnio } from './retencion/GraficasRetencion'
+import { CascadaClientes } from './retencion/CascadaClientes'
 import { IndicadoresSuscripcion } from './retencion/IndicadoresSuscripcion'
 import { PodrianIrse } from './retencion/PodrianIrse'
 import { PorQueSeVan } from './retencion/PorQueSeVan'
@@ -364,6 +365,7 @@ export default function AnalisisRetencionPage() {
             <Recomendaciones titulo="Qué hacer" items={recos} />
             <div className="space-y-5">
               {data.movimientos?.length > 0 && <MovimientoMensual movimientos={data.movimientos} esMovil={esMovil} />}
+              <CascadaClientes filtros={filtros} movil={esMovil} />
               <div className="grid gap-5 lg:grid-cols-2">
                 <Panel titulo="¿Cuántos siguen con nosotros mes a mes?" totales={todos}
                   detalle="Parte del 100% de los clientes al activar y baja cada vez que alguien no renueva. Los escalones grandes coinciden con el fin de los planes semestral y anual.">

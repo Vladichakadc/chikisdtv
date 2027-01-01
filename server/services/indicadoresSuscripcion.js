@@ -32,7 +32,8 @@ const esLibre = (n) => !txt(n) || /^libre$/i.test(txt(n));
 const claveDe = (v) => `${txt(v.customerId)}|${txt(v.nickname).toLowerCase()}`;
 const resultadoDe = (d) => (d <= GRACIA ? 'tiempo' : d <= TOPE ? 'tarde' : 'perdido');
 
-// Un renglón por cada plan que venció: { vence, plan, cliente, resultado }
+// Un renglón por cada plan que venció: { vence, plan, meses, cliente, resultado,
+// siguiente }, con `siguiente` = { plan, meses } del que pagó después (null si no renovó)
 function vencimientos(ventas, vigentes = new Map(), hoy = todayStr()) {
   const cuentas = new Map();
   for (const v of ventas) {
@@ -49,19 +50,19 @@ function vencimientos(ventas, vigentes = new Map(), hoy = todayStr()) {
   const out = [];
   for (const c of lista) {
     let actual = null;
-    const cerrar = (resultado) => out.push({ vence: actual.vence, plan: actual.plan, cliente: c.cliente || c.k, resultado });
+    const cerrar = (resultado, p) => out.push({ vence: actual.vence, plan: actual.plan, meses: actual.meses, cliente: c.cliente || c.k, resultado, siguiente: p && resultado !== 'perdido' ? { plan: p.plan, meses: p.meses } : null });
     for (const p of c.pagos) {
       if (!actual) { actual = { vence: sumarMesesDia(p.fecha, p.meses), meses: p.meses, plan: p.plan }; continue; }
       const d = dias(actual.vence, p.fecha);
       if (d < (actual.meses > 1 ? -30 : -12)) continue;
-      cerrar(resultadoDe(d));
+      cerrar(resultadoDe(d), p);
       actual = { vence: sumarMesesDia(d > 0 ? p.fecha : actual.vence, p.meses), meses: p.meses, plan: p.plan };
     }
     if (dias(actual.vence, hoy) <= GRACIA) continue;
     if ((vigentes.get(c.k) || '') > actual.vence) continue;
     // Siguió con otro nickname: la cuenta nueva empieza donde terminó esta
-    const sigue = c.cliente && deCliente.get(c.cliente).filter(o => o !== c).map(o => dias(actual.vence, o.pagos[0].fecha)).filter(d => d >= -12 && d <= TOPE).sort((a, b) => a - b)[0];
-    cerrar(sigue === undefined || sigue === '' ? 'perdido' : resultadoDe(sigue));
+    const sigue = c.cliente && deCliente.get(c.cliente).filter(o => o !== c).map(o => ({ p: o.pagos[0], d: dias(actual.vence, o.pagos[0].fecha) })).filter(x => x.d >= -12 && x.d <= TOPE).sort((a, b) => a.d - b.d)[0];
+    if (sigue) cerrar(resultadoDe(sigue.d), sigue.p); else cerrar('perdido');
   }
   return out.filter(v => v.vence <= hoy);
 }
@@ -71,12 +72,30 @@ function resumir(l) {
   return { vencian: l.length, tiempo, tarde, perdidos, renovacion: pct(tiempo + tarde, l.length), recuperacion: pct(tarde, tarde + perdidos) };
 }
 
+// ¿A qué plan se pasan al renovar? Sube quien toma uno más largo. Un mismo cliente
+// puede aparecer varias veces: cuenta renovaciones, no personas.
+function cambiosDePlan(l) {
+  const tipo = (v) => (!v.siguiente ? 'perdido' : v.siguiente.meses > v.meses ? 'sube' : v.siguiente.meses < v.meses ? 'baja' : 'igual');
+  const contarTipos = (x) => x.reduce((s, v) => { s[tipo(v)] += 1; return s; }, { total: x.length, sube: 0, igual: 0, baja: 0, perdido: 0 });
+  const pasos = new Map();
+  for (const v of l) {
+    if (['perdido', 'igual'].includes(tipo(v)) || v.siguiente.plan === v.plan) continue;
+    const k = `${v.plan}|${v.siguiente.plan}`, p = pasos.get(k) || { de: v.plan, a: v.siguiente.plan, tipo: tipo(v), veces: 0, ids: new Set() };
+    p.veces += 1; p.ids.add(v.cliente); pasos.set(k, p);
+  }
+  return {
+    ...contarTipos(l),
+    planes: [...new Set(l.map(v => v.plan))].map(nombre => ({ nombre, ...contarTipos(l.filter(v => v.plan === nombre)) })).sort((a, b) => b.total - a.total),
+    pasos: [...pasos.values()].map(({ ids, ...p }) => ({ ...p, clientes: ids.size })).sort((a, b) => b.veces - a.veces),
+  };
+}
+
 function calcularRenovacion(ventas, vigentes, hoy) {
   const l = vencimientos(ventas, vigentes, hoy), mesHoy = hoy.slice(0, 7), atras = (n) => sumarMesesDia(hoy, -n);
   const entre = (a, b) => l.filter(v => v.vence > a && v.vence <= b), doce = entre(atras(12), hoy);
   return {
-    hoy, lista: l, doce: resumir(doce), antes: resumir(entre(atras(24), atras(12))),
-    meses: Array.from({ length: 12 }, (_, i) => { const mes = sumarMeses(mesHoy, i - 11); return { mes, parcial: mes === mesHoy, ...resumir(l.filter(v => v.vence.startsWith(mes))) }; }),
+    hoy, lista: l, cambios: cambiosDePlan(doce), doce: resumir(doce), antes: resumir(entre(atras(24), atras(12))),
+    meses: Array.from({ length: 12 }, (_, i) => { const mes = sumarMeses(mesHoy, i - 11); return { mes, parcial: mes === mesHoy, ingresos: Math.round(ventas.filter(v => dia(v.fecha).startsWith(mes) && dia(v.fecha) <= hoy && esPago(v)).reduce((s, v) => s + (Number(v.precioVenta) || 0), 0)), ...resumir(l.filter(v => v.vence.startsWith(mes))) }; }),
     planes: [...new Set(doce.map(v => v.plan))].map(plan => ({ nombre: plan, ...resumir(doce.filter(v => v.plan === plan)) })).sort((a, b) => b.vencian - a.vencian),
   };
 }
@@ -125,4 +144,4 @@ async function indicadoresSuscripcion() {
   };
 }
 
-module.exports = { indicadoresSuscripcion, renovacion, equiposEnUso, abandonoMensual, calcularRenovacion, vencimientos, resumir, GRACIA, TOPE };
+module.exports = { indicadoresSuscripcion, renovacion, equiposEnUso, abandonoMensual, calcularRenovacion, cambiosDePlan, vencimientos, resumir, GRACIA, TOPE };

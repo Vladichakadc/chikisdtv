@@ -33,6 +33,7 @@ const { resumenDia } = require('./resumenDia');
 const { bajasActivas } = require('./bajasActivas');
 const { anioPasado } = require('./superados');
 const { riesgo } = require('./riesgo');
+const { consultasGraficos } = require('./consultasGraficos');
 const { consultasPaneles } = require('./consultasPaneles');
 const { consultasPaginas } = require('./consultasPaginas');
 const { comoEnEquipo, mensajeCliente } = require('./mensajeCliente');
@@ -58,7 +59,7 @@ const consultas = {
   ...consultasModulos,
   ...consultasRegistro,
   ...consultasAnalisis, ...consultasContador,
-  ...consultasPaginas, ...consultasPaneles,
+  ...consultasPaginas, ...consultasPaneles, ...consultasGraficos,
   explorar: (texto) => explorar(texto),
   async investigar(texto, { clienteId, nombre } = {}) {
     if (clienteId) return investigar(texto, { clienteId });
