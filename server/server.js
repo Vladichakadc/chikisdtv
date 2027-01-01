@@ -220,7 +220,7 @@ async function seedDevicesFromVentas() {
     // ALTER dirigido e idempotente — debe correr ANTES de seedDevicesFromVentas,
     // que hace el primer SELECT del modelo y falla si falta alguna columna.
     await ensureVentasEquiposSchema();
-    // "Individual" y "Final" son el mismo tipo de cliente: todo queda como "Final".
+    // "Individual", "Familiar" y "Final" son el mismo tipo de cliente: todo queda como "Final".
     // Si falla, la app arranca igual y se vuelve a intentar en el próximo arranque.
     try {
       for (const c of await unificarTiposGuardados(sequelize, asegurarCopiaDeHoy)) console.log(`[MIGRACION] Tipo de cliente en ${c.tabla}: ${c.n} "${c.antes}" quedaron como "${c.ahora}".`);

@@ -87,7 +87,7 @@ router.get('/bajas/nicknames', asyncHandler(async (_req, res) => {
 
     // Tipo Pantalla derivado del número de pantallas
     const np = p.pantallas || 1;
-    data.tipoPantalla = np === 1 ? 'Final' : np <= 3 ? 'Familiar' : 'Revendedor';
+    data.tipoPantalla = np <= 3 ? 'Final' : 'Revendedor';
 
     // Enriquecer con datos de bajas previas
     const hist = bajasHist.find(b => b.nickname && b.nickname.trim() === nick);

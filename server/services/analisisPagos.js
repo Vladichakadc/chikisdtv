@@ -44,7 +44,7 @@ const medioNormal = (m) => {
   return t;
 };
 const esUSD = (m) => /(^|[^a-z])(usd|d[oó]lar|paypal|western?\s*union)/i.test(String(m || ''));
-// "Individual" y "Final" son el mismo tipo de cliente (utils/tipoCliente.js)
+// "Individual", "Familiar" y "Final" son el mismo tipo de cliente (utils/tipoCliente.js)
 const tipoClienteDe = (t) => {
   const s = String(unificarTipoCliente(t) || '').trim().toLowerCase();
   return s ? s[0].toUpperCase() + s.slice(1) : 'Sin tipo';
