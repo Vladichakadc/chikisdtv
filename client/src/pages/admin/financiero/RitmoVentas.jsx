@@ -7,6 +7,7 @@ import { ChartInsight } from '../dashboard/biShared'
 import { Caja, EJE, Leyenda, Vacio, cuadricula } from '../inventario/GraficasInventario'
 import { fmtPesos, nombreMes } from '../pagos/lecturas'
 import { RotuloBarra, espaciados, tickMes } from './GraficasFinanciero'
+import { sumaDe } from '../../../utils/totales'
 import { COLOR } from './lecturas'
 import { FASES, VARIABLES, compararVariables, leerRitmo, nombreTramo, ritmoVentas, textoCambio, variable } from './ritmoVentas'
 
@@ -29,7 +30,10 @@ function UnaVariable({ r, v, vista, movil }) {
   const rotular = espaciados(filas.length, movil ? 6 : 14)
   const rotulo = esCambio ? (x) => textoCambio(v, Math.round(x)) : v.rotulo
   const color = (x) => (!esCambio ? (x < 0 ? COLOR.perdida : v.color) : (x > 0) !== !!v.alReves ? COLOR.ganancia : COLOR.perdida)
+  // Solo se suma lo que se puede sumar: el ticket, el margen y los cambios no
+  const suma = vista === 'valor' && v.suma ? sumaDe(filas, 'valor') : 0
   return (<>
+    {suma !== 0 && <p className="mb-2 text-[13px] text-slate-600">Total de estos meses <strong className="dash-num ml-1 text-xl font-bold tabular-nums text-brand-accent">{v.formato(suma)}</strong></p>}
     <ResponsiveContainer width="100%" height={movil ? 250 : 290}>
       <ComposedChart key={v.clave + vista} data={filas} margin={margenes}>
         {cuadricula({ vertical: false })}

@@ -66,7 +66,7 @@ export function Inversionistas({ bi, retencion, operacion, concentracion, movil 
         <Panel titulo="Ingreso recurrente mensual" detalle="MRR de cada mes, hasta hoy">
           <LineaMensual datos={d.mrr} campo="mrr" formato={fmtPesosCorto} color={COLOR.licencias} area desdeCero movil={movil} vacio="Se necesitan al menos dos meses." />
         </Panel>
-        <Panel titulo="Clientes que llegan y que se van" detalle="Últimos 12 meses, hasta hoy">
+        <Panel titulo="Clientes que llegan y que se van" totales={c ? [['Llegaron', String(c.llegan)], ['Se fueron', String(c.seVan)]] : undefined} detalle="Últimos 12 meses, hasta hoy">
           <LleganYSeVan c={c} movil={movil} />
         </Panel>
         <Panel titulo="¿Cuánto deja cada pantalla al mes?" detalle="Licencias, promedio de los últimos 12 meses">

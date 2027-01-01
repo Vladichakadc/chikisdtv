@@ -7,6 +7,7 @@ import { Panel, SelectorMedida } from '../../../components/ui/Panel'
 import { DataTable } from '../../../components/ui/DataTable'
 import { fmtPesos, nombreMes } from '../pagos/lecturas'
 import { IngresoRepartido } from './GraficasFinanciero'
+import { sumaDe, total } from '../../../utils/totales'
 import { PLANES_REPARTO, mesesDelReparto } from './lecturas'
 
 const COLUMNAS = [
@@ -21,6 +22,7 @@ export function RepartoMensual({ datos, filtros, movil }) {
   const [vista, setVista] = useState('planes')
   const [tabla, setTabla] = useState(false)
   const { actual: a } = datos
+  const meses = mesesDelReparto(datos.serie, filtros, movil)
   const cifras = [
     ['Cobrado este mes', fmtPesos(a?.cobrado || 0), 'lo que entró a caja, completo'],
     ['Le corresponde a este mes', fmtPesos(a?.repartido || 0), 'si cada pago se reparte en sus meses'],
@@ -29,6 +31,7 @@ export function RepartoMensual({ datos, filtros, movil }) {
   return (
     <Panel titulo="¿Cómo se vería el ingreso mes a mes?" className="lg:col-span-2"
       detalle="Licencias: cada pago repartido en los meses que cubre, con los de regalo. El semestral en 7 (6 + 1), el anual en 14 (12 + 2) y las promociones igual. Es solo una vista: los ingresos de arriba no cambian."
+      totales={[...total(sumaDe(meses, 'repartido'), fmtPesos, 'Repartido en estos meses'), ...(vista === 'cobrado' ? total(sumaDe(meses, 'cobrado'), fmtPesos, 'Cobrado en estos meses') : [])]}
       accion={<SelectorMedida opciones={[['planes', 'Por plan'], ['cobrado', 'Contra lo cobrado']]} valor={vista} onChange={setVista} />}>
       <dl className="grid gap-3 sm:grid-cols-3 mb-4">
         {cifras.map(([titulo, valor, nota]) => (
@@ -39,7 +42,7 @@ export function RepartoMensual({ datos, filtros, movil }) {
           </div>
         ))}
       </dl>
-      <IngresoRepartido filas={mesesDelReparto(datos.serie, filtros, movil)} vista={vista} movil={movil} />
+      <IngresoRepartido filas={meses} vista={vista} movil={movil} />
       <p className="text-[11px] text-slate-500 mt-1">Las tres cifras son de hoy y no cambian con el año ni el mes elegidos.</p>
       <button type="button" onClick={() => setTabla(t => !t)} aria-expanded={tabla} className="mt-3 text-sm font-semibold text-emerald-700 hover:underline">{tabla ? 'Ocultar detalle' : 'Ver detalle por mes'}</button>
       {tabla && (

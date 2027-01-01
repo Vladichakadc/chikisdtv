@@ -17,6 +17,7 @@ import { titular, tarjetas, recomendaciones, fmtPesos, fmtPesosCorto, fmtCompact
 import { EvolucionMensual, AnioContraAnio, MediosDePago, MixDePlanes, DiasDePago, MapaEstacionalidad, ConcentracionClientes } from './pagos/GraficasPagos'
 import { FiltrosPagos, FILTROS_VACIOS, aParametros, textoPeriodo, alternar, filtrosActivos } from './pagos/FiltrosPagos'
 import { filtrosIniciales } from '../../utils/filtrosGuardados'
+import { sumaDe, total } from '../../utils/totales'
 
 // Análisis de Pagos: "¿cuánto entra, cuándo, por qué canal, de qué planes y de
 // quién?". Datos y reglas: GET /admin/payments/analisis
@@ -114,6 +115,10 @@ export default function AnalisisPagosPage() {
   const enPesos = medida === 'ingresos'
   const tortaTipo = Object.keys(COLORES_TORTA).map(t => ({ nombre: NOMBRE_TIPO[t], color: COLORES_TORTA[t], valor: sel.porTipo[t][medida] })).filter(t => t.valor > 0)
   const tortaMoneda = [{ nombre: 'Pesos', color: '#2a6fd6', valor: sel.ingresos - d.usd.ingresos }, { nombre: 'Dólares', color: '#c2500a', valor: d.usd.ingresos }].filter(t => t.valor > 0)
+  // La gráfica por mes trae 24 meses para comparar; el total es solo de lo elegido
+  const doce = filtros.periodo === '12m'
+  const recaudo = total(sel.ingresos, fmtPesos)
+  const acumuladoDe = (c) => c.puntos.filter(p => p != null).at(-1)
   // Filtrar tocando las gráficas
   const porMedio = (m) => setFiltros(f => ({ ...f, medios: alternar(f.medios, m) }))
   const porPlan = (p) => setFiltros(f => ({ ...f, planes: alternar(f.planes, p) }))
@@ -156,15 +161,15 @@ export default function AnalisisPagosPage() {
         <Recomendaciones titulo="Qué hacer con lo que muestran los pagos" detalle="Según el mes en curso y los últimos 12 meses" items={recos} />
         {sinDatos || (
           <div className={cn('grid gap-5 lg:grid-cols-2 transition-opacity', cargando && 'opacity-60')}>
-            <Panel titulo="¿Cuánto entra cada mes?" detalle={`Recaudo por mes y tipo de pago · ${filtros.periodo === '12m' ? `últimos ${movil ? 12 : 24} meses` : etiqueta}. Toca un mes para filtrarlo.`} className="lg:col-span-2">
+            <Panel titulo="¿Cuánto entra cada mes?" totales={total(sel.ingresos, fmtPesos, doce ? 'Total de los últimos 12 meses' : 'Total')} detalle={`Recaudo por mes y tipo de pago · ${filtros.periodo === '12m' ? `últimos ${movil ? 12 : 24} meses` : etiqueta}. Toca un mes para filtrarlo.`} className="lg:col-span-2">
               <EvolucionMensual serie={data.serie} movil={movil && filtros.periodo === '12m'} compacto={movil} onMes={porMes} tiposActivos={filtros.tipos} onTipo={porTipo} />
             </Panel>
-            <Panel titulo="¿Renovaciones o clientes nuevos?" detalle={`${enPesos ? 'Recaudo' : 'Cantidad de pagos'} por tipo de pago · ${etiqueta}`}
+            <Panel titulo="¿Renovaciones o clientes nuevos?" totales={enPesos ? recaudo : total(sel.ventas, pagosTxt)} detalle={`${enPesos ? 'Recaudo' : 'Cantidad de pagos'} por tipo de pago · ${etiqueta}`}
               accion={<SelectorMedida opciones={[['ingresos', 'Recaudo'], ['ventas', 'Pagos']]} valor={medida} onChange={setMedida} />}>
               <Torta movil={movil} datos={tortaTipo} formato={enPesos ? fmtPesos : pagosTxt}
                 centro={enPesos ? { valor: fmtPesosCorto(sel.ingresos), texto: 'recaudo' } : { valor: sel.ventas.toLocaleString('es-CO'), texto: 'pagos' }} />
             </Panel>
-            <Panel titulo="¿Vamos mejor que el año pasado?" detalle={`Recaudo acumulado de enero a cada mes, por año${filtros.meses.length ? ' (solo los meses elegidos)' : ''}`}>
+            <Panel titulo="¿Vamos mejor que el año pasado?" totales={data.comparativo.flatMap(c => total(acumuladoDe(c), fmtPesos, c.anio))} detalle={`Recaudo acumulado de enero a cada mes, por año${filtros.meses.length ? ' (solo los meses elegidos)' : ''}`}>
               <AnioContraAnio comparativo={data.comparativo} movil={movil} />
             </Panel>
           </div>
@@ -174,13 +179,13 @@ export default function AnalisisPagosPage() {
       <PanelPestana clave="medios" activa={pestana}>
         {sinDatos || (
           <div className={cn('grid gap-5 lg:grid-cols-2 transition-opacity', cargando && 'opacity-60')}>
-            <Panel titulo="¿Por dónde entra la plata?" detalle={`Recaudo por medio de pago · ${etiqueta}. Toca un medio para filtrarlo.`}>
+            <Panel titulo="¿Por dónde entra la plata?" totales={recaudo} detalle={`Recaudo por medio de pago · ${etiqueta}. Toca un medio para filtrarlo.`}>
               <MediosDePago medios={d.medios} orden={data.opciones.medios} movil={movil} activos={filtros.medios} onElegir={porMedio} />
             </Panel>
-            <Panel titulo="¿En qué moneda te pagan?" detalle={`Recaudo en pesos COP · dólares: USD, PayPal y Western Union · ${etiqueta}`}>
+            <Panel titulo="¿En qué moneda te pagan?" totales={recaudo} detalle={`Recaudo en pesos COP · dólares: USD, PayPal y Western Union · ${etiqueta}`}>
               <Torta movil={movil} datos={tortaMoneda} formato={fmtPesos} centro={{ valor: fmtPct(d.usd.pct, 1), texto: 'en dólares' }} />
             </Panel>
-            <Panel className="lg:col-span-2" titulo="¿Qué planes pagan más?" detalle={`Recaudo, participación y ticket por tipo de plan · ${etiqueta}. Toca un plan para filtrarlo.`}>
+            <Panel className="lg:col-span-2" titulo="¿Qué planes pagan más?" totales={recaudo} detalle={`Recaudo, participación y ticket por tipo de plan · ${etiqueta}. Toca un plan para filtrarlo.`}>
               <MixDePlanes planes={d.planes} movil={movil} activos={filtros.planes} onElegir={porPlan} />
             </Panel>
           </div>
@@ -190,12 +195,12 @@ export default function AnalisisPagosPage() {
       <PanelPestana clave="clientes" activa={pestana}>
         {sinDatos || (
           <div className={cn('grid gap-5 lg:grid-cols-2 transition-opacity', cargando && 'opacity-60')}>
-            <Panel titulo="¿De quién depende el recaudo?"
+            <Panel titulo="¿De quién depende el recaudo?" totales={recaudo}
               detalle={`Clientes que más pagaron · ${etiqueta}. El 80 % lo hacen ${d.clientes.n80} de ${d.clientes.total} clientes; los 10 primeros, el ${Math.round(d.clientes.pctTop10 || 0)} %.`}
               className="lg:col-span-2">
               <ConcentracionClientes clientes={d.clientes} movil={movil} />
             </Panel>
-            <Panel className="lg:col-span-2" titulo="¿Qué tipo de cliente paga más?" detalle={`Recaudo por tipo de cliente · ${etiqueta}`}>
+            <Panel className="lg:col-span-2" titulo="¿Qué tipo de cliente paga más?" totales={recaudo} detalle={`Recaudo por tipo de cliente · ${etiqueta}`}>
               <Ranking datos={d.tiposCliente.filter(t => t.ingresos > 0)} campo="nombre" valor="ingresos" formato={fmtPesosCorto} color="#7c4ddb" movil={movil}
                 detalle={(t) => [`${fmtPesos(t.ingresos)} (${fmtPct(t.pct, 1)})`, pagosTxt(t.ventas), `Ticket: ${fmtPesos(t.ticket)}`]} vacio="Sin pagos." />
             </Panel>
@@ -206,14 +211,14 @@ export default function AnalisisPagosPage() {
       <PanelPestana clave="meses" activa={pestana}>
         {sinDatos || (
           <div className={cn('grid gap-5 lg:grid-cols-2 transition-opacity', cargando && 'opacity-60')}>
-            <Panel titulo="¿Qué días del mes pagan?" detalle={`Recaudo según el día del pago · ${etiqueta}`}>
+            <Panel titulo="¿Qué días del mes pagan?" totales={recaudo} detalle={`Recaudo según el día del pago · ${etiqueta}`}>
               <DiasDePago dias={d.dias} movil={movil} />
             </Panel>
-            <Panel titulo="Ticket promedio por mes" detalle={`Pesos por pago · M = millones y k = miles.${notaMeses}`}>
+            <Panel titulo="Ticket promedio por mes" totales={total(sel.ticket, fmtPesos, 'Promedio')} detalle={`Pesos por pago · M = millones y k = miles.${notaMeses}${notaMeses && ' El promedio es de todo lo elegido.'}`}>
               <Columnas datos={mesesVista} campo="mes" valor="ticket" formato={fmtCompacto} color="#2a6fd6" etiqueta={etiquetaMes}
                 detalle={(m) => [nombreMes(m.mes), `Ticket: ${fmtPesos(m.ticket)}`, pagosTxt(m.ventas)]} vacio="Sin pagos en estos meses." />
             </Panel>
-            <Panel titulo="¿En qué meses entra más?" detalle="Recaudo por año y mes (estacionalidad). Toca una celda para ver ese mes." className="lg:col-span-2">
+            <Panel titulo="¿En qué meses entra más?" totales={total(sumaDe(data.estacionalidad, 'total'), fmtPesos, doce ? 'Total de todos los años' : 'Total')} detalle="Recaudo por año y mes (estacionalidad). Toca una celda para ver ese mes." className="lg:col-span-2">
               <MapaEstacionalidad estacionalidad={data.estacionalidad} onMes={porMes} />
             </Panel>
             <Panel titulo="Detalle por mes" detalle={`Toca un encabezado para ordenar · ${etiqueta}${mesesSel.some(m => m.parcial) ? '. * Mes en curso, incompleto' : ''}`} className="lg:col-span-2">
