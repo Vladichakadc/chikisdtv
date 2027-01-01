@@ -35,12 +35,22 @@ describe('factores de las bajas', () => {
     assert.equal(x.sinDato, 1);
     assert.equal(compararGrupos([...Array(3).fill(c(false, 'a')), ...Array(3).fill(c(true, 'a')), ...Array(6).fill(c(true, 'b'))], k => k.g).grupos.some(g => g.clara), false);
   });
-  test('una falla de después de irse no cuenta, ni quien se fue antes de anotarlas', () => {
-    const fallas = [{ customerId: 'a0', fecha: '2026-10-01' }, ...Array.from({ length: 6 }, (_, i) => ({ customerId: null, clientes: JSON.stringify([`b${30 + i}`]), fecha: '2026-10-02' })), { customerId: null, clientes: 'roto', fecha: '2026-10-03' }];
+  test('fallas: los mismos 90 días finales para todos, y solo si ya se anotaban', () => {
+    // Los que siguen tuvieron fallas hace meses; los que se fueron en abril, justo antes de irse
+    const fallas = [{ customerId: null, clientes: 'roto', fecha: '2025-12-01' }, ...Array.from({ length: 15 }, (_, i) => ({ customerId: `a${i}`, fecha: '2026-03-20' })), ...Array.from({ length: 17 }, (_, i) => ({ customerId: null, clientes: JSON.stringify([`b${23 + i}`]), fecha: '2026-02-01' })), { customerId: 'a0', fecha: '2026-10-01' }];
     const x = de(calcular(ventas, { fallas }).f, 'fallas');
-    assert.equal(x.clientes, 22); // solo quienes seguían en octubre
-    assert.equal(x.grupos.find(g => g.nombre === 'Tuvo fallas').clientes, 6);
-    assert.equal(de(calcular(ventas).f, 'fallas'), undefined); // sin fallas anotadas no hay nada que decir
+    assert.deepEqual(x.grupos.map(g => [g.nombre, g.clientes, g.seFueron, g.clara]), [['Tuvo fallas al final', 15, 15, true], ['Sin fallas al final', 25, 3, true]]);
+    // Si se empezó a anotar en febrero, de quien se fue en abril no se conocen sus 90 días
+    assert.equal(calcular(ventas, { fallas: fallas.slice(1) }).f.factores.some(k => k.clave === 'fallas'), false);
+    assert.equal(de(calcular(ventas).f, 'fallas'), undefined);
+  });
+  test('equipo comprado: cuenta el del comienzo, no el que compró por quedarse', () => {
+    const equipos = [...Array.from({ length: 8 }, (_, i) => ({ customerId: `a${i}`, fecha: '2026-01-06' })), { customerId: 'b39', fecha: '2026-11-01' }];
+    assert.equal(de(calcular(ventas, { equipos }).f, 'compro').grupos.find(g => g.nombre.startsWith('Te compró')).clientes, 8);
+  });
+  test('un país escrito de varias maneras es uno solo', () => {
+    const fichas = Array.from({ length: 40 }, (_, i) => ({ customerId: i < 20 ? `a${i}` : `b${i}`, pais: i < 20 ? 'Honduras' : i % 2 ? 'colombia' : 'Colombia' }));
+    assert.deepEqual(de(calcular(ventas, { fichas }).f, 'pais').grupos.map(g => [g.nombre, g.clientes]), [['Honduras', 20], ['Colombia', 20]]);
   });
   test('la antigüedad es la de antes: haber durado poco no se cuenta como causa', () => {
     const viejos = Array.from({ length: 6 }, (_, i) => [v(`z${i}`, '2024-06-05', 'Activacion Pantalla', { tipoPlan: 'Plan Anual' }), v(`z${i}`, '2025-08-05', 'Renovacion', { tipoPlan: 'Plan Anual' }), v(`z${i}`, '2026-10-05', 'Renovacion', { tipoPlan: 'Plan Anual' })]).flat();
