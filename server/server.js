@@ -9,7 +9,7 @@ const bcrypt = require('bcryptjs');
 const path = require('path');
 const fs = require('fs');
 const sequelize = require('./config/database');
-const { Client, Plan, CostoPantalla, Planificador, Recordatorio, FallaCuenta, TablaCliente } = require('./models');
+const { Client, Plan, CostoPantalla, Planificador, Recordatorio, FallaCuenta, TablaCliente, MetaMes } = require('./models');
 const { withRLS } = require('./middleware/rlsContext');
 
 const authRoutes = require('./routes/auth');
@@ -213,6 +213,8 @@ async function seedDevicesFromVentas() {
     await ensureModelColumns(Recordatorio);
     // fallas_cuenta ganó cliente, causa y solución (página Fallas y Soporte)
     await ensureModelColumns(FallaCuenta);
+    // MetaMes ganó renovaciones y recuperados
+    await ensureModelColumns(MetaMes);
     // ventas_equipos también ganó columnas tarde (costo, serial, garantia):
     // ALTER dirigido e idempotente — debe correr ANTES de seedDevicesFromVentas,
     // que hace el primer SELECT del modelo y falla si falta alguna columna.

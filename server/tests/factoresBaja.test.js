@@ -52,10 +52,12 @@ describe('factores de las bajas', () => {
     const fichas = Array.from({ length: 40 }, (_, i) => ({ customerId: i < 20 ? `a${i}` : `b${i}`, pais: i < 20 ? 'Honduras' : i % 2 ? 'colombia' : 'Colombia' }));
     assert.deepEqual(de(calcular(ventas, { fichas }).f, 'pais').grupos.map(g => [g.nombre, g.clientes]), [['Honduras', 20], ['Colombia', 20]]);
   });
-  test('la antigüedad es la de antes: haber durado poco no se cuenta como causa', () => {
-    const viejos = Array.from({ length: 6 }, (_, i) => [v(`z${i}`, '2024-06-05', 'Activacion Pantalla', { tipoPlan: 'Plan Anual' }), v(`z${i}`, '2025-08-05', 'Renovacion', { tipoPlan: 'Plan Anual' }), v(`z${i}`, '2026-10-05', 'Renovacion', { tipoPlan: 'Plan Anual' })]).flat();
-    const a = de(calcular([...ventas, ...viejos]).f, 'antiguedad');
-    assert.deepEqual(a.grupos.map(g => [g.nombre, g.clientes, g.pct]), [['Llegó en estos 12 meses', 40, 45], ['Llevaba 1 a 2 años', 6, 0]]);
+  test('antigüedad: la de hace 12 meses, y solo de quienes ya estaban', () => {
+    const anual = (id, ...fechas) => fechas.map((f, i) => v(id, f, i ? 'Renovacion' : 'Activacion Pantalla', { tipoPlan: 'Plan Anual' }));
+    const viejos = Array.from({ length: 6 }, (_, i) => anual(`z${i}`, '2024-06-05', '2025-08-05', '2026-10-05')).flat(), idos = Array.from({ length: 6 }, (_, i) => anual(`y${i}`, '2025-03-05')).flat();
+    const a = de(calcular([...ventas, ...viejos, ...idos]).f, 'antiguedad');
+    assert.equal(a.clientes, 12); // los 40 que llegaron este año no entran
+    assert.deepEqual(a.grupos.map(g => [g.nombre, g.clientes, g.pct]), [['Llevaba menos de 1 año', 6, 100], ['Llevaba 1 a 2 años', 6, 0]]);
   });
   test('sin clientes no falla', () => {
     const { f } = calcular([]);
