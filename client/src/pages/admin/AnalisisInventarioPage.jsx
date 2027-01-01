@@ -18,6 +18,7 @@ import { resumenInventario } from './inventario/resumenInventario'
 import { filtrarInventario, opcionesFiltros, porEstado, porReferencia, porProveedor, porMes, antiguedadBodega, composicionCosto, SIN_FECHA } from './inventario/analisisInventario'
 import { Torta, ExistenciasPorReferencia, CapitalYGanancia, Ranking, ComprasYVentas, Antiguedad, Vacio } from './inventario/GraficasInventario'
 import { filtrosIniciales } from '../../utils/filtrosGuardados'
+import { sumaDe, total } from '../../utils/totales'
 
 const SIN_FILTROS = { estados: [], referencias: [], proveedores: [], meses: [] }
 const MAX_REFERENCIAS = 10
@@ -76,7 +77,10 @@ export default function AnalisisInventarioPage() {
 
   const { resumen: r } = d
   const top = d.referencias.slice(0, MAX_REFERENCIAS)
-  const notaTop = d.referencias.length > MAX_REFERENCIAS ? ` Las ${MAX_REFERENCIAS} con más inversión; todas están en la tabla.` : ''
+  const notaTop = d.referencias.length > MAX_REFERENCIAS ? ` Las ${MAX_REFERENCIAS} con más inversión; el total las incluye todas.` : ''
+  const unidades = (v) => plural(v, 'unidad', 'unidades')
+  const costoConPrecio = sumaDe(d.referencias, 'costoConPrecio')
+  const utilidadTodas = costoConPrecio && (sumaDe(d.referencias, 'ventaConPrecio') / costoConPrecio - 1) * 100
   const conMargen = top.filter(x => x.margenPct != null).sort((a, b) => b.margenPct - a.margenPct)
 
   const sinDatos = !loading && filas.length === 0 && (
@@ -120,13 +124,13 @@ export default function AnalisisInventarioPage() {
         {sinDatos}
         {listo && (
           <div className="grid gap-5 lg:grid-cols-2">
-            <Panel titulo="¿En qué estado está el inventario?" detalle={medida === 'unidades' ? 'Unidades por estado' : 'Inversión COP por estado'}
+            <Panel titulo="¿En qué estado está el inventario?" totales={medida === 'unidades' ? total(r.unidades, unidades) : total(r.inversion, formatCurrency)} detalle={medida === 'unidades' ? 'Unidades por estado' : 'Inversión COP por estado'}
               accion={<SelectorMedida opciones={[['unidades', 'Unidades'], ['inversion', 'Inversión']]} valor={medida} onChange={setMedida} />}>
               <Torta movil={movil} datos={d.estados.map(e => ({ ...e, valor: e[medida] }))}
                 formato={medida === 'unidades' ? (v) => plural(v, 'unidad', 'unidades') : formatCurrency}
                 centro={medida === 'unidades' ? { valor: r.unidades.toLocaleString('es-CO'), texto: 'unidades' } : { valor: fmtPesosCorto(r.inversion), texto: 'invertidos' }} />
             </Panel>
-            <Panel titulo="¿Cuánto lleva guardado?" detalle="Capital en bodega según los días desde la compra">
+            <Panel titulo="¿Cuánto lleva guardado?" totales={total(r.capitalBodega, formatCurrency)} detalle="Capital en bodega según los días desde la compra">
               {d.antiguedad.hay ? <Antiguedad tramos={d.antiguedad.tramos} /> : <Vacio>No hay equipos en bodega con los filtros actuales.</Vacio>}
             </Panel>
           </div>
@@ -137,13 +141,13 @@ export default function AnalisisInventarioPage() {
         {sinDatos}
         {listo && (
           <div className="grid gap-5 lg:grid-cols-2">
-            <Panel titulo="Existencias por referencia" detalle={`Unidades por estado; el total va entre paréntesis.${notaTop}`}>
+            <Panel titulo="Existencias por referencia" totales={total(r.unidades, unidades)} detalle={`Unidades por estado; el total va entre paréntesis.${notaTop}`}>
               <ExistenciasPorReferencia datos={top} movil={movil} />
             </Panel>
-            <Panel titulo="Capital y ganancia por referencia" detalle={`Solo equipos en bodega, en pesos.${notaTop}`}>
+            <Panel titulo="Capital y ganancia por referencia" totales={[...total(r.capitalBodega, formatCurrency, 'Capital'), ...total(r.gananciaPotencial, formatCurrency, 'Ganancia')]} detalle={`Solo equipos en bodega, en pesos.${notaTop}`}>
               <CapitalYGanancia datos={top} movil={movil} />
             </Panel>
-            <Panel className="lg:col-span-2" titulo="¿Qué referencia deja más utilidad?" detalle={`Ganancia sobre el costo, a precio sugerido.${notaTop}`}>
+            <Panel className="lg:col-span-2" titulo="¿Qué referencia deja más utilidad?" totales={total(utilidadTodas, (v) => fmtPct(v, 1), 'Entre todas')} detalle={`Ganancia sobre el costo, a precio sugerido.${notaTop}`}>
               <Ranking datos={conMargen} campo="referencia" valor="margenPct" formato={(v) => fmtPct(v, 1)} eje={(v) => fmtPct(v)} color="#16a34a" movil={movil}
                 detalle={(x) => [`Utilidad: ${fmtPct(x.margenPct, 1)}`, plural(x.unidades, 'unidad', 'unidades')]} vacio="Ningún equipo filtrado tiene costo y precio sugerido." />
             </Panel>
@@ -158,16 +162,16 @@ export default function AnalisisInventarioPage() {
         {sinDatos}
         {listo && (
           <div className="grid gap-5 lg:grid-cols-2">
-            <Panel titulo="¿De qué se compone el costo?" detalle={d.costo.equipos > 0 ? `${plural(d.costo.equipos, 'unidad importada', 'unidades importadas')} con costo en USD y TRM, en pesos` : 'Equipos importados'}>
+            <Panel titulo="¿De qué se compone el costo?" totales={total(sumaDe(d.costo.partes, 'valor'), formatCurrency)} detalle={d.costo.equipos > 0 ? `${plural(d.costo.equipos, 'unidad importada', 'unidades importadas')} con costo en USD y TRM, en pesos` : 'Equipos importados'}>
               {d.costo.partes.length > 0
                 ? <Torta movil={movil} datos={d.costo.partes} formato={formatCurrency} centro={{ valor: fmtPesosCorto(d.costo.partes.reduce((s, p) => s + p.valor, 0)), texto: 'costo total' }} />
                 : <Vacio>Ningún equipo filtrado tiene costo en USD y TRM registrados.</Vacio>}
             </Panel>
-            <Panel titulo="Inversión por proveedor" detalle="Costo total en pesos">
+            <Panel titulo="Inversión por proveedor" totales={total(r.inversion, formatCurrency)} detalle="Costo total en pesos">
               <Ranking datos={d.proveedores.slice(0, MAX_REFERENCIAS)} campo="proveedor" valor="inversion" formato={fmtPesosCorto} color="#c2500a" movil={movil}
                 detalle={(x) => [formatCurrency(x.inversion), plural(x.unidades, 'unidad', 'unidades')]} vacio="Sin proveedores." />
             </Panel>
-            <Panel className="lg:col-span-2" titulo="Compras y ventas por mes" detalle="Unidades. Ventas asociadas por la serie del equipo; máximo los últimos 12 meses">
+            <Panel className="lg:col-span-2" titulo="Compras y ventas por mes" totales={[...total(sumaDe(d.meses, 'compradas'), unidades, 'Compradas'), ...total(sumaDe(d.meses, 'vendidas'), unidades, 'Vendidas')]} detalle="Unidades. Ventas asociadas por la serie del equipo; máximo los últimos 12 meses">
               <ComprasYVentas datos={d.meses} />
             </Panel>
           </div>
