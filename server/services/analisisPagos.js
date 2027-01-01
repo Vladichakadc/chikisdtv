@@ -10,9 +10,10 @@
 //     nueva) · Otros.
 //   · Medios en dólares (USD, PayPal, Western Union) ya vienen convertidos a
 //     pesos en la venta.
-const { Venta } = require('../models');
+const { Venta, TablaCliente } = require('../models');
 const { enCache } = require('../utils/cacheDashboard');
 const { esPago } = require('../utils/ingresos');
+const { nombrador } = require('../utils/lugares');
 
 const ym = (f) => String(f || '').slice(0, 7);
 const hoyISO = () => new Date().toLocaleDateString('en-CA');
@@ -94,14 +95,27 @@ function resumirPeriodo(lista, { mesHoy, parteDelMes = 1 } = {}) {
   };
 }
 
-function calcularAnalisisPagos(ventas, { hoy = hoyISO(), filtros: filtrosEntrada } = {}) {
+const DIAS_DIARIO = 30;
+const diaMas = (f, n) => new Date(Date.parse(`${f}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
+// Un renglón por cada día del rango, también los que no tuvieron pagos
+function porDia(pagos, desde, hasta) {
+  const m = new Map();
+  for (const p of pagos) if (p.fecha >= desde && p.fecha <= hasta) { const d = m.get(p.fecha) || { ingresos: 0, ventas: 0 }; d.ingresos += p.monto; d.ventas += 1; m.set(p.fecha, d); }
+  const dias = [];
+  for (let f = desde; f <= hasta; f = diaMas(f, 1)) { const d = m.get(f); dias.push({ fecha: f, ingresos: Math.round(d?.ingresos || 0), ventas: d?.ventas || 0 }); }
+  return { desde, hasta, dias };
+}
+
+// `fichas`: la Tabla de Clientes, para saber el país de quien paga
+function calcularAnalisisPagos(ventas, { hoy = hoyISO(), filtros: filtrosEntrada, fichas = [] } = {}) {
   const filtros = normalizarFiltros(filtrosEntrada);
+  const nombrePais = nombrador(fichas.map(f => f.pais)), paisDe = new Map(fichas.map(f => [String(f.customerId ?? '').trim(), nombrePais(f.pais)]));
   const todos = ventas
     .filter(v => v.fecha && esPago(v))
     .map(v => ({
       fecha: String(v.fecha).slice(0, 10), mes: ym(v.fecha), monto: Number(v.precioVenta) || 0,
       tipo: tipoDe(v.tipoPago), plan: familiaPlan(v.tipoPlan), medio: medioNormal(v.medioPago), tipoCliente: tipoClienteDe(v.tipoPantalla),
-      usd: esUSD(v.medioPago), cliente: clienteDe(v), nombre: String([v.nombre, v.apellido].filter(Boolean).join(' ') || v.nickname || '').trim(),
+      usd: esUSD(v.medioPago), pais: paisDe.get(String(v.customerId ?? '').trim()) || 'Sin país', cliente: clienteDe(v), nombre: String([v.nombre, v.apellido].filter(Boolean).join(' ') || v.nickname || '').trim(),
     }))
     .filter(v => v.fecha <= hoy);
 
@@ -217,6 +231,7 @@ function calcularAnalisisPagos(ventas, { hoy = hoyISO(), filtros: filtrosEntrada
       medios: agrupar('medio'),
       planes: agrupar('plan'),
       tiposCliente: agrupar('tipoCliente'),
+      paises: agrupar('pais'),
       dias,
       usd: { ...resumenDe(usd), pct: pct(usd.reduce((s, p) => s + p.monto, 0), total) },
       sinMedio: { ventas: lista.filter(p => p.medio === 'Sin registrar').length, pctVentas: pct(lista.filter(p => p.medio === 'Sin registrar').length, lista.length) },
@@ -287,8 +302,16 @@ function calcularAnalisisPagos(ventas, { hoy = hoyISO(), filtros: filtrosEntrada
     };
   });
 
+  // ── Día por día: los últimos 30 o, con años o meses elegidos, el último mes de
+  // la selección que tuvo pagos ──
+  const mesDiario = personalizado ? seleccion.reduce((m, p) => (p.mes > m ? p.mes : m), '') : null;
+  const finMes = mesDiario && `${mesDiario}-${String(diasDelMes(mesDiario)).padStart(2, '0')}`;
+  const diario = personalizado
+    ? (mesDiario ? porDia(pagos, `${mesDiario}-01`, finMes < hoy ? finMes : hoy) : { desde: null, hasta: null, dias: [] })
+    : porDia(pagos, diaMas(hoy, 1 - DIAS_DIARIO), hoy);
+
   return {
-    hoy, corte, mesHoy,
+    hoy, corte, mesHoy, diario,
     resumen: {
       ultimoMes: { mes: corte, ...rCorte, vsMesPrevio: variacion(rCorte.ingresos, rMesPrevio.ingresos), vsAnioAnterior: variacion(rCorte.ingresos, rMismoMesAnioAnt.ingresos), mesPrevio: rMesPrevio.ingresos, mismoMesAnioAnt: rMismoMesAnioAnt.ingresos },
       enCurso: { mes: mesHoy, dia, diasMes: diasDelMes(mesHoy), ...enCurso, proyeccion, mismaAlturaMesAnterior: mismaAltura, vsMismaAltura: variacion(enCurso.ingresos, mismaAltura), vsMesAnterior: variacion(proyeccion, rCorte.ingresos) },
@@ -314,8 +337,9 @@ async function analisisPagos({ hoy, filtros } = {}) {
       attributes: ['fecha', 'precioVenta', 'tipoPago', 'tipoPlan', 'tipoPantalla', 'medioPago', 'customerId', 'nickname', 'nombre', 'apellido'],
       raw: true,
     });
-    return calcularAnalisisPagos(ventas, { hoy, filtros: f });
+    const fichas = await TablaCliente.findAll({ attributes: ['customerId', 'pais'], raw: true });
+    return calcularAnalisisPagos(ventas, { hoy, filtros: f, fichas });
   });
 }
 
-module.exports = { analisisPagos, calcularAnalisisPagos, normalizarFiltros, medioNormal, familiaPlan, esUSD, tipoDe, TRAMOS_DIA };
+module.exports = { analisisPagos, calcularAnalisisPagos, porDia, normalizarFiltros, medioNormal, familiaPlan, esUSD, tipoDe, TRAMOS_DIA };

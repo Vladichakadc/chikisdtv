@@ -12,6 +12,7 @@ const { tareasDiarias } = require('../../services/tareasDiarias');
 const { analisisRetencion, leerFiltros } = require('../../services/retencion');
 const { factoresBaja } = require('../../services/factoresBaja');
 const { arbolIngresos, leerOpciones } = require('../../services/arbolIngresos');
+const { enRiesgo } = require('../../bot/riesgo');
 const { analisisFinanciero, leerFiltros: leerFiltrosFinanzas } = require('../../services/finanzas');
 const { resultadosNegocio } = require('../../services/resultadosNegocio');
 const { calcularDashboardBi, esCancelacion } = require('../../services/dashboardBi');
@@ -177,6 +178,11 @@ router.get('/dashboard-bi/factores-baja', asyncHandler(async (req, res) => {
   const filtros = leerFiltros(req.query.filtros);
   if (!filtros) return res.status(400).json({ error: 'Los filtros no son válidos' });
   res.json(await factoresBaja({ filtros }));
+}));
+
+// Quién podría irse y por qué: la misma lista que da Chiki (bot/riesgo.js)
+router.get('/dashboard-bi/podrian-irse', asyncHandler(async (_req, res) => {
+  res.json({ clientes: (await enRiesgo()).map(x => ({ id: x.c.id || null, nombre: x.c.nombre, nivel: x.nivel, puntos: x.puntos, razones: x.s.map(y => y.dice), vence: x.c.vence, alMes: Math.round(x.alMes) })) });
 }));
 
 // Por qué cambió el ingreso, abriendo grupo por grupo (services/arbolIngresos.js)

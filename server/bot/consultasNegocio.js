@@ -118,7 +118,7 @@ const consultasNegocio = {
   async metas() {
     const { actual: a, meta: m, referencia: r } = await plan();
     const enlaces = [{ texto: 'Abrir Gastos y Metas', a: '/admin/gastos-y-metas' }];
-    const filas = [fila('Ingresos del mes', cop(a.ingresos)), fila('Renovaciones que faltan', `${cop(a.porRenovar)}, estimado`), fila('Activaciones', m?.activaciones ? `${a.activaciones} de ${m.activaciones}` : String(a.activaciones))];
+    const filas = [fila('Ingresos del mes', cop(a.ingresos)), fila('Renovaciones que faltan', `${cop(a.porRenovar)}, estimado`), ...[['Clientes nuevos', 'activaciones'], ['Renovaciones', 'renovaciones'], ['Clientes recuperados', 'recuperados']].map(([nombre, c]) => fila(nombre, m?.[c] ? `${a[c] || 0} de ${m[c]}` : `${a[c] || 0}, sin meta`))];
     if (!(m?.ingresos > 0)) return { texto: `Este mes no tiene meta de ingresos. Llevas ${cop(a.ingresos)}${r.promedio3 ? ` y el promedio de los últimos 3 meses es ${cop(r.promedio3)}` : ''}.`, filas, enlaces };
     const falta = m.ingresos - a.ingresos;
     return {

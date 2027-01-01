@@ -435,4 +435,14 @@ const origenDe = ({ tipo, causa, idPantalla }) => {
   return g?.delCliente && !(g.afectaCuenta && idPantalla === null) ? 'cliente' : 'cuenta';
 };
 
-module.exports = { GRUPOS_FALLA, TIPOS_FALLA, GRUPOS_CAUSA, CAUSAS_FALLA, CAUSAS_PROBABLES, GRUPOS_SOLUCION, SOLUCIONES_PROBABLES, GUIA_FALLA, origenDe };
+// Dónde estuvo el problema, en pocas palabras: los grupos de causa, juntando los
+// que para el negocio son lo mismo
+const LUGARES = { 'Proveedor y cuenta padre': 'Proveedor o servidor', Aplicación: 'La aplicación', 'Gestión nuestra': 'Gestión nuestra', 'Bloqueos de terceros': 'Amazon o el operador', 'Equipo del cliente': 'Equipo del cliente', 'Internet del cliente': 'Internet del cliente', Otra: 'Otra causa' };
+const SIN_LUGAR = 'Sin causa anotada';
+const lugarFalla = ({ causa }) => {
+  if (!causa) return SIN_LUGAR;
+  const g = GRUPOS_CAUSA.find(x => x.causas.includes(causa))?.grupo;
+  return LUGARES[g] || (g ? 'Uso del cliente' : 'Otra causa');
+};
+
+module.exports = { lugarFalla, SIN_LUGAR, GRUPOS_FALLA, TIPOS_FALLA, GRUPOS_CAUSA, CAUSAS_FALLA, CAUSAS_PROBABLES, GRUPOS_SOLUCION, SOLUCIONES_PROBABLES, GUIA_FALLA, origenDe };
