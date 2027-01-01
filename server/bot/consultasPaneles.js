@@ -108,7 +108,8 @@ const FACTORES = [
   ['pais', /\b(pais(es)?|colombian[oa]s?|hondure\w*|extranjer[oa]s?|(gente|clientes|los) de (colombia|honduras|ecuador|venezuela|panama|mexico|espana|estados unidos))\b/], ['tipo', /\btipos? de clientes?\b|\b(empresas?|individual(es)?|familias?)\b/], ['plan', /\b(plan(es)?|mensual(es)?|trimestral(es)?|semestral(es)?|anual(es)?)\b/],
 ];
 const SE_VAN = /\bse (me )?(van?|vayan|fueron|retiran?|pierden|quedan?) (mas|menos)\b|\b(influyen?|influencia|afectan?|importa|tiene que ver|pesan?|hace que)\b.*\b(bajas?|cancel\w*|abandon\w*|se (me )?(van|vayan|fueron)|retencion|irse)\b|\b(cancelan|abandonan|se retiran) (mas|menos)\b/;
-const factorDe = (t) => (SE_VAN.test(t) ? FACTORES.find(([, re]) => re.test(t))?.[0] : null);
+// "¿qué plan se va más?" cuenta bajas por plan (consultasRegistro.js), no compara grupos
+const factorDe = (t) => (SE_VAN.test(t) && !/^(y )?(que|cual|cuales) plan(es)? /.test(t) ? FACTORES.find(([, re]) => re.test(t))?.[0] : null);
 async function factor(texto) {
   const d = await factoresBaja(), clave = factorDe(plano(texto)), enlaces = ir('Por qué se van', '/admin/retencion?vista=factores'), f = d.factores.find(x => x.clave === clave);
   const NOMBRE = { plan: 'el plan', antiguedad: 'la antigüedad', pago: 'cómo pagan', fallas: 'las fallas', equipo: 'el equipo', compro: 'la compra del equipo', canal: 'cómo llegaron', tipo: 'el tipo de cliente', pantallas: 'las pantallas', pais: 'el país' };
