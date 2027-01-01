@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { analizar, coloresDeMedios, escenariosDolar, margenPorPlan, mesesDeMeta, normalizar, recomendaciones, tarjetas, textoPeriodo, titular } from './lecturas'
+import { analizar, coloresDeMedios, escenariosDolar, margenPorPlan, mesesDeMeta, normalizar, recomendaciones, tarjetas, tarjetasCreditos, textoPeriodo, titular } from './lecturas'
 
 const HOY = '2026-03-15'
 const SIN = { anios: [], meses: [], medios: [], acciones: [] }
@@ -76,6 +76,32 @@ describe('análisis de costo pantalla', () => {
     expect(de({ comparaPeriodo: false, pantallas: 100 }).pantalla.cambio).toBeUndefined()
     expect(de({ comparaPeriodo: true, pantallas: 100 }).ahorro).toMatchObject({ titulo: 'Ahorro al año', completo: '$3.120.000' })
     expect(de({ comparaPeriodo: true, pantallas: 0 }).ahorro.valor).toBe('—')
+  })
+
+  test('créditos: total, mes normal, última recarga y cuentas que alcanzan', () => {
+    const filas = normalizar([
+      r('2025', 'ENERO', 9000, { creditos: 100, fecha: '2025-01-10' }),
+      r('2026', 'ENERO', 9000, { creditos: 200, fecha: '2026-01-10' }), r('2026', 'FEBRERO', 9000, { creditos: 100, fecha: '2026-02-10' }),
+      r('2026', 'MARZO', 9000, { creditos: 50, fecha: '2026-03-13' }), r('2026', 'MARZO', 9000, { creditos: 51, fecha: '2026-03-13' }),
+      r('2026', 'MARZO', 9000, { creditos: null, fecha: '2026-03-14' }),
+    ])
+    const ver = (anios, comparaPeriodo) => Object.fromEntries(tarjetasCreditos(analizar(filas, { ...SIN, anios }, HOY), { comparaPeriodo, hoy: HOY }).map(c => [c.clave, c]))
+    const c = ver(['2026'], true)
+    expect(c.creditos.valor).toBe('401')
+    expect(c.creditos.nota).toBe('en 4 recargas; 1 sin anotar')
+    expect(c.creditos.cambio).toBe(301) // 401 contra 100
+    expect(c.creditosMes.valor).toBe('150') // marzo va en curso
+    expect(c.creditosUltima.valor).toBe('101') // dos el mismo día
+    expect(c.creditosUltima.nota).toMatch(/^13 de .*hace 2 días$/)
+    expect(c.creditosCuentas.valor).toBe('66 cuentas')
+    expect(ver([], false).creditos.cambio).toBeUndefined()
+  })
+
+  test('créditos: sin fecha exacta o sin el dato no inventa', () => {
+    const ver = (filas) => tarjetasCreditos(analizar(normalizar(filas), SIN, HOY), { comparaPeriodo: false, hoy: HOY })
+    expect(ver([r('2026', 'ENERO', 9000)])[2].nota).not.toMatch(/hace/)
+    expect(ver([r('2026', 'ENERO', 9000, { creditos: 0 })]).map(c => c.valor)).toEqual(['—', '—', '—', '—'])
+    expect(ver([]).map(c => c.valor)).toEqual(['—', '—', '—', '—'])
   })
 
   test('sin recargas no inventa cifras', () => {

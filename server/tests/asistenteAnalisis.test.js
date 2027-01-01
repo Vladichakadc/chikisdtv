@@ -45,7 +45,7 @@ before(async () => {
     baja(4, atras(4, 20), { pantallas: 2, motivo: 'Precio alto', tipoPantalla: 'Dedicada', devolucion: 'SI' }), // volvió con el plan anual
     baja(5, atras(3, 20), { pantallas: 1, motivo: 'Problemas de señal', tipoPantalla: 'Compartida' }),
     baja(6, atras(2, 20), { pantallas: 3, motivo: null, tipoPantalla: 'Compartida' }),
-    baja(7, atras(12, 20), { pantallas: 5, motivo: 'Precio alto', tipoPantalla: 'Dedicada' }), // hace 12 meses: ya no entra en los últimos 12
+    baja(7, atras(13, 20), { pantallas: 5, motivo: 'Precio alto', tipoPantalla: 'Dedicada' }), // hace más de 12 meses cualquier día en que se corra: no entra en los últimos 12
   ]);
   await M.FallaCuenta.bulkCreate([
     { cuentaId: 'M001', fecha: D(-5), tipo: 'Sin señal', pantallas: 2, clientes: '["1","3"]' },

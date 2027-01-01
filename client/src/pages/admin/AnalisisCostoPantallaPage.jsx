@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Loader2, Info, Monitor, Wallet, Banknote, KeyRound, Layers, Landmark, Trophy, PiggyBank, CalendarRange, CreditCard, ListOrdered } from 'lucide-react'
+import { Loader2, Info, Monitor, Wallet, Banknote, KeyRound, Layers, Landmark, Trophy, PiggyBank, CalendarRange, CreditCard, ListOrdered, Coins, CalendarDays, History, Calculator } from 'lucide-react'
 import api from '../../config/api'
 import { cn } from '../../utils/cn'
 import { todayStr } from '../../utils/dateUtils'
@@ -18,7 +18,7 @@ import { Panel, SelectorMedida } from '../../components/ui/Panel'
 import { DataTable } from '../../components/ui/DataTable'
 import { Columnas, Ranking, Torta } from './inventario/GraficasInventario'
 import { fmtPesos, fmtPesosCorto, fmtPct } from './pagos/lecturas'
-import { NOMBRES_MES, analizar, coloresDeMedios, escenariosDolar, margenPorPlan, mesesDeMeta, normalizar, recomendaciones, tarjetas, textoPeriodo, titular } from './costoPantalla/lecturas'
+import { NOMBRES_MES, analizar, coloresDeMedios, escenariosDolar, margenPorPlan, mesesDeMeta, normalizar, recomendaciones, tarjetas, tarjetasCreditos, textoPeriodo, titular } from './costoPantalla/lecturas'
 import { COLOR, IngresoVsCosto, LineaDolar, MesAMes, MetaDelAnio } from './costoPantalla/GraficasCosto'
 import { filtrosIniciales } from '../../utils/filtrosGuardados'
 
@@ -30,6 +30,7 @@ const VACIOS = { anios: [], meses: [], medios: [], acciones: [] }
 const ICONOS = {
   pantalla: Monitor, gasto: Wallet, dolar: Banknote, cuenta: KeyRound,
   cuentas: Layers, impuesto: Landmark, mejorMes: Trophy, ahorro: PiggyBank,
+  creditos: Coins, creditosMes: CalendarDays, creditosUltima: History, creditosCuentas: Calculator,
 }
 const opcion = (v) => ({ value: v, label: v })
 
@@ -44,6 +45,7 @@ const METODOLOGIA = (
   <Plegable titulo="Cómo se calcula" icon={Info} className="mt-5">
     <ul className="list-disc space-y-1.5 pl-5">
       <li><strong>Costo por pantalla:</strong> promedio de las recargas; pesa más la que cubre más cuentas, igual que en Planes.</li>
+      <li><strong>Créditos recargados:</strong> los que se compraron, no el saldo. Una cuenta gasta 6 por recarga, igual que en Proyección de Recargas.</li>
       <li><strong>Meta del año:</strong> compara los mismos meses del año anterior. El mes en curso cuenta, contra ese mes hasta el mismo día.</li>
       <li><strong>Dólar y proveedor:</strong> el efecto del dólar es lo que habría cambiado el costo si el precio en dólares siguiera igual; el resto se atribuye al proveedor.</li>
       <li><strong>Margen por plan:</strong> estimado. Cada venta se costea por sus meses y pantallas con el costo del año en que se vendió.</li>
@@ -61,7 +63,7 @@ const PESTANAS = [
 ]
 
 // Tendencia por mes en estas tarjetas
-const SERIE = { pantalla: 'porPantalla', gasto: 'gasto', dolar: 'trm' }
+const SERIE = { pantalla: 'porPantalla', gasto: 'gasto', dolar: 'trm', creditos: 'creditos' }
 
 export default function AnalisisCostoPantallaPage() {
   const [pestana, abrirPestana] = usePestana(PESTANAS)
@@ -91,11 +93,22 @@ export default function AnalisisCostoPantallaPage() {
   const comparaPeriodo = filtros.anios.length === 1
   const { total: t, meta } = d
   const cards = tarjetas(d, { comparaPeriodo, pantallas: perf?.totales?.pantallasVigentes })
+  const cardsCreditos = tarjetasCreditos(d, { comparaPeriodo, hoy: todayStr() })
   const recos = recomendaciones(d, perf)
   const margenes = margenPorPlan(perf)
   const escenarios = escenariosDolar(perf)
   const cabeza = titular(d)
   const tortaMedios = d.porMedio.map(m => ({ nombre: m.clave, color: colores[m.clave], valor: m.gasto })).filter(m => m.valor > 0)
+
+  const pintar = (k) => {
+    const icon = ICONOS[k.clave]
+    return (
+      <TarjetaIndicador key={k.clave} titulo={k.titulo} valor={k.valor} detalle={k.nota} tono={k.malo ? 'alerta' : undefined}
+        cambio={{ valor: k.cambio, invertido: k.costo, texto: meta ? `vs ${meta.antes}` : '' }}
+        serie={SERIE[k.clave] && d.serie.filter(m => m[SERIE[k.clave]] > 0).slice(-12).map(m => m[SERIE[k.clave]])}
+        onClick={() => setExplicar({ title: k.titulo, value: k.completo || k.valor, icon, queEs: k.queEs, comoSeCalcula: k.comoSeCalcula, origen: `Costo Pantalla · ${periodo}${extra && ` · ${extra}`}.` })} />
+    )
+  }
 
   const sinDatos = !t.recargas && (
     <Panel titulo="Sin recargas para analizar"><p className="py-8 text-center text-sm text-slate-600">No hay recargas con estos filtros.</p></Panel>
@@ -123,15 +136,11 @@ export default function AnalisisCostoPantallaPage() {
       <PanelPestana clave="resumen" activa={pestana}>
         <Lectura {...cabeza} />
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-5">
-          {cards.map(k => {
-            const icon = ICONOS[k.clave]
-            return (
-              <TarjetaIndicador key={k.clave} titulo={k.titulo} valor={k.valor} detalle={k.nota} tono={k.malo ? 'alerta' : undefined}
-                cambio={{ valor: k.cambio, invertido: k.costo, texto: meta ? `vs ${meta.antes}` : '' }}
-                serie={SERIE[k.clave] && d.serie.filter(m => m[SERIE[k.clave]] > 0).slice(-12).map(m => m[SERIE[k.clave]])}
-                onClick={() => setExplicar({ title: k.titulo, value: k.completo || k.valor, icon, queEs: k.queEs, comoSeCalcula: k.comoSeCalcula, origen: `Costo Pantalla · ${periodo}${extra && ` · ${extra}`}.` })} />
-            )
-          })}
+          {cards.map(pintar)}
+        </div>
+        <h2 className="dash-num mb-2 text-xl font-bold text-slate-900">Créditos recargados</h2>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-5">
+          {cardsCreditos.map(pintar)}
         </div>
         <Recomendaciones titulo="Qué hacer con estas cifras" items={recos} />
         {sinDatos || (
@@ -142,8 +151,8 @@ export default function AnalisisCostoPantallaPage() {
                 <MetaDelAnio meta={meta} />
               </Panel>
             )}
-            <Panel titulo={{ porPantalla: '¿Cuánto cuesta una pantalla cada mes?', gasto: '¿Cuánto se gasta cada mes?', cuentas: '¿Cuántas cuentas se recargan cada mes?' }[medida]} detalle={periodo} className="lg:col-span-2"
-              accion={<SelectorMedida opciones={[['porPantalla', 'Por pantalla'], ['gasto', 'Gasto'], ['cuentas', 'Cuentas']]} valor={medida} onChange={setMedida} />}>
+            <Panel titulo={{ porPantalla: '¿Cuánto cuesta una pantalla cada mes?', gasto: '¿Cuánto se gasta cada mes?', creditos: '¿Cuántos créditos se recargan cada mes?', cuentas: '¿Cuántas cuentas se recargan cada mes?' }[medida]} detalle={periodo} className="lg:col-span-2"
+              accion={<SelectorMedida opciones={[['porPantalla', 'Por pantalla'], ['gasto', 'Gasto'], ['creditos', 'Créditos'], ['cuentas', 'Cuentas']]} valor={medida} onChange={setMedida} />}>
               <MesAMes serie={d.serie} medida={medida} movil={movil} />
             </Panel>
           </div>
@@ -165,7 +174,13 @@ export default function AnalisisCostoPantallaPage() {
                   detalle={(a) => [a.anio, `Recargas: ${fmtPesos(a.directo)}`, `4x1000: ${fmtPesos(a.impuesto)}`, `Total: ${fmtPesos(a.gasto)}`]} vacio="Sin gasto registrado." />
               </Panel>
             )}
-            <Panel className="lg:col-span-2" titulo="¿A cuánto pagamos el dólar?" detalle="TRM promedio de las recargas de cada mes. El eje no arranca en cero para que se vea el cambio.">
+            {d.porAnio.length > 1 && (
+              <Panel titulo="Créditos recargados, año por año" detalle="Suma de los créditos de cada recarga">
+                <Columnas datos={d.porAnio} campo="anio" valor="creditos" formato={(v) => Math.round(v).toLocaleString('es-CO')} anchoEje={48} color={COLOR.creditos} etiqueta={(a) => (d.porAnio.find(x => x.anio === a)?.parcial ? `${a}*` : a)}
+                  detalle={(a) => [a.anio, `${a.creditos.toLocaleString('es-CO')} créditos`, `${a.recargas} recargas`, `Gasto: ${fmtPesos(a.gasto)}`]} vacio="Sin créditos anotados." />
+              </Panel>
+            )}
+            <Panel className={d.porAnio.length > 1 ? undefined : 'lg:col-span-2'} titulo="¿A cuánto pagamos el dólar?" detalle="TRM promedio de las recargas de cada mes. El eje no arranca en cero para que se vea el cambio.">
               <LineaDolar serie={d.serie} movil={movil} />
             </Panel>
           </div>

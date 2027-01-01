@@ -6,13 +6,14 @@ import { Caja, EJE, Leyenda, Vacio, cuadricula, rotuloArriba } from '../inventar
 import { fmtCompacto, fmtPesos, fmtPesosCorto, fmtPct, nombreMes } from '../pagos/lecturas'
 
 const TEXTO = '#334155'
-export const COLOR = { costo: '#c2500a', dolar: '#2a6fd6', cuentas: '#7c4ddb', bien: '#0b7a55', contexto: '#94a3b8' }
+export const COLOR = { costo: '#c2500a', dolar: '#2a6fd6', cuentas: '#7c4ddb', bien: '#0b7a55', creditos: '#0f766e', contexto: '#94a3b8' }
 const tickMes = (m, i) => `${nombreMes(m, { corto: true, conAnio: false })}${i === 0 || m.endsWith('-01') ? ` ${m.slice(2, 4)}` : ''}`
 const entero = (v) => Math.round(v).toLocaleString('es-CO')
 
 const MEDIDAS = {
   porPantalla: { color: COLOR.costo, eje: fmtPesosCorto, rotulo: (v) => `${(v / 1000).toLocaleString('es-CO', { maximumFractionDigits: 1 })}k` },
   gasto: { color: COLOR.costo, eje: fmtPesosCorto, rotulo: fmtCompacto },
+  creditos: { color: COLOR.creditos, eje: entero, rotulo: entero },
   cuentas: { color: COLOR.cuentas, eje: entero, rotulo: entero },
 }
 
@@ -33,7 +34,7 @@ export function MesAMes({ serie, medida, movil }) {
             <p className="font-bold text-slate-900">{nombreMes(d.mes)}{d.parcial ? ' · en curso' : ''}</p>
             <p>Por pantalla: {d.porPantalla ? fmtPesos(d.porPantalla) : 'sin dato'}</p>
             <p>Gasto: {fmtPesos(d.gasto)}</p>
-            <p>{d.recargas} {d.recargas === 1 ? 'recarga' : 'recargas'} · {entero(d.cuentas)} cuentas</p>
+            <p>{d.recargas} {d.recargas === 1 ? 'recarga' : 'recargas'} · {entero(d.creditos)} créditos · {entero(d.cuentas)} cuentas</p>
           </>)} />} />
           <Bar dataKey={medida} fill={color} radius={[4, 4, 0, 0]} maxBarSize={34} isAnimationActive={false}>
             {filas.map(f => <Cell key={f.mes} fillOpacity={f.parcial ? 0.45 : 1} />)}
@@ -41,7 +42,7 @@ export function MesAMes({ serie, medida, movil }) {
           </Bar>
         </BarChart>
       </ResponsiveContainer>
-      <p className="text-[11px] text-slate-500 mt-1">Solo aparecen los meses con recargas y el que va en curso{filas.at(-1).parcial && !filas.at(-1).recargas ? ', que aún no tiene' : ''}.{medida !== 'cuentas' && ' M = millones y k = miles.'}{movil && serie.length > 12 && ' Los últimos 12 meses con recargas.'}{filas.some(f => f.parcial) && ' El mes en curso va en tono claro.'}</p>
+      <p className="text-[11px] text-slate-500 mt-1">Solo aparecen los meses con recargas y el que va en curso{filas.at(-1).parcial && !filas.at(-1).recargas ? ', que aún no tiene' : ''}.{['porPantalla', 'gasto'].includes(medida) && ' M = millones y k = miles.'}{movil && serie.length > 12 && ' Los últimos 12 meses con recargas.'}{filas.some(f => f.parcial) && ' El mes en curso va en tono claro.'}</p>
     </>
   )
 }

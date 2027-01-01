@@ -103,6 +103,16 @@ async function recargasHechas(texto) {
   const anio = todas[0].ym.slice(0, 4), l = todas.filter(f => (p.dicho ? (p.tipo === 'dias' ? f.dia && enPeriodo(p, f.dia) : enPeriodo(p, f.ym)) : f.ym.startsWith(anio)));
   const cuando = p.dicho ? cuandoEs(p) : `en ${anio}`;
   if (!l.length) return { texto: `No hay recargas registradas ${cuando}.`, enlaces, sugerencias: ['¿Cuál fue la última recarga?'] };
+  // «¿Cuántos créditos recargué?»: los comprados, no el saldo ni los que faltan
+  if (dice(/\bcreditos?\b/)) {
+    const con = l.filter(f => num(f.creditos) > 0), sin = l.length - con.length, total = suma(con, f => num(f.creditos)), cr = (v) => `${Math.round(v).toLocaleString('es-CO')} créditos`;
+    if (!con.length) return { texto: `Las recargas ${cuando} no tienen los créditos anotados.`, enlaces };
+    if (dice(/\b(por|cada) ano\b/)) {
+      const g = agrupar(todas.filter(f => num(f.creditos) > 0), f => f.ym.slice(0, 4)).sort((a, b) => b[0].localeCompare(a[0]));
+      return { texto: `En ${g[0][0]} recargaste ${cr(suma(g[0][1], f => num(f.creditos)))}.`, ...recortar(g.map(([a, xs]) => fila(a, `${cr(suma(xs, f => num(f.creditos)))} en ${n(xs.length, 'recarga', 'recargas')}`))), enlaces };
+    }
+    return { texto: `${mayus(cuando)} recargaste ${cr(total)} en ${n(con.length, 'recarga', 'recargas')}: alcanzan para ${n(Math.floor(total / 6), 'cuenta', 'cuentas')}, a 6 por cuenta. Son los que compraste, no el saldo.${sin ? ` ${n(sin, 'recarga no tiene', 'recargas no tienen')} los créditos anotados.` : ''}`, ...recortar(con.map(f => fila(cuandoFue(f), `${cr(num(f.creditos))} · ${cop(f.gasto)}`))), enlaces };
+  }
   const gasto = suma(l, f => f.gasto), trm = ponderado(l, 'trm', 'costoUSD'), medios = agrupar(l, f => f.medio).map(([k, xs]) => ({ k, g: suma(xs, f => f.gasto), c: xs.length })).sort((a, b) => b.g - a.g);
   if (dice(/\b(dolar(es)?|trm)\b/)) {
     const u = todas.find(f => num(f.trm) > 0);
@@ -186,6 +196,7 @@ function moduloDe(t) {
   const margenes = dice(/\b(margen(es)?|rentabilidad|utilidad(es)?)\b/), deja = margenes || dice(/\b(deja|dejan|rentables?|ganancia|gano mas|gana mas)\b/);
   const equipo = dice(/\b(equipos?|fire ?(tv|stick)?|tv ?box|onn|aparatos?|dispositivos?|televisor(es)?)\b/), vende = dice(/\b(vend\w*|ventas?|garantias?|vencen?)\b/);
   if (dice(/\brecargas?\b/) && dice(/\b(ultim\w*|gast\w*|pag\w*|medios?|cuantas|hice|hicimos|compre|dolar|trm|con que|invert\w*|cost(o|aron))\b/) && !dice(/\b(necesit\w*|proxim\w*|falta\w*|alcanz\w*|voy a|tendre)\b/)) return 'recargas_hechas';
+  if (dice(/\bcreditos?\b/) && dice(/\b(recargue|recargamos|recargad[oa]s?|recargan|compre|compramos|comprad[oa]s?)\b/) && !dice(/\b(necesit\w*|proxim\w*|falta\w*|alcanz\w*|voy a|tendre)\b/)) return 'recargas_hechas';
   if (dice(/\b(dolar|trm)\b/) && !dice(/\b(deb\w*|client\w*|entr\w*|pantalla|precio)\b/)) return 'recargas_hechas';
   if (dice(/\blicencias?\b/) && equipo && dice(/\b(o|mas|entre|contra|vs|deja\w*)\b/)) return 'lineas';
   if (deja && dice(/\bplan(es)?\b/) && dice(/\b(que|cual|cuales|cada|por|margen|mejor|peor)\b/) && !dice(/\bclient\w*\b/)) return 'margen_planes';
