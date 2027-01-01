@@ -7,6 +7,7 @@
 //     la probabilidad de renovar vista en el último año. Sale: gastos y packs de
 //     créditos que harán falta. No suma ventas nuevas, equipos, deudas ni
 //     clientes ya vencidos: es una estimación prudente.
+const { bajasConVentas } = require('./analisisBajas');
 const { Planificador, Venta, CostoPantalla, CuentaPadre, GastoFijo, MetaMes, Setting } = require('../models');
 const { analisisFinanciero, claveMes } = require('./finanzas');
 const { mesesDePlan } = require('./retencion');
@@ -181,7 +182,7 @@ function armarCaja({ pantallas, pagos, tasas, cuentas, costos, creditos, gastos,
 }
 
 // ── Mes en curso, meta y ganancia real ───────────────────────────────────
-function resumenMeses({ serie, gastos, metas, activaciones, caja, hoy = todayStr() }) {
+function resumenMeses({ serie, gastos, metas, activaciones, renovaciones = {}, recuperados = {}, caja, hoy = todayStr() }) {
   const mes = hoy.slice(0, 7);
   const fila = (ym) => serie.find(m => m.mes === ym) || { mes: ym, ingresos: 0, costos: 0, ganancia: 0 };
   const inicio = gastos.map(g => g.desde).sort()[0] || null;
@@ -208,20 +209,32 @@ function resumenMeses({ serie, gastos, metas, activaciones, caja, hoy = todayStr
   const porRenovar = Math.round(caja.entradas.filter(e => e.fecha.slice(0, 7) === mes).reduce((s, e) => s + e.esperado, 0));
   const meta = metas.find(x => x.mes === mes) || null;
   return {
-    actual: { ...actual, diasRestantes, activaciones: activaciones[mes] || 0, porRenovar, cierreEsperado: actual.ingresos + porRenovar },
-    meta: meta && { ingresos: meta.ingresos, activaciones: meta.activaciones },
+    actual: { ...actual, diasRestantes, activaciones: activaciones[mes] || 0, renovaciones: renovaciones[mes] || 0, recuperados: recuperados[mes] || 0, porRenovar, cierreEsperado: actual.ingresos + porRenovar },
+    meta: meta && { ingresos: meta.ingresos, activaciones: meta.activaciones, renovaciones: meta.renovaciones ?? null, recuperados: meta.recuperados ?? null },
     referencia: {
       promedio3: tres.length ? Math.round(tres.reduce((s, x) => s + x.ingresos, 0) / tres.length) : null,
       anioAnterior: serie.find(x => x.mes === masMeses(mes, -12))?.ingresos || null,
-      activaciones3: tres.length ? Math.round(tres.reduce((s, x) => s + (activaciones[x.mes] || 0), 0) / tres.length) : null,
+      ...Object.fromEntries([['activaciones3', activaciones], ['renovaciones3', renovaciones], ['recuperados3', recuperados]].map(([k, de]) => [k, tres.length ? Math.round(tres.reduce((s, x) => s + (de[x.mes] || 0), 0) / tres.length) : null])),
     },
     gastoMensual,
     equilibrio: margen > 0 && gastoMensual > 0 ? Math.round(gastoMensual / margen) : null,
     margen: margen == null ? null : Math.round(margen * 1000) / 10,
     meses,
     historialMetas: metas.filter(x => x.mes < mes).sort((x, y) => y.mes.localeCompare(x.mes)).slice(0, 12)
-      .map(x => ({ mes: x.mes, meta: x.ingresos, metaActivaciones: x.activaciones, ingresos: fila(x.mes).ingresos, activaciones: activaciones[x.mes] || 0 })),
+      .map(x => ({ mes: x.mes, meta: x.ingresos, metaActivaciones: x.activaciones, ingresos: fila(x.mes).ingresos, activaciones: activaciones[x.mes] || 0,
+        metaRenovaciones: x.renovaciones ?? null, renovaciones: renovaciones[x.mes] || 0, metaRecuperados: x.recuperados ?? null, recuperados: recuperados[x.mes] || 0 })),
   };
+}
+
+// Clientes que se habían ido y volvieron a pagar, por el mes del primer pago al
+// volver (misma regla de Análisis de Bajas). Cada cliente cuenta una vez al mes.
+function recuperadosPorMes(filas) {
+  const meses = {};
+  for (const f of filas) {
+    if (!f.fechaRegreso || f.categoria === 'cambio_cuenta') continue;
+    (meses[f.fechaRegreso.slice(0, 7)] ||= new Set()).add(f.customerId);
+  }
+  return Object.fromEntries(Object.entries(meses).map(([m, s]) => [m, s.size]));
 }
 
 function leerSaldo(texto) {
@@ -229,7 +242,7 @@ function leerSaldo(texto) {
 }
 
 async function planFinanciero() {
-  const [finanzas, pantallas, ventas, cuentas, costos, gastos, metas, credito, caja] = await Promise.all([
+  const [finanzas, pantallas, ventas, cuentas, costos, gastos, metas, credito, caja, bajas] = await Promise.all([
     analisisFinanciero({}),
     Planificador.findAll({ attributes: ['idPantalla', 'nombre', 'apellido', 'customerId', 'nickname', 'pantallas', 'duracionReal', 'finalizacion', 'cortesia', 'alertaReal'], raw: true }),
     Venta.findAll({ attributes: ['customerId', 'nickname', 'idPantalla', 'fecha', 'anio', 'mes', 'precioVenta', 'tipoPlan', 'tipoPago'], raw: true }),
@@ -239,25 +252,28 @@ async function planFinanciero() {
     MetaMes.findAll({ raw: true }),
     Setting.findByPk(CLAVE_CREDITOS, { raw: true }),
     Setting.findByPk(CLAVE_CAJA, { raw: true }),
+    bajasConVentas(),
   ]);
-  const activaciones = {};
+  const activaciones = {}, renovaciones = {};
   for (const v of ventas) {
-    if (!/^activ/i.test(v.tipoPago || '') || !esPago(v)) continue;
+    const cuenta = /^activ/i.test(v.tipoPago || '') ? activaciones : /^renov/i.test(v.tipoPago || '') ? renovaciones : null;
+    if (!cuenta || !esPago(v)) continue;
     const ym = claveMes(v);
-    if (ym) activaciones[ym] = (activaciones[ym] || 0) + 1;
+    if (ym) cuenta[ym] = (cuenta[ym] || 0) + 1;
   }
+  const recuperados = recuperadosPorMes(bajas);
   const enVentana = pantallas.filter(p => { const d = calcDias(p.duracionReal || p.finalizacion); return d != null && d < DIAS_CAJA; });
   const creditos = credito?.value != null && Number.isFinite(Number(credito.value)) ? Number(credito.value) : CREDITOS_INICIALES;
   const armada = armarCaja({
     pantallas: enVentana, pagos: await buscarUltimosPagos(enVentana), tasas: tasasRenovacion(ventas),
     cuentas, costos, creditos, gastos, saldo: leerSaldo(caja?.value),
   });
-  const resumen = resumenMeses({ serie: finanzas.serie, gastos, metas, activaciones, caja: armada });
+  const resumen = resumenMeses({ serie: finanzas.serie, gastos, metas, activaciones, renovaciones, recuperados, caja: armada });
   const { entradas: _entradas, ...cajaResumida } = armada;
   return { categorias: CATEGORIAS, mes: todayStr().slice(0, 7), gastos, ...resumen, caja: cajaResumida };
 }
 
 module.exports = {
-  CATEGORIAS, FRECUENCIAS, CLAVE_CAJA, planFinanciero, armarCaja, entradasEsperadas, recargasEsperadas, resumenMeses, tasasRenovacion,
+  CATEGORIAS, FRECUENCIAS, CLAVE_CAJA, planFinanciero, armarCaja, entradasEsperadas, recargasEsperadas, recuperadosPorMes, resumenMeses, tasasRenovacion,
   sePagaEn, gastosDelMes, proximoMes, masMeses, diaMas,
 };

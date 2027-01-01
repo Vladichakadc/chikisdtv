@@ -10,6 +10,10 @@ import { Panel } from '../../../components/ui/Panel'
 import { fmtPesos, nombreMes } from '../pagos/lecturas'
 import { avance, lecturaMeta } from './lecturas'
 
+// Metas que se cuentan, además de la de ventas
+const CUENTAS = [['activaciones', 'Clientes nuevos'], ['renovaciones', 'Renovaciones'], ['recuperados', 'Clientes recuperados']]
+const SIN_CUENTAS = Object.fromEntries(CUENTAS.map(([k]) => [k, '']))
+
 function Barra({ titulo, lleva, meta, formato, dias }) {
   const a = avance(lleva, meta, dias)
   if (!a) return null
@@ -30,31 +34,33 @@ function Barra({ titulo, lleva, meta, formato, dias }) {
 export function MetaMes({ data, onCambio }) {
   const { showToast } = useUi()
   const [editando, setEditando] = useState(false)
-  const [f, setF] = useState({ ingresos: '', activaciones: '' })
+  const [f, setF] = useState({ ingresos: '', ...SIN_CUENTAS })
   const [guardando, setGuardando] = useState(false)
   const { meta, actual, referencia: r } = data
   const mes = nombreMes(data.mes, { conAnio: false })
-  const abrir = () => { setF({ ingresos: meta?.ingresos ?? '', activaciones: meta?.activaciones ?? '' }); setEditando(true) }
+  const abrir = () => { setF({ ingresos: meta?.ingresos ?? '', ...Object.fromEntries(CUENTAS.map(([k]) => [k, meta?.[k] ?? ''])) }); setEditando(true) }
   const guardar = async (e) => {
     e.preventDefault()
     setGuardando(true)
     try {
       await api.put(`/admin/metas/${data.mes}`, f)
-      showToast(f.ingresos || f.activaciones ? `Meta de ${mes} guardada.` : `Meta de ${mes} quitada.`, 'success')
+      showToast(f.ingresos || CUENTAS.some(([k]) => f[k]) ? `Meta de ${mes} guardada.` : `Meta de ${mes} quitada.`, 'success')
       setEditando(false); onCambio()
     } catch (err) { showToast(err.response?.data?.error || 'No se pudo guardar la meta.', 'error') } finally { setGuardando(false) }
   }
   const sugerencias = [[r.promedio3, 'Promedio de los últimos 3 meses'], [r.anioAnterior, 'Mismo mes del año pasado'], [data.equilibrio, 'Para cubrir los gastos']].filter(([v]) => v > 0)
 
   return (
-    <Panel titulo={`Meta de ${mes}`} detalle="Ingresos de licencias y equipos, y clientes nuevos (activaciones)"
+    <Panel titulo={`Meta de ${mes}`} detalle="Ingresos de licencias y equipos, clientes nuevos, renovaciones y clientes que volvieron"
       accion={!editando && meta && <Button variant="secondary" size="sm" onClick={abrir}><Pencil size={14} /> Cambiar</Button>}>
       {editando ? (
         <form onSubmit={guardar} className="space-y-3">
           <div className="grid sm:grid-cols-2 gap-3">
             <CurrencyInput label="¿Cuánto quieres vender?" aria-label="¿Cuánto quieres vender?" value={f.ingresos} onChange={e => setF(x => ({ ...x, ingresos: e.target.value }))} className="text-base md:text-sm" autoFocus />
-            <Input label="Clientes nuevos (opcional)" aria-label="Clientes nuevos" type="number" min="1" value={f.activaciones} onChange={e => setF(x => ({ ...x, activaciones: e.target.value }))}
-              placeholder={r.activaciones3 ? `Promedio: ${r.activaciones3}` : ''} />
+            {CUENTAS.map(([k, nombre]) => (
+              <Input key={k} label={`${nombre} (opcional)`} aria-label={nombre} type="number" min="1" value={f[k]} onChange={e => setF(x => ({ ...x, [k]: e.target.value }))}
+                placeholder={r[`${k}3`] ? `Promedio: ${r[`${k}3`]}` : ''} />
+            ))}
           </div>
           {sugerencias.length > 0 && (
             <div className="flex flex-wrap gap-2">
@@ -73,7 +79,7 @@ export function MetaMes({ data, onCambio }) {
       ) : meta ? (
         <div className="space-y-4">
           <Barra titulo="Ventas" lleva={actual.ingresos} meta={meta.ingresos} formato={fmtPesos} dias={actual.diasRestantes} />
-          <Barra titulo="Clientes nuevos" lleva={actual.activaciones} meta={meta.activaciones} formato={(v) => v.toLocaleString('es-CO')} dias={actual.diasRestantes} />
+          {CUENTAS.map(([k, nombre]) => <Barra key={k} titulo={nombre} lleva={actual[k] || 0} meta={meta[k]} formato={(v) => v.toLocaleString('es-CO')} dias={actual.diasRestantes} />)}
           {lecturaMeta(data) && <p className="text-sm text-slate-700 leading-relaxed">{lecturaMeta(data)}</p>}
         </div>
       ) : (
@@ -90,8 +96,8 @@ export function MetaMes({ data, onCambio }) {
               <li key={h.mes} className="flex flex-wrap justify-between gap-x-3 py-2 text-slate-600">
                 <span className="capitalize">{nombreMes(h.mes)}</span>
                 <span className="tabular-nums">
-                  {h.meta ? `${fmtPesos(h.ingresos)} de ${fmtPesos(h.meta)} (${avance(h.ingresos, h.meta, 1).pct}%)` : ''}
-                  {h.meta && h.metaActivaciones ? ' · ' : ''}{h.metaActivaciones ? `${h.activaciones} de ${h.metaActivaciones} clientes nuevos` : ''}
+                  {[h.meta && `${fmtPesos(h.ingresos)} de ${fmtPesos(h.meta)} (${avance(h.ingresos, h.meta, 1).pct}%)`, h.metaActivaciones && `${h.activaciones} de ${h.metaActivaciones} clientes nuevos`,
+                    h.metaRenovaciones && `${h.renovaciones} de ${h.metaRenovaciones} renovaciones`, h.metaRecuperados && `${h.recuperados} de ${h.metaRecuperados} recuperados`].filter(Boolean).join(' · ')}
                 </span>
               </li>
             ))}

@@ -10,20 +10,20 @@ const dedo=async(s,de,a,x=195)=>{await s.send('Input.dispatchTouchEvent',{type:'
 
 
 
-await intenta('totales',async()=>{
-const V={'analisis-bajas':['resumen','tiempo'],'retencion':['resumen','grupos','clientes','meses'],'analisis-costo-pantalla':['resumen']};
-const A={'analisis-pagos':{periodo:'personalizado',anios:['2026']},'analisis-financiero':{anios:['2026']},'analisis-bajas':{periodo:'historico',anios:['2026']},'analisis-dispositivos':{anios:['2026']},'analisis-clientes':null,'analisis-inventario':null,'retencion':{anios:['2026']}};
-for(const [n,o] of [['cel',{...devices['Pixel 7'],defaultBrowserType:undefined}],['pc',{viewport:{width:1280,height:1000}}]])for(const filtro of (n==='pc'?[false,true]:[false])){const c=await b.newContext({...o,locale:'es-CO',timezoneId:'America/Bogota'});const p=await c.newPage();let pag='';p.on('pageerror',e=>console.log('ERR',pag,e.message.slice(0,300)));await p.addInitScript(inicio,token);
-if(filtro)await p.addInitScript(a=>{for(const [k,v] of Object.entries(a))if(v)localStorage.setItem('chikisdtv:filtros:'+k,JSON.stringify(v))},A);
-for(const [pg,vs] of Object.entries(V)){if(filtro&&!A[pg])continue;for(const v of vs){pag=pg+' '+v;await p.goto(B+'/admin/'+pg+'?vista='+v);await p.waitForTimeout(3300);
-const r=await p.evaluate(()=>[...document.querySelectorAll('section')].filter(s=>s.offsetParent&&s.querySelector(':scope > header h2')).map(s=>{const d=s.querySelector(':scope > header + dl');return s.querySelector('h2').innerText.slice(0,34)+' => '+(d?[...d.children].map(x=>x.innerText.replace(/\n/g,' ')).join(' | '):'-')}));
-console.log('RESP',n+(filtro?'26':''),pag,await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth),JSON.stringify(r));
-if(n==='cel'&&['resumen','ingresos','pagos','referencias','tiempo'].includes(v)){const t=p.locator('section > header + dl').filter({visible:true}).first();if(await t.count()){await t.evaluate(e=>e.closest('section').scrollIntoView({block:'start'}));await p.waitForTimeout(400);await foto(p,pg.slice(-4)+v.slice(0,3))}}}}await c.close()}
-const h={headers:{authorization:'Bearer '+token}},q=async u=>(await fetch(B+'/api/admin/'+u,h)).json(),f=x=>encodeURIComponent(JSON.stringify(x));
-const a=await q('payments/analisis'),a6=await q('payments/analisis?periodo=personalizado&anios=2026');console.log('RESP API pagos',a.seleccion.ingresos,a.seleccion.ventas,'26:',a6.seleccion.ingresos,a6.serie.reduce((s,m)=>s+m.ingresos,0));
-const g=await q('dashboard-bi/finanzas'),g6=await q('dashboard-bi/finanzas?filtros='+f({anios:['2026']}));console.log('RESP API fin',JSON.stringify(g.totales),'26:',JSON.stringify(g6.totales),g6.serie.reduce((s,m)=>s+m.ganancia,0));
-const j=await q('bajas/analisis');console.log('RESP API bajas',JSON.stringify(j.porPeriodo.ultimos12.resumen));
-const e=await q('payments/ventas-equipos');console.log('RESP API equipos',e.length,e.reduce((s,x)=>s+(+x.precioVenta||0),0),'26:',e.filter(x=>String(x.fecha).startsWith('2026')).reduce((s,x)=>s+(+x.precioVenta||0),0));
-const iv=await q('inventario-equipos');console.log('RESP API inv',iv.reduce((s,x)=>s+(+x.costoTotalCOP||0),0));
+await intenta('nuevos',async()=>{
+const h={headers:{authorization:'Bearer '+token,'content-type':'application/json'}},mes=new Date().toLocaleDateString('en-CA').slice(0,7);
+const m=await fetch(B+'/api/admin/metas/'+mes,{method:'PUT',...h,body:JSON.stringify({ingresos:3000000,activaciones:5,renovaciones:40,recuperados:3})});console.log('RESP meta',m.status,JSON.stringify(await m.json()));
+const q=async u=>(await fetch(B+'/api/admin/'+u,h)).json();
+const f=await q('dashboard-bi/factores-baja'),r=await q('dashboard-bi/retencion');console.log('RESP factores',f.clientes,f.seFueron,r.ultimos12?.seVan?.valor,JSON.stringify(f.factores.map(x=>[x.clave,x.grupos.length])),JSON.stringify(f.embudo));
+const a=await q('dashboard-bi/arbol-ingresos'),g=await q('dashboard-bi/finanzas');console.log('RESP arbol',a.niveles[0].ahora,g.serie.slice(-12).reduce((s,x)=>s+x.ingresos,0),a.niveles[0].antes,g.serie.slice(-24,-12).reduce((s,x)=>s+x.ingresos,0));
+const pf=await q('plan-financiero');console.log('RESP plan',JSON.stringify(pf.meta),pf.actual.renovaciones,pf.actual.recuperados);
+for(const [n,o] of [['cel',{...devices['Pixel 7'],defaultBrowserType:undefined}],['pc',{viewport:{width:1280,height:1000}}]]){const c=await b.newContext({...o,locale:'es-CO',timezoneId:'America/Bogota'});const p=await c.newPage();p.on('pageerror',e=>console.log('ERR',e.message.slice(0,300)));await p.addInitScript(inicio,token);
+const ver=async(t,k)=>{const e=p.getByRole('heading',{name:t,exact:true}).filter({visible:true}).first();await e.evaluate(x=>x.scrollIntoView({block:'start'}));await p.evaluate(()=>document.querySelector('main')?.scrollBy(0,-70));await p.waitForTimeout(600);await foto(p,n+k);console.log('RESP',n,k,await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth))};
+await p.goto(B+'/admin/retencion?vista=factores');await p.waitForTimeout(4000);await ver('¿Quiénes se van más?','fac');await ver('¿En qué renovación se pierden?','emb');
+await p.goto(B+'/admin/analisis-financiero?vista=cambio');await p.waitForTimeout(4000);await ver('¿Por qué cambió el ingreso?','arb');
+const fila=p.getByRole('button',{name:/^Abrir /}).first();console.log('RESP abre',await fila.getAttribute('aria-label'));await fila.click();await p.waitForTimeout(1500);await foto(p,n+'ar2');
+await p.getByRole('button',{name:/^Abrir /}).first().click();await p.waitForTimeout(1500);console.log('RESP ruta',(await p.getByLabel('Recorrido').innerText()).replace(/\n/g,' > '));await p.getByRole('button',{name:'Todo el ingreso'}).click();await p.waitForTimeout(1200);console.log('RESP vuelve',(await p.getByLabel('Recorrido').innerText()).replace(/\n/g,' > '));
+await p.getByRole('button',{name:'Este mes',exact:true}).click();await p.waitForTimeout(1200);console.log('RESP mes',await p.locator('.dash-num.text-\\[24px\\]').filter({visible:true}).first().innerText());
+await p.goto(B+'/admin/gastos-y-metas');await p.waitForTimeout(3500);const mt=p.getByRole('heading',{name:/^Meta de/}).first();await mt.evaluate(x=>x.scrollIntoView({block:'start'}));await p.evaluate(()=>document.querySelector('main')?.scrollBy(0,-70));await p.waitForTimeout(500);await foto(p,n+'met');await p.getByRole('button',{name:'Cambiar'}).first().click();await p.waitForTimeout(500);await foto(p,n+'me2');await c.close()}
 });
 await b.close();console.log('RESP FIN')

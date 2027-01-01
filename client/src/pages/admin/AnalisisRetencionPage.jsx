@@ -20,6 +20,7 @@ import { Torta, Ranking, Columnas } from './inventario/GraficasInventario'
 import { causaDelMes, duracionDeIdos, gruposConfiables, recomendaciones, tarjetas, textoDeDiez, textoMes, titular } from './retencion/lecturas'
 import { HALO, etiquetaEnIndices, fmtCorto } from './retencion/etiquetas'
 import { AntiguedadActual, COLORES_PLAN, CurvasPorPlan, MovimientoMensual, RetencionPorAnio } from './retencion/GraficasRetencion'
+import { PorQueSeVan } from './retencion/PorQueSeVan'
 import { filtrosIniciales } from '../../utils/filtrosGuardados'
 import { sumaDe, total } from '../../utils/totales'
 
@@ -269,6 +270,7 @@ function DetalleClientes({ clientes }) {
 
 const PESTANAS = [
   { clave: 'resumen', texto: 'Resumen', icon: Heart },
+  { clave: 'factores', texto: 'Por qué se van', icon: UserMinus },
   { clave: 'grupos', texto: 'Planes y grupos', icon: Tags },
   { clave: 'clientes', texto: 'Clientes', icon: Users },
   { clave: 'meses', texto: 'Por mes de activación', icon: CalendarDays },
@@ -369,6 +371,10 @@ export default function AnalisisRetencionPage() {
                 </Panel>
               </div>
             </div>
+          </PanelPestana>
+
+          <PanelPestana clave="factores" activa={pestana}>
+            <PorQueSeVan filtros={filtros} />
           </PanelPestana>
 
           <PanelPestana clave="grupos" activa={pestana}>

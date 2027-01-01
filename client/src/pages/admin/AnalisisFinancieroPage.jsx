@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
-import { Loader2, Info, DollarSign, Wallet, PiggyBank, Percent, CalendarDays, Trophy, TrendingUp, Banknote, Users, Briefcase } from 'lucide-react'
+import { Loader2, Info, DollarSign, Wallet, PiggyBank, Percent, CalendarDays, Trophy, TrendingUp, Banknote, Users, Briefcase, GitBranch } from 'lucide-react'
 import api from '../../config/api'
 import { cn } from '../../utils/cn'
 import { useEsMovil } from '../../hooks/useEsMovil'
@@ -21,6 +21,7 @@ import { COLOR, NOMBRES_MES, porPlan, recomendaciones, repartoDelIngreso, tarjet
 import { Concentracion, LineaMensual, MesAMes, PorAnio } from './financiero/GraficasFinanciero'
 import { RepartoMensual } from './financiero/RepartoMensual'
 import { ValorClientes } from './financiero/ValorClientes'
+import { ArbolIngresos } from './financiero/ArbolIngresos'
 import { Inversionistas } from './financiero/Inversionistas'
 import { PorPantalla } from './financiero/GraficasEjecutivas'
 import { calcularPulso } from './dashboard/pulso'
@@ -69,6 +70,7 @@ const METODOLOGIA = (
 const PESTANAS = [
   { clave: 'resumen', texto: 'Resumen', icon: PiggyBank },
   { clave: 'inversionistas', texto: 'Inversionistas', icon: Briefcase },
+  { clave: 'cambio', texto: 'Por qué cambió', icon: GitBranch },
   { clave: 'ingresos', texto: 'Ingresos', icon: DollarSign },
   { clave: 'costos', texto: 'Costos y margen', icon: Wallet },
   { clave: 'clientes', texto: 'Clientes', icon: Users },
@@ -207,6 +209,10 @@ export default function AnalisisFinancieroPage() {
         {bi ? <Inversionistas bi={bi} retencion={retencion} operacion={operacion} concentracion={todo?.concentracion} movil={movil} />
           : errorBi ? <p className="text-sm text-red-600">No se pudo cargar esta vista. Recarga la página para intentarlo de nuevo.</p>
             : <div className="flex justify-center p-16 text-slate-400"><Loader2 className="animate-spin" /></div>}
+      </PanelPestana>
+
+      <PanelPestana clave="cambio" activa={pestana}>
+        <ArbolIngresos />
       </PanelPestana>
 
       <PanelPestana clave="ingresos" activa={pestana}>

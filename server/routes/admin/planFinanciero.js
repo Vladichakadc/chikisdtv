@@ -78,12 +78,13 @@ router.put('/metas/:mes', asyncHandler(async (req, res) => {
   const { mes } = req.params;
   if (!esMes(mes) || mes < mesActual()) return res.status(400).json({ error: 'Solo se puede poner la meta del mes en curso o de uno que viene' });
   const leer = (v) => (v === '' || v == null ? null : Number(v));
-  const ingresos = leer(req.body.ingresos), activaciones = leer(req.body.activaciones);
+  const ingresos = leer(req.body.ingresos), cuentas = Object.fromEntries(['activaciones', 'renovaciones', 'recuperados'].map(k => [k, leer(req.body[k])]));
   if (ingresos != null && !(Number.isFinite(ingresos) && ingresos > 0)) return res.status(400).json({ error: 'La meta de ingresos debe ser mayor que 0' });
-  if (activaciones != null && !(Number.isInteger(activaciones) && activaciones > 0)) return res.status(400).json({ error: 'La meta de clientes nuevos debe ser un número entero mayor que 0' });
-  if (ingresos == null && activaciones == null) await MetaMes.destroy({ where: { mes } });
-  else await MetaMes.upsert({ mes, ingresos, activaciones });
-  res.json({ mes, ingresos, activaciones });
+  const nombres = { activaciones: 'clientes nuevos', renovaciones: 'renovaciones', recuperados: 'clientes recuperados' };
+  for (const [k, v] of Object.entries(cuentas)) if (v != null && !(Number.isInteger(v) && v > 0)) return res.status(400).json({ error: `La meta de ${nombres[k]} debe ser un número entero mayor que 0` });
+  if (ingresos == null && Object.values(cuentas).every(v => v == null)) await MetaMes.destroy({ where: { mes } });
+  else await MetaMes.upsert({ mes, ingresos, ...cuentas });
+  res.json({ mes, ingresos, ...cuentas });
 }));
 
 // Dinero disponible hoy; vacío lo borra

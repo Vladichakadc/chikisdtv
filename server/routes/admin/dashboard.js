@@ -10,6 +10,8 @@ const { enCache } = require('../../utils/cacheDashboard');
 const { indicadoresOperacion } = require('../../services/dashboardOperacion');
 const { tareasDiarias } = require('../../services/tareasDiarias');
 const { analisisRetencion, leerFiltros } = require('../../services/retencion');
+const { factoresBaja } = require('../../services/factoresBaja');
+const { arbolIngresos, leerOpciones } = require('../../services/arbolIngresos');
 const { analisisFinanciero, leerFiltros: leerFiltrosFinanzas } = require('../../services/finanzas');
 const { resultadosNegocio } = require('../../services/resultadosNegocio');
 const { calcularDashboardBi, esCancelacion } = require('../../services/dashboardBi');
@@ -167,6 +169,21 @@ router.get('/dashboard-bi/retencion', asyncHandler(async (req, res) => {
   const filtros = leerFiltros(req.query.filtros);
   if (!filtros) return res.status(400).json({ error: 'Los filtros no son válidos' });
   res.json(await analisisRetencion({ filtros }));
+}));
+
+// Quiénes se van más y en qué renovación (services/factoresBaja.js), con los
+// mismos filtros de Análisis Retención
+router.get('/dashboard-bi/factores-baja', asyncHandler(async (req, res) => {
+  const filtros = leerFiltros(req.query.filtros);
+  if (!filtros) return res.status(400).json({ error: 'Los filtros no son válidos' });
+  res.json(await factoresBaja({ filtros }));
+}));
+
+// Por qué cambió el ingreso, abriendo grupo por grupo (services/arbolIngresos.js)
+router.get('/dashboard-bi/arbol-ingresos', asyncHandler(async (req, res) => {
+  const opciones = leerOpciones(req.query);
+  if (!opciones) return res.status(400).json({ error: 'El período o el recorrido no son válidos' });
+  res.json(await arbolIngresos(opciones));
 }));
 
 // ============ INGRESO POR CLIENTE (detalle de ARPU) ============
