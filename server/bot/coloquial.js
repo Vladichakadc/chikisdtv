@@ -105,6 +105,11 @@ const FRASES = [
   [re('^(?:y )?(?:que|cuales) planes (?:son los que )?(?:manejo|manejamos|ofrezco|ofrecemos|vendo|vendemos|tengo|tenemos|existen|doy|damos)(?=[?.! ]*$)'), 'que planes hay'],
   // Excel
   [re('\\bcomo (?:bajo|saco|paso|obtengo|consigo|guardo)\\b(?=.*\\bexcel\\b)'), 'como exporto'],
+  // Los nombres en inglés de los indicadores
+  [re('\\b(?:monthly )?recurring revenue\\b'), 'mrr'], [re('\\b(?:customer )?life ?time value\\b|\\bclv\\b|\\bvalor de (?:la )?vida (?:de un |del |de cada |de los )?clientes?\\b|\\bvalor (?:economico )?del cliente\\b'), 'ltv'],
+  [re('\\b(?:renewal|retention) rate\\b|\\bporcentaje de renovacion(?:es)?\\b'), 'tasa de renovacion'], [re('\\brecovery rate\\b'), 'tasa de recuperacion'],
+  [re('\\b(?:revenue lost|lost revenue|revenue loss)\\b'), 'dinero perdido por cancelaciones'], [re('\\b(?:ingresos?|dinero|plata) perdid[oa]s?(?=[?.! ]*$)'), 'dinero perdido por cancelaciones'],
+  [re('\\bdevices? distribution\\b'), 'distribucion de dispositivos'], [re('\\bchurn rate\\b'), 'churn'], [re('\\baverage revenue per (?:user|client|customer)\\b'), 'arpu'],
   // El negocio
   [re('\\bpaquetes\\b'), 'planes'], [re('\\bpaquete\\b'), 'plan'],
   [re('\\b(?:ingresos?|ventas|recaudo|facturacion|ganancias?) acumulad[oa]s?(?=[?.! ]*$)'), 'ingresos de este año'],

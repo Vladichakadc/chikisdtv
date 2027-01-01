@@ -10,19 +10,14 @@ const dedo=async(s,de,a,x=195)=>{await s.send('Input.dispatchTouchEvent',{type:'
 
 
 
-await intenta('paneles',async()=>{
-const h={headers:{authorization:'Bearer '+token,'content-type':'application/json'}};
-await fetch(B+'/api/admin/metas/'+new Date().toLocaleDateString('en-CA').slice(0,7),{method:'PUT',...h,body:JSON.stringify({ingresos:3000000,activaciones:5,renovaciones:40,recuperados:3})});
-const r=await (await fetch(B+'/api/admin/dashboard-bi/podrian-irse',h)).json();console.log('RESP riesgo',r.clientes.length,JSON.stringify(r.clientes[0]));
-const pa=await (await fetch(B+'/api/admin/payments/analisis',h)).json();console.log('RESP diario',pa.diario.dias.length,JSON.stringify(pa.distribucion.seleccion.paises.map(x=>[x.nombre,x.ingresos])),pa.seleccion.ingresos);
+await intenta('kpis',async()=>{
+const h={headers:{authorization:'Bearer '+token}};const d=await (await fetch(B+'/api/admin/dashboard-bi/suscripcion',h)).json();console.log('RESP kpis',JSON.stringify(d).slice(0,2600));
 for(const [n,o] of [['cel',{...devices['Pixel 7'],defaultBrowserType:undefined}],['pc',{viewport:{width:1280,height:1000}}]]){const c=await b.newContext({...o,locale:'es-CO',timezoneId:'America/Bogota'});await c.addInitScript(inicio,token);const p=await c.newPage();p.on('pageerror',e=>console.log('ERR',n,e.message.slice(0,200)));
 const ver=async(t,k)=>{const e=p.getByRole('heading',{name:t,exact:true}).filter({visible:true}).first();await e.evaluate(x=>x.scrollIntoView({block:'start'}));await p.evaluate(()=>document.querySelector('main')?.scrollBy(0,-90));await p.waitForTimeout(900);await foto(p,n+k);console.log('RESP ancho',n,k,await p.evaluate(()=>{const m=document.querySelector('main');return m.scrollWidth-m.clientWidth}))};
-await p.goto(B+'/admin/retencion?vista=riesgo');await p.waitForTimeout(4500);await ver('Clientes que podrían irse','rie');
-await p.goto(B+'/admin/analisis-pagos?vista=meses');await p.waitForTimeout(4000);await ver('¿Cuánto entra cada día?','dia');
-await p.goto(B+'/admin/analisis-pagos?vista=clientes');await p.waitForTimeout(3500);await ver('¿De qué país entra más?','pai');
-await p.goto(B+'/admin/fallas?vista=registros');await p.waitForTimeout(3500);await p.getByRole('button',{name:'12 meses',exact:true}).first().click();await p.waitForTimeout(1200);await ver('¿Qué equipo falla más?','equ');await ver('¿Dónde estuvo el problema?','lug');
-await p.getByRole('button',{name:/^Preguntar/}).first().click().catch(()=>p.locator('[aria-label*=Chiki]').first().click({force:true}));await p.waitForTimeout(1500);
-for(const q of ['ventas por día','¿Qué equipo falla más?','¿Se van más los que tienen Fire TV?','¿Cómo va la meta de renovaciones?','¿Por qué cambió el ingreso por país?','¿cuánto entra de Honduras?','clientes recuperados','problemas por aplicación']){const i=p.locator('form textarea, form input').last();await i.fill(q);await i.press('Enter');await p.waitForTimeout(2600);if(/día$|renovaciones/.test(q)){await foto(p,n+'ch'+q.length)}}
-console.log('RESP chat',n,(await p.locator('[role=dialog], aside').last().innerText()).replace(/\n+/g,' / ').slice(0,3800));await c.close()}
+await p.goto(B+'/admin/retencion?vista=indicadores');await p.waitForTimeout(5000);await ver('Los 8 indicadores de tu suscripción','ind');await ver('¿Qué parte renueva cada mes?','ren');await ver('¿Qué plan se renueva más?','pla');
+await p.getByRole('button',{name:/Renewal Rate/}).first().click();await p.waitForTimeout(900);await foto(p,n+'mod');await p.keyboard.press('Escape');await p.waitForTimeout(500);
+await p.getByRole('button',{name:/^Preguntar/}).first().click();await p.waitForTimeout(1500);
+for(const q of ['dame los kpis','renewal rate','recovery rate','arpu','device distribution','¿qué porcentaje renueva?','renewal rate del mes pasado']){const i=p.locator('form textarea, form input').last();await i.fill(q);await i.press('Enter');await p.waitForTimeout(2600);if(/kpis/.test(q))await foto(p,n+'ch')}
+console.log('RESP chat',n,(await p.locator('[role=dialog], aside').last().innerText()).replace(/\n+/g,' / ').slice(300,3600));await c.close()}
 });
 await b.close();console.log('RESP FIN')

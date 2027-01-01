@@ -1,6 +1,6 @@
 import { Valor } from '../../components/ui/Valor'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Tv, TriangleAlert, Users, Info, UserPlus, UserMinus, UserCheck, CalendarCheck, Hourglass, Heart, Clock, Search, Tags, CalendarDays } from 'lucide-react'
+import { Gauge, Tv, TriangleAlert, Users, Info, UserPlus, UserMinus, UserCheck, CalendarCheck, Hourglass, Heart, Clock, Search, Tags, CalendarDays } from 'lucide-react'
 import { ResponsiveContainer, LineChart, Line, BarChart, Bar, Cell, XAxis, YAxis, CartesianGrid, Tooltip, ReferenceLine, LabelList } from 'recharts'
 import api from '../../config/api'
 import { cn } from '../../utils/cn'
@@ -20,6 +20,7 @@ import { Torta, Ranking, Columnas } from './inventario/GraficasInventario'
 import { causaDelMes, duracionDeIdos, gruposConfiables, recomendaciones, tarjetas, textoDeDiez, textoMes, titular } from './retencion/lecturas'
 import { HALO, etiquetaEnIndices, fmtCorto } from './retencion/etiquetas'
 import { AntiguedadActual, COLORES_PLAN, CurvasPorPlan, MovimientoMensual, RetencionPorAnio } from './retencion/GraficasRetencion'
+import { IndicadoresSuscripcion } from './retencion/IndicadoresSuscripcion'
 import { PodrianIrse } from './retencion/PodrianIrse'
 import { PorQueSeVan } from './retencion/PorQueSeVan'
 import { filtrosIniciales } from '../../utils/filtrosGuardados'
@@ -271,6 +272,7 @@ function DetalleClientes({ clientes }) {
 
 const PESTANAS = [
   { clave: 'resumen', texto: 'Resumen', icon: Heart },
+  { clave: 'indicadores', texto: 'Indicadores', icon: Gauge },
   { clave: 'riesgo', texto: 'Podrían irse', icon: TriangleAlert },
   { clave: 'factores', texto: 'Por qué se van', icon: UserMinus },
   { clave: 'grupos', texto: 'Planes y grupos', icon: Tags },
@@ -373,6 +375,10 @@ export default function AnalisisRetencionPage() {
                 </Panel>
               </div>
             </div>
+          </PanelPestana>
+
+          <PanelPestana clave="indicadores" activa={pestana}>
+            <IndicadoresSuscripcion movil={esMovil} />
           </PanelPestana>
 
           <PanelPestana clave="riesgo" activa={pestana}>
