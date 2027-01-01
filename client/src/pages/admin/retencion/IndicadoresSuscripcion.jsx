@@ -15,7 +15,7 @@ import { POCOS, fmtPct, lecturaSuscripcion, tarjetasSuscripcion } from './suscri
 const ICONOS = { mrr: Repeat, abandono: UserMinus, renovacion: UserCheck, arpu: Wallet, ltv: Gem, recuperacion: RotateCcw, perdido: TrendingDown, equipo: Tv }
 const planesTxt = (n) => `${n.toLocaleString('es-CO')} ${n === 1 ? 'plan' : 'planes'}`
 const clientesTxt = (n) => `${n.toLocaleString('es-CO')} ${n === 1 ? 'cliente' : 'clientes'}`
-const reparto = (x) => [`Renovaron ${x.tiempo + x.tarde} de ${planesTxt(x.vencian)} (${fmtPct(x.renovacion)})`, `${x.tiempo} a tiempo · ${x.tarde} después de vencer · ${x.perdidos} no han renovado`]
+const reparto = (x) => (!x.vencian ? ['Aún no ha vencido ningún plan'] : [`Renovaron ${x.tiempo + x.tarde} de ${planesTxt(x.vencian)} (${fmtPct(x.renovacion)})`, `${x.tiempo} a tiempo · ${x.tarde} después de vencer · ${x.perdidos} no han renovado`])
 
 export function IndicadoresSuscripcion({ movil }) {
   const { data: d, error } = useApiResource('/admin/dashboard-bi/suscripcion', { initialData: null })
@@ -23,7 +23,7 @@ export function IndicadoresSuscripcion({ movil }) {
   if (error) return <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-700">No se pudieron cargar los indicadores. Recarga la página para intentarlo de nuevo.</p>
   if (!d) return <div className="flex justify-center p-16 text-slate-400"><Loader2 className="animate-spin" aria-label="Cargando" /></div>
 
-  const r = d.renovacion.doce, conDato = d.renovacion.meses.filter(m => m.vencian), meses = conDato.slice(movil ? -6 : -12)
+  const r = d.renovacion.doce, conDato = d.renovacion.meses.filter(m => m.vencian || m.parcial), enCurso = d.renovacion.meses.at(-1), meses = conDato.slice(movil ? -6 : -12)
   const planes = d.renovacion.planes.filter(p => p.vencian >= POCOS), ocultos = d.renovacion.planes.length - planes.length
   return (
     <>
@@ -41,7 +41,7 @@ export function IndicadoresSuscripcion({ movil }) {
       </section>
       <div className="grid gap-5 lg:grid-cols-2">
         <Panel className="lg:col-span-2" titulo="¿Qué parte renueva cada mes?" totales={[...total(r.renovacion, fmtPct, 'En 12 meses'), ...total(r.vencian, planesTxt, 'Vencieron')]}
-          detalle={`De los planes que vencieron en cada mes, cuántos se volvieron a pagar. Los dos últimos meses pueden subir: se espera hasta 60 días.${conDato.length > meses.length ? ` Se ven los últimos ${meses.length} meses.` : ''}`}>
+          detalle={`De los planes que vencieron en cada mes, cuántos se volvieron a pagar. Los dos últimos meses pueden subir: se espera hasta 60 días.${enCurso.vencian ? '' : ` En ${nombreMes(enCurso.mes, { conAnio: false })} todavía no hay vencimientos para contar.`}${conDato.length > meses.length ? ` Se ven los últimos ${meses.length} meses.` : ''}`}>
           <Columnas datos={meses} campo="mes" valor="renovacion" formato={fmtPct} color="#0b7a55" anchoEje={48} etiqueta={(m) => nombreMes(m, { corto: true, conAnio: false })}
             detalle={(m) => [`${nombreMes(m.mes)}${m.parcial ? ', hasta hoy' : ''}`, ...reparto(m)]} vacio="Aún no hay planes vencidos para medir." />
         </Panel>
