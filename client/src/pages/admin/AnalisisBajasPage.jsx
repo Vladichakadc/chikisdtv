@@ -231,7 +231,7 @@ export default function AnalisisBajasPage() {
   const r = p.resumen
   const mesesVista = data.porMes.slice(movil ? -6 : -12)
   // Las gráficas por mes llevan su propia ventana: el total dice de qué período es
-  const nombreTotal = periodo === 'ultimos12' ? 'Total de los últimos 12 meses' : 'Total de todo el historial'
+  const nombreTotal = periodo === 'ultimos12' ? 'Total de los últimos 12 meses' : filtros.anios.length ? 'Total' : 'Total de todo el historial'
   const todasLasBajas = total(r.bajas, bajasTxt)
   const etiquetaMes = (ym, i) => `${nombreMes(ym, { corto: true, conAnio: false })}${i === 0 || ym.endsWith('-01') ? ` ${ym.slice(2, 4)}` : ''}`
 
@@ -314,7 +314,7 @@ export default function AnalisisBajasPage() {
       <PanelPestana clave="tiempo" activa={pestana}>
         {sinDatos || (
           <div className="grid gap-5 lg:grid-cols-2">
-            <Panel titulo="Ingreso mensual perdido por mes" totales={total(r.ingresoPerdido, formatCurrency, nombreTotal)} detalle={`Pesos COP · ${movil ? 6 : 12} meses. M = millones y k = miles`}>
+            <Panel titulo="Ingreso mensual perdido por mes" totales={total(r.ingresoPerdido, (v) => `${formatCurrency(v)} al mes`, nombreTotal)} detalle={`Pesos COP · ${movil ? 6 : 12} meses. M = millones y k = miles`}>
               <Columnas datos={mesesVista} campo="mes" valor="ingresoPerdido" formato={fmtCompacto} color="#be123c" etiqueta={etiquetaMes}
                 detalle={(d) => [nombreMes(d.mes), formatCurrency(d.ingresoPerdido), bajasTxt(d.bajas)]} vacio="Sin ingreso perdido en estos meses." />
             </Panel>
