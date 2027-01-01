@@ -72,6 +72,22 @@ export function porCliente(fallas) {
   })).sort((a, b) => b.reportes - a.reportes || (a.ultima < b.ultima ? 1 : -1))
 }
 
+// ¿Qué equipo falla más? Solo lo que reportó un cliente: si cae toda la cuenta, el
+// equipo no tiene que ver. Cuántos clientes tienen cada equipo es lo que permite
+// comparar: el más vendido siempre tendrá más reportes. La misma regla está en
+// server/services/fallasEquipo.js (fallasEquipo.test.js compara las dos).
+export const SIN_EQUIPO = 'Equipo sin anotar', POCOS = 5
+export function porEquipo(fallas, pantallas) {
+  const usan = new Map()
+  for (const p of pantallas) if (p.customerId) usan.set(p.customerId, p.equipo || SIN_EQUIPO)
+  const m = new Map()
+  for (const f of fallas) if (f.idPantalla) m.set(f.equipo || SIN_EQUIPO, [...(m.get(f.equipo || SIN_EQUIPO) || []), f])
+  return [...m].map(([nombre, l]) => {
+    const clientes = [...usan.values()].filter(e => e === nombre).length, conFalla = new Set(l.map(f => f.customerId).filter(id => usan.get(id) === nombre)).size
+    return { nombre, reportes: l.length, abiertas: l.filter(f => !f.solucionada).length, clientes, conFalla, pct: clientes ? Math.round((conFalla / clientes) * 1000) / 10 : null, tipoFrecuente: contar(l, 'tipo', 'Otra')[0].nombre }
+  }).sort((a, b) => (a.nombre === SIN_EQUIPO) - (b.nombre === SIN_EQUIPO) || (b.clientes >= POCOS) - (a.clientes >= POCOS) || (b.pct ?? 0) - (a.pct ?? 0) || b.reportes - a.reportes)
+}
+
 // Bajas del periodo y cuáles llegaron hasta DIAS_BAJA días después de una falla
 // que afectó a ese cliente (la más cercana). Las fallas del
 // cliente (su equipo, su internet o el uso) no cuentan: no dependían del servicio.

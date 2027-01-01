@@ -163,14 +163,13 @@ function calcularFactores(base, { ventas = [], fichas = [], equipos = [], fallas
   });
   const enBase = todos.filter(c => c.sigue || sumarMeses(c.hasta, 1) >= inicio);
   const antiguedad = (c) => {
-    if (c.activo >= inicio) return 'Llegó en estos 12 meses';
     const m = mesesEntre(c.activo, inicio);
     return m < 12 ? 'Llevaba menos de 1 año' : m < 24 ? 'Llevaba 1 a 2 años' : 'Llevaba más de 2 años';
   };
   const pantallas = (c) => { const n = Number(c.ultima?.pantallas) || 1; return n === 1 ? '1 pantalla' : n === 2 ? '2 pantallas' : '3 o más pantallas'; };
   const defs = [
     ['plan', 'Plan que tenía', (c) => c.ultima && familiaPlan(c.ultima.tipoPlan)],
-    ['antiguedad', 'Antigüedad', antiguedad, 'La que tenía al empezar los 12 meses.'],
+    ['antiguedad', 'Antigüedad', antiguedad, 'Solo quienes ya estaban hace 12 meses: los que llegaron después han tenido menos tiempo para irse.', (c) => c.activo < inicio],
     ['pago', 'Cómo paga', (c) => (c.demora == null ? null : c.demora >= DIAS_TARDE ? 'Suele pagar tarde' : 'Paga a tiempo'), `Tarde: ${DIAS_TARDE} días o más en la mitad de sus renovaciones. Solo quienes han renovado ${MIN_RENOVACIONES} veces.`],
     ['fallas', 'Fallas del servicio', (c) => (c.fallo ? 'Tuvo fallas al final' : 'Sin fallas al final'), `En sus últimos ${DIAS_FALLA} días con servicio, antes de irse o hasta hoy.`, desdeFallas && ((c) => c.fin >= desdeFallas)],
     ['equipo', 'Equipo donde lo ve', (c) => equipoDe([...(deCliente.get(c.id) || [])].reverse().find(v => txt(v.tipoFire))?.tipoFire)],

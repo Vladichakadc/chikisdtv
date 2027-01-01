@@ -10,20 +10,19 @@ const dedo=async(s,de,a,x=195)=>{await s.send('Input.dispatchTouchEvent',{type:'
 
 
 
-await intenta('nuevos',async()=>{
-const h={headers:{authorization:'Bearer '+token,'content-type':'application/json'}},mes=new Date().toLocaleDateString('en-CA').slice(0,7);
-const m=await fetch(B+'/api/admin/metas/'+mes,{method:'PUT',...h,body:JSON.stringify({ingresos:3000000,activaciones:5,renovaciones:40,recuperados:3})});console.log('RESP meta',m.status,JSON.stringify(await m.json()));
-const q=async u=>(await fetch(B+'/api/admin/'+u,h)).json();
-const f=await q('dashboard-bi/factores-baja'),r=await q('dashboard-bi/retencion');console.log('RESP factores',f.clientes,f.seFueron,r.ultimos12?.seVan?.valor,JSON.stringify(f.factores.map(x=>[x.clave,x.grupos.length])),JSON.stringify(f.embudo));
-const a=await q('dashboard-bi/arbol-ingresos'),g=await q('dashboard-bi/finanzas');console.log('RESP arbol',a.niveles[0].ahora,g.serie.slice(-12).reduce((s,x)=>s+x.ingresos,0),a.niveles[0].antes,g.serie.slice(-24,-12).reduce((s,x)=>s+x.ingresos,0));
-const pf=await q('plan-financiero');console.log('RESP plan',JSON.stringify(pf.meta),pf.actual.renovaciones,pf.actual.recuperados);
-for(const [n,o] of [['cel',{...devices['Pixel 7'],defaultBrowserType:undefined}],['pc',{viewport:{width:1280,height:1000}}]]){const c=await b.newContext({...o,locale:'es-CO',timezoneId:'America/Bogota'});const p=await c.newPage();p.on('pageerror',e=>console.log('ERR',e.message.slice(0,300)));await p.addInitScript(inicio,token);
-const ver=async(t,k)=>{const e=p.getByRole('heading',{name:t,exact:true}).filter({visible:true}).first();await e.evaluate(x=>x.scrollIntoView({block:'start'}));await p.evaluate(()=>document.querySelector('main')?.scrollBy(0,-70));await p.waitForTimeout(600);await foto(p,n+k);console.log('RESP',n,k,await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth))};
-await p.goto(B+'/admin/retencion?vista=factores');await p.waitForTimeout(4000);await ver('¿Quiénes se van más?','fac');await ver('¿En qué renovación se pierden?','emb');
-await p.goto(B+'/admin/analisis-financiero?vista=cambio');await p.waitForTimeout(4000);await ver('¿Por qué cambió el ingreso?','arb');
-const fila=p.getByRole('button',{name:/^Abrir .+\$/}).first();console.log('RESP abre',await fila.getAttribute('aria-label'));await fila.click();await p.waitForTimeout(1500);await foto(p,n+'ar2');
-await p.getByRole('button',{name:/^Abrir .+\$/}).first().click();await p.waitForTimeout(1500);console.log('RESP ruta',(await p.getByLabel('Recorrido').innerText()).replace(/\n/g,' > '));await p.getByRole('button',{name:'Todo el ingreso'}).click();await p.waitForTimeout(1200);console.log('RESP vuelve',(await p.getByLabel('Recorrido').innerText()).replace(/\n/g,' > '));
-await p.getByRole('button',{name:'Este mes',exact:true}).click();await p.waitForTimeout(1200);console.log('RESP mes',await p.locator('.dash-num.text-\\[24px\\]').filter({visible:true}).first().innerText());
-await p.goto(B+'/admin/gastos-y-metas');await p.waitForTimeout(3500);const mt=p.getByRole('heading',{name:/^Meta de/}).first();await mt.evaluate(x=>x.scrollIntoView({block:'start'}));await p.evaluate(()=>document.querySelector('main')?.scrollBy(0,-70));await p.waitForTimeout(500);await foto(p,n+'met');await p.getByRole('button',{name:'Cambiar'}).first().click();await p.waitForTimeout(500);await foto(p,n+'me2');await c.close()}
+await intenta('paneles',async()=>{
+const h={headers:{authorization:'Bearer '+token,'content-type':'application/json'}};
+await fetch(B+'/api/admin/metas/'+new Date().toLocaleDateString('en-CA').slice(0,7),{method:'PUT',...h,body:JSON.stringify({ingresos:3000000,activaciones:5,renovaciones:40,recuperados:3})});
+const r=await (await fetch(B+'/api/admin/dashboard-bi/podrian-irse',h)).json();console.log('RESP riesgo',r.clientes.length,JSON.stringify(r.clientes[0]));
+const pa=await (await fetch(B+'/api/admin/payments/analisis',h)).json();console.log('RESP diario',pa.diario.dias.length,JSON.stringify(pa.distribucion.seleccion.paises.map(x=>[x.nombre,x.ingresos])),pa.seleccion.ingresos);
+for(const [n,o] of [['cel',{...devices['Pixel 7'],defaultBrowserType:undefined}],['pc',{viewport:{width:1280,height:1000}}]]){const c=await b.newContext({...o,locale:'es-CO',timezoneId:'America/Bogota'});await c.addInitScript(inicio,token);const p=await c.newPage();p.on('pageerror',e=>console.log('ERR',n,e.message.slice(0,200)));
+const ver=async(t,k)=>{const e=p.getByRole('heading',{name:t,exact:true}).filter({visible:true}).first();await e.evaluate(x=>x.scrollIntoView({block:'start'}));await p.evaluate(()=>document.querySelector('main')?.scrollBy(0,-90));await p.waitForTimeout(900);await foto(p,n+k);console.log('RESP ancho',n,k,await p.evaluate(()=>{const m=document.querySelector('main');return m.scrollWidth-m.clientWidth}))};
+await p.goto(B+'/admin/retencion?vista=riesgo');await p.waitForTimeout(4500);await ver('Clientes que podrían irse','rie');
+await p.goto(B+'/admin/analisis-pagos?vista=meses');await p.waitForTimeout(4000);await ver('¿Cuánto entra cada día?','dia');
+await p.goto(B+'/admin/analisis-pagos?vista=clientes');await p.waitForTimeout(3500);await ver('¿De qué país entra más?','pai');
+await p.goto(B+'/admin/fallas?vista=registros');await p.waitForTimeout(3500);await p.getByRole('button',{name:'12 meses',exact:true}).first().click();await p.waitForTimeout(1200);await ver('¿Qué equipo falla más?','equ');await ver('¿Dónde estuvo el problema?','lug');
+await p.getByRole('button',{name:/^Preguntar/}).first().click().catch(()=>p.locator('[aria-label*=Chiki]').first().click({force:true}));await p.waitForTimeout(1500);
+for(const q of ['ventas por día','¿Qué equipo falla más?','¿Se van más los que tienen Fire TV?','¿Cómo va la meta de renovaciones?','¿Por qué cambió el ingreso por país?','¿cuánto entra de Honduras?','clientes recuperados','problemas por aplicación']){const i=p.locator('form textarea, form input').last();await i.fill(q);await i.press('Enter');await p.waitForTimeout(2600);if(/día$|renovaciones/.test(q)){await foto(p,n+'ch'+q.length)}}
+console.log('RESP chat',n,(await p.locator('[role=dialog], aside').last().innerText()).replace(/\n+/g,' / ').slice(0,3800));await c.close()}
 });
 await b.close();console.log('RESP FIN')

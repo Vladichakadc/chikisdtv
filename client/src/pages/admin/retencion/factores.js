@@ -25,5 +25,6 @@ export function lecturaEmbudo(e) {
   const conDato = (e?.pasos || []).filter(p => p.pct != null && p.renovaron + p.noVolvieron >= 5)
   if (!conDato.length) return 'Aún hay muy pocos clientes a los que ya les tocaba renovar.'
   const p = conDato.reduce((a, x) => (x.pct < a.pct ? x : a))
+  if (!p.noVolvieron) return 'Nadie se ha perdido: todos a quienes ya les tocaba renovar volvieron.'
   return `Donde más se pierden es en la ${p.renovacion}.ª renovación: de ${p.renovaron + p.noVolvieron} a quienes ya les tocaba, ${p.noVolvieron} no ${p.noVolvieron === 1 ? 'volvió' : 'volvieron'}. Conviene escribirles antes de esa fecha.`
 }

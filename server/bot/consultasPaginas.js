@@ -65,9 +65,9 @@ async function quienesSeVan() {
 async function embudoRenovaciones() {
   const { embudo: e } = await factoresBaja(), enlaces = ir('Por qué se van', '/admin/retencion?vista=factores');
   if (!e.activaron) return { texto: 'Aún no hay clientes con activación registrada.', enlaces };
-  const con = e.pasos.filter(p => p.pct != null && p.renovaron + p.noVolvieron >= 5), peor = con.length ? con.reduce((a, p) => (p.pct < a.pct ? p : a)) : null;
+  const con = e.pasos.filter(p => p.pct != null && p.renovaron + p.noVolvieron >= 5), peor = con.length ? con.reduce((a, p) => (p.pct < a.pct ? p : a)) : null, nadie = peor && !peor.noVolvieron;
   return {
-    texto: `Activaron ${n(e.activaron, 'cliente', 'clientes')}. ${peor ? `Donde más se pierden es en la ${peor.renovacion}.ª renovación: de ${peor.renovaron + peor.noVolvieron} a quienes ya les tocaba, ${peor.noVolvieron} no ${peor.noVolvieron === 1 ? 'volvió' : 'volvieron'}.` : 'Aún hay muy pocos a los que ya les tocaba renovar.'}`,
+    texto: `Activaron ${n(e.activaron, 'cliente', 'clientes')}. ${nadie ? 'Nadie se ha perdido: todos a quienes ya les tocaba renovar volvieron.' : peor ? `Donde más se pierden es en la ${peor.renovacion}.ª renovación: de ${peor.renovaron + peor.noVolvieron} a quienes ya les tocaba, ${peor.noVolvieron} no ${peor.noVolvieron === 1 ? 'volvió' : 'volvieron'}.` : 'Aún hay muy pocos a los que ya les tocaba renovar.'}`,
     filas: e.pasos.map(p => fila(`${p.renovacion}.ª renovación`, `${p.renovaron} renovaron · ${p.noVolvieron} no volvieron · a ${p.pendientes} aún no les toca`)), enlaces,
   };
 }
@@ -188,6 +188,7 @@ const PROPIAS = [
 ];
 // Títulos que otra consulta contesta bien si se le pregunta con sus palabras
 const OTRAS = {
+  '¿Cuánto entra cada día?': 'ventas por día', '¿De qué país entra más?': 'ingresos por país', '¿Qué equipo falla más?': '¿qué equipo falla más?', '¿Dónde estuvo el problema?': '¿dónde estuvo el problema de las fallas?', 'Clientes que podrían irse': '¿quiénes podrían irse?',
   'Listos': '¿cómo importo los contactos del celular?', 'Para revisar': '¿cómo importo los contactos del celular?', 'Posibles contactos': '¿cómo importo los contactos del celular?', 'Tienen otro número': '¿cómo importo los contactos del celular?', 'No los encontré': '¿cómo importo los contactos del celular?',
   'Guías paso a paso': '¿cómo instalo una aplicación con Downloader?', 'Qué puede fallar': null, 'Causas más comunes': '¿qué causa se repite más en las fallas?', 'Para quien atiende': null,
   'Estado de las cuentas': 'mapa de cuentas', 'Incidentes abiertos': '¿qué fallas hay abiertas?', 'Disponibilidad del servicio': 'disponibilidad', 'Entran y se arreglan': 'fallas que entran y se arreglan', 'Mapa de calor de reportes': 'mapa de calor de fallas', 'Últimos movimientos': 'últimos movimientos de fallas', 'Lo que más falla': '¿qué falla más?', 'Cuentas con más fallas': '¿qué cuentas fallan más?',

@@ -106,6 +106,8 @@ const FRASES = [
   // Excel
   [re('\\bcomo (?:bajo|saco|paso|obtengo|consigo|guardo)\\b(?=.*\\bexcel\\b)'), 'como exporto'],
   // El negocio
+  [re('\\bpaquetes\\b'), 'planes'], [re('\\bpaquete\\b'), 'plan'],
+  [re('\\b(?:ingresos?|ventas|recaudo|facturacion|ganancias?) acumulad[oa]s?(?=[?.! ]*$)'), 'ingresos de este año'],
   [re('^(?:y )?(?:marchando|andando|caminando) (?:todo|el negocio|la cosa|esto)\\b'), 'como va el negocio'], // sin el "cómo está" del saludo
   [re('\\ben que (?:estoy|estamos|voy) (?:fallando|mal|equivocad[oa])\\b'), 'que deberia mejorar'],
   [re('\\bcomo (?:esta |va |viene )?(?:marchando|andando|caminando|funcionando) (?:todo|el negocio|la cosa|esto)\\b'), 'como va el negocio'],
