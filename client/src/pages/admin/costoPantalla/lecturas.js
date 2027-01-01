@@ -228,6 +228,27 @@ export const margenPorPlan = (perf) => (perf?.planes || []).filter(p => p.costoE
   .map(p => ({ plan: String(p.plan || '').replace(/^Plan\s+/i, ''), ingresos: p.ingresos, costo: p.costoEstimado, margen: p.margenPctEstimado }))
   .sort((a, b) => b.margen - a.margen)
 
+// Lo que va sobre cada gráfica: la suma de lo filtrado o, si no se puede sumar,
+// el mismo promedio de las tarjetas. Vacío cuando no hay datos.
+export function totalesDe(t) {
+  const si = (v, nombre, texto) => (v ? [[nombre, texto]] : [])
+  return {
+    porPantalla: si(t.porPantalla, 'Promedio', fmtPesos(t.porPantalla)),
+    porCuenta: si(t.porCuenta, 'Promedio', fmtPesos(t.porCuenta)),
+    gasto: si(t.gasto, 'Total', fmtPesos(t.gasto)),
+    creditos: si(t.creditos, 'Total', `${entero(t.creditos)} créditos`),
+    cuentas: si(t.cuentas, 'Total', `${entero(t.cuentas)} cuentas`),
+    dolar: [...si(t.trm, 'Promedio', fmtPesos(t.trm)), ...si(t.usd, 'Comprados', `${entero(t.usd)} dólares`)],
+  }
+}
+
+// Todos los planes juntos: el margen se saca de las sumas, no del promedio de los porcentajes
+export function totalesPlanes(planes) {
+  const ingresos = planes.reduce((s, p) => s + p.ingresos, 0), costo = planes.reduce((s, p) => s + p.costo, 0)
+  if (!ingresos) return { margen: [], pesos: [] }
+  return { margen: [['Entre todos', fmtPct(((ingresos - costo) / ingresos) * 100, 1)]], pesos: [['Ingresos', fmtPesos(ingresos)], ['Costo', fmtPesos(costo)], ['Queda', fmtPesos(ingresos - costo)]] }
+}
+
 // Qué pasaría con el gasto mensual si el dólar se mueve
 export function escenariosDolar(perf) {
   const { vigente, trmVigente } = perf?.costoPantalla || {}

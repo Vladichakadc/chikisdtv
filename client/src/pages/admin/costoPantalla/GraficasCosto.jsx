@@ -42,7 +42,7 @@ export function MesAMes({ serie, medida, movil }) {
           </Bar>
         </BarChart>
       </ResponsiveContainer>
-      <p className="text-[11px] text-slate-500 mt-1">Solo aparecen los meses con recargas y el que va en curso{filas.at(-1).parcial && !filas.at(-1).recargas ? ', que aún no tiene' : ''}.{['porPantalla', 'gasto'].includes(medida) && ' M = millones y k = miles.'}{movil && serie.length > 12 && ' Los últimos 12 meses con recargas.'}{filas.some(f => f.parcial) && ' El mes en curso va en tono claro.'}</p>
+      <p className="text-[11px] text-slate-500 mt-1">Solo aparecen los meses con recargas y el que va en curso{filas.at(-1).parcial && !filas.at(-1).recargas ? ', que aún no tiene' : ''}.{['porPantalla', 'gasto'].includes(medida) && ' M = millones y k = miles.'}{movil && serie.length > 12 && ` Se ven los últimos 12 meses con recargas; el ${medida === 'porPantalla' ? 'promedio' : 'total'} incluye los ${serie.length}.`}{filas.some(f => f.parcial) && ' El mes en curso va en tono claro.'}</p>
     </>
   )
 }
