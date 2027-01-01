@@ -40,10 +40,11 @@ export function DoceMesesMovil({ datos, movil }) {
 export function Puente({ pasos, movil }) {
   if (!pasos.length) return <Vacio>Se necesitan 24 meses para comparar un año con el anterior.</Vacio>
   const color = (p) => (p.total ? '#1e293b' : p.efecto >= 0 ? COLOR.ganancia : COLOR.perdida)
-  const rotulo = ({ x, y, width, height, index }) => {
-    const p = pasos[index]
-    if (!p || x == null) return null
-    return <text x={x + width / 2} y={Math.min(y, y + height) - 6} textAnchor="middle" fontSize={movil ? 10 : 11} fontWeight={700} fill={TEXTO} {...HALO}>{!p.total && p.efecto > 0 ? '+' : ''}{fmtCompacto(p.efecto)}</text>
+  // El texto viaja con cada barra: por posición se corría cuando una vale cero
+  const texto = (p) => `${!p.total && p.efecto > 0 ? '+' : ''}${fmtCompacto(p.efecto)}`
+  const rotulo = ({ x, y, width, height, value }) => {
+    if (x == null || value == null) return null
+    return <text x={x + width / 2} y={Math.min(y, y + height) - 6} textAnchor="middle" fontSize={movil ? 10 : 11} fontWeight={700} fill={TEXTO} {...HALO}>{value}</text>
   }
   return (
     <>
@@ -58,7 +59,7 @@ export function Puente({ pasos, movil }) {
           <ReferenceLine y={0} stroke="#94a3b8" />
           <Bar dataKey="tramo" maxBarSize={52} radius={2} isAnimationActive={false}>
             {pasos.map(p => <Cell key={p.nombre} fill={color(p)} />)}
-            <LabelList dataKey="efecto" content={rotulo} />
+            <LabelList dataKey={texto} content={rotulo} />
           </Bar>
         </BarChart>
       </ResponsiveContainer>

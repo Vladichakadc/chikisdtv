@@ -11,7 +11,11 @@ import { HALO } from './etiquetas'
 import { PERIODOS, escalones, lecturaCascada } from './cascada'
 
 const color = (p) => (p.total ? '#1e293b' : p.efecto < 0 ? '#c2410c' : p.nombre === 'Volvieron' ? '#2a6fd6' : '#0b7a55')
-const conSigno = (p) => `${!p.total && p.efecto > 0 ? '+' : ''}${p.efecto.toLocaleString('es-CO')}`
+const conSigno = (p) => `${!p.total && p.efecto > 0 ? '+' : ''}${(p.efecto || 0).toLocaleString('es-CO')}`
+// El texto viaja con cada barra: por posición se corría cuando una vale cero, porque
+// esa no se dibuja
+const rotulo = ({ x, y, width, height, value }) => (x == null || value == null ? null
+  : <text x={x + width / 2} y={Math.min(y, y + height) - 6} textAnchor="middle" fontSize={12} fontWeight={700} fill="#334155" {...HALO}>{value}</text>)
 
 export function CascadaClientes({ filtros, movil }) {
   const [periodo, setPeriodo] = useState('mes')
@@ -28,8 +32,6 @@ export function CascadaClientes({ filtros, movil }) {
       .finally(() => { if (n === pedido.current) setCargando(false) })
   }, [filtros])
   const e = d && escalones(d.meses, periodo), l = e && lecturaCascada(e)
-  const rotulo = ({ x, y, width, height, index }) => (x == null || !e.pasos[index] ? null
-    : <text x={x + width / 2} y={Math.min(y, y + height) - 6} textAnchor="middle" fontSize={12} fontWeight={700} fill="#334155" {...HALO}>{conSigno(e.pasos[index])}</text>)
   return (
     <Panel titulo="¿Cómo cambió el número de clientes?" detalle="De los que tenías al empezar a los que tienes al final."
       accion={<SelectorMedida etiqueta="Período" opciones={PERIODOS} valor={periodo} onChange={setPeriodo} />}>
@@ -45,9 +47,9 @@ export function CascadaClientes({ filtros, movil }) {
                   <XAxis dataKey="nombre" tick={{ ...EJE, fontSize: movil ? 10.5 : 12 }} axisLine={{ stroke: '#cbd5e1' }} tickLine={false} interval={0} />
                   <YAxis tick={EJE} axisLine={false} tickLine={false} allowDecimals={false} width={36} />
                   <Tooltip cursor={{ fill: '#f8fafc' }} content={<Caja render={(p) => <><p className="font-bold text-slate-900">{p.nombre}</p><p>{conSigno(p)} {Math.abs(p.efecto) === 1 ? 'cliente' : 'clientes'}</p></>} />} />
-                  <Bar dataKey="tramo" maxBarSize={64} radius={2} isAnimationActive={false}>
+                  <Bar dataKey="tramo" maxBarSize={64} radius={2} minPointSize={2} isAnimationActive={false}>
                     {e.pasos.map(p => <Cell key={p.nombre} fill={color(p)} />)}
-                    <LabelList dataKey="efecto" content={rotulo} />
+                    <LabelList dataKey={conSigno} content={rotulo} />
                   </Bar>
                 </BarChart>
               </ResponsiveContainer>

@@ -6,7 +6,11 @@ const d = { niveles: [{ valor: 'Todas las bajas', casos: 10 }, { valor: 'Colombi
 test('lo que no está anotado no es un hallazgo: se dice aparte', () => {
   const l = lecturaCasos(d, 'equipo', 'bajas')
   expect(l.titulo).toBe('8 bajas en Colombia')
-  expect(l.detalle).toBe('Por equipo, lo que más pesa es ONN: 3 de 8 (37,5%). A 5 les falta ese dato.')
+  expect(l.detalle).toBe('Lo que más pesa es ONN: 3 de 8 (37,5%). A 5 les falta ese dato.')
+  // «Sin señal» es una falla, no un dato que falte; y un empate se dice
+  const f = (...grupos) => lecturaCasos({ niveles: [{ valor: 'x', casos: 10 }], dimensiones: [{ clave: 'tipo', nombre: 'Qué pasó', grupos }] }, 'tipo', 'fallas').detalle
+  expect(f(g('Sin señal', 6, 60), g('Se congela', 4, 40))).toBe('Lo que más pesa es Sin señal: 6 de 10 (60%).')
+  expect(f(g('Sin señal', 5, 50), g('Se congela', 5, 50))).toBe('Sin señal y Se congela empatan: 5 cada uno, de 10.')
 })
 test('al abrir un grupo sigue con el dato que más concentra', () => {
   expect(siguiente(d.dimensiones, 'pais')).toBe('motivo')
