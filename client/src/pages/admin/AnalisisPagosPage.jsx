@@ -15,6 +15,7 @@ import { DataTable } from '../../components/ui/DataTable'
 import { Torta, Ranking, Columnas } from './inventario/GraficasInventario'
 import { titular, tarjetas, recomendaciones, fmtPesos, fmtPesosCorto, fmtCompacto, fmtPct, nombreMes, NOMBRE_TIPO } from './pagos/lecturas'
 import { EvolucionMensual, AnioContraAnio, MediosDePago, MixDePlanes, DiasDePago, VentasPorDia, MapaEstacionalidad, ConcentracionClientes } from './pagos/GraficasPagos'
+import { CalendarioMes } from './pagos/CalendarioMes'
 import { FiltrosPagos, FILTROS_VACIOS, aParametros, textoPeriodo, alternar, filtrosActivos } from './pagos/FiltrosPagos'
 import { filtrosIniciales } from '../../utils/filtrosGuardados'
 import { sumaDe, total } from '../../utils/totales'
@@ -65,6 +66,7 @@ const PESTANAS = [
   { clave: 'medios', texto: 'Medios y planes', icon: CreditCard },
   { clave: 'clientes', texto: 'Clientes', icon: Users },
   { clave: 'meses', texto: 'Por fecha', icon: CalendarDays },
+  { clave: 'calendario', texto: 'Calendario', icon: CalendarClock },
 ]
 
 // Tendencia de los últimos 12 meses de la selección en estas tarjetas
@@ -235,6 +237,8 @@ export default function AnalisisPagosPage() {
           </div>
         )}
       </PanelPestana>
+
+      <PanelPestana clave="calendario" activa={pestana}><CalendarioMes /></PanelPestana>
 
       {METODOLOGIA}
     </div>

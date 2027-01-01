@@ -13,6 +13,9 @@ const { analisisRetencion, leerFiltros } = require('../../services/retencion');
 const { factoresBaja } = require('../../services/factoresBaja');
 const { arbolIngresos, leerOpciones } = require('../../services/arbolIngresos');
 const { indicadoresSuscripcion } = require('../../services/indicadoresSuscripcion');
+const { calendario } = require('../../services/calendario');
+const { movimientoClientes } = require('../../services/movimientoClientes');
+const { arbolCasos, leerCasos } = require('../../services/arbolCasos');
 const { enRiesgo } = require('../../bot/riesgo');
 const { analisisFinanciero, leerFiltros: leerFiltrosFinanzas } = require('../../services/finanzas');
 const { resultadosNegocio } = require('../../services/resultadosNegocio');
@@ -183,6 +186,27 @@ router.get('/dashboard-bi/factores-baja', asyncHandler(async (req, res) => {
 
 // Los 8 indicadores de una suscripción (services/indicadoresSuscripcion.js)
 router.get('/dashboard-bi/suscripcion', asyncHandler(async (_req, res) => res.json(await indicadoresSuscripcion())));
+
+// Vencimientos, pagos y fallas de cada día de un mes (services/calendario.js)
+router.get('/dashboard-bi/calendario', asyncHandler(async (req, res) => {
+  const mes = String(req.query.mes || todayStr().slice(0, 7));
+  if (!/^20\d{2}-(0[1-9]|1[0-2])$/.test(mes)) return res.status(400).json({ error: 'El mes no es válido' });
+  res.json(await calendario(mes));
+}));
+
+// Con cuántos clientes empezó cada mes, quién llegó, volvió y se fue
+router.get('/dashboard-bi/movimiento-clientes', asyncHandler(async (req, res) => {
+  const filtros = leerFiltros(req.query.filtros);
+  if (!filtros) return res.status(400).json({ error: 'Los filtros no son válidos' });
+  res.json(await movimientoClientes({ filtros }));
+}));
+
+// Bajas o fallas, abiertas dato por dato (services/arbolCasos.js)
+router.get('/dashboard-bi/arbol-casos', asyncHandler(async (req, res) => {
+  const opciones = leerCasos(req.query);
+  if (!opciones) return res.status(400).json({ error: 'El período o el recorrido no son válidos' });
+  res.json(await arbolCasos(opciones));
+}));
 
 // Quién podría irse y por qué: la misma lista que da Chiki (bot/riesgo.js)
 router.get('/dashboard-bi/podrian-irse', asyncHandler(async (_req, res) => {

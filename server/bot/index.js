@@ -150,7 +150,7 @@ async function contestarA(texto, previo, original, ruta, { max: tope } = {}) {
   }
   // Pedir un mensaje o los pasos es claro por sí solo, aunque nombre la deuda
   // del cliente anterior; lo demás primero se mira si sigue la conversación
-  const propia = await regla(texto, { esCliente, ruta }), clara = ['clima', 'animo', 'aviso_falla', 'avisados', 'comprobante', 'noc', 'seccion', 'mapa', 'mensaje', 'como_se_hace', 'como_equipo', 'mensaje_cliente', 'investigar', 'historial', 'contactos', 'ventas_dia', 'fallas_equipo', 'fallas_lugar', 'fallas_resueltas', 'factor', 'renovacion_paso', 'cambio_ingreso', 'repiten', 'recuperados', 'meta', 'ofertas_sirven', 'ingresos_pais', 'tasa_renovacion', 'tasa_recuperacion', 'equipos_clientes', 'arpu', 'kpis', 'vendedor'].includes(propia);
+  const propia = await regla(texto, { esCliente, ruta }), clara = ['clima', 'animo', 'aviso_falla', 'avisados', 'comprobante', 'noc', 'seccion', 'mapa', 'mensaje', 'como_se_hace', 'como_equipo', 'mensaje_cliente', 'investigar', 'historial', 'contactos', 'ventas_dia', 'fallas_equipo', 'fallas_lugar', 'fallas_resueltas', 'factor', 'renovacion_paso', 'cambio_ingreso', 'repiten', 'recuperados', 'meta', 'ofertas_sirven', 'ingresos_pais', 'tasa_renovacion', 'tasa_recuperacion', 'equipos_clientes', 'arpu', 'kpis', 'calendario', 'cascada', 'arbol_casos', 'cambios_plan', 'vendedor'].includes(propia);
   const sigue = clara ? null : seguir(texto, previo, { nombre, esCliente, propia });
   const directa = sigue ? null : propia;
   const { intencion, motor, parecidas = [] } = sigue ? { intencion: sigue.intencion, motor: 'contexto' } : directa ? { intencion: directa, motor: 'reglas' } : await clasificar(texto);

@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Info, Loader2, Check, UserMinus, Tv, Banknote, Clock, Undo2, Hourglass, ClipboardCheck, PackageCheck, ListChecks, Tags, CalendarDays, TrendingDown } from 'lucide-react'
+import { GitBranch, Info, Loader2, Check, UserMinus, Tv, Banknote, Clock, Undo2, Hourglass, ClipboardCheck, PackageCheck, ListChecks, Tags, CalendarDays, TrendingDown } from 'lucide-react'
 import api from '../../config/api'
 import { useUi } from '../../context/UiContext'
 import { useEsMovil } from '../../hooks/useEsMovil'
 import { formatDate, formatCurrency } from '../../utils/excelUtils'
 import { EncabezadoPagina } from '../../components/ui/EncabezadoPagina'
 import { FiltrosPagina } from '../../components/ui/FiltrosPagina'
+import { ArbolCasos } from './bajas/ArbolCasos'
 import { PanelPestana, Pestanas, usePestana } from '../../components/ui/Pestanas'
 import { TarjetaIndicador } from '../../components/ui/TarjetaIndicador'
 import { Lectura, Recomendaciones } from '../../components/ui/LecturaAnalisis'
@@ -192,6 +193,7 @@ const COLUMNAS = [
 const PESTANAS = [
   { clave: 'resumen', texto: 'Resumen', icon: TrendingDown },
   { clave: 'motivos', texto: 'Motivos y regreso', icon: Tags },
+  { clave: 'arbol', texto: 'Árbol', icon: GitBranch },
   { clave: 'tiempo', texto: 'Tiempo y clientes', icon: CalendarDays },
   { clave: 'trabajar', texto: 'Para trabajar ahora', icon: ListChecks },
 ]
@@ -310,6 +312,8 @@ export default function AnalisisBajasPage() {
           </div>
         )}
       </PanelPestana>
+
+      <PanelPestana clave="arbol" activa={pestana}><ArbolCasos de="bajas" titulo="¿De dónde salen las bajas?" /></PanelPestana>
 
       <PanelPestana clave="tiempo" activa={pestana}>
         {sinDatos || (

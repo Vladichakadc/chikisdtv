@@ -188,7 +188,8 @@ const PROPIAS = [
 ];
 // Títulos que otra consulta contesta bien si se le pregunta con sus palabras
 const OTRAS = {
-  'Los 8 indicadores de tu suscripción': 'indicadores de suscripción', '¿Qué parte renueva cada mes?': '¿cuál es la tasa de renovación?', '¿Pagan a tiempo o después de vencer?': '¿cuál es la tasa de recuperación?', '¿Qué plan se renueva más?': '¿cuál es la tasa de renovación?', '¿En qué equipo ven el servicio?': '¿qué equipos usan mis clientes?',
+  'Calendario del mes': 'calendario de vencimientos', '¿Cómo cambió el número de clientes?': '¿con cuántos clientes empecé el mes?', '¿De dónde salen las bajas?': '¿de dónde salen las bajas?', '¿De dónde salen las fallas?': '¿de dónde salen las fallas?', '¿A qué plan se pasan al renovar?': '¿a qué plan se pasan?',
+  '¿Qué parte renueva cada mes?': '¿cuál es la tasa de renovación?', '¿Pagan a tiempo o después de vencer?': '¿cuál es la tasa de recuperación?', '¿Qué plan se renueva más?': '¿cuál es la tasa de renovación?', '¿En qué equipo ven el servicio?': '¿qué equipos usan mis clientes?',
   '¿Cuánto entra cada día?': 'ventas por día', '¿De qué país entra más?': 'ingresos por país', '¿Qué equipo falla más?': '¿qué equipo falla más?', '¿Dónde estuvo el problema?': '¿dónde estuvo el problema de las fallas?', 'Clientes que podrían irse': '¿quiénes podrían irse?',
   'Listos': '¿cómo importo los contactos del celular?', 'Para revisar': '¿cómo importo los contactos del celular?', 'Posibles contactos': '¿cómo importo los contactos del celular?', 'Tienen otro número': '¿cómo importo los contactos del celular?', 'No los encontré': '¿cómo importo los contactos del celular?',
   'Guías paso a paso': '¿cómo instalo una aplicación con Downloader?', 'Qué puede fallar': null, 'Causas más comunes': '¿qué causa se repite más en las fallas?', 'Para quien atiende': null,
