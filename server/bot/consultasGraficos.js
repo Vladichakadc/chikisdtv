@@ -56,7 +56,7 @@ async function cascada(texto) {
   const cuando = uno || l.length === 1 ? nombreMes(fin.mes) : `los últimos ${l.length} meses`, d = fin.final - l[0].inicial;
   return {
     texto: `Empezaste ${cuando} con ${n(l[0].inicial, 'cliente', 'clientes')} y ${fin.parcial ? 'hoy vas en' : 'terminaste con'} ${fin.final}: ${d ? `${n(Math.abs(d), 'cliente', 'clientes')} ${d > 0 ? 'más' : 'menos'}` : 'los mismos'}. ${s('llegan') === 1 ? 'Llegó 1' : `Llegaron ${s('llegan')}`}, ${s('vuelven') === 1 ? 'volvió 1' : `volvieron ${s('vuelven')}`} y se ${s('seVan') === 1 ? 'fue 1' : `fueron ${s('seVan')}`}.`,
-    filas: [fila('Al empezar', String(l[0].inicial)), fila('Llegaron', `+${s('llegan')}`), fila('Volvieron', `+${s('vuelven')}`), fila('Se fueron', `-${s('seVan')}`), fila(fin.parcial ? 'Hoy' : 'Al final', String(fin.final))],
+    filas: [fila('Al empezar', String(l[0].inicial)), fila('Llegaron', s('llegan') ? `+${s('llegan')}` : '0'), fila('Volvieron', s('vuelven') ? `+${s('vuelven')}` : '0'), fila('Se fueron', s('seVan') ? `-${s('seVan')}` : '0'), fila(fin.parcial ? 'Hoy' : 'Al final', String(fin.final))],
     grafico: l.length > 1 ? columnas(l.map(m => ({ nombre: MESES[Number(m.mes.slice(5)) - 1].slice(0, 3), titulo: nombreMes(m.mes), valor: m.final, parcial: m.parcial })), { dinero: false }) : undefined,
     nota: `Volvió quien pasó más de 60 días sin plan y pagó otra vez.${fin.parcial && fin.porRenovar ? ` A ${fin.porRenovar} todavía les toca renovar este mes.` : ''}`, enlaces, sugerencias: ['¿Cuál es la tasa de renovación?', '¿Quiénes podrían irse?'],
   };
@@ -65,6 +65,8 @@ async function cascada(texto) {
 // ── Árbol de bajas y de fallas ──
 const DIM = [['pais', /\bpais(es)?\b/], ['ciudad', /\bciudad(es)?\b/], ['equipo', /\b(equipos?|dispositivos?|aparatos?)\b/], ['plan', /\bplan(es)?\b/], ['motivo', /\bmotivos?\b/], ['lugar', /\bdonde estuvo\b/], ['causa', /\bcausas?\b/], ['cuenta', /\bcuentas?\b/], ['canal', /\b(canal|como llegaron)\b/], ['tiempo', /\b(tiempo|duraron)\b/], ['cliente', /\btipos? de cliente\b/], ['tipo', /\b(tipos? de falla|que paso)\b/]];
 const MARCA = [['Fire TV', /\bfire ?(tv|stick)?\b/], ['TV Box', /\btv ?box\b/], ['ONN', /\bonn\b/], ['Xiaomi', /\bxiaomi\b/]];
+// «Sin señal» sí es un dato: solo esto es lo que no se anotó
+const NO_DICE = /^(Sin (país|ciudad|dato|tipo|anotar|causa anotada|motivo|plan)|Toda la cuenta)/;
 // Los datos que nombra la pregunta, en el orden en que los dice
 const dimsDe = (t, de) => DIM.filter(([k]) => DIMENSIONES[de].some(([x]) => x === k)).map(([k, re]) => [k, t.search(re)]).filter(([, i]) => i >= 0).sort((a, b) => a[1] - b[1]).map(([k]) => k);
 async function arbolDe(texto) {
@@ -75,10 +77,13 @@ async function arbolDe(texto) {
   const casos = d.niveles.at(-1).casos;
   if (!casos) return { texto: `No hay ${de}${marca ? ` de clientes con ${marca}` : ''} en ${cuando}.`, enlaces };
   // Baja por el grupo que más pesa de cada dato, sin seguir por lo que no está anotado
+  let empate = [];
   const pasos = [], primero = d.dimensiones.find(x => x.clave === orden[0]);
   for (const k of orden) {
-    const x = d.dimensiones.find(y => y.clave === k), g = x?.grupos.find(y => !/^(Sin (?!arreglar)|Toda la cuenta)/.test(y.valor));
+    const x = d.dimensiones.find(y => y.clave === k), g = x?.grupos.find(y => !NO_DICE.test(y.valor));
+    if (k === orden[0] && g) empate = x.grupos.filter(y => y.casos === g.casos && !NO_DICE.test(y.valor)).map(y => y.valor);
     if (!g) break;
+    if (empate.length > 1) break;
     pasos.push({ nombre: x.nombre, ...g });
     camino.push({ dim: k, valor: g.valor });
     d = await arbolCasos({ de, periodo, camino });
@@ -86,7 +91,7 @@ async function arbolDe(texto) {
   }
   const fin = pasos.at(-1);
   return {
-    texto: `En ${cuando} hubo ${n(casos, uno, de)}${marca ? ` de clientes con ${marca}` : ''}. ${pasos.length ? `El camino que más pesa: ${pasos.map(p => `${p.valor} (${p.casos})`).join(' → ')}.` : 'A todas les falta ese dato.'}${fin && fin.casos < 5 ? ' Son pocos casos: tómalo como una pista.' : ''}`,
+    texto: `En ${cuando} hubo ${n(casos, uno, de)}${marca ? ` de clientes con ${marca}` : ''}. ${empate.length > 1 ? `Empatan ${empate.slice(0, -1).join(', ')} y ${empate.at(-1)}, con ${primero.grupos.find(g => g.valor === empate[0]).casos} cada uno.` : pasos.length ? `El camino que más pesa: ${pasos.map(p => `${p.valor} (${p.casos})`).join(' → ')}.` : 'A todas les falta ese dato.'}${fin && fin.casos < 5 ? ' Son pocos casos: tómalo como una pista.' : ''}`,
     filas: primero ? conBarras(primero.grupos.map(g => fila(g.valor, `${n(g.casos, uno, de)} · ${pct(g.pct)}`)), primero.grupos.map(g => g.casos)) : [],
     nota: 'En la página puedes abrir cada grupo por otro dato hasta llegar a los clientes. El operador de internet no se guarda.', enlaces, sugerencias: de === 'bajas' ? ['¿Quiénes se van más?', 'Árbol de fallas'] : ['¿Qué equipo falla más?', 'Árbol de bajas'],
   };
@@ -120,7 +125,7 @@ function graficoDe(t) {
   if (dice(/\barbol\b/) && dice(/\b(bajas?|cancelaciones|fallas?|tickets?|soporte|problemas?|incidencias?)\b/)) return 'arbol_casos';
   if (dice(/\bde donde salen (las )?(bajas|cancelaciones|fallas|incidencias)\b|\b(bajas|cancelaciones|fallas|incidencias) por \w+( de \w+)?(,| y| y por|,? por) (pais|equipo|plan|motivo|ciudad|dispositivo|causa|cuenta)\b/)) return 'arbol_casos';
   if (dice(/\b(pasaron|paso|pasan|pasado|cambiaron|cambio|cambian|subieron|bajaron|bajo|subio|migraron|migran|migracion)\b.*\b(de|del|entre|a|al)\b.*\b(plan(es)?|mensual|semestral|anual|trimestral)\b/) && dice(/\b(quien(es)?|cuant[oa]s|que clientes|a que plan|entre planes|de plan|migracion|clientes)\b/) && !dice(/\b(precio|valor|ingresos?|ventas?|por que|como (cambio|le cambio))\b/)) return 'cambios_plan';
-  if (dice(/\b(a que plan se (pasan|cambian|mueven))\b|\b(upgrades?|downgrades?)\b(?=.*\bplan)|\bcambios de plan\b(?!.*\b(registr|hice|hicieron))/)) return 'cambios_plan';
+  if (dice(/\b(a que plan se (pasan|cambian|mueven))\b|\b(upgrades?|downgrades?)\b(?=.*\bplan)|^(y )?(los )?cambios de plan$/)) return 'cambios_plan';
   return null;
 }
 
