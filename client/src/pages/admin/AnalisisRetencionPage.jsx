@@ -21,6 +21,7 @@ import { causaDelMes, duracionDeIdos, gruposConfiables, recomendaciones, tarjeta
 import { HALO, etiquetaEnIndices, fmtCorto } from './retencion/etiquetas'
 import { AntiguedadActual, COLORES_PLAN, CurvasPorPlan, MovimientoMensual, RetencionPorAnio } from './retencion/GraficasRetencion'
 import { filtrosIniciales } from '../../utils/filtrosGuardados'
+import { sumaDe, total } from '../../utils/totales'
 
 // Análisis de Retención: "de los clientes que activamos, ¿cuántos siguen con
 // nosotros y cuándo se van?". Los datos y las reglas vienen de
@@ -296,6 +297,10 @@ export default function AnalisisRetencionPage() {
   const hayFiltros = Object.values(filtros).some(l => l.length)
   const recos = useMemo(() => recomendaciones(data), [data])
 
+  const todos = data ? total(data.totalClientes, clientesTxt) : []
+  const siguen = data?.totalClientes ? total((data.siguenHoy / data.totalClientes) * 100, fmtPct, 'Entre todos') : []
+  const idos = data ? duracionDeIdos(data.clientes || []) : []
+
   return (
     <div className="dash-txt max-w-7xl mx-auto">
       <style hidden>{DASH_TIPOS}</style>
@@ -354,11 +359,11 @@ export default function AnalisisRetencionPage() {
             <div className="space-y-5">
               {data.movimientos?.length > 0 && <MovimientoMensual movimientos={data.movimientos} esMovil={esMovil} />}
               <div className="grid gap-5 lg:grid-cols-2">
-                <Panel titulo="¿Cuántos siguen con nosotros mes a mes?"
+                <Panel titulo="¿Cuántos siguen con nosotros mes a mes?" totales={todos}
                   detalle="Parte del 100% de los clientes al activar y baja cada vez que alguien no renueva. Los escalones grandes coinciden con el fin de los planes semestral y anual.">
                   <CurvaSiguen curva={data.curva} esMovil={esMovil} />
                 </Panel>
-                <Panel titulo="¿En qué mes se van?"
+                <Panel titulo="¿En qué mes se van?" totales={todos}
                   detalle="De los clientes que llegan a cada mes, qué porcentaje no renueva ese mes.">
                   <CuandoSeVan salidas={data.salidas} momentoCritico={data.momentoCritico} esMovil={esMovil} />
                 </Panel>
@@ -368,26 +373,26 @@ export default function AnalisisRetencionPage() {
 
           <PanelPestana clave="grupos" activa={pestana}>
             <div className="grid gap-5 lg:grid-cols-2">
-              <Panel titulo="¿Con qué plan entran?" detalle="Clientes según el plan de su primera activación.">
+              <Panel titulo="¿Con qué plan entran?" totales={todos} detalle="Clientes según el plan de su primera activación.">
                 <Torta movil={esMovil} formato={clientesTxt} centro={{ valor: data.totalClientes.toLocaleString('es-CO'), texto: 'clientes' }}
                   datos={Object.keys(COLORES_PLAN).map(p => ({ nombre: p, color: COLORES_PLAN[p], valor: data.porPlanEntrada.find(g => g.nombre === p)?.clientes || 0 })).filter(p => p.valor)} />
               </Panel>
-              <Panel titulo="¿Siguen o se fueron?" detalle={`Todos los clientes activados, según tengan servicio hoy.`}>
+              <Panel titulo="¿Siguen o se fueron?" totales={todos} detalle={`Todos los clientes activados, según tengan servicio hoy.`}>
                 <Torta movil={esMovil} formato={clientesTxt} centro={{ valor: fmtPct((data.siguenHoy / data.totalClientes) * 100), texto: 'siguen' }}
                   datos={[{ nombre: 'Siguen', color: '#0b7a55', valor: data.siguenHoy }, { nombre: 'Se fueron', color: '#c2500a', valor: data.totalClientes - data.siguenHoy }].filter(d => d.valor)} />
               </Panel>
               {data.porPlan?.length > 0 && (
-                <Panel className="lg:col-span-2" titulo="Según el plan con el que entran"
+                <Panel className="lg:col-span-2" titulo="Según el plan con el que entran" totales={todos}
                   detalle="Cuántos siguen a los 6, 12 y 18 meses según el plan de su primera activación. Los planes largos se pagan por adelantado: el semestral se pone a prueba en el mes 7 y el anual en el mes 14, por eso su 100% al año no significa que nunca se vayan.">
                   <CurvasPorPlan porPlan={data.porPlan} esMovil={esMovil} />
                   <div className="mt-4"><SegunPlan porPlan={data.porPlan} /></div>
                 </Panel>
               )}
-              <Panel titulo="¿Qué tipo de cliente se queda más?" detalle="Porcentaje que sigue hoy, en grupos de 5 clientes o más.">
+              <Panel titulo="¿Qué tipo de cliente se queda más?" totales={siguen} detalle="Porcentaje que sigue hoy, en grupos de 5 clientes o más.">
                 <Ranking datos={gruposConfiables(data.porTipo)} campo="nombre" valor="pct" formato={fmtPct} color="#7c4ddb" movil={esMovil}
                   detalle={(g) => [`Siguen ${g.siguen} de ${clientesTxt(g.clientes)} (${fmtPct(g.pct)})`]} vacio="Ningún tipo de cliente llega a 5 clientes con estos filtros." />
               </Panel>
-              <Panel titulo="¿En qué país se quedan más?" detalle="Porcentaje que sigue hoy, en grupos de 5 clientes o más.">
+              <Panel titulo="¿En qué país se quedan más?" totales={siguen} detalle="Porcentaje que sigue hoy, en grupos de 5 clientes o más.">
                 <Ranking datos={gruposConfiables(data.porPais).slice(0, 8)} campo="nombre" valor="pct" formato={fmtPct} color="#2a6fd6" movil={esMovil}
                   detalle={(g) => [`Siguen ${g.siguen} de ${clientesTxt(g.clientes)} (${fmtPct(g.pct)})`]} vacio="Ningún país llega a 5 clientes con estos filtros." />
               </Panel>
@@ -397,8 +402,8 @@ export default function AnalisisRetencionPage() {
           <PanelPestana clave="clientes" activa={pestana}>
             <div className="space-y-5">
               <DetalleClientes clientes={data.clientes} />
-              <Panel titulo="¿Cuánto duraron los que se fueron?" detalle="Clientes que ya no siguen, según los meses que tuvieron servicio. El 7 es el fin del plan semestral y el 14, el del anual.">
-                <Columnas datos={duracionDeIdos(data.clientes)} campo="tramo" valor="clientes" formato={(v) => v.toLocaleString('es-CO')} color="#c2500a"
+              <Panel titulo="¿Cuánto duraron los que se fueron?" totales={total(sumaDe(idos, 'clientes'), clientesTxt)} detalle="Clientes que ya no siguen, según los meses que tuvieron servicio. El 7 es el fin del plan semestral y el 14, el del anual.">
+                <Columnas datos={idos} campo="tramo" valor="clientes" formato={(v) => v.toLocaleString('es-CO')} color="#c2500a"
                   detalle={(t) => [`${t.tramo} meses`, clientesTxt(t.clientes)]} vacio="Ninguno de estos clientes se ha ido." />
               </Panel>
             </div>

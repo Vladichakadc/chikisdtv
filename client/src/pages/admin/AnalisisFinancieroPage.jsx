@@ -26,6 +26,7 @@ import { PorPantalla } from './financiero/GraficasEjecutivas'
 import { calcularPulso } from './dashboard/pulso'
 import { PanelPestana, Pestanas, usePestana } from '../../components/ui/Pestanas'
 import { filtrosIniciales } from '../../utils/filtrosGuardados'
+import { notaParte, total } from '../../utils/totales'
 
 // Análisis Financiero: "¿cuánto entra, cuánto cuesta y cuánto queda?".
 // Datos y reglas: GET /admin/dashboard-bi/finanzas (server/services/finanzas.js).
@@ -126,6 +127,8 @@ export default function AnalisisFinancieroPage() {
   const c = data.comparacion
   const reparto = repartoDelIngreso(t)
   const lineas = [{ nombre: 'Licencias TV', color: COLOR.licencias, valor: t.ingLicencias }, { nombre: 'Equipos', color: COLOR.equipos, valor: t.ingEquipos }].filter(l => l.valor > 0)
+  const ingresoTotal = total(t.ingresos, fmtPesos)
+  const dolar = cards.find(k => k.clave === 'dolar')
   const top20 = data.concentracion.curva.find(p => p.pctClientes === 20)
   const soloEquipos = filtros.lineas.length === 1 && filtros.lineas[0] === 'Equipos'
 
@@ -137,7 +140,7 @@ export default function AnalisisFinancieroPage() {
 
   // Van en el Resumen y en la pestaña de su tema
   const margen = (
-      <Panel titulo="¿El margen mejora?" detalle="Porcentaje de cada venta que queda como ganancia, por mes">
+      <Panel titulo="¿El margen mejora?" totales={total(t.margen, pct1, 'Del período')} detalle="Porcentaje de cada venta que queda como ganancia, por mes">
         <LineaMensual datos={data.serie} campo="margen" formato={(v) => fmtPct(v)} color={COLOR.ganancia} desdeCero movil={movil} vacio="Se necesitan al menos dos meses con ingresos." />
       </Panel>
   )
@@ -181,18 +184,18 @@ export default function AnalisisFinancieroPage() {
 
         {sinDatos || (
         <div className={cn('grid gap-5 lg:grid-cols-2 transition-opacity', cargando && 'opacity-60')}>
-          <Panel titulo={{ ganancia: '¿Cuánto queda cada mes?', ingresos: '¿Cuánto entra cada mes?', costos: '¿Cuánto cuesta cada mes?' }[medida]} detalle={`Pesos por mes · ${periodo}`} className="lg:col-span-2"
+          <Panel titulo={{ ganancia: '¿Cuánto queda cada mes?', ingresos: '¿Cuánto entra cada mes?', costos: '¿Cuánto cuesta cada mes?' }[medida]} detalle={`Pesos por mes · ${periodo}.${movil ? notaParte(12, data.serie.length) : ''}`} totales={total(t[medida], fmtPesos)} className="lg:col-span-2"
             accion={<SelectorMedida opciones={[['ganancia', 'Ganancia'], ['ingresos', 'Ingresos'], ['costos', 'Costos']]} valor={medida} onChange={setMedida} />}>
             <MesAMes serie={data.serie} medida={medida} movil={movil} />
           </Panel>
           {data.anual.length > 1 && (
-            <Panel titulo="Año por año" detalle="Ingresos, costos y ganancia del período elegido" className="lg:col-span-2">
+            <Panel titulo="Año por año" totales={[...total(t.ingresos, fmtPesos, 'Ingresos'), ...total(t.costos, fmtPesos, 'Costos'), ...total(t.ganancia, fmtPesos, 'Ganancia')]} detalle="Ingresos, costos y ganancia del período elegido" className="lg:col-span-2">
               <PorAnio anual={data.anual} movil={movil} />
             </Panel>
           )}
           {margen}
-          <Panel titulo="Ganancia acumulada" detalle="Suma de la ganancia desde el primer mes del período">{acumulada}</Panel>
-          {data.planes.length > 0 && <Panel titulo="¿Qué planes traen el ingreso?" detalle={`Ingresos de licencias por plan · ${periodo}`}>{tortaPlanes}</Panel>}
+          <Panel titulo="Ganancia acumulada" totales={total(t.ganancia, fmtPesos)} detalle="Suma de la ganancia desde el primer mes del período">{acumulada}</Panel>
+          {data.planes.length > 0 && <Panel titulo="¿Qué planes traen el ingreso?" totales={total(t.ingLicencias, fmtPesos)} detalle={`Ingresos de licencias por plan · ${periodo}`}>{tortaPlanes}</Panel>}
           <Panel titulo="¿De cuántos clientes depende?" detalle={top20 ? `El 20% de los clientes aporta el ${fmtPct(top20.pctIngresos)} del ingreso` : periodo} className={data.planes.length ? undefined : 'lg:col-span-2'}>
             <Concentracion curva={data.concentracion.curva} />
           </Panel>
@@ -211,17 +214,17 @@ export default function AnalisisFinancieroPage() {
         <div className={cn('grid gap-5 lg:grid-cols-2 lg:[&>:last-child:nth-child(even)]:col-span-2 lg:[&>:only-child]:col-span-2 transition-opacity', cargando && 'opacity-60')}>
           {!soloEquipos && <RepartoMensual datos={data.distribuido} filtros={filtros} movil={movil} />}
           {lineas.length > 1 ? (
-            <Panel titulo="¿Licencias o equipos?" detalle={`Ingresos por línea de negocio · ${periodo}`}>
+            <Panel titulo="¿Licencias o equipos?" totales={ingresoTotal} detalle={`Ingresos por línea de negocio · ${periodo}`}>
               <Torta movil={movil} datos={lineas} formato={fmtPesos} centro={{ valor: fmtPct((t.ingLicencias / t.ingresos) * 100), texto: 'licencias' }} />
             </Panel>
           ) : null}
           {data.planes.length > 0 && (
-            <Panel titulo="¿Qué planes traen el ingreso?" detalle={`Ingresos de licencias por plan · ${periodo}`}>
+            <Panel titulo="¿Qué planes traen el ingreso?" totales={total(t.ingLicencias, fmtPesos)} detalle={`Ingresos de licencias por plan · ${periodo}`}>
               {tortaPlanes}
             </Panel>
           )}
           {data.tiposEquipo.length > 0 && (
-            <Panel titulo="¿Qué equipos venden más?" detalle={`Ingresos por tipo de equipo · ${periodo}`}>
+            <Panel titulo="¿Qué equipos venden más?" totales={total(t.ingEquipos, fmtPesos)} detalle={`Ingresos por tipo de equipo · ${periodo}.${data.tiposEquipo.length > 8 ? ` Los 8 primeros de ${data.tiposEquipo.length}; el total los incluye todos.` : ''}`}>
               <Ranking datos={data.tiposEquipo.slice(0, 8)} campo="nombre" valor="ingresos" formato={fmtPesosCorto} color={COLOR.equipos} movil={movil} vacio="Sin ventas de equipos."
                 detalle={(e) => [`Ingresos: ${fmtPesos(e.ingresos)}`, `Costo: ${fmtPesos(e.costo)}`, `Ganancia: ${fmtPesos(e.ganancia)} (${pct1(e.margen)})`, `${e.unidades} unidades`, ...(e.sinCosto ? [`${e.sinCosto} ventas sin costo registrado`] : [])]} />
             </Panel>
@@ -233,12 +236,12 @@ export default function AnalisisFinancieroPage() {
       <PanelPestana clave="costos" activa={pestana}>
         {sinDatos || (
         <div className={cn('grid gap-5 lg:grid-cols-2 transition-opacity', cargando && 'opacity-60')}>
-          <Panel titulo="¿A dónde se va cada peso?" detalle={`Reparto de lo que entró · ${periodo}`}>
+          <Panel titulo="¿A dónde se va cada peso?" totales={ingresoTotal} detalle={`Reparto de lo que entró · ${periodo}`}>
             {reparto.length ? <Torta movil={movil} datos={reparto} formato={fmtPesos} centro={{ valor: fmtPesosCorto(t.ingresos), texto: 'entraron' }} />
               : <p className="py-16 text-center text-sm text-slate-600">En este período los costos superaron los ingresos: no hay ganancia para repartir.</p>}
           </Panel>
           {margen}
-          <Panel titulo="Ganancia acumulada" detalle="Suma de la ganancia desde el primer mes del período" className={soloEquipos ? 'lg:col-span-2' : undefined}>
+          <Panel titulo="Ganancia acumulada" totales={total(t.ganancia, fmtPesos)} detalle="Suma de la ganancia desde el primer mes del período" className={soloEquipos ? 'lg:col-span-2' : undefined}>
             {acumulada}
           </Panel>
           {!soloEquipos && (
@@ -247,7 +250,7 @@ export default function AnalisisFinancieroPage() {
             </Panel>
           )}
           {!soloEquipos && (
-            <Panel titulo="¿El dólar encarece las recargas?" detalle="Las recargas se pagan en dólares. Compara las dos líneas mes a mes" className="lg:col-span-2">
+            <Panel titulo="¿El dólar encarece las recargas?" totales={[...total(t.recargas, fmtPesos, 'Recargas'), ...(dolar?.valor !== '—' ? [['Dólar promedio', dolar.valor]] : [])]} detalle="Las recargas se pagan en dólares. Compara las dos líneas mes a mes" className="lg:col-span-2">
               <div className="grid gap-5 lg:grid-cols-2">
                 <div>
                   <h3 className="text-sm font-semibold text-slate-700">Costo de las recargas</h3>

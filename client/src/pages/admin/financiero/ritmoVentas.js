@@ -15,12 +15,12 @@ const puntos = { formato: (v) => fmtPct(v, 1), eje: (v) => fmtPct(v), rotulo: (v
 // `de` recibe la suma de uno o varios meses. `costo`: sin recargas registradas
 // en el tramo no se compara (la ganancia parecería del 100%).
 export const VARIABLES = [
-  { clave: 'ingresos', nombre: 'Ingresos', color: '#c2500a', ...pesos, de: s => s.ing },
-  { clave: 'pagos', nombre: 'Cantidad de pagos', color: '#2a6fd6', ...cantidad, de: s => s.pagos },
+  { clave: 'ingresos', nombre: 'Ingresos', color: '#c2500a', suma: true, ...pesos, de: s => s.ing },
+  { clave: 'pagos', nombre: 'Cantidad de pagos', color: '#2a6fd6', suma: true, ...cantidad, de: s => s.pagos },
   { clave: 'ticket', nombre: 'Valor por pago', color: '#7c4ddb', ...pesos, de: s => (s.pagos ? s.ing / s.pagos : null) },
-  { clave: 'activaciones', nombre: 'Activaciones', color: '#0e7490', ...cantidad, de: s => s.act },
-  { clave: 'costos', nombre: 'Costos', color: '#64748b', ...pesos, costo: true, alReves: true, de: s => s.costo },
-  { clave: 'ganancia', nombre: 'Ganancia', color: '#0b7a55', ...pesos, costo: true, de: s => s.ing - s.costo },
+  { clave: 'activaciones', nombre: 'Activaciones', color: '#0e7490', suma: true, ...cantidad, de: s => s.act },
+  { clave: 'costos', nombre: 'Costos', color: '#64748b', suma: true, ...pesos, costo: true, alReves: true, de: s => s.costo },
+  { clave: 'ganancia', nombre: 'Ganancia', color: '#0b7a55', suma: true, ...pesos, costo: true, de: s => s.ing - s.costo },
   { clave: 'margen', nombre: 'Margen', color: '#db2777', ...puntos, costo: true, enPuntos: true, de: s => (s.ing > 0 ? ((s.ing - s.costo) / s.ing) * 100 : null) },
 ]
 export const variable = (clave) => VARIABLES.find(v => v.clave === clave)

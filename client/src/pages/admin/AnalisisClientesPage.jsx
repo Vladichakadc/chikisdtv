@@ -20,6 +20,7 @@ import { GraficaUltimoPago } from './clientes/GraficaUltimoPago'
 import { unirConServicio, resumenClientes, ESTADOS, CAMPOS_CLAVE } from './clientes/resumenClientes'
 import { prepararClientes, filtrarClientes, opcionesClientes, agrupar, porEstado, porTipo, porUltimoPago, mejoresClientes, quienRefiere, porCanal, SIN_FILTROS, SIN_CIUDAD } from './clientes/analisisClientes'
 import { filtrosIniciales } from '../../utils/filtrosGuardados'
+import { sumaDe, total } from '../../utils/totales'
 
 const TOP = 10
 // Ámbar con texto oscuro: el blanco no se lee sobre ese color
@@ -100,7 +101,12 @@ export default function AnalisisClientesPage() {
   const sinCiudad = r.total - d.ciudades.reduce((s, c) => s + c.clientes, 0)
   const sinCanal = r.total - d.canales.reduce((s, c) => s + c.clientes, 0)
   const faltan = Object.entries(CAMPOS_CLAVE).filter(([k]) => r.datos[k] > 0).map(([k, t]) => `${t.toLowerCase()}: **${num(r.datos[k])}**`).join(' · ')
-  const nota = (lista) => (lista.length > TOP ? ` Los ${TOP} primeros de ${num(lista.length)}.` : '')
+  const nota = (lista) => (lista.length > TOP ? ` Los ${TOP} primeros de ${num(lista.length)}; el total los incluye todos.` : '')
+
+  const enCanales = sumaDe(d.canales, 'clientes')
+  const totalCanal = { clientes: total(enCanales, clientes),
+    pctServicio: total(enCanales && (sumaDe(d.canales, 'conServicio') / enCanales) * 100, (v) => fmtPct(v), 'Entre todos'),
+    porCliente: total(enCanales && sumaDe(d.canales, 'recaudo') / enCanales, formatCurrency, 'Promedio') }[medidaCanal]
 
   const tarjetas = [
     { icon: Users, label: 'Clientes', value: num(r.total), sub: `${plural(d.paises.filter(p => p.nombre !== 'Sin país').length, 'país', 'países')} · ${plural(d.ciudades.length, 'ciudad', 'ciudades')}`,
@@ -161,20 +167,20 @@ export default function AnalisisClientesPage() {
         {sinDatos}
         {listo && (
           <div className="grid gap-5 lg:grid-cols-2">
-            <Panel titulo="¿Cómo está su servicio?" detalle="Según la pantalla que vence primero"
+            <Panel titulo="¿Cómo está su servicio?" totales={medidaEstado === 'clientes' ? total(r.total, clientes) : total(r.pantallas, pantallas)} detalle="Según la pantalla que vence primero"
               accion={<SelectorMedida opciones={[['clientes', 'Clientes'], ['pantallas', 'Pantallas']]} valor={medidaEstado} onChange={setMedidaEstado} />}>
               <Torta movil={movil} datos={d.estados.map(e => ({ ...e, valor: e[medidaEstado] })).filter(e => e.valor > 0)} formato={medidaEstado === 'clientes' ? clientes : pantallas}
                 centro={medidaEstado === 'clientes' ? { valor: num(r.total), texto: 'clientes' } : { valor: num(r.pantallas), texto: 'pantallas' }} />
             </Panel>
-            <Panel titulo="¿Qué tipo de cliente tienes?" detalle={medidaTipo === 'clientes' ? 'Clientes por tipo' : 'Recaudo COP de los últimos 12 meses por tipo'}
+            <Panel titulo="¿Qué tipo de cliente tienes?" totales={medidaTipo === 'clientes' ? total(r.total, clientes) : total(r.recaudo12m, formatCurrency)} detalle={medidaTipo === 'clientes' ? 'Clientes por tipo' : 'Recaudo COP de los últimos 12 meses por tipo'}
               accion={<SelectorMedida opciones={[['clientes', 'Clientes'], ['recaudo', 'Recaudo']]} valor={medidaTipo} onChange={setMedidaTipo} />}>
               <Torta movil={movil} datos={d.tipos.map(t => ({ ...t, valor: t[medidaTipo] })).filter(t => t.valor > 0)} formato={medidaTipo === 'clientes' ? clientes : formatCurrency}
                 centro={medidaTipo === 'clientes' ? { valor: num(r.total), texto: 'clientes' } : { valor: fmtPesosCorto(r.recaudo12m), texto: '12 meses' }} />
             </Panel>
-            <Panel titulo="Estado del servicio por tipo" detalle="Clientes; el total va entre paréntesis">
+            <Panel titulo="Estado del servicio por tipo" totales={total(r.total, clientes)} detalle={`Clientes; el total de cada tipo va entre paréntesis.${nota(d.tiposDetalle)}`}>
               <Apiladas datos={d.tiposDetalle.slice(0, TOP)} campo="nombre" total="clientes" series={SERIES_ESTADO} unidad={clientes} movil={movil} />
             </Panel>
-            <Panel titulo="¿Hace cuánto pagaron?" detalle="Clientes según los días desde su último pago de licencia">
+            <Panel titulo="¿Hace cuánto pagaron?" totales={total(r.total, clientes)} detalle="Clientes según los días desde su último pago de licencia">
               <GraficaUltimoPago datos={d.pagos} />
             </Panel>
           </div>
@@ -185,15 +191,15 @@ export default function AnalisisClientesPage() {
         {sinDatos}
         {listo && (
           <div className="grid gap-5 lg:grid-cols-2">
-            <Panel titulo="Clientes que más pagan" detalle={`Los ${TOP} primeros, en pesos de los últimos 12 meses`}>
+            <Panel titulo="Clientes que más pagan" totales={total(r.recaudo12m, formatCurrency)} detalle={`Los ${TOP} primeros, en pesos de los últimos 12 meses. El total es de todos los clientes.`}>
               <Ranking datos={d.mejores.top} campo="nombre" valor="recaudo" formato={fmtPesosCorto} color="#16a34a" movil={movil}
                 detalle={(c) => [formatCurrency(c.recaudo), `${fmtPct(c.pct, 1)} del recaudo`, pantallas(c.pantallas)]} vacio="Sin pagos en los últimos 12 meses." />
             </Panel>
-            <Panel titulo="¿Quién trae más clientes?" detalle={`Clientes referidos por cada persona.${nota(d.refieren)}`}>
+            <Panel titulo="¿Quién trae más clientes?" totales={total(sumaDe(d.refieren, 'clientes'), clientes, 'Total referidos')} detalle={`Clientes referidos por cada persona.${nota(d.refieren)}`}>
               <Ranking datos={d.refieren.slice(0, TOP)} campo="nombre" valor="clientes" formato={num} color="#7c4ddb" movil={movil}
                 detalle={(x) => [`Refirió ${clientes(x.clientes)}`, `${num(x.conServicio)} con servicio`, `${formatCurrency(x.recaudo)} en 12 meses`]} vacio="Ningún cliente filtrado tiene referido." />
             </Panel>
-            <Panel className="lg:col-span-2" titulo="¿De dónde llegan tus clientes?"
+            <Panel className="lg:col-span-2" titulo="¿De dónde llegan tus clientes?" totales={totalCanal}
               detalle={`${MEDIDAS_CANAL[medidaCanal][2]}${sinCanal > 0 && d.canales.length ? ` ${plural(sinCanal, 'cliente no tiene', 'clientes no tienen')} este dato y no se cuentan.` : ''}`}
               accion={<SelectorMedida opciones={Object.entries(MEDIDAS_CANAL).map(([k, [t]]) => [k, t])} valor={medidaCanal} onChange={setMedidaCanal} />}>
               <Ranking datos={[...d.canales].sort((a, b) => b[medidaCanal] - a[medidaCanal])} campo="nombre" valor={medidaCanal} formato={MEDIDAS_CANAL[medidaCanal][1]} color="#0e7490" movil={movil}
@@ -207,11 +213,11 @@ export default function AnalisisClientesPage() {
         {sinDatos}
         {listo && (
           <div className="grid gap-5 lg:grid-cols-2">
-            <Panel titulo="Clientes por país" detalle={`Cantidad de clientes.${nota(d.paises)}`}>
+            <Panel titulo="Clientes por país" totales={total(sumaDe(d.paises, 'clientes'), clientes)} detalle={`Cantidad de clientes.${nota(d.paises)}`}>
               <Ranking datos={d.paises.slice(0, TOP)} campo="nombre" valor="clientes" formato={num} color="#2a6fd6" movil={movil}
                 detalle={(p) => [`${clientes(p.clientes)} (${pct(p.clientes, r.total)})`, `${num(p.conServicio)} con servicio`]} vacio="Sin países." />
             </Panel>
-            <Panel titulo="Clientes por ciudad" detalle={`Cantidad de clientes.${nota(d.ciudades)}${sinCiudad > 0 ? ` ${plural(sinCiudad, 'cliente no tiene', 'clientes no tienen')} ciudad.` : ''}`}>
+            <Panel titulo="Clientes por ciudad" totales={total(sumaDe(d.ciudades, 'clientes'), clientes, 'Total con ciudad')} detalle={`Cantidad de clientes.${nota(d.ciudades)}${sinCiudad > 0 ? ` ${plural(sinCiudad, 'cliente no tiene', 'clientes no tienen')} ciudad.` : ''}`}>
               <Ranking datos={d.ciudades.slice(0, TOP)} campo="nombre" valor="clientes" formato={num} color="#c2500a" movil={movil}
                 detalle={(c) => [clientes(c.clientes), `${num(c.conServicio)} con servicio`]} vacio="Ningún cliente filtrado tiene ciudad registrada." />
             </Panel>

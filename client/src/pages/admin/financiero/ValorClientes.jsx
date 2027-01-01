@@ -12,6 +12,7 @@ import { SegmentosLtv } from '../dashboard/SegmentosLtv'
 import { Columnas, Torta } from '../inventario/GraficasInventario'
 import { fmtPesos, fmtPesosCorto, fmtPct } from '../pagos/lecturas'
 import { COLOR, porPlan } from './lecturas'
+import { total } from '../../../utils/totales'
 import { RitmoVentas } from './RitmoVentas'
 
 const signo = (v) => (v == null ? '—' : `${v > 0 ? '+' : ''}${fmtPct(v, 1)}`)
@@ -56,15 +57,15 @@ export function ValorClientes({ bi: datos, movil }) {
       </div>
       <KpiExplainModal info={explicar} onClose={() => setExplicar(null)} />
       <div className="grid gap-5 lg:grid-cols-2">
-        <Panel titulo="¿Qué plan sostiene el ingreso recurrente?" detalle="Aporte de cada plan al MRR de todo el historial">
+        <Panel titulo="¿Qué plan sostiene el ingreso recurrente?" totales={total(totalMrr, fmtPesos)} detalle="Aporte de cada plan al MRR de todo el historial">
           <Torta movil={movil} datos={planes} formato={fmtPesos} centro={{ valor: fmtPesosCorto(totalMrr), texto: 'MRR acumulado' }} />
           <ChartInsight text={narrarMrr(bi)} />
         </Panel>
-        <Panel titulo="¿Cuánto ha pagado cada cliente?" detalle="Clientes ordenados de menor a mayor valor">
+        <Panel titulo="¿Cuánto ha pagado cada cliente?" totales={total(ltv.ltvPromedio, fmtPesos, 'Promedio')} detalle="Clientes ordenados de menor a mayor valor">
           <Columnas datos={percentiles} campo="nombre" valor="valor" formato={fmtPesosCorto} color={COLOR.equipos} anchoEje={66}
             detalle={(p) => [p.texto, fmtPesos(p.valor)]} vacio="Aún no hay clientes con pagos." />
         </Panel>
-        <Panel titulo="Clientes por segmento de valor" detalle="Cinco grupos del mismo tamaño según lo que han pagado" className="lg:col-span-2">
+        <Panel titulo="Clientes por segmento de valor" totales={total(ltv.numClientes, (v) => `${v.toLocaleString('es-CO')} clientes`)} detalle="Cinco grupos del mismo tamaño según lo que han pagado" className="lg:col-span-2">
           <SegmentosLtv datos={ltv.segmentos} onVerCliente={(c) => navigate('/admin/planificador', { state: { buscar: c.nickname || c.nombre } })} />
           <ChartInsight text={narrarLtv(ltv)} />
         </Panel>
