@@ -290,8 +290,8 @@ function ClientDrawer({ editing, form, f, rows, onSubmit, onClose }) {
               <div>
                 <FieldLabel>Tipo de Cliente</FieldLabel>
                 <select value={form.tipoCliente} onChange={f('tipoCliente')} className={selectCls}>
-                  <option value="Final">Final</option>
-                  <option value="Revendedor">Revendedor</option>
+                  {/* El tipo guardado siempre sale en la lista: si no, el campo mostraba "Final" sin serlo */}
+                  {[...new Set(['Final', 'Revendedor', form.tipoCliente || ''])].map(t => <option key={t} value={t}>{t || 'Sin tipo'}</option>)}
                 </select>
               </div>
               <div>

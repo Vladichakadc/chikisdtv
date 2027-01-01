@@ -1,5 +1,6 @@
 const { DataTypes } = require('sequelize');
 const sequelize = require('../config/database');
+const { columnaTipoCliente } = require('../utils/tipoCliente');
 
 const Baja = sequelize.define('Baja', {
   id: { type: DataTypes.INTEGER, primaryKey: true, autoIncrement: true },
@@ -25,7 +26,7 @@ const Baja = sequelize.define('Baja', {
   mes: { type: DataTypes.STRING },
   itemQuantity: { type: DataTypes.INTEGER, defaultValue: 1 },
   tipoPlan: { type: DataTypes.STRING },
-  tipoPantalla: { type: DataTypes.STRING },
+  tipoPantalla: columnaTipoCliente('tipoPantalla'),
   cuentaDedicada: { type: DataTypes.STRING },
   motivo: { type: DataTypes.TEXT, comment: 'Motivo de la baja' },
   observaciones: { type: DataTypes.TEXT }

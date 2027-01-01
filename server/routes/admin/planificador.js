@@ -206,7 +206,7 @@ router.get('/planificador/comprobante/:nickname', asyncHandler(async (req, res) 
   // Clientes; el país permite poner el indicativo correcto en WhatsApp.
   let telefono = null;
   let pais = null;
-  let tipoCliente = null; // Final / Individual / Revendedor → Tipo Pantalla de la venta
+  let tipoCliente = null; // Final / Familiar / Revendedor → Tipo Pantalla de la venta
   if (customerId) {
     const [cliente, ficha] = await Promise.all([
       Client.findOne({ where: { customerId }, attributes: ['phone'] }),

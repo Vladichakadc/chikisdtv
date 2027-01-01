@@ -82,7 +82,7 @@ export const porEstado = (filas) => {
 }
 
 // Color fijo por tipo; los no reconocidos se juntan
-const TIPOS = [['Final', '#0b7a55'], ['Individual', '#2a6fd6'], ['Revendedor', '#c2500a'], ['Familiar', '#7c4ddb']]
+const TIPOS = [['Final', '#0b7a55'], ['Revendedor', '#c2500a'], ['Familiar', '#7c4ddb']]
 const OTRO_TIPO = 'Otro o sin tipo'
 export function porTipo(filas) {
   const de = (t) => TIPOS.find(([n]) => clave(n) === clave(t))?.[0] || OTRO_TIPO

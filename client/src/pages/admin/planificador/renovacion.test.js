@@ -213,16 +213,16 @@ import { datosPagoSugeridos } from './renovacion'
 import { tipoFireDeSku } from '../../../config/equipos'
 
 describe('datos del pago sugeridos (renovación)', () => {
-  const ultimo = { sku: '0014K', tipoFire: 'Fire TV 4K', cortesia: 'NO', tipoPantalla: 'Final', pantallas: 1 }
+  const ultimo = { sku: '0014K', tipoFire: 'Fire TV 4K', cortesia: 'NO', tipoPantalla: 'Revendedor', pantallas: 1 }
   it('SKU, equipo y cortesía del último pago; Tipo Pantalla del Tipo Cliente', () => {
-    expect(datosPagoSugeridos({ pantallas: 1 }, ultimo, 'Individual')).toEqual({
+    expect(datosPagoSugeridos({ pantallas: 1 }, ultimo, 'Final')).toEqual({
       sku: '0014K', tipoFire: 'Fire TV 4K', estado: 'Activo', cortesia: 'NO',
-      pantallas: 1, itemQuantity: 1, tipoPantalla: 'Individual', cuentaDedicada: 'NO',
+      pantallas: 1, itemQuantity: 1, tipoPantalla: 'Final', cuentaDedicada: 'NO',
     })
   })
   it('sin Tipo Cliente usa el del último pago; 3 pantallas → cuenta dedicada SI', () => {
     const d = datosPagoSugeridos({ pantallas: 3 }, ultimo, null)
-    expect(d.tipoPantalla).toBe('Final')
+    expect(d.tipoPantalla).toBe('Revendedor')
     expect(d.cuentaDedicada).toBe('SI')
   })
   it('sin pagos previos queda vacío lo que no se puede inferir', () => {
