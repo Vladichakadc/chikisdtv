@@ -14,6 +14,7 @@ const { withRLS } = require('./middleware/rlsContext');
 
 const authRoutes = require('./routes/auth');
 const adminRoutes = require('./routes/admin');
+const widgetRoutes = require('./routes/widget');
 const { autoFixCuentaIdMismatches, normalizeDuracionPlan, ensurePantallasCuentasPadre } = require('./services/planificadorImportService');
 const { ensureVentasEquiposSchema } = require('./utils/ensureVentasEquiposSchema');
 const { ensureModelColumns, dropStaleBackupTables } = require('./utils/ensureModelColumns');
@@ -47,6 +48,7 @@ app.get('/api/health', (req, res) => res.json({ status: 'ok', app: 'ChikisdTV', 
 
 app.use('/api/auth', authRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/widget', widgetRoutes);
 
 // Sirve el frontend en producción.
 // Doble condición: NODE_ENV=production O la carpeta dist existe (Railway no siempre
