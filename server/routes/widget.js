@@ -1,4 +1,4 @@
-// GET /api/widget/cifras — cantidades del día para el widget del celular.
+// GET /api/widget/cifras — qué está bien y qué está pendiente, para el widget del celular.
 // Sin sesión a propósito (ver services/cifrasWidget.js): solo lectura, con límite
 // de consultas y con interruptor: WIDGET_CIFRAS=no la apaga.
 const express = require('express');

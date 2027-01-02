@@ -1,40 +1,40 @@
-// Las seis cifras que muestra el widget de Chiki en el celular, una por canal.
+// Lo que muestra el widget de Chiki en el celular: de cada módulo, cuánto está
+// bien y cuánto está pendiente.
 // El widget no puede iniciar sesión, así que esta respuesta es PÚBLICA: solo
-// lleva cantidades y un porcentaje. Nunca agregues aquí un nombre, teléfono,
-// cuenta, usuario, clave ni un valor en dinero.
+// lleva cantidades. Nunca agregues aquí un nombre, teléfono, cuenta, usuario,
+// clave ni un valor en dinero.
 // Cada cifra sale del mismo servicio que su página, para que coincidan.
-const { Baja, CuentaPadre, FallaCuenta } = require('../models');
+const { FallaCuenta, TablaCliente } = require('../models');
 const { enCache } = require('../utils/cacheDashboard');
 const { todayStr } = require('../utils/dateUtils');
-const { categoriaMotivo } = require('../utils/motivosBaja');
-const { calcDias } = require('../utils/planificadorAlerta');
+const { varianteDe } = require('../utils/planificadorAlerta');
+const { bajasConVentas } = require('./analisisBajas');
 const { calendario } = require('./calendario');
-const { planFinanciero } = require('./planFinanciero');
+const { indicadoresOperacion } = require('./dashboardOperacion');
+const { filasPlanificador, unidades } = require('./filasPlanificador');
+const { recuperadosPorMes } = require('./planFinanciero');
+const { servicioClientes } = require('./servicioClientes');
 
-const DIAS_PADRE = 7;
+const dia = (v) => String(v || '').slice(0, 10);
 
 async function leer() {
-  const hoy = todayStr(), mes = hoy.slice(0, 7);
-  const [cal, fallas, cuentas, plan, bajas] = await Promise.all([
-    calendario(mes), FallaCuenta.count({ where: { solucionada: null } }),
-    CuentaPadre.findAll({ attributes: ['fechaFin'], raw: true }), enCache('plan-financiero', () => planFinanciero()),
-    Baja.findAll({ attributes: ['fechaBaja', 'motivo'], raw: true }),
+  const hoy = todayStr(), mes = hoy.slice(0, 7), esteMes = (f) => dia(f).startsWith(mes) && dia(f) <= hoy;
+  const [pantallas, { clientes }, fichas, cal, operacion, fallas, bajas] = await Promise.all([
+    filasPlanificador(['nombre', 'apellido', 'nickname', 'pantallas', 'duracionReal', 'cortesia', 'alertaReal']),
+    servicioClientes(), TablaCliente.findAll({ attributes: ['customerId'], raw: true }),
+    calendario(mes), enCache('operacion', indicadoresOperacion), FallaCuenta.findAll({ attributes: ['solucionada'], raw: true }), bajasConVentas(),
   ]);
-  const dia = cal.dias.find(d => d.fecha === hoy) || { vencen: [], pagos: [] };
-  const padres = cuentas.map(c => calcDias(c.fechaFin)).filter(d => d != null);
-  const meta = Number(plan.meta?.ingresos) || 0;
+  const sonPantallas = (...v) => pantallas.filter(p => v.includes(varianteDe(p))).reduce((s, p) => s + unidades(p), 0);
+  const estados = fichas.map(f => clientes[String(f.customerId ?? '').trim()]?.estado), sonClientes = (...e) => estados.filter(x => e.includes(x)).length;
   return {
     fecha: hoy,
-    // Un cliente con varias pantallas cuenta una vez
-    vencenHoy: new Set(dia.vencen.map(v => v.id || v.nombre)).size,
-    pagosHoy: dia.pagos.length,
-    fallasAbiertas: fallas,
-    padresVencidas: padres.filter(d => d < 0).length,
-    padresPorVencer: padres.filter(d => d >= 0 && d <= DIAS_PADRE).length,
-    metaPorcentaje: meta > 0 ? Math.round((plan.actual.ingresos / meta) * 100) : null, // sin meta escrita no se inventa
-    bajasMes: bajas.filter(b => { const f = String(b.fechaBaja || '').slice(0, 10); return f.startsWith(mes) && f <= hoy && categoriaMotivo(b.motivo).clave !== 'cambio_cuenta'; }).length,
+    planificador: { bien: sonPantallas('vigente', 'cortesia'), pendiente: sonPantallas('alerta', 'vencido') }, // pantallas
+    clientes: { bien: sonClientes('activo'), pendiente: sonClientes('por_vencer', 'vencido') },
+    pagos: { bien: cal.dias.reduce((s, d) => s + d.pagos.length, 0), pendiente: operacion.deuda.clientes }, // pagos del mes · clientes que deben
+    fallas: { bien: fallas.filter(f => esteMes(f.solucionada)).length, pendiente: fallas.filter(f => !f.solucionada).length }, // arregladas en el mes · abiertas
+    bajas: { bien: recuperadosPorMes(bajas)[mes] || 0, pendiente: bajas.filter(b => b.categoria !== 'cambio_cuenta' && esteMes(b.fechaBaja) && !b.fechaRegreso).length }, // volvieron en el mes · se fueron en el mes y no han vuelto
   };
 }
 const cifrasWidget = () => enCache('cifras-widget', leer);
 
-module.exports = { cifrasWidget, DIAS_PADRE };
+module.exports = { cifrasWidget };
