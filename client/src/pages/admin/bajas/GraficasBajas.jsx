@@ -7,7 +7,7 @@ import {
 } from 'recharts'
 import { ResponsiveContainer } from '../../../components/ui/Lienzo'
 import { LeyendaPromedio, lineaPromedio, nombreEje } from '../../../components/ui/Referencia'
-import { promedioDe } from '../../../utils/referencias'
+import { enCurso, promedioDe } from '../../../utils/referencias'
 import { alTocar } from '../../../utils/toque'
 import { HALO } from '../retencion/etiquetas'
 import { COLORES_MOTIVO, fmtPesos, fmtPesosCorto } from './lecturas'
@@ -152,7 +152,7 @@ export function BajasPorMes({ porMes, top, catalogo, movil, onElegir }) {
           <li key={k} className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-sm" style={{ background: COLORES_MOTIVO[k] }} />{nombre(k)}</li>
         ))}
       </ul>
-      <LeyendaPromedio valor={promedio} formato={(v) => `${v.toLocaleString('es-CO', { maximumFractionDigits: 1 })} bajas`} />
+      <LeyendaPromedio valor={promedio} formato={(v) => `${v.toLocaleString('es-CO', { maximumFractionDigits: 1 })} bajas`} enCurso={filas.some(f => enCurso(f))} />
     </>
   )
 }

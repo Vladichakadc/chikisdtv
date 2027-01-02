@@ -25,12 +25,12 @@ export function UnidadesPorMes({ datos, onElegir }) {
         <Tooltip cursor={{ fill: '#f8fafc' }} content={<Caja render={(d) => <><p className="font-bold text-slate-900">{nombreMes(d.mes)}</p><p>{entero(d.unidades)} equipos vendidos</p></>} />} />
         {lineaPromedio(p)}
         <Bar dataKey="unidades" {...alTocar(onElegir, 'mes')} fill={VENTA} radius={[4, 4, 0, 0]} maxBarSize={24} isAnimationActive={false}>
-          {datos.map(d => <Cell key={d.mes} fill={p == null || enCurso(d) ? VENTA : esMalo(d.unidades, p, 'abajo') ? RESULTADO.mal : RESULTADO.bien} fillOpacity={enCurso(d) ? 0.45 : 1} />)}
+          {datos.map(d => <Cell key={d.mes} fill={p == null ? VENTA : enCurso(d) ? RESULTADO.curso : esMalo(d.unidades, p, 'abajo') ? RESULTADO.mal : RESULTADO.bien} fillOpacity={p == null && enCurso(d) ? 0.45 : 1} />)}
           <LabelList dataKey="unidades" content={rotuloArriba(entero)} />
         </Bar>
       </BarChart>
     </ResponsiveContainer>
-    <LeyendaPromedio valor={p} formato={(v) => v.toLocaleString('es-CO', { maximumFractionDigits: 1 })} malo="abajo" />
+    <LeyendaPromedio valor={p} formato={(v) => v.toLocaleString('es-CO', { maximumFractionDigits: 1 })} colores enCurso={datos.some(d => enCurso(d))} />
     </>
   )
 }

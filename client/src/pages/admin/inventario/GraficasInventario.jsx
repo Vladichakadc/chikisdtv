@@ -227,11 +227,11 @@ export function Antiguedad({ tramos }) {
 
 // Columnas de una sola medida en el orden recibido (meses, años, tramos).
 // `promedio` ('abajo' o 'arriba': el lado malo) traza el promedio de los meses completos y
-// pinta cada mes según el lado en que quedó; el mes en curso va claro y sin juzgar.
+// pinta cada mes según el lado en que quedó; el mes en curso va en gris, sin juzgar.
 export function Columnas({ datos, campo, valor, formato, eje = formato, color, detalle, etiqueta = (v) => v, anchoEje = 40, vacio, onElegir, promedio }) {
   if (!datos.some(d => d[valor] > 0)) return <Vacio>{vacio}</Vacio>
   const p = promedio ? promedioDe(datos, valor) : null
-  const pinta = (d) => (p == null || enCurso(d) ? color : esMalo(d[valor], p, promedio) ? RESULTADO.mal : RESULTADO.bien)
+  const pinta = (d) => (p == null ? color : enCurso(d) ? RESULTADO.curso : esMalo(d[valor], p, promedio) ? RESULTADO.mal : RESULTADO.bien)
   return (
     <>
     <ResponsiveContainer width="100%" height={250}>
@@ -242,12 +242,12 @@ export function Columnas({ datos, campo, valor, formato, eje = formato, color, d
         <Tooltip cursor={{ fill: '#f8fafc' }} content={<Caja render={(d) => detalle(d).map((t, i) => <p key={t} className={i === 0 ? 'font-bold text-slate-900' : undefined}>{t}</p>)} />} />
         {lineaPromedio(p)}
         <Bar dataKey={valor} {...alTocar(onElegir, campo)} fill={color} radius={[4, 4, 0, 0]} maxBarSize={40} isAnimationActive={false}>
-          {promedio && datos.map(d => <Cell key={d[campo]} fill={pinta(d)} fillOpacity={enCurso(d) ? 0.45 : 1} />)}
+          {promedio && datos.map(d => <Cell key={d[campo]} fill={pinta(d)} fillOpacity={p == null && enCurso(d) ? 0.45 : 1} />)}
           <LabelList dataKey={valor} content={rotuloArriba(formato)} />
         </Bar>
       </BarChart>
     </ResponsiveContainer>
-    <LeyendaPromedio valor={p} formato={formato} malo={promedio} />
+    <LeyendaPromedio valor={p} formato={formato} colores enCurso={datos.some(d => enCurso(d))} />
     </>
   )
 }

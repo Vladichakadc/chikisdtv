@@ -45,13 +45,13 @@ export function MesAMes({ serie, medida, movil, onElegir }) {
           </>)} />} />
           {lineaPromedio(promedio)}
           <Bar dataKey={medida} {...alTocar(onElegir, 'mes')} fill={color} radius={[4, 4, 0, 0]} maxBarSize={34} isAnimationActive={false}>
-            {filas.map(f => <Cell key={f.mes} fill={promedio == null || !malo || f.parcial ? color : esMalo(f[medida], promedio, malo) ? RESULTADO.mal : RESULTADO.bien} fillOpacity={f.parcial ? 0.45 : 1} />)}
+            {filas.map(f => <Cell key={f.mes} fill={promedio == null || !malo ? color : f.parcial ? RESULTADO.curso : esMalo(f[medida], promedio, malo) ? RESULTADO.mal : RESULTADO.bien} fillOpacity={f.parcial && (promedio == null || !malo) ? 0.45 : 1} />)}
             <LabelList dataKey={medida} content={(p) => (p.index % paso === (filas.length - 1) % paso ? <Rotulo {...p} /> : null)} />
           </Bar>
         </BarChart>
       </ResponsiveContainer>
-      <LeyendaPromedio valor={promedio} formato={['porPantalla', 'gasto'].includes(medida) ? fmtPesos : entero} malo={malo} />
-      <p className="text-[11px] text-slate-500 mt-1">Solo aparecen los meses con recargas y el que va en curso{filas.at(-1).parcial && !filas.at(-1).recargas ? ', que aún no tiene' : ''}.{['porPantalla', 'gasto'].includes(medida) && ' M = millones y k = miles.'}{movil && serie.length > 12 && ` Se ven los últimos 12 meses con recargas; el ${medida === 'porPantalla' ? 'promedio' : 'total'} incluye los ${serie.length}.`}{filas.some(f => f.parcial) && ' El mes en curso va en tono claro.'}</p>
+      <LeyendaPromedio valor={promedio} formato={['porPantalla', 'gasto'].includes(medida) ? fmtPesos : entero} colores={!!malo} enCurso={filas.some(f => f.parcial)} />
+      <p className="text-[11px] text-slate-500 mt-1">Solo aparecen los meses con recargas y el que va en curso{filas.at(-1).parcial && !filas.at(-1).recargas ? ', que aún no tiene' : ''}.{['porPantalla', 'gasto'].includes(medida) && ' M = millones y k = miles.'}{movil && serie.length > 12 && ` Se ven los últimos 12 meses con recargas; el ${medida === 'porPantalla' ? 'promedio' : 'total'} incluye los ${serie.length}.`}{filas.some(f => f.parcial) && ' El mes en curso va aparte.'}</p>
     </>
   )
 }

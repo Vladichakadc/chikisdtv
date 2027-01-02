@@ -50,7 +50,7 @@ export function GraficaAmpliada({ titulo, detalle, encabezado, oscuro, onCerrar,
           <button type="button" aria-label="Cerrar" onClick={onCerrar} className="grid h-10 w-10 place-items-center rounded-lg text-slate-500"><X size={20} /></button>
         </div>
         {guardar && imagen.blob && <div className="px-4"><ImagenLista blob={imagen.blob} nombre={nombre} /></div>}
-        <div ref={hoja} className={cn('p-4 sm:p-6', oscuro ? 'bg-slate-950' : 'bg-white')}>
+        <div ref={hoja} className={cn('p-4 sm:p-6 md:rounded-b-2xl', oscuro ? 'bg-slate-950' : 'bg-white')}>
           <h2 className={cn('text-xl font-semibold leading-tight', oscuro ? 'text-slate-100' : 'text-brand-accent')}>{titulo}</h2>
           {detalle && <p className={cn('mb-3 mt-1 text-[13px]', oscuro ? 'text-slate-300' : 'text-slate-600')}>{detalle}</p>}
           {encabezado}
