@@ -3,10 +3,9 @@
 //  · Imagen: tarjeta gráfica profesional (misma identidad del comprobante de
 //    renovación) que se copia/comparte como PNG vía html-to-image.
 //  · Texto: mensaje con formato WhatsApp (negritas y emojis) prellenado.
-// El plan se elige en dos niveles (familia + pantallas). El precio parte del
-// catálogo pero es NEGOCIABLE: en pesos se puede editar al alza o a la baja
-// y toda la oferta (imagen, texto y valor por mes) se rearma con ese valor;
-// en dólares se convierte el precio vigente con la TRM editable.
+// Se marcan uno o varios planes y una o varias cantidades de pantallas: va una opción
+// por cada cruce (reglas en ofertaRapida.js). Cada precio parte del catálogo y se puede
+// cambiar; en dólares se convierte con la TRM editable.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   X, Copy, Check, MessageCircle, Monitor, Loader2,
@@ -15,87 +14,61 @@ import {
 } from 'lucide-react'
 import { cn } from '../../../utils/cn'
 import { useUi } from '../../../context/UiContext'
-import { formatCurrency, formatUSD } from '../../../utils/excelUtils'
+import { formatCurrency } from '../../../utils/excelUtils'
+import { CurrencyInput } from '../../../components/ui/CurrencyInput'
 import { LogoChiki } from '../../../components/ui/LogoChiki'
-import { ICONO_CHIKI, MARCA_CLIENTE, PAGO_NEQUI, PAGO_LLAVE } from '../../../config/negocio'
+import { MARCA_CLIENTE, PAGO_NEQUI, PAGO_LLAVE } from '../../../config/negocio'
 import { abrirWhatsApp, avisoWhatsApp, esDispositivoMovil } from '../../../utils/telefono'
 import { ModoWhatsApp } from '../../../components/ui/ModoWhatsApp'
 import { compartirImagen, puedeCompartir } from '../../../utils/imagen'
 import { ImagenLista } from '../../../components/ui/ImagenLista'
 import { useImagenPrecargada } from '../../../hooks/useImagenPrecargada'
+import { INCLUYE, SERVICIO, agruparPlanes, alternar, cantidadesDe, grupoDe, mensajeOferta, opcionesOferta, porPantallas, precioEn, textoDuracion, textoPantallas } from './ofertaRapida'
 
 const TRM_POR_DEFECTO = 3700
 
-// Contenido de la oferta — una sola fuente para la tarjeta y el texto
-const INCLUYE = [
-  { emoji: '✅', texto: '+800 canales HD, latinos y europeos' },
-  { emoji: '⚽', texto: 'Deportes en vivo: fútbol nacional e internacional y NBA' },
-  { emoji: '🎬', texto: 'Premium: HBO, Fox Premium y exclusivos de Epix y Starz' },
-  { emoji: '🍿', texto: '+9.000 películas, series y estrenos 2026 de todas las plataformas: Netflix, Disney, Amazon, Apple TV, HBO y Hulu' },
-  { emoji: '🔞', texto: 'Paquetes de adultos (opcionales)' },
-]
-const SERVICIO = [
-  { emoji: '🛠️', Icono: Wrench, texto: 'Instalación y soporte personalizado por videollamada de WhatsApp — te dejamos todo funcionando' },
-  { emoji: '📱', Icono: MonitorSmartphone, texto: 'Funciona en TV con sistema Android: TV Box, Watch ONN, celulares y tablets' },
-  { emoji: '💡', Icono: Zap, texto: 'También en Fire Stick (Lite, HD y 4K), con actualizaciones que te enviamos constantemente' },
-]
+const ICONOS_SERVICIO = [Wrench, MonitorSmartphone, Zap] // en el orden de SERVICIO
 
 function fechaLocal() {
   const d = new Date()
   return `${String(d.getDate()).padStart(2, '0')}-${String(d.getMonth() + 1).padStart(2, '0')}-${d.getFullYear()}`
 }
 
-const etiquetaFamilia = (nombre) => (nombre || '').replace(/^plan\s+/i, '')
+const Casilla = ({ va }) => (
+  <span aria-hidden="true" className={cn('flex h-5 w-5 shrink-0 items-center justify-center rounded-md border', va ? 'border-sky-600 bg-sky-600 text-white' : 'border-slate-300 bg-white')}>{va && <Check size={13} strokeWidth={3.5} />}</span>
+)
 
-// Duración comercial por familia de plan (mismos meses de regalo que el
-// mensaje de renovación del Planificador)
-function duracionOferta(plan) {
-  const n = plan?.nombre || ''
-  if (/mensual/i.test(n))            return { pagas: 1, gratis: 0, totalMeses: 1 }
-  if (/semestral/i.test(n))          return { pagas: 6, gratis: 1, totalMeses: 7 }
-  if (/anual/i.test(n))              return { pagas: 12, gratis: 2, totalMeses: 14 }
-  if (/3\s*\+\s*1|mundial/i.test(n)) return { pagas: 3, gratis: 1, totalMeses: 4 }
-  const dias = Math.round(Number(plan?.duracionDias) || 0)
-  return { pagas: 0, gratis: 0, totalMeses: dias >= 28 ? Math.round(dias / 30) : 0, dias }
-}
-
-function textoDuracion(dur) {
-  if (dur.dias != null) return `${dur.dias} días`
-  if (!dur.gratis) return `${dur.pagas} mes${dur.pagas === 1 ? '' : 'es'}`
-  return `${dur.pagas} meses + ${dur.gratis} DE REGALO → ${dur.totalMeses} meses corridos`
-}
-
-function construirOferta({ plan, precio, moneda, trm }) {
-  const enUSD = moneda === 'USD'
-  const precioDe = (cop) => enUSD ? `USD ${formatUSD(cop / trm)}` : formatCurrency(cop)
-  const dur = duracionOferta(plan)
-  const pantallas = Number(plan?.numeroPantallas) || 1
-
-  const detalle = [
-    `${pantallas} pantalla${pantallas === 1 ? '' : 's'}`,
-    textoDuracion(dur),
-    dur.totalMeses > 1 ? `sale a ${precioDe(precio / dur.totalMeses)}/mes` : null,
-  ].filter(Boolean).join(' · ')
-
-  const pagos = enUSD
-    ? `🌎 PayPal (pagos internacionales)\n📲 Nequi: ${PAGO_NEQUI}\n🔑 Llave BreB: ${PAGO_LLAVE}`
-    : `📲 Nequi: ${PAGO_NEQUI}\n🔑 Llave BreB: ${PAGO_LLAVE}\n🌎 PayPal (pagos internacionales)`
-
-  return [
-    `${ICONO_CHIKI} *${MARCA_CLIENTE} — Servicio de IPTV*\nToda la tele y el streaming en un solo servicio:`,
-    INCLUYE.map(i => `${i.emoji} ${i.texto}`).join('\n'),
-    SERVICIO.map(s => `${s.emoji} ${s.texto}`).join('\n'),
-    `💰 *${plan.nombre}: ${precioDe(precio)}*\n${detalle}`,
-    `Medios de pago:\n${pagos}`,
-    '¿Activamos el tuyo? Escríbeme y en minutos estás viendo todo. 😉',
-  ].join('\n\n')
+// Casillas de selección múltiple: la última marcada no se puede quitar
+function Marcar({ titulo, opciones, elegidas, onCambio, columnas }) {
+  return (
+    <fieldset className="mb-3">
+      <legend className="mb-1.5 text-xs font-semibold text-slate-700">{titulo}<span className="font-normal text-slate-500"> · marca una o varias</span></legend>
+      <div className={cn('grid gap-2', columnas)}>
+        {opciones.map(({ valor, nombre }) => {
+          const va = elegidas.includes(valor), unica = va && elegidas.length === 1
+          return (
+            <label key={valor} title={unica ? 'Debe quedar al menos una' : undefined}
+              className={cn('flex min-h-[44px] items-center gap-2 rounded-xl px-2.5 py-1.5 transition-colors touch-manipulation focus-within:ring-2 focus-within:ring-sky-500',
+                unica ? 'cursor-default' : 'cursor-pointer', va ? 'ring-2 ring-sky-500 bg-sky-50' : 'ring-1 ring-slate-200 bg-white hover:ring-sky-300')}>
+              <input type="checkbox" className="sr-only" checked={va} aria-disabled={unica} onChange={() => onCambio(alternar(elegidas, valor))} />
+              <Casilla va={va} />
+              <span className="min-w-0 text-[13px] font-bold leading-tight text-slate-800">{nombre}</span>
+            </label>
+          )
+        })}
+      </div>
+    </fieldset>
+  )
 }
 
 export function OfertaRapidaModal({ plan, planes = [], trmInicial, onClose }) {
   const { showToast } = useUi()
   const cardRef = useRef(null)
-  const [planSel, setPlanSel] = useState(plan)
-  const [precio, setPrecio] = useState(() => Math.round(Number(plan?.precio) || 0))
+  const grupos = useMemo(() => { const g = agruparPlanes(planes); return g.length || !plan ? g : agruparPlanes([{ ...plan, activo: true }]) }, [planes, plan])
+  const cantidades = useMemo(() => cantidadesDe(grupos), [grupos])
+  const [claves, setClaves] = useState(() => [grupoDe(grupos, plan)?.clave].filter(Boolean))
+  const [pantallas, setPantallas] = useState(() => [Math.max(1, Number(plan?.numeroPantallas) || 1)])
+  const [precios, setPrecios] = useState({}) // { 'anual|2': '120000' }: los escritos a mano
   const [formato, setFormato] = useState('imagen')
   const [moneda, setMoneda] = useState('COP')
   const [trm, setTrm] = useState(() => Math.round(Number(trmInicial) || TRM_POR_DEFECTO))
@@ -108,45 +81,16 @@ export function OfertaRapidaModal({ plan, planes = [], trmInicial, onClose }) {
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
 
-  // Catálogo agrupado en dos niveles: familia (nombre) → variantes por pantallas
-  const familias = useMemo(() => {
-    const grupos = new Map()
-    for (const p of planes.filter(x => x.activo)) {
-      if (!grupos.has(p.nombre)) grupos.set(p.nombre, [])
-      grupos.get(p.nombre).push(p)
-    }
-    return [...grupos.entries()]
-      .map(([nombre, variantes]) => ({ nombre, variantes: variantes.sort((a, b) => a.numeroPantallas - b.numeroPantallas) }))
-      .sort((a, b) => a.variantes[0].precio - b.variantes[0].precio)
-  }, [planes])
-  const variantesFamilia = useMemo(
-    () => familias.find(f => f.nombre === planSel?.nombre)?.variantes || (planSel ? [planSel] : []),
-    [familias, planSel],
-  )
-
-  const seleccionarPlan = (p) => {
-    setPlanSel(p)
-    setPrecio(Math.round(Number(p.precio) || 0))
-  }
-  const elegirFamilia = (f) => {
-    const actual = Number(planSel?.numeroPantallas) || 1
-    seleccionarPlan(f.variantes.find(v => v.numeroPantallas === actual) || f.variantes[0])
-  }
-
-  const precioCatalogo = Math.round(Number(planSel?.precio) || 0)
-  const precioValido = Number(precio) > 0
-  const precioNegociado = precioValido ? Number(precio) : precioCatalogo
-  const negociado = precioNegociado !== precioCatalogo
+  const opciones = useMemo(() => opcionesOferta(grupos, claves, pantallas, precios), [grupos, claves, pantallas, precios])
+  const ofrecidas = useMemo(() => opciones.filter(o => o.precio > 0), [opciones])
+  const sinPrecio = opciones.length - ofrecidas.length
+  const varias = ofrecidas.length > 1, vacia = ofrecidas.length === 0
+  const negociado = ofrecidas.some(o => o.negociado)
   const trmValida = Number(trm) > 0
   const trmUsada = trmValida ? Number(trm) : TRM_POR_DEFECTO
   const enUSD = moneda === 'USD'
-  const precioDe = (cop) => enUSD ? `USD ${formatUSD(cop / trmUsada)}` : formatCurrency(cop)
-  const dur = duracionOferta(planSel)
-  const pantallas = Number(planSel?.numeroPantallas) || 1
-  const mensaje = useMemo(
-    () => construirOferta({ plan: planSel, precio: precioNegociado, moneda, trm: trmUsada }),
-    [planSel, precioNegociado, moneda, trmUsada],
-  )
+  const precioDe = precioEn(moneda, trmUsada)
+  const mensaje = useMemo(() => mensajeOferta(ofrecidas, { moneda, trm: trmUsada }), [ofrecidas, moneda, trmUsada])
 
   const cambiarFormato = (f) => { setFormato(f); setCopiado(false) }
 
@@ -219,10 +163,10 @@ export function OfertaRapidaModal({ plan, planes = [], trmInicial, onClose }) {
       className="fixed inset-0 z-[80] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm overflow-auto"
       onClick={e => { if (e.target === e.currentTarget) onClose() }}
     >
-      <div className="ventana bg-slate-100 rounded-2xl shadow-2xl p-4 sm:p-5 my-auto w-full max-w-[420px]">
+      <div role="dialog" aria-modal="true" aria-label="Oferta rápida" className="ventana bg-slate-100 rounded-2xl shadow-2xl p-4 sm:p-5 my-auto w-full max-w-[420px]">
         <div className="ventana-cabecera flex items-center justify-between mb-3">
           <p className="text-sm font-bold text-slate-700">Oferta rápida — {MARCA_CLIENTE}</p>
-          <button onClick={onClose} className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200 transition-colors">
+          <button type="button" aria-label="Cerrar" onClick={onClose} className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200 transition-colors">
             <X size={17} />
           </button>
         </div>
@@ -249,117 +193,57 @@ export function OfertaRapidaModal({ plan, planes = [], trmInicial, onClose }) {
           </button>
         </div>
 
-        {/* Plan en dos niveles: familia y pantallas */}
-        <div
-          className="grid gap-1 p-1 rounded-xl bg-slate-200/70"
-          // Con muchos planes pasa a otro renglón: en una sola fila no se leían los nombres
-          style={{ gridTemplateColumns: `repeat(auto-fit, minmax(min(100%, ${familias.length > 4 ? 84 : 60}px), 1fr))` }}
-        >
-          {familias.map(f => (
-            <button
-              key={f.nombre}
-              onClick={() => elegirFamilia(f)}
-              title={f.nombre}
-              className={cn(
-                'px-1 py-1.5 rounded-lg text-[11px] font-bold transition truncate',
-                planSel?.nombre === f.nombre ? 'bg-white text-sky-700 shadow-sm' : 'text-slate-500 hover:text-slate-700',
-              )}
-            >
-              {etiquetaFamilia(f.nombre)}
-            </button>
-          ))}
-        </div>
-        <div className="flex items-center justify-between gap-2 mt-1.5 mb-2">
-          <div className="flex items-center gap-1.5">
-            <span className="text-[10px] uppercase tracking-wider font-bold text-slate-400">Pantallas</span>
-            {variantesFamilia.map(v => (
-              <button
-                key={v.id}
-                onClick={() => seleccionarPlan(v)}
-                title={`${v.nombre} · ${v.numeroPantallas} pantalla${v.numeroPantallas === 1 ? '' : 's'} · ${formatCurrency(v.precio)}`}
-                className={cn(
-                  'h-8 px-2.5 rounded-lg text-[12px] font-bold border transition inline-flex items-center gap-1',
-                  planSel?.id === v.id
-                    ? 'bg-sky-600 text-white border-sky-600 shadow-sm'
-                    : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300',
-                )}
-              >
-                <Monitor size={11} /> {v.numeroPantallas}
-              </button>
-            ))}
-          </div>
-          <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-200/70">
-            <button
-              onClick={() => setMoneda('COP')}
-              className={cn(
-                'px-2.5 py-1 rounded-lg text-[11px] font-bold transition',
-                moneda === 'COP' ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500 hover:text-slate-700',
-              )}
-            >
-              $ COP
-            </button>
-            <button
-              onClick={() => setMoneda('USD')}
-              className={cn(
-                'px-2.5 py-1 rounded-lg text-[11px] font-bold transition',
-                moneda === 'USD' ? 'bg-white text-emerald-700 shadow-sm' : 'text-slate-500 hover:text-slate-700',
-              )}
-            >
-              USD
-            </button>
-          </div>
-        </div>
+        <Marcar titulo="Pantallas" columnas="grid-cols-3" elegidas={pantallas} onCambio={setPantallas}
+          opciones={cantidades.map(n => ({ valor: n, nombre: textoPantallas(n) }))} />
+        <Marcar titulo="Planes" columnas="grid-cols-2" elegidas={claves} onCambio={setClaves}
+          opciones={grupos.map(g => ({ valor: g.clave, nombre: g.nombre }))} />
 
-        {/* Valor de la oferta: negociable en pesos; TRM editable en dólares */}
-        <div className="flex items-center gap-2 mb-3 bg-white border border-slate-200 rounded-xl px-3 py-2">
-          {enUSD ? (
-            <>
-              <label className="flex items-center gap-1.5 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                TRM
-                <input
-                  type="number"
-                  min="1"
-                  value={trm}
-                  onChange={e => setTrm(e.target.value)}
-                  className="w-20 px-2 py-1 rounded-lg border border-slate-200 bg-slate-50 text-[12px] font-bold text-slate-700 text-right"
-                />
-              </label>
-              <p className="text-[11px] text-slate-500 flex-1 text-right">
-                ≈ <strong className="text-emerald-700">{precioDe(precioNegociado)}</strong> del precio {formatCurrency(precioNegociado)}{negociado ? ' (negociado)' : ''}
-              </p>
-            </>
-          ) : (
-            <>
-              <label className="flex items-center gap-1.5 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                Precio
-                <input
-                  type="number"
-                  min="0"
-                  step="1000"
-                  value={precio}
-                  onChange={e => setPrecio(e.target.value)}
-                  className="w-24 px-2 py-1 rounded-lg border border-slate-200 bg-slate-50 text-[12px] font-bold text-slate-700 text-right"
-                />
-              </label>
-              {negociado ? (
-                <button
-                  onClick={() => setPrecio(precioCatalogo)}
-                  className="flex-1 text-right text-[11px] font-semibold text-sky-600 hover:text-sky-800 inline-flex items-center justify-end gap-1"
-                  title="Volver al precio de catálogo"
-                >
-                  <RotateCcw size={11} /> Catálogo: {formatCurrency(precioCatalogo)}
-                </button>
-              ) : (
-                <p className="flex-1 text-right text-[11px] text-slate-400">Precio de catálogo — edítalo si negocias</p>
-              )}
-            </>
+        {/* Un precio por cada plan y cantidad de pantallas marcados */}
+        <div className="mb-3 rounded-xl border border-slate-200 bg-white px-3 py-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs font-semibold text-slate-700">Precios<span className="font-normal text-slate-500"> · cámbialos si negociaste</span></p>
+            <div role="group" aria-label="Moneda" className="grid grid-cols-2 gap-1 rounded-xl bg-slate-200/70 p-1">
+              {[['COP', '$ COP'], ['USD', 'USD']].map(([m, t]) => (
+                <button key={m} type="button" aria-pressed={moneda === m} onClick={() => setMoneda(m)}
+                  className={cn('min-h-[32px] px-2.5 rounded-lg text-xs font-bold transition', moneda === m ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-600')}>{t}</button>
+              ))}
+            </div>
+          </div>
+          {enUSD && (
+            <label className="mt-2 flex items-center gap-2 text-xs font-semibold text-slate-600">
+              TRM
+              <input type="number" min="1" value={trm} onChange={e => setTrm(e.target.value)}
+                className="w-28 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-right text-sm font-bold text-slate-800" />
+            </label>
           )}
+          <ul className="divide-y divide-slate-100">
+            {opciones.map(o => (
+              <li key={o.id} className="flex items-center gap-3 py-2">
+                <div className="min-w-0 flex-1 text-xs leading-snug text-slate-600">
+                  <p className="text-[13px] font-bold text-slate-800">{o.nombre}</p>
+                  <p>{/pantalla/i.test(o.nombre) ? textoDuracion(o.dur) : textoPantallas(o.pantallas)}{enUSD && o.precio > 0 && <strong className="text-emerald-700"> · {precioDe(o.precio)}</strong>}</p>
+                  {o.negociado && (
+                    <button type="button" onClick={() => setPrecios(({ [o.id]: _, ...resto }) => resto)}
+                      className="inline-flex min-h-[32px] items-center gap-1 font-semibold text-sky-700 underline underline-offset-2">
+                      <RotateCcw size={12} aria-hidden="true" /> {o.catalogo ? `Volver a ${formatCurrency(o.catalogo)}` : 'Quitar precio'}
+                    </button>
+                  )}
+                </div>
+                <div className="w-32 shrink-0">
+                  <CurrencyInput aria-label={`Precio en pesos: ${o.nombre}, ${textoPantallas(o.pantallas)}`} value={precios[o.id] ?? o.catalogo ?? ''}
+                    placeholder={o.catalogo ? o.catalogo.toLocaleString('es-CO') : 'Escríbelo'} className={cn('text-right font-bold', !(o.precio > 0) && 'border-amber-500')}
+                    onChange={e => setPrecios(p => ({ ...p, [o.id]: e.target.value }))} />
+                </div>
+              </li>
+            ))}
+          </ul>
+          {sinPrecio > 0 && (
+            <p role="status" className="rounded-lg bg-amber-50 px-2.5 py-1.5 text-xs text-amber-900">
+              {sinPrecio === 1 ? 'Una opción no tiene' : `${sinPrecio} opciones no tienen`} precio en el catálogo. Escríbelo para incluirla{sinPrecio === 1 ? '' : 's'}.
+            </p>
+          )}
+          {opciones.length === 0 && <p role="status" className="py-2 text-xs text-amber-900">Ese plan no existe con esas pantallas. Marca otra cantidad u otro plan.</p>}
         </div>
-        {!precioValido && (
-          <p className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5 -mt-1 mb-3">
-            Precio inválido — se usa el de catálogo ({formatCurrency(precioCatalogo)}).
-          </p>
-        )}
         {enUSD && !trmValida && (
           <p className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5 -mt-1 mb-3">
             TRM inválida — se usa {TRM_POR_DEFECTO.toLocaleString('es-CO')} por defecto.
@@ -369,7 +253,7 @@ export function OfertaRapidaModal({ plan, planes = [], trmInicial, onClose }) {
         {formato === 'imagen' ? (
           <>
             {/* ── Tarjeta gráfica (área que se captura como imagen) ── */}
-            <div className="max-h-[48dvh] overflow-y-auto rounded-xl">
+            <div className="rounded-xl md:max-h-[48dvh] md:overflow-y-auto">
               <div ref={cardRef} className="rounded-xl overflow-hidden shadow-sm" style={{ fontFamily: "'Plus Jakarta Sans','Inter',sans-serif", background: '#ffffff' }}>
                 {/* Cabecera de marca: ícono fijo y ampliado */}
                 <div className="relative px-5 pt-5 pb-4 text-white overflow-hidden" style={{ background: 'linear-gradient(135deg,#f97316,#ea580c)' }}>
@@ -402,37 +286,63 @@ export function OfertaRapidaModal({ plan, planes = [], trmInicial, onClose }) {
 
                 {/* Instalación, soporte y dispositivos */}
                 <div className="mx-5 mt-2.5 rounded-xl px-3.5 py-2.5" style={{ background: '#f8fafc', border: '1px solid #f1f5f9' }}>
-                  {SERVICIO.map((s, idx) => (
+                  {SERVICIO.map((s, idx) => { const Icono = ICONOS_SERVICIO[idx] || Check; return (
                     <div key={idx} className="flex items-start gap-2" style={{ padding: '3px 0' }}>
-                      <s.Icono size={13} className="flex-shrink-0 mt-[2px]" style={{ color: '#0284c7' }} />
+                      <Icono size={13} className="flex-shrink-0 mt-[2px]" style={{ color: '#0284c7' }} />
                       <p className="text-[11px] leading-snug text-slate-600">{s.texto}</p>
                     </div>
-                  ))}
+                  ) })}
                 </div>
 
-                {/* Precio del plan seleccionado */}
+                {/* Una opción: precio grande. Varias: numeradas, por cantidad de pantallas */}
                 <div className="mx-5 mt-3 pt-3 pb-1" style={{ borderTop: '2px dashed #e2e8f0' }}>
+                  {!varias ? ofrecidas.map(o => (
+                    <div key={o.id}>
                   <div className="flex items-center justify-between gap-3">
                     <div>
-                      <p className="text-[10px] uppercase tracking-wider font-bold text-slate-400">{planSel?.nombre}</p>
+                      <p className="text-[10px] uppercase tracking-wider font-bold text-slate-400">{o.nombre}</p>
                       <p className="text-[10.5px] text-slate-500 mt-0.5">
-                        {pantallas} pantalla{pantallas === 1 ? '' : 's'}{dur.totalMeses > 1 ? ` · ${dur.totalMeses} meses corridos` : dur.dias != null ? ` · ${dur.dias} días` : ' · 1 mes'}
+                        {textoPantallas(o.pantallas)} · {o.dur.totalMeses > 1 ? `${o.dur.totalMeses} meses corridos` : textoDuracion(o.dur)}
                       </p>
-                      {dur.totalMeses > 1 && (
+                      {o.porMes && (
                         <p className="text-[10.5px] font-semibold mt-0.5" style={{ color: '#c2410c' }}>
-                          Sale a {precioDe(precioNegociado / dur.totalMeses)}/mes
+                          Sale a {precioDe(o.porMes)}/mes
                         </p>
                       )}
                     </div>
                     <div className="text-right flex-shrink-0">
-                      <p className="font-extrabold leading-none" style={{ fontSize: 27, color: '#ea580c' }}>{precioDe(precioNegociado)}</p>
-                      {dur.gratis > 0 && (
+                      <p className="font-extrabold leading-none" style={{ fontSize: 27, color: '#ea580c' }}>{precioDe(o.precio)}</p>
+                      {o.dur.gratis > 0 && (
                         <span className="inline-flex items-center gap-1 mt-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold" style={{ background: '#dcfce7', color: '#15803d' }}>
-                          <Gift size={10} /> +{dur.gratis} mes{dur.gratis === 1 ? '' : 'es'} de regalo
+                          <Gift size={10} /> +{o.dur.gratis} mes{o.dur.gratis === 1 ? '' : 'es'} de regalo
                         </span>
                       )}
                     </div>
                   </div>
+                    </div>
+                  )) : (
+                    <>
+                      <p className="text-[13px] font-extrabold text-slate-800">Elige tu plan</p>
+                      {porPantallas(ofrecidas).map(([n, lista]) => (
+                        <div key={n} className="mt-2">
+                          <p className="flex items-center gap-1.5 text-[11.5px] font-bold" style={{ color: '#0369a1' }}><Monitor size={12} /> {textoPantallas(n)}</p>
+                          {lista.map(o => (
+                            <div key={o.id} className="flex items-center gap-2.5 py-2" style={{ borderBottom: '1px solid #f1f5f9' }}>
+                              <span className="flex flex-shrink-0 items-center justify-center rounded-full text-[11px] font-extrabold text-white" style={{ width: 20, height: 20, background: '#c2410c' }}>{o.numero}</span>
+                              <div className="min-w-0 flex-1">
+                                <p className="text-[12.5px] font-bold leading-tight text-slate-800">{o.nombre}</p>
+                                <p className="text-[10.5px] leading-snug text-slate-500">{textoDuracion(o.dur)}</p>
+                              </div>
+                              <div className="flex-shrink-0 text-right">
+                                <p className="font-extrabold leading-none" style={{ fontSize: 17, color: '#c2410c' }}>{precioDe(o.precio)}</p>
+                                {o.porMes && <p className="mt-1 text-[10.5px] font-semibold text-slate-600">{precioDe(o.porMes)}/mes</p>}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      ))}
+                    </>
+                  )}
                 </div>
 
                 {/* Medios de pago */}
@@ -457,10 +367,10 @@ export function OfertaRapidaModal({ plan, planes = [], trmInicial, onClose }) {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-2.5 mt-4">
+            <div className="grid grid-cols-2 gap-2.5 mt-4 max-md:sticky max-md:bottom-0 max-md:z-10 max-md:-mx-4 max-md:bg-slate-100 max-md:px-4 max-md:py-2.5">
               <button
                 onClick={handleCopiarImagen}
-                disabled={trabajando}
+                disabled={trabajando || vacia}
                 className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 hover:border-slate-300 transition disabled:opacity-50"
               >
                 {copiado ? <Check size={15} className="text-emerald-600" /> : <Copy size={15} />}
@@ -468,7 +378,7 @@ export function OfertaRapidaModal({ plan, planes = [], trmInicial, onClose }) {
               </button>
               <button
                 onClick={handleWhatsAppImagen}
-                disabled={trabajando || preparando}
+                disabled={trabajando || preparando || vacia}
                 className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold text-white transition disabled:opacity-50 shadow-sm hover:shadow-md"
                 style={{ background: 'linear-gradient(135deg,#22c55e,#16a34a)' }}
               >
@@ -480,7 +390,7 @@ export function OfertaRapidaModal({ plan, planes = [], trmInicial, onClose }) {
             {comparte && imagen.estado === 'error' && <p role="alert" className="mt-2 text-xs text-red-700">No se pudo preparar la imagen. Revisa tu internet y toca “Intentar de nuevo”.</p>}
             <p className="text-[11px] text-slate-400 text-center mt-2.5">
               Se copia y se envía como imagen, con el diseño de la tarjeta.
-              {enUSD ? ' Cotizada en dólares con la TRM indicada.' : negociado ? ' Con el precio negociado.' : ''}
+              {enUSD ? ' Cotizada en dólares con la TRM indicada.' : negociado ? ' Con los precios que negociaste.' : ''}
             </p>
             <ModoWhatsApp className="justify-center mt-1.5" />
           </>
@@ -489,24 +399,26 @@ export function OfertaRapidaModal({ plan, planes = [], trmInicial, onClose }) {
             {/* Vista previa estilo WhatsApp */}
             <div className="rounded-xl p-3 shadow-sm" style={{ background: '#ECE5DD' }}>
               <div
-                className="rounded-xl rounded-tl-sm px-3.5 py-3 shadow-sm text-[12.5px] leading-relaxed text-slate-800 whitespace-pre-wrap max-h-[44dvh] overflow-y-auto"
+                className="rounded-xl rounded-tl-sm px-3.5 py-3 shadow-sm text-[12.5px] leading-relaxed text-slate-800 whitespace-pre-wrap md:max-h-[44dvh] md:overflow-y-auto"
                 style={{ background: '#DCF8C6' }}
               >
                 {mensaje}
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-2.5 mt-4">
+            <div className="grid grid-cols-2 gap-2.5 mt-4 max-md:sticky max-md:bottom-0 max-md:z-10 max-md:-mx-4 max-md:bg-slate-100 max-md:px-4 max-md:py-2.5">
               <button
                 onClick={handleCopiarTexto}
-                className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 hover:border-slate-300 transition"
+                disabled={vacia}
+                className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 hover:border-slate-300 transition disabled:opacity-50"
               >
                 {copiado ? <Check size={15} className="text-emerald-600" /> : <Copy size={15} />}
                 {copiado ? 'Copiado' : 'Copiar'}
               </button>
               <button
                 onClick={handleWhatsAppTexto}
-                className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold text-white transition shadow-sm hover:shadow-md"
+                disabled={vacia}
+                className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold text-white transition disabled:opacity-50 shadow-sm hover:shadow-md"
                 style={{ background: 'linear-gradient(135deg,#22c55e,#16a34a)' }}
               >
                 <MessageCircle size={15} />
@@ -515,7 +427,7 @@ export function OfertaRapidaModal({ plan, planes = [], trmInicial, onClose }) {
             </div>
             <p className="text-[11px] text-slate-400 text-center mt-2.5">
               Los *asteriscos* se ven en negrita.
-              {enUSD ? ' Cotizada en dólares con la TRM indicada.' : negociado ? ' Con el precio negociado.' : ' Precio del Catálogo de venta.'}
+              {enUSD ? ' Cotizada en dólares con la TRM indicada.' : negociado ? ' Con los precios que negociaste.' : ' Precio del Catálogo de venta.'}
             </p>
             <ModoWhatsApp className="justify-center mt-1.5" />
           </>
