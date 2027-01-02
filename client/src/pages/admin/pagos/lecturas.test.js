@@ -59,6 +59,13 @@ describe('lecturas del análisis de pagos', () => {
     expect(rs.some(r => r.texto.includes('activaciones bajaron'))).toBe(true)
     expect(rs.length).toBeLessThanOrEqual(5)
   })
+  it('los primeros días no proyecta: un pago por 31 no dice nada', () => {
+    const d = datos()
+    Object.assign(d.resumen.enCurso, { dia: 1, ingresos: 230000, proyeccion: 7130000 })
+    const t = tarjetas(d)[0]
+    expect([t.titulo, t.valor]).toEqual(['Lo que va de noviembre', '$230 mil'])
+    expect(recomendaciones(d).some(r => /proyecci|por debajo/.test(r.texto))).toBe(false)
+  })
   it('utilidades', () => {
     expect(fmtPesosCorto(37385733)).toBe('$37,4 M')
     expect(fmtCompacto(2609200)).toBe('2,6M')

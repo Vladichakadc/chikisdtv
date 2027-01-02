@@ -35,16 +35,19 @@ export function nombreMes(ym, { corto = false, conAnio = true } = {}) {
   return t.replace('.', '').replace(' de ', ' ')
 }
 
+// Con menos de 5 días, un solo pago multiplicado por el mes entero no dice nada
+const DIAS_PROYECCION = 5
+
 // Cómo va el mes en curso, contra el anterior a la misma altura
 export function titular(d) {
   const c = d.resumen.enCurso, u = d.resumen.ultimoMes
   const mes = nombreMes(c.mes, { conAnio: false }), antes = nombreMes(u.mes, { conAnio: false })
   const cierre = u.ingresos ? `${antes[0].toUpperCase()}${antes.slice(1)} cerró en ${fmtPesos(u.ingresos)}.` : null
-  if (!c.ingresos) return { titulo: `En ${mes} aún no se registran pagos`, detalle: cierre, tono: 'neutro' }
+  if (!c.ingresos) return { titulo: `En ${mes} aún no se registran ${d.filtros?.linea === 'equipos' ? 'ventas de equipos' : 'pagos'}`, detalle: cierre, tono: 'neutro' }
   const v = c.vsMismaAltura
   return {
     titulo: `En ${mes} van ${fmtPesos(c.ingresos)}`,
-    detalle: [`${c.ventas} ${c.ventas === 1 ? 'pago' : 'pagos'} con un ticket promedio de ${fmtPesos(c.ticket)}${v == null ? '' : ` · ${fmtPct(Math.abs(v), 1)} ${v >= 0 ? 'más' : 'menos'} que en ${antes} a la misma fecha`}.`, cierre].filter(Boolean).join(' '),
+    detalle: [`${c.ventas} ${(d.filtros?.linea === 'equipos' ? ['venta', 'ventas'] : ['pago', 'pagos'])[c.ventas === 1 ? 0 : 1]} con un ticket promedio de ${fmtPesos(c.ticket)}${v == null ? '' : ` · ${fmtPct(Math.abs(v), 1)} ${v >= 0 ? 'más' : 'menos'} que en ${antes} a la misma fecha`}.`, cierre].filter(Boolean).join(' '),
     tono: tonoVar(v),
   }
 }
@@ -72,7 +75,12 @@ export function tarjetas(d) {
   const medioTop = h.medios.find(m => m.nombre !== 'Sin registrar')
   const contra = (texto) => (a ? ` En ${a.texto}: **${texto}**.` : '')
   return [
-    {
+    c.dia < DIAS_PROYECCION ? {
+      clave: 'enCurso', titulo: `Lo que va de ${mesHoy}`, valor: fmtPesosCorto(c.ingresos), completo: fmtPesos(c.ingresos),
+      nota: `Día ${c.dia} de ${c.diasMes}: aún es pronto para proyectar`, cambio: c.vsMismaAltura,
+      queEs: `Cuánto ha entrado en ${mesHoy}. Desde el día ${DIAS_PROYECCION} verás aquí la proyección del mes.`,
+      comoSeCalcula: `Suma de lo recaudado hasta hoy. La flecha compara con el mes anterior hasta el mismo día (**${fmtPesos(c.mismaAlturaMesAnterior)}**).`,
+    } : {
       clave: 'enCurso', titulo: `Proyección de ${mesHoy}`, valor: fmtPesosCorto(c.proyeccion),
       nota: `Van ${fmtPesosCorto(c.ingresos)} al día ${c.dia} de ${c.diasMes}`, cambio: c.vsMismaAltura,
       queEs: `Cuánto entraría en ${mesHoy} si se mantiene el ritmo de pagos. No depende del período elegido.`,
@@ -140,7 +148,7 @@ export function recomendaciones(d) {
   const h = d.distribucion.ultimos12
   const soloEquipos = d.filtros?.linea === 'equipos'
   const out = []
-  if (r.enCurso.vsMismaAltura != null && Math.abs(r.enCurso.vsMismaAltura) >= 10) {
+  if (r.enCurso.dia >= DIAS_PROYECCION && r.enCurso.vsMismaAltura != null && Math.abs(r.enCurso.vsMismaAltura) >= 10) {
     out.push(r.enCurso.vsMismaAltura < 0
       ? { tono: 'mal', texto: `El mes va **${fmtPct(Math.abs(r.enCurso.vsMismaAltura))} por debajo** del anterior a la misma fecha. ${soloEquipos ? 'Ofrece los equipos que tienes en bodega.' : 'Revisa las vencidas en el Planificador y envía la secuencia de cobro.'}` }
       : { tono: 'bien', texto: `El mes va **${fmtPct(r.enCurso.vsMismaAltura)} por encima** del anterior a la misma fecha; la proyección de cierre es ${fmtPesos(r.enCurso.proyeccion)}.` })
