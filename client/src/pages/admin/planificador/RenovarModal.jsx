@@ -167,8 +167,8 @@ export function RenovarModal({ row, onClose, onRenovado, onAbrirPagos }) {
   return (
     <div className="fixed inset-0 z-[80] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm overflow-auto"
       onClick={e => { if (e.target === e.currentTarget && !guardando) onClose() }}>
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-[520px] my-auto" role="dialog" aria-label="Registrar renovación">
-        <div className="rounded-t-2xl px-5 py-4 flex items-center justify-between text-white" style={{ background: 'linear-gradient(90deg,#16a34a,#22c55e)' }}>
+      <div className="ventana bg-white rounded-2xl shadow-2xl w-full max-w-[520px] my-auto" role="dialog" aria-label="Registrar renovación">
+        <div className="ventana-cabecera rounded-t-2xl px-5 py-4 flex items-center justify-between text-white" style={{ background: 'linear-gradient(90deg,#16a34a,#22c55e)' }}>
           <div className="flex items-center gap-3">
             <div className="bg-white/20 rounded-lg p-2"><RefreshCcw size={20} /></div>
             <div>

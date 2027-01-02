@@ -211,11 +211,11 @@ export function CategoryPanel({ catKey, screens, onClose, onGenerate, onEdit, on
   const t = STAT_TONES[config.tone] || STAT_TONES.orange
   const Icon = config.icon
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/40 backdrop-blur-sm overflow-y-auto py-8">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-4xl mx-4">
+    <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/40 backdrop-blur-sm overflow-y-auto py-4 md:py-8">
+      <div className="ventana bg-white rounded-2xl shadow-2xl w-full max-w-4xl mx-4">
         {/* STAT_TONES solo trae colores (from/to): el degradado va en style;
             con clases inexistentes la cabecera quedaba blanca y el título invisible */}
-        <div className="max-md:sticky top-0 z-20 rounded-t-2xl px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3" style={{ background: `linear-gradient(90deg, ${t.from}, ${t.to})` }}>
+        <div className="ventana-cabecera rounded-t-2xl px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3" style={{ background: `linear-gradient(90deg, ${t.from}, ${t.to})` }}>
           <div className="flex items-center gap-3">
             <div className="bg-white/20 rounded-lg p-2.5"><Icon size={22} className="text-white" /></div>
             <div>

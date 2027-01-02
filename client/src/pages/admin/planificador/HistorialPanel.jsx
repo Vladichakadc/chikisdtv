@@ -99,10 +99,10 @@ export function HistorialPanel({ onClose, onCambio }) {
   const partes = usePorPartes(filas)
 
   return (
-    <div className="fixed inset-0 z-[70] flex items-start justify-center bg-black/40 backdrop-blur-sm overflow-y-auto py-8"
+    <div className="fixed inset-0 z-[70] flex items-start justify-center bg-black/40 backdrop-blur-sm overflow-y-auto py-4 md:py-8"
       onClick={e => { if (e.target === e.currentTarget) onClose() }}>
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-3xl mx-4" role="dialog" aria-modal="true" aria-label="Historial de cambios">
-        <div className="max-md:sticky top-0 z-10 rounded-t-2xl px-6 py-4 flex items-center justify-between text-white" style={{ background: 'linear-gradient(90deg,#334155,#475569)' }}>
+      <div className="ventana bg-white rounded-2xl shadow-2xl w-full max-w-3xl mx-4" role="dialog" aria-modal="true" aria-label="Historial de cambios">
+        <div className="ventana-cabecera rounded-t-2xl px-6 py-4 flex items-center justify-between text-white" style={{ background: 'linear-gradient(90deg,#334155,#475569)' }}>
           <div className="flex items-center gap-3">
             <div className="bg-white/15 rounded-lg p-2"><History size={20} /></div>
             <div>

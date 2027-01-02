@@ -196,9 +196,9 @@ export function ComprobanteModal({ row, onClose, onRegistrado, ultimoRecordatori
       className="fixed inset-0 z-[80] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm overflow-auto"
       onClick={e => { if (e.target === e.currentTarget) onClose() }}
     >
-      <div className={cn('bg-slate-100 rounded-2xl shadow-2xl p-4 sm:p-5 my-auto w-full', vista === 'renovacion' ? 'max-w-[400px]' : 'max-w-[400px] md:max-w-[860px]')} role="dialog" aria-modal="true" aria-label={vista === 'renovacion' ? 'Mensaje de renovación' : 'Comprobante de pago'}>
+      <div className={cn('ventana bg-slate-100 rounded-2xl shadow-2xl p-4 sm:p-5 my-auto w-full', vista === 'renovacion' ? 'max-w-[400px]' : 'max-w-[400px] md:max-w-[860px]')} role="dialog" aria-modal="true" aria-label={vista === 'renovacion' ? 'Mensaje de renovación' : 'Comprobante de pago'}>
         {/* Barra superior de acciones */}
-        <div className="flex items-center justify-between mb-3">
+        <div className="ventana-cabecera flex items-center justify-between mb-3">
           <p className="text-sm font-bold text-slate-700">
             {vista === 'renovacion' ? 'Mensaje de renovación' : 'Comprobante de pago'}
           </p>

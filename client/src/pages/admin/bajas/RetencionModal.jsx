@@ -104,8 +104,8 @@ export function RetencionModal({ candidato, planes, onClose, onEnviada }) {
   return (
     <div className="fixed inset-0 z-[80] flex items-start sm:items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-sm overflow-auto"
       onClick={e => { if (e.target === e.currentTarget) onClose() }}>
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-5xl my-auto" role="dialog" aria-modal="true" aria-label={`Oferta de regreso para ${nombre}`}>
-        <div className="rounded-t-2xl px-5 py-4 flex items-center justify-between text-white bg-gradient-to-r from-emerald-700 to-teal-600">
+      <div className="ventana bg-white rounded-2xl shadow-2xl w-full max-w-5xl my-auto" role="dialog" aria-modal="true" aria-label={`Oferta de regreso para ${nombre}`}>
+        <div className="ventana-cabecera rounded-t-2xl px-5 py-4 flex items-center justify-between text-white bg-gradient-to-r from-emerald-700 to-teal-600">
           <div className="flex items-center gap-3 min-w-0">
             <div className="bg-white/20 rounded-lg p-2"><Gift size={20} /></div>
             <div className="min-w-0">
