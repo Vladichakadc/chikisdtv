@@ -20,7 +20,8 @@ import { Columnas, Ranking, Torta } from './inventario/GraficasInventario'
 import { fmtPesos, fmtPesosCorto, fmtPct } from './pagos/lecturas'
 import { NOMBRES_MES, analizar, coloresDeMedios, escenariosDolar, margenPorPlan, mesesDeMeta, normalizar, recomendaciones, tarjetas, tarjetasCreditos, textoPeriodo, titular, totalesDe, totalesPlanes } from './costoPantalla/lecturas'
 import { COLOR, IngresoVsCosto, LineaDolar, MesAMes, MetaDelAnio } from './costoPantalla/GraficasCosto'
-import { filtrosIniciales } from '../../utils/filtrosGuardados'
+import { alternar, filtrosIniciales } from '../../utils/filtrosGuardados'
+import { alternarMes } from '../../utils/referencias'
 
 // Análisis Costo Pantalla: "¿cuánto cuesta cada pantalla y vamos bajando ese costo?".
 // Los filtros se aplican en el navegador sobre las recargas; margen por plan y
@@ -89,6 +90,9 @@ export default function AnalisisCostoPantallaPage() {
   if (loading) return <div className="p-16 flex justify-center text-slate-400"><Loader2 className="animate-spin" /></div>
 
   const poner = (k) => (v) => setFiltros(f => ({ ...f, [k]: v }))
+  // Filtrar tocando las gráficas
+  const elegir = (k) => (v) => setFiltros(f => ({ ...f, [k]: alternar(f[k], v) }))
+  const elegirMes = (ym) => setFiltros(f => alternarMes(f, ym, String))
   const periodo = textoPeriodo(filtros)
   const extra = [...filtros.medios, ...filtros.acciones].join(', ')
   const comparaPeriodo = filtros.anios.length === 1
@@ -123,7 +127,7 @@ export default function AnalisisCostoPantallaPage() {
 
       <EncabezadoPagina titulo="Análisis Costo Pantalla"
         pestanas={<Pestanas etiqueta="Secciones del análisis" opciones={PESTANAS} activa={pestana} onChange={abrirPestana} />}>
-        <FiltrosPagina modulo="analisis-costo-pantalla" valores={filtros} vacios={VACIOS} onLimpiar={() => setFiltros(VACIOS)} columnas={opciones.acciones.length > 1 ? 4 : 3}
+        <FiltrosPagina modulo="analisis-costo-pantalla" valores={filtros} vacios={VACIOS} onLimpiar={() => setFiltros(VACIOS)} onAplicar={setFiltros} nombreDe={(k, v) => (k === 'meses' ? NOMBRES_MES[v - 1] : v)} columnas={opciones.acciones.length > 1 ? 4 : 3}
           estado={<>
             Analizando <strong>{t.recargas} de {filas.length} recargas</strong> · {periodo}{extra && ` · ${extra}`}.
             {!comparaPeriodo ? ' Elige un solo año para ver cuánto cambió cada tarjeta.' : meta ? ` Los cambios comparan ${mesesDeMeta(meta, filtros.meses)} de ${meta.anio} con los mismos meses de ${meta.antes}.` : ' No hay datos del año anterior para comparar.'}
@@ -153,9 +157,9 @@ export default function AnalisisCostoPantallaPage() {
                 <MetaDelAnio meta={meta} />
               </Panel>
             )}
-            <Panel titulo={{ porPantalla: '¿Cuánto cuesta una pantalla cada mes?', gasto: '¿Cuánto se gasta cada mes?', creditos: '¿Cuántos créditos se recargan cada mes?', cuentas: '¿Cuántas cuentas se recargan cada mes?' }[medida]} detalle={periodo} totales={totales[medida]} className="lg:col-span-2"
+            <Panel filtra="un mes" titulo={{ porPantalla: '¿Cuánto cuesta una pantalla cada mes?', gasto: '¿Cuánto se gasta cada mes?', creditos: '¿Cuántos créditos se recargan cada mes?', cuentas: '¿Cuántas cuentas se recargan cada mes?' }[medida]} detalle={periodo} totales={totales[medida]} className="lg:col-span-2"
               accion={<SelectorMedida opciones={[['porPantalla', 'Por pantalla'], ['gasto', 'Gasto'], ['creditos', 'Créditos'], ['cuentas', 'Cuentas']]} valor={medida} onChange={setMedida} />}>
-              <MesAMes serie={d.serie} medida={medida} movil={movil} />
+              <MesAMes onElegir={elegirMes} serie={d.serie} medida={medida} movil={movil} />
             </Panel>
           </div>
         )}
@@ -165,20 +169,20 @@ export default function AnalisisCostoPantallaPage() {
         {sinDatos || (
           <div className="grid gap-5 lg:grid-cols-2">
             {d.porAnio.length > 1 && (
-              <Panel titulo="Costo por pantalla, año por año" detalle={`Promedio de los meses elegidos${d.porAnio.some(a => a.parcial) ? '. * Año en curso, incompleto' : ''}`} totales={totales.porPantalla}>
-                <Columnas datos={d.porAnio} campo="anio" valor="porPantalla" formato={fmtPesos} eje={fmtPesosCorto} anchoEje={60} color={COLOR.costo} etiqueta={(a) => (d.porAnio.find(x => x.anio === a)?.parcial ? `${a}*` : a)}
+              <Panel filtra="un año" titulo="Costo por pantalla, año por año" detalle={`Promedio de los meses elegidos${d.porAnio.some(a => a.parcial) ? '. * Año en curso, incompleto' : ''}`} totales={totales.porPantalla}>
+                <Columnas onElegir={elegir('anios')} datos={d.porAnio} campo="anio" valor="porPantalla" formato={fmtPesos} eje={fmtPesosCorto} anchoEje={60} color={COLOR.costo} etiqueta={(a) => (d.porAnio.find(x => x.anio === a)?.parcial ? `${a}*` : a)}
                   detalle={(a) => [a.anio, `Por pantalla: ${fmtPesos(a.porPantalla)}`, `TRM promedio: ${fmtPesos(a.trm)}`, `${a.recargas} recargas`]} vacio="Sin costo por pantalla registrado." />
               </Panel>
             )}
             {d.porAnio.length > 1 && (
-              <Panel titulo="Gasto total, año por año" detalle="Recargas más 4x1000" totales={totales.gasto}>
-                <Columnas datos={d.porAnio} campo="anio" valor="gasto" formato={fmtPesosCorto} anchoEje={60} color={COLOR.cuentas} etiqueta={(a) => (d.porAnio.find(x => x.anio === a)?.parcial ? `${a}*` : a)}
+              <Panel filtra="un año" titulo="Gasto total, año por año" detalle="Recargas más 4x1000" totales={totales.gasto}>
+                <Columnas onElegir={elegir('anios')} datos={d.porAnio} campo="anio" valor="gasto" formato={fmtPesosCorto} anchoEje={60} color={COLOR.cuentas} etiqueta={(a) => (d.porAnio.find(x => x.anio === a)?.parcial ? `${a}*` : a)}
                   detalle={(a) => [a.anio, `Recargas: ${fmtPesos(a.directo)}`, `4x1000: ${fmtPesos(a.impuesto)}`, `Total: ${fmtPesos(a.gasto)}`]} vacio="Sin gasto registrado." />
               </Panel>
             )}
             {d.porAnio.length > 1 && (
-              <Panel titulo="Créditos recargados, año por año" detalle="Suma de los créditos de cada recarga" totales={totales.creditos}>
-                <Columnas datos={d.porAnio} campo="anio" valor="creditos" formato={(v) => Math.round(v).toLocaleString('es-CO')} anchoEje={48} color={COLOR.creditos} etiqueta={(a) => (d.porAnio.find(x => x.anio === a)?.parcial ? `${a}*` : a)}
+              <Panel filtra="un año" titulo="Créditos recargados, año por año" detalle="Suma de los créditos de cada recarga" totales={totales.creditos}>
+                <Columnas onElegir={elegir('anios')} datos={d.porAnio} campo="anio" valor="creditos" formato={(v) => Math.round(v).toLocaleString('es-CO')} anchoEje={48} color={COLOR.creditos} etiqueta={(a) => (d.porAnio.find(x => x.anio === a)?.parcial ? `${a}*` : a)}
                   detalle={(a) => [a.anio, `${a.creditos.toLocaleString('es-CO')} créditos`, `${a.recargas} recargas`, `Gasto: ${fmtPesos(a.gasto)}`]} vacio="Sin créditos anotados." />
               </Panel>
             )}
@@ -192,11 +196,11 @@ export default function AnalisisCostoPantallaPage() {
       <PanelPestana clave="medios" activa={pestana}>
         {sinDatos || (
           <div className="grid gap-5 lg:grid-cols-2">
-            <Panel titulo="¿Con qué se pagan las recargas?" detalle={`Gasto por medio de pago · ${periodo}`} totales={totales.gasto}>
-              <Torta movil={movil} datos={tortaMedios} formato={fmtPesos} centro={{ valor: fmtPesosCorto(t.gasto), texto: 'gastados' }} />
+            <Panel filtra="un medio" titulo="¿Con qué se pagan las recargas?" detalle={`Gasto por medio de pago · ${periodo}`} totales={totales.gasto}>
+              <Torta movil={movil} onElegir={elegir('medios')} datos={tortaMedios} formato={fmtPesos} centro={{ valor: fmtPesosCorto(t.gasto), texto: 'gastados' }} />
             </Panel>
-            <Panel titulo="¿Qué medio sale más barato?" detalle={`Costo promedio por cuenta · ${periodo}`} totales={totales.porCuenta}>
-              <Ranking datos={d.porMedio.filter(m => m.porCuenta).sort((a, b) => a.porCuenta - b.porCuenta)} campo="clave" valor="porCuenta" formato={fmtPesos} eje={fmtPesosCorto} color={COLOR.costo} movil={movil} vacio="Sin costo por cuenta registrado."
+            <Panel filtra="un medio" titulo="¿Qué medio sale más barato?" detalle={`Costo promedio por cuenta · ${periodo}`} totales={totales.porCuenta}>
+              <Ranking onElegir={elegir('medios')} datos={d.porMedio.filter(m => m.porCuenta).sort((a, b) => a.porCuenta - b.porCuenta)} campo="clave" valor="porCuenta" formato={fmtPesos} eje={fmtPesosCorto} color={COLOR.costo} movil={movil} vacio="Sin costo por cuenta registrado."
                 detalle={(m) => [`Por cuenta: ${fmtPesos(m.porCuenta)}`, `${m.recargas} recargas`, `TRM promedio: ${fmtPesos(m.trm)}`]} />
             </Panel>
             <Panel className="lg:col-span-2" titulo="¿Conviene recargar más cuentas a la vez?" detalle={`Costo por cuenta según las cuentas de cada recarga · ${periodo}`} totales={totales.porCuenta}>

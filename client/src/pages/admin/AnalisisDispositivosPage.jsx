@@ -17,9 +17,10 @@ import { Panel, SelectorMedida } from '../../components/ui/Panel'
 import { fmtPesosCorto, fmtPct } from './pagos/lecturas'
 import { Torta, Ranking, Vacio } from './inventario/GraficasInventario'
 import { UnidadesPorMes, IngresosYCosto, IngresosPorAnio } from './dispositivos/GraficasDispositivos'
-import { incluyeMesActual, prepararVentas, filtrarVentas, opcionesVentas, resumenVentas, porTipo, porMedio, porAnio, porMarca, porGarantia, porMes, SIN_FILTROS } from './dispositivos/analisisDispositivos'
+import { incluyeMesActual, prepararVentas, filtrarVentas, opcionesVentas, resumenVentas, porTipo, porMedio, porAnio, porMarca, porGarantia, porMes, SIN_FILTROS, nombreMesFiltro } from './dispositivos/analisisDispositivos'
 import { todayStr } from '../../utils/dateUtils'
-import { filtrosIniciales } from '../../utils/filtrosGuardados'
+import { alternar, alternarVarios, filtrosIniciales } from '../../utils/filtrosGuardados'
+import { alternarMes } from '../../utils/referencias'
 import { sumaDe, total } from '../../utils/totales'
 
 const MAX_TIPOS = 10
@@ -93,6 +94,10 @@ export default function AnalisisDispositivosPage() {
   // La gráfica por mes muestra los últimos; las ventas sin fecha tampoco caben en ella
   const faltanMeses = sumaDe(d.meses, 'unidades') < r.total ? ' El total incluye todas las ventas de los filtros.' : ''
   const vendidos = total(r.total, equipos), ingresos = total(r.ingresos, formatCurrency)
+  // Filtrar tocando las gráficas
+  const elegir = (campo) => (v) => setFiltros(f => ({ ...f, [campo]: alternar(f[campo], v) }))
+  const elegirMes = (ym) => setFiltros(f => alternarMes(f, ym, nombreMesFiltro))
+  const elegirMarca = (marca) => setFiltros(f => ({ ...f, tipos: alternarVarios(f.tipos, [...new Set(ventas.filter(v => v._marca === marca).map(v => v._tipo))]) }))
   const irAVentas = { label: 'Ver Venta de Equipos', onClick: () => navigate('/admin/ventas-dispositivos') }
   const tarjetas = [
     { icon: Tv, label: 'Equipos vendidos', value: r.total.toLocaleString('es-CO'), sub: plural(r.activos, 'activo', 'activos'),
@@ -126,7 +131,7 @@ export default function AnalisisDispositivosPage() {
       <KpiExplainModal info={explain} onClose={() => setExplain(null)} />
       <EncabezadoPagina titulo="Análisis de Dispositivos"
         pestanas={<Pestanas etiqueta="Secciones del análisis" opciones={PESTANAS} activa={pestana} onChange={abrirPestana} />}>
-        <FiltrosPagina modulo="analisis-dispositivos" valores={filtros} vacios={SIN_FILTROS} onLimpiar={() => setFiltros(SIN_FILTROS)} columnas={7}
+        <FiltrosPagina modulo="analisis-dispositivos" valores={filtros} vacios={SIN_FILTROS} onLimpiar={() => setFiltros(SIN_FILTROS)} onAplicar={setFiltros} columnas={7}
           estado={loading ? 'Cargando…' : hayFiltros ? <>Analizando <strong>{filas.length}</strong> de <strong>{ventas.length}</strong> ventas. Tarjetas, gráficas y tabla usan este filtro.</> : <>Analizando las <strong>{ventas.length}</strong> ventas de equipos.</>}>
           {FILTROS.map(([campo, label, placeholder]) => (
             <MultiSelect key={campo} label={label} placeholder={placeholder} options={opciones(listas[campo])}
@@ -150,17 +155,17 @@ export default function AnalisisDispositivosPage() {
         {sinDatos}
         {listo && (
           <div className="grid gap-5 lg:grid-cols-2">
-            <Panel titulo="¿Qué marca se vende más?" totales={medida === 'unidades' ? vendidos : ingresos} detalle={medida === 'unidades' ? 'Equipos vendidos por marca' : 'Ingresos COP por marca'}
+            <Panel filtra="una marca" titulo="¿Qué marca se vende más?" totales={medida === 'unidades' ? vendidos : ingresos} detalle={medida === 'unidades' ? 'Equipos vendidos por marca' : 'Ingresos COP por marca'}
               accion={<SelectorMedida opciones={[['unidades', 'Unidades'], ['ingresos', 'Ingresos']]} valor={medida} onChange={setMedida} />}>
-              <Torta movil={movil} datos={d.marcas.map(m => ({ ...m, valor: m[medida] })).filter(m => m.valor > 0)}
+              <Torta movil={movil} onElegir={elegirMarca} datos={d.marcas.map(m => ({ ...m, valor: m[medida] })).filter(m => m.valor > 0)}
                 formato={medida === 'unidades' ? equipos : formatCurrency}
                 centro={medida === 'unidades' ? { valor: r.total.toLocaleString('es-CO'), texto: 'equipos' } : { valor: fmtPesosCorto(r.ingresos), texto: 'ingresos' }} />
             </Panel>
-            <Panel titulo="¿Cuántos siguen en garantía?" totales={vendidos} detalle="La garantía cubre un año desde la venta">
-              <Torta movil={movil} datos={d.garantia} formato={equipos} centro={{ valor: r.enGarantia.toLocaleString('es-CO'), texto: 'en garantía' }} />
+            <Panel filtra="una parte" titulo="¿Cuántos siguen en garantía?" totales={vendidos} detalle="La garantía cubre un año desde la venta">
+              <Torta movil={movil} onElegir={elegir('garantias')} datos={d.garantia} formato={equipos} centro={{ valor: r.enGarantia.toLocaleString('es-CO'), texto: 'en garantía' }} />
             </Panel>
-            <Panel className="lg:col-span-2" titulo="Ingresos y costo por mes" totales={[...total(r.ingresos, formatCurrency, 'Ingresos'), ...total(r.costo, formatCurrency, 'Costo')]} detalle={`Pesos COP, hasta ${nMeses} meses. En los rótulos, M = millones y k = miles.${faltanMeses}`}>
-              <IngresosYCosto datos={d.meses} movil={movil} />
+            <Panel filtra="un mes" className="lg:col-span-2" titulo="Ingresos y costo por mes" totales={[...total(r.ingresos, formatCurrency, 'Ingresos'), ...total(r.costo, formatCurrency, 'Costo')]} detalle={`Pesos COP, hasta ${nMeses} meses. En los rótulos, M = millones y k = miles.${faltanMeses}`}>
+              <IngresosYCosto datos={d.meses} movil={movil} onElegir={elegirMes} />
             </Panel>
           </div>
         )}
@@ -170,12 +175,12 @@ export default function AnalisisDispositivosPage() {
         {sinDatos}
         {listo && (
           <div className="grid gap-5 lg:grid-cols-2">
-            <Panel titulo="Equipos vendidos por dispositivo" totales={vendidos} detalle={`Unidades.${notaTop}`}>
-              <Ranking datos={d.tipos.slice(0, MAX_TIPOS)} campo="nombre" valor="unidades" formato={(v) => v.toLocaleString('es-CO')} color="#2a6fd6" movil={movil}
+            <Panel filtra="un equipo" titulo="Equipos vendidos por dispositivo" totales={vendidos} detalle={`Unidades.${notaTop}`}>
+              <Ranking onElegir={elegir('tipos')} datos={d.tipos.slice(0, MAX_TIPOS)} campo="nombre" valor="unidades" formato={(v) => v.toLocaleString('es-CO')} color="#2a6fd6" movil={movil}
                 detalle={(t) => [equipos(t.unidades), `Ingresos: ${formatCurrency(t.ingresos)}`]} vacio="Sin ventas." />
             </Panel>
-            <Panel titulo="Utilidad por dispositivo" totales={total(sumaDe(d.tipos, 'utilidad'), formatCurrency)} detalle="Ingresos menos costo, solo ventas con costo registrado">
-              <Ranking datos={conUtilidad} campo="nombre" valor="utilidad" formato={fmtPesosCorto} color="#16a34a" movil={movil}
+            <Panel filtra="un equipo" titulo="Utilidad por dispositivo" totales={total(sumaDe(d.tipos, 'utilidad'), formatCurrency)} detalle="Ingresos menos costo, solo ventas con costo registrado">
+              <Ranking onElegir={elegir('tipos')} datos={conUtilidad} campo="nombre" valor="utilidad" formato={fmtPesosCorto} color="#16a34a" movil={movil}
                 detalle={(t) => [formatCurrency(t.utilidad), `Margen: ${fmtPct(t.margenPct, 1)}`, `${equipos(t.conCosto)} con costo`]} vacio="Ninguna venta filtrada tiene costo registrado." />
             </Panel>
             <Panel className="lg:col-span-2" titulo="Detalle por dispositivo" detalle="Utilidad y margen solo con las ventas que tienen costo registrado.">
@@ -189,14 +194,14 @@ export default function AnalisisDispositivosPage() {
         {sinDatos}
         {listo && (
           <div className="grid gap-5 lg:grid-cols-2">
-            <Panel titulo="Equipos vendidos por mes" totales={vendidos} detalle={`Unidades, hasta ${nMeses} meses.${faltanMeses}`}>
-              <UnidadesPorMes datos={d.meses} />
+            <Panel filtra="un mes" titulo="Equipos vendidos por mes" totales={vendidos} detalle={`Unidades, hasta ${nMeses} meses.${faltanMeses}`}>
+              <UnidadesPorMes datos={d.meses} onElegir={elegirMes} />
             </Panel>
-            <Panel titulo="Ingresos por año" totales={total(sumaDe(d.anios, 'ingresos'), formatCurrency)} detalle="Pesos COP">
-              <IngresosPorAnio datos={d.anios} />
+            <Panel filtra="un año" titulo="Ingresos por año" totales={total(sumaDe(d.anios, 'ingresos'), formatCurrency)} detalle="Pesos COP">
+              <IngresosPorAnio datos={d.anios} onElegir={elegir('anios')} />
             </Panel>
-            <Panel className="lg:col-span-2" titulo="¿Cómo te pagan?" totales={ingresos} detalle="Ingresos COP por medio de pago">
-              <Ranking datos={d.medios.slice(0, MAX_TIPOS)} campo="nombre" valor="ingresos" formato={fmtPesosCorto} color="#7c4ddb" movil={movil}
+            <Panel filtra="un medio" className="lg:col-span-2" titulo="¿Cómo te pagan?" totales={ingresos} detalle="Ingresos COP por medio de pago">
+              <Ranking onElegir={elegir('medios')} datos={d.medios.slice(0, MAX_TIPOS)} campo="nombre" valor="ingresos" formato={fmtPesosCorto} color="#7c4ddb" movil={movil}
                 detalle={(m) => [formatCurrency(m.ingresos), plural(m.unidades, 'venta', 'ventas')]} vacio="Sin ingresos." />
             </Panel>
           </div>

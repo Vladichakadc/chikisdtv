@@ -1,6 +1,10 @@
 // Gráficas propias del Análisis de Costo Pantalla: barras desde cero y una sola
 // escala por gráfica. Las demás se reutilizan de inventario/GraficasInventario.
-import { ResponsiveContainer, BarChart, LineChart, Bar, Line, Cell, XAxis, YAxis, Tooltip, LabelList } from 'recharts'
+import { BarChart, LineChart, Bar, Line, Cell, XAxis, YAxis, Tooltip, LabelList } from 'recharts'
+import { ResponsiveContainer } from '../../../components/ui/Lienzo'
+import { LeyendaPromedio, RESULTADO, lineaPromedio } from '../../../components/ui/Referencia'
+import { esMalo, promedioDe } from '../../../utils/referencias'
+import { alTocar } from '../../../utils/toque'
 import { HALO } from '../retencion/etiquetas'
 import { Caja, EJE, Leyenda, Vacio, cuadricula, rotuloArriba } from '../inventario/GraficasInventario'
 import { fmtCompacto, fmtPesos, fmtPesosCorto, fmtPct, nombreMes } from '../pagos/lecturas'
@@ -10,17 +14,20 @@ export const COLOR = { costo: '#c2500a', dolar: '#2a6fd6', cuentas: '#7c4ddb', b
 const tickMes = (m, i) => `${nombreMes(m, { corto: true, conAnio: false })}${i === 0 || m.endsWith('-01') ? ` ${m.slice(2, 4)}` : ''}`
 const entero = (v) => Math.round(v).toLocaleString('es-CO')
 
+// `malo`: de qué lado del promedio queda un mes malo. Recargar más créditos o cuentas no es ni bueno ni malo
 const MEDIDAS = {
-  porPantalla: { color: COLOR.costo, eje: fmtPesosCorto, rotulo: (v) => `${(v / 1000).toLocaleString('es-CO', { maximumFractionDigits: 1 })}k` },
-  gasto: { color: COLOR.costo, eje: fmtPesosCorto, rotulo: fmtCompacto },
+  porPantalla: { malo: 'arriba', color: COLOR.costo, eje: fmtPesosCorto, rotulo: (v) => `${(v / 1000).toLocaleString('es-CO', { maximumFractionDigits: 1 })}k` },
+  gasto: { malo: 'arriba', color: COLOR.costo, eje: fmtPesosCorto, rotulo: fmtCompacto },
   creditos: { color: COLOR.creditos, eje: entero, rotulo: entero },
   cuentas: { color: COLOR.cuentas, eje: entero, rotulo: entero },
 }
 
-export function MesAMes({ serie, medida, movil }) {
+export function MesAMes({ serie, medida, movil, onElegir }) {
   const filas = movil ? serie.slice(-12) : serie
   if (!filas.some(f => f[medida] > 0)) return <Vacio>Sin datos con estos filtros.</Vacio>
-  const { color, eje, rotulo } = MEDIDAS[medida]
+  const { color, eje, rotulo, malo } = MEDIDAS[medida]
+  // Un mes sin recargas no tiene costo por pantalla: no cuenta en el promedio
+  const promedio = promedioDe(filas.map(f => ({ ...f, v: f[medida] > 0 ? f[medida] : medida === 'porPantalla' ? null : 0 })), 'v')
   const paso = Math.max(1, Math.ceil(filas.length / (movil ? 6 : 20)))
   const Rotulo = rotuloArriba(rotulo)
   return (
@@ -36,12 +43,14 @@ export function MesAMes({ serie, medida, movil }) {
             <p>Gasto: {fmtPesos(d.gasto)}</p>
             <p>{d.recargas} {d.recargas === 1 ? 'recarga' : 'recargas'} · {entero(d.creditos)} créditos · {entero(d.cuentas)} cuentas</p>
           </>)} />} />
-          <Bar dataKey={medida} fill={color} radius={[4, 4, 0, 0]} maxBarSize={34} isAnimationActive={false}>
-            {filas.map(f => <Cell key={f.mes} fillOpacity={f.parcial ? 0.45 : 1} />)}
+          {lineaPromedio(promedio)}
+          <Bar dataKey={medida} {...alTocar(onElegir, 'mes')} fill={color} radius={[4, 4, 0, 0]} maxBarSize={34} isAnimationActive={false}>
+            {filas.map(f => <Cell key={f.mes} fill={promedio == null || !malo || f.parcial ? color : esMalo(f[medida], promedio, malo) ? RESULTADO.mal : RESULTADO.bien} fillOpacity={f.parcial ? 0.45 : 1} />)}
             <LabelList dataKey={medida} content={(p) => (p.index % paso === (filas.length - 1) % paso ? <Rotulo {...p} /> : null)} />
           </Bar>
         </BarChart>
       </ResponsiveContainer>
+      <LeyendaPromedio valor={promedio} formato={['porPantalla', 'gasto'].includes(medida) ? fmtPesos : entero} malo={malo} />
       <p className="text-[11px] text-slate-500 mt-1">Solo aparecen los meses con recargas y el que va en curso{filas.at(-1).parcial && !filas.at(-1).recargas ? ', que aún no tiene' : ''}.{['porPantalla', 'gasto'].includes(medida) && ' M = millones y k = miles.'}{movil && serie.length > 12 && ` Se ven los últimos 12 meses con recargas; el ${medida === 'porPantalla' ? 'promedio' : 'total'} incluye los ${serie.length}.`}{filas.some(f => f.parcial) && ' El mes en curso va en tono claro.'}</p>
     </>
   )

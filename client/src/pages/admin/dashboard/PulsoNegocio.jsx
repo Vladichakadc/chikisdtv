@@ -1,6 +1,7 @@
 import { TarjetaIndicador } from '../../../components/ui/TarjetaIndicador'
 import { useMemo, useState } from 'react'
-import { ResponsiveContainer, AreaChart, Area, BarChart, Bar, Cell, Tooltip, YAxis } from 'recharts'
+import { AreaChart, Area, BarChart, Bar, Cell, Tooltip, YAxis } from 'recharts'
+import { ResponsiveContainer } from '../../../components/ui/Lienzo'
 import { formatCurrency } from '../../../utils/excelUtils'
 import { cn } from '../../../utils/cn'
 import { useEsMovil } from '../../../hooks/useEsMovil'

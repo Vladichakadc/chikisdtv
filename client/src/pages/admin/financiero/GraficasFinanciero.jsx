@@ -1,8 +1,12 @@
 // Gráficas del Análisis Financiero: un solo eje de valores (nunca dos escalas),
 // barras desde cero y rótulos espaciados para que no se monten.
 import {
-  ResponsiveContainer, BarChart, ComposedChart, AreaChart, LineChart, Bar, Line, Area, Cell, XAxis, YAxis, Tooltip, LabelList, ReferenceLine,
+  BarChart, ComposedChart, AreaChart, LineChart, Bar, Line, Area, Cell, XAxis, YAxis, Tooltip, LabelList, ReferenceLine,
 } from 'recharts'
+import { ResponsiveContainer } from '../../../components/ui/Lienzo'
+import { LeyendaMeta, LeyendaPromedio, RESULTADO, lineaPromedio, marcaMeta } from '../../../components/ui/Referencia'
+import { esMalo, promedioDe } from '../../../utils/referencias'
+import { alTocar } from '../../../utils/toque'
 import { HALO } from '../retencion/etiquetas'
 import { Caja, EJE, Leyenda, Vacio, cuadricula } from '../inventario/GraficasInventario'
 import { fmtCompacto, fmtPesos, fmtPesosCorto, fmtPct, nombreMes } from '../pagos/lecturas'
@@ -29,12 +33,18 @@ function DetalleMes({ d }) {
     <p className="font-bold text-slate-900">{nombreMes(d.mes)}{d.parcial ? ' · en curso' : ''}</p>
     <p>Ingresos: {fmtPesos(d.ingresos)}</p>
     <p>Costos: {fmtPesos(d.costos)}</p>
+    {d.meta > 0 && <p>Meta de ingresos: {fmtPesos(d.meta)}</p>}
     <p>Ganancia: {fmtPesos(d.ganancia)}{d.margen != null && ` (${fmtPct(d.margen, 1)})`}</p>
   </>)
 }
 
-export function MesAMes({ serie, medida, movil }) {
-  const filas = movil ? serie.slice(-12) : serie
+// `metas`: { '2026-07': ingreso esperado }, solo con las dos líneas de negocio juntas
+export function MesAMes({ serie, medida, movil, onElegir, metas }) {
+  const conMetas = medida === 'ingresos' && metas
+  const filas = (movil ? serie.slice(-12) : serie).map(f => (conMetas ? { ...f, meta: metas[f.mes] || null } : f))
+  const promedio = promedioDe(filas, medida)
+  // Con series apiladas el color dice de qué es la plata: ahí el resultado lo da solo la línea
+  const pinta = (f) => (promedio == null || f.parcial ? (f[medida] < 0 ? COLOR.perdida : COLOR.ganancia) : esMalo(f[medida], promedio, 'abajo') ? RESULTADO.mal : RESULTADO.bien)
   if (!filas.some(f => f[medida])) return <Vacio>Sin movimientos con estos filtros.</Vacio>
   const rotular = espaciados(filas.length, movil ? 6 : 24)
   const rotulo = (p) => (rotular(p.index) ? <RotuloBarra {...p} /> : null)
@@ -48,27 +58,31 @@ export function MesAMes({ serie, medida, movil }) {
           <YAxis tick={EJE} tickFormatter={fmtPesosCorto} axisLine={false} tickLine={false} width={76} />
           <Tooltip cursor={{ fill: '#f8fafc' }} content={<Caja render={(d) => <DetalleMes d={d} />} />} />
           <ReferenceLine y={0} stroke="#94a3b8" />
+          {lineaPromedio(promedio)}
           {apiladas.length ? apiladas.map(([k, , color], i) => (
-            <Bar key={k} dataKey={k} stackId="m" fill={color} stroke="#fff" strokeWidth={1} maxBarSize={34} isAnimationActive={false}>
+            <Bar key={k} dataKey={k} stackId="m" {...alTocar(onElegir, 'mes')} fill={color} stroke="#fff" strokeWidth={1} maxBarSize={34} isAnimationActive={false}>
               {filas.map(f => <Cell key={f.mes} fillOpacity={f.parcial ? 0.45 : 1} />)}
               {/* El total va sobre la última serie apilada */}
               {i === apiladas.length - 1 && <LabelList dataKey={medida} content={rotulo} />}
             </Bar>
           )) : (
-            <Bar dataKey={medida} maxBarSize={34} isAnimationActive={false}>
-              {filas.map(f => <Cell key={f.mes} fill={f[medida] < 0 ? COLOR.perdida : COLOR.ganancia} fillOpacity={f.parcial ? 0.45 : 1} />)}
+            <Bar dataKey={medida} {...alTocar(onElegir, 'mes')} maxBarSize={34} isAnimationActive={false}>
+              {filas.map(f => <Cell key={f.mes} fill={pinta(f)} fillOpacity={f.parcial ? 0.45 : 1} />)}
               <LabelList dataKey={medida} content={rotulo} />
             </Bar>
           )}
+          {conMetas && <Line dataKey="meta" stroke="none" dot={marcaMeta('ingresos')} activeDot={false} isAnimationActive={false} legendType="none" />}
         </ComposedChart>
       </ResponsiveContainer>
-      <Leyenda items={apiladas.length ? apiladas.map(([, nombre, color]) => ({ nombre, color })) : [{ nombre: 'Ganancia', color: COLOR.ganancia }, ...(filas.some(f => f.ganancia < 0) ? [{ nombre: 'Pérdida', color: COLOR.perdida }] : [])]} />
+      {(apiladas.length > 0 || promedio == null) && <Leyenda items={apiladas.length ? apiladas.map(([, nombre, color]) => ({ nombre, color })) : [{ nombre: 'Ganancia', color: COLOR.ganancia }, ...(filas.some(f => f.ganancia < 0) ? [{ nombre: 'Pérdida', color: COLOR.perdida }] : [])]} />}
+      <LeyendaPromedio valor={promedio} formato={fmtPesos} malo={apiladas.length ? undefined : 'abajo'} peor={filas.some(f => f[medida] < 0) ? 'Bajo el promedio (con pérdida si baja de cero)' : undefined} />
+      {conMetas && <LeyendaMeta filas={filas} campo="ingresos" />}
       <p className="text-[11px] text-slate-500 mt-1">M = millones y k = miles.{movil && serie.length > 12 ? ' Los últimos 12 meses del período.' : ''}{filas.some(f => f.parcial) ? ' El mes en curso, incompleto, va en tono claro.' : ''}</p>
     </>
   )
 }
 
-export function PorAnio({ anual, movil }) {
+export function PorAnio({ anual, movil, onElegir }) {
   if (!anual.length) return <Vacio>Sin datos por año.</Vacio>
   const barras = [['ingresos', 'Ingresos', COLOR.licencias], ['costos', 'Costos', COLOR.recargas], ['ganancia', 'Ganancia', COLOR.ganancia]]
   const visibles = movil ? anual.slice(-2) : anual
@@ -86,7 +100,7 @@ export function PorAnio({ anual, movil }) {
           </>)} />} />
           <ReferenceLine y={0} stroke="#94a3b8" />
           {barras.map(([k, , color]) => (
-            <Bar key={k} dataKey={k} fill={color} radius={[4, 4, 0, 0]} maxBarSize={40} isAnimationActive={false}><LabelList dataKey={k} content={RotuloBarra} /></Bar>
+            <Bar key={k} dataKey={k} {...alTocar(onElegir, 'anio')} fill={color} radius={[4, 4, 0, 0]} maxBarSize={40} isAnimationActive={false}><LabelList dataKey={k} content={RotuloBarra} /></Bar>
           ))}
         </BarChart>
       </ResponsiveContainer>

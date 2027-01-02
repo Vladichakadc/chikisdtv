@@ -220,6 +220,7 @@ function resumenMeses({ serie, gastos, metas, activaciones, renovaciones = {}, r
     equilibrio: margen > 0 && gastoMensual > 0 ? Math.round(gastoMensual / margen) : null,
     margen: margen == null ? null : Math.round(margen * 1000) / 10,
     meses,
+    metasIngresos: Object.fromEntries(metas.filter(x => x.ingresos > 0).map(x => [x.mes, x.ingresos])), // para dibujarla en las gráficas por mes
     historialMetas: metas.filter(x => x.mes < mes).sort((x, y) => y.mes.localeCompare(x.mes)).slice(0, 12)
       .map(x => ({ mes: x.mes, meta: x.ingresos, metaActivaciones: x.activaciones, ingresos: fila(x.mes).ingresos, activaciones: activaciones[x.mes] || 0,
         metaRenovaciones: x.renovaciones ?? null, renovaciones: renovaciones[x.mes] || 0, metaRecuperados: x.recuperados ?? null, recuperados: recuperados[x.mes] || 0 })),

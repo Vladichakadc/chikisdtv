@@ -23,7 +23,9 @@ import { MOTIVOS_BAJA } from '../../config/motivosBaja'
 import { titular, variacion, acciones, conMotivoReal, fmtPesosCorto, COLORES_MOTIVO } from './bajas/lecturas'
 import { MotivosRanking, IngresoPorMotivo, BajasPorMes, VidaAntesDeLaBaja, MotivoSegunPlan, RecuperacionPorMotivo } from './bajas/GraficasBajas'
 import { RetencionPanel } from './bajas/RetencionPanel'
-import { filtrosIniciales } from '../../utils/filtrosGuardados'
+import { alternar, alternarGrupo, filtrosIniciales } from '../../utils/filtrosGuardados'
+import { alternarMes } from '../../utils/referencias'
+import { MESES } from '../../config/equipos'
 import { sumaDe, total } from '../../utils/totales'
 import { usePorPartes } from '../../hooks/usePorPartes'
 import { VerMas } from '../../components/ui/VerMas'
@@ -242,6 +244,12 @@ export default function AnalisisBajasPage() {
     setFiltros(f => ({ ...f, [campo]: valor }))
     if (campo === 'anios' && valor.length) setPeriodo('historico')
   }
+  // Filtrar tocando las gráficas, y aplicar una vista guardada
+  const aplicar = ({ periodo: p2, ...f }) => { setFiltros(f); setPeriodo(f.anios.length ? 'historico' : p2 || periodo) }
+  const elegir = (campo) => (v) => cambiar(campo)(alternar(filtros[campo], v))
+  const elegirPlan = (plan) => cambiar('planes')(alternarGrupo(filtros.planes, plan, data.opciones.planes, PLANES.map(([n]) => n)))
+  const elegirMes = (ym) => aplicar(alternarMes(filtros, ym, (n) => MESES[n - 1]))
+  const nombreDe = (k, v) => (k === 'motivos' ? data.opciones.motivos.find(o => o.value === v)?.label || v : v)
   const cambiarPeriodo = (k) => {
     setPeriodo(k)
     if (k === 'ultimos12' && filtros.anios.length) setFiltros(f => ({ ...f, anios: [] }))
@@ -258,7 +266,7 @@ export default function AnalisisBajasPage() {
       <style>{DASH_TIPOS}</style>
       <EncabezadoPagina titulo="Análisis de Bajas"
         pestanas={<Pestanas etiqueta="Secciones del análisis" opciones={PESTANAS.map(o => (o.clave === 'trabajar' ? { ...o, cuenta: data.sinMotivo.length } : o))} activa={pestana} onChange={abrirPestana} />}>
-        <FiltrosPagina modulo="analisis-bajas" valores={{ periodo, ...filtros }} vacios={GUARDADO_VACIO} onLimpiar={() => { setFiltros(SIN_FILTROS); setPeriodo('ultimos12') }} columnas={6} cargando={cargando} error={error}
+        <FiltrosPagina modulo="analisis-bajas" valores={{ periodo, ...filtros }} vacios={GUARDADO_VACIO} onLimpiar={() => { setFiltros(SIN_FILTROS); setPeriodo('ultimos12') }} onAplicar={aplicar} nombreDe={nombreDe} columnas={6} cargando={cargando} error={error}
           antes={<SelectorMedida etiqueta="Período" opciones={[['ultimos12', 'Últimos 12 meses'], ['historico', 'Todo el historial']]} valor={periodo} onChange={cambiarPeriodo} />}
           estado={<>Analizando <strong>{fmtNum(r.bajas)}</strong> de <strong>{fmtNum(data.totalSinFiltro)}</strong> bajas · {etiquetaPeriodo}.{hayFiltros && ' Tarjetas, gráficas y tabla usan este filtro.'}</>}>
           {FILTROS.map(([campo, label, placeholder]) => (
@@ -274,17 +282,17 @@ export default function AnalisisBajasPage() {
         <Recomendaciones titulo="Qué hacer con lo que muestran los datos" items={queHacer.map(a => ({ titulo: a.motivo, texto: a.texto, color: COLORES_MOTIVO[a.clave] }))} />
         {sinDatos || (
           <div className="grid gap-5 lg:grid-cols-2">
-            <Panel titulo="¿Por qué se van?" totales={total(m.conMotivo, bajasTxt, 'Con motivo')} detalle={`Bajas por motivo · cantidad y % de las que tienen motivo · ${etiquetaPeriodo}`}>
-              <MotivosRanking categorias={reales} movil={movil} />
+            <Panel filtra="un motivo" titulo="¿Por qué se van?" totales={total(m.conMotivo, bajasTxt, 'Con motivo')} detalle={`Bajas por motivo · cantidad y % de las que tienen motivo · ${etiquetaPeriodo}`}>
+              <MotivosRanking onElegir={elegir('motivos')} categorias={reales} movil={movil} />
               {m.total > m.conMotivo && (
                 <p className="text-xs text-slate-500 mt-2">No incluye {m.total - m.conMotivo} baja{m.total - m.conMotivo === 1 ? '' : 's'} sin motivo registrado.</p>
               )}
             </Panel>
-            <Panel titulo="¿Cuánto cuesta cada motivo?" totales={total(r.ingresoPerdido, (v) => `${formatCurrency(v)} al mes`)} detalle={`Ingreso mensual que dejó de entrar, en pesos · ${etiquetaPeriodo}`}>
-              <IngresoPorMotivo categorias={todas} movil={movil} />
+            <Panel filtra="un motivo" titulo="¿Cuánto cuesta cada motivo?" totales={total(r.ingresoPerdido, (v) => `${formatCurrency(v)} al mes`)} detalle={`Ingreso mensual que dejó de entrar, en pesos · ${etiquetaPeriodo}`}>
+              <IngresoPorMotivo onElegir={elegir('motivos')} categorias={todas} movil={movil} />
             </Panel>
-            <Panel titulo="¿Cuándo se fueron?" totales={total(r.bajas, bajasTxt, nombreTotal)} detalle={`Bajas por mes y motivo · ${movil ? 12 : 24} meses`} className="lg:col-span-2">
-              <BajasPorMes porMes={data.porMes} top={data.topMotivos} catalogo={data.catalogo} movil={movil} />
+            <Panel filtra="un mes" titulo="¿Cuándo se fueron?" totales={total(r.bajas, bajasTxt, nombreTotal)} detalle={`Bajas por mes y motivo · ${movil ? 12 : 24} meses`} className="lg:col-span-2">
+              <BajasPorMes onElegir={elegirMes} porMes={data.porMes} top={data.topMotivos} catalogo={data.catalogo} movil={movil} />
             </Panel>
           </div>
         )}
@@ -293,17 +301,17 @@ export default function AnalisisBajasPage() {
       <PanelPestana clave="motivos" activa={pestana}>
         {sinDatos || (
           <div className="grid gap-5 lg:grid-cols-2">
-            <Panel titulo="¿El motivo cambia según el plan?" totales={total(m.conMotivo, bajasTxt, 'Con motivo')} detalle={`Reparto de motivos por plan · entre paréntesis, bajas con motivo · ${etiquetaPeriodo}`}>
-              <MotivoSegunPlan porPlan={p.porPlan} catalogo={data.catalogo} movil={movil} />
+            <Panel filtra="un plan" titulo="¿El motivo cambia según el plan?" totales={total(m.conMotivo, bajasTxt, 'Con motivo')} detalle={`Reparto de motivos por plan · entre paréntesis, bajas con motivo · ${etiquetaPeriodo}`}>
+              <MotivoSegunPlan onElegir={elegir('planes')} porPlan={p.porPlan} catalogo={data.catalogo} movil={movil} />
             </Panel>
-            <Panel titulo="¿Qué motivos se recuperan más?" totales={[...total(r.recuperados, fmtNum, 'Volvieron'), ...todasLasBajas]} detalle={`Clientes que volvieron, por motivo · ${etiquetaPeriodo}`}>
-              <RecuperacionPorMotivo categorias={todas} movil={movil} />
+            <Panel filtra="un motivo" titulo="¿Qué motivos se recuperan más?" totales={[...total(r.recuperados, fmtNum, 'Volvieron'), ...todasLasBajas]} detalle={`Clientes que volvieron, por motivo · ${etiquetaPeriodo}`}>
+              <RecuperacionPorMotivo onElegir={elegir('motivos')} categorias={todas} movil={movil} />
             </Panel>
-            <Panel titulo="¿Qué plan tenían?" totales={todasLasBajas} detalle={`Bajas por plan · ${etiquetaPeriodo}`}>
-              <Torta movil={movil} datos={tortaPlanes(p.porPlan)} formato={bajasTxt} centro={{ valor: fmtNum(r.bajas), texto: r.bajas === 1 ? 'baja' : 'bajas' }} />
+            <Panel filtra="un plan" titulo="¿Qué plan tenían?" totales={todasLasBajas} detalle={`Bajas por plan · ${etiquetaPeriodo}`}>
+              <Torta movil={movil} onElegir={elegirPlan} datos={tortaPlanes(p.porPlan)} formato={bajasTxt} centro={{ valor: fmtNum(r.bajas), texto: r.bajas === 1 ? 'baja' : 'bajas' }} />
             </Panel>
-            <Panel titulo="¿Volvieron?" totales={todasLasBajas} detalle={`Clientes que compraron de nuevo después de la baja · ${etiquetaPeriodo}`}>
-              <Torta movil={movil} formato={bajasTxt} centro={{ valor: `${fmtNum(r.pctRecuperados)}%`, texto: 'volvió' }}
+            <Panel filtra="una parte" titulo="¿Volvieron?" totales={todasLasBajas} detalle={`Clientes que compraron de nuevo después de la baja · ${etiquetaPeriodo}`}>
+              <Torta movil={movil} onElegir={elegir('regreso')} formato={bajasTxt} centro={{ valor: `${fmtNum(r.pctRecuperados)}%`, texto: 'volvió' }}
                 datos={[{ nombre: 'Volvió', color: '#0b7a55', valor: r.recuperados }, { nombre: 'No ha vuelto', color: '#94a3b8', valor: r.bajas - r.recuperados }].filter(x => x.valor > 0)} />
             </Panel>
             <Panel titulo="Detalle por motivo" detalle={`Toca un encabezado para ordenar · ${etiquetaPeriodo}`} className="lg:col-span-2">
@@ -318,19 +326,19 @@ export default function AnalisisBajasPage() {
       <PanelPestana clave="tiempo" activa={pestana}>
         {sinDatos || (
           <div className="grid gap-5 lg:grid-cols-2">
-            <Panel titulo="Ingreso mensual perdido por mes" totales={total(r.ingresoPerdido, (v) => `${formatCurrency(v)} al mes`, nombreTotal)} detalle={`Pesos COP · ${movil ? 6 : 12} meses. M = millones y k = miles`}>
-              <Columnas datos={mesesVista} campo="mes" valor="ingresoPerdido" formato={fmtCompacto} color="#be123c" etiqueta={etiquetaMes}
+            <Panel filtra="un mes" titulo="Ingreso mensual perdido por mes" totales={total(r.ingresoPerdido, (v) => `${formatCurrency(v)} al mes`, nombreTotal)} detalle={`Pesos COP · ${movil ? 6 : 12} meses. M = millones y k = miles`}>
+              <Columnas promedio="arriba" onElegir={elegirMes} datos={mesesVista} campo="mes" valor="ingresoPerdido" formato={fmtCompacto} color="#be123c" etiqueta={etiquetaMes}
                 detalle={(d) => [nombreMes(d.mes), formatCurrency(d.ingresoPerdido), bajasTxt(d.bajas)]} vacio="Sin ingreso perdido en estos meses." />
             </Panel>
-            <Panel titulo="Bajas por año" totales={total(sumaDe(data.porAnio, 'bajas'), bajasTxt)} detalle="Todo el historial">
-              <Columnas datos={data.porAnio} campo="nombre" valor="bajas" formato={fmtNum} color="#475569"
+            <Panel filtra="un año" titulo="Bajas por año" totales={total(sumaDe(data.porAnio, 'bajas'), bajasTxt)} detalle="Todo el historial">
+              <Columnas onElegir={elegir('anios')} datos={data.porAnio} campo="nombre" valor="bajas" formato={fmtNum} color="#475569"
                 detalle={(d) => [d.nombre, bajasTxt(d.bajas), `${fmtNum(d.recuperados)} volvieron`]} vacio="Sin bajas." />
             </Panel>
             <Panel titulo="¿Cuánto tiempo alcanzaron a estar?" totales={total(r.vidaPromedio, (v) => `${v.toLocaleString('es-CO')} meses`, 'Promedio')} detalle={`Permanencia antes de la baja · ${etiquetaPeriodo}. En rojo, las que se van en los primeros 6 meses.`}>
               <VidaAntesDeLaBaja vida={p.vida} movil={movil} />
             </Panel>
-            <Panel titulo="Bajas por tipo de cliente" totales={todasLasBajas} detalle={etiquetaPeriodo.charAt(0).toUpperCase() + etiquetaPeriodo.slice(1)}>
-              <Ranking datos={p.porTipo} campo="nombre" valor="bajas" formato={fmtNum} color="#7c4ddb" movil={movil}
+            <Panel filtra="un tipo" titulo="Bajas por tipo de cliente" totales={todasLasBajas} detalle={etiquetaPeriodo.charAt(0).toUpperCase() + etiquetaPeriodo.slice(1)}>
+              <Ranking onElegir={elegir('tipos')} datos={p.porTipo} campo="nombre" valor="bajas" formato={fmtNum} color="#7c4ddb" movil={movil}
                 detalle={(t) => [bajasTxt(t.bajas), `${formatCurrency(t.ingresoMensual)} al mes`, `${fmtNum(t.recuperados)} volvieron`]} vacio="Sin bajas." />
             </Panel>
           </div>
