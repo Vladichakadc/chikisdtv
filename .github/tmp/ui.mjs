@@ -10,28 +10,27 @@ const dedo=async(s,de,a,x=195)=>{await s.send('Input.dispatchTouchEvent',{type:'
 
 
 
-await intenta('equ',async()=>{
+await intenta('ofe',async()=>{
 const wk=await webkit.launch();
 for(const [cel,nav,opc] of [[true,wk,{...devices['iPhone 13'],defaultBrowserType:undefined}],[false,b,{viewport:{width:1360,height:900}}]]){
- const c=await nav.newContext({...opc,locale:'es-CO',timezoneId:'America/Bogota'});await c.addInitScript(inicio,token);const p=await c.newPage();const n=cel?'cel':'pc';
- p.on('pageerror',e=>console.log('ERR',n,p.url(),e.message.slice(0,200)));
- const abrirF=async()=>{if(cel){const x=p.getByRole('button',{name:/^Filtros/});if(await x.getAttribute('aria-expanded')==='false')await x.click()}};
- const ops=async(l)=>{const caja=p.getByRole('group',{name:'Filtros'});const bt=caja.locator('label',{hasText:new RegExp('^'+l+'$')}).locator('xpath=following-sibling::button');await bt.click();await p.waitForTimeout(300);const panel=p.getByRole('group',{name:l,exact:true}).last();const t=await panel.locator('label').allInnerTexts();const r=await panel.boundingBox();return{t,panel,ok:r.y>=0&&r.y+r.height<=(cel?664:900)}};
- const estado=()=>p.getByRole('group',{name:'Filtros'}).getByRole('status').innerText();
- const ancho=()=>p.evaluate(()=>{const m=document.querySelector('main');return m.scrollWidth-m.clientWidth});
-  await p.goto(B+'/admin/retencion?vista=clientes');await p.waitForTimeout(4500);
-  const pan=()=>p.locator('section',{has:p.getByRole('heading',{name:'Cliente por cliente'})});
-  const lee=async(t)=>console.log('RESP',n,t,JSON.stringify(await pan().locator('dl').first().innerText()),JSON.stringify(await pan().locator('p').nth(1).innerText()),'ancho',await ancho());
-  await lee('idos');await pan().scrollIntoViewIfNeeded();await p.evaluate(()=>[...document.querySelectorAll('h2')].find(h=>h.textContent==='Cliente por cliente').scrollIntoView());await p.waitForTimeout(400);await foto(p,n+'a');
-  for(const v of ['Por tiempo','Por plan','Por país']){await p.getByRole('button',{name:v,exact:true}).click();await p.waitForTimeout(500);await lee(v);await foto(p,n+'b'+v.slice(4,6))}
-  await p.getByRole('button',{name:'Por mes',exact:true}).click();
-  const ms=pan().getByRole('button',{name:/^(Se fueron|Siguen|Todos los clientes|2 seleccionados)$/}).first();
-  await ms.click();const pn=p.getByRole('group',{name:'Todos los clientes'});await pn.locator('label').nth(1).click();await p.keyboard.press('Escape');await p.waitForTimeout(600);await lee('todos');await foto(p,n+'c');
-  await ms.click();await pn.locator('label').nth(0).click();await p.keyboard.press('Escape');await p.waitForTimeout(600);await lee('siguen');await foto(p,n+'d');
-  await pan().getByRole('searchbox').fill('prueba');await p.waitForTimeout(500);await lee('busca');
-  await pan().getByRole('searchbox').fill('zzzz');await p.waitForTimeout(500);console.log('RESP',n,'vacia',(await pan().innerText()).slice(-60));
-  await p.goto(B+'/admin/devices');await p.waitForTimeout(3000);await p.evaluate(()=>[...document.querySelectorAll('button')].filter(b=>/cliente/i.test(b.textContent)).forEach(b=>console.log(b.textContent)));const tb=p.locator('main button',{hasText:/por cliente/i}).first();if(await tb.count()){await tb.click({timeout:4000}).catch(e=>console.log('RESP no pude',e.message.slice(0,200)));await p.waitForTimeout(500);console.log('RESP',n,'pestaña clientes',await estado());await foto(p,n+'e')}
-  await p.goto(B+(cel?'/admin/analisis-dispositivos':'/admin/ventas-dispositivos'));await p.waitForTimeout(3500);await p.getByRole('group',{name:'Filtros'}).scrollIntoViewIfNeeded();await foto(p,n+'f');
+ const c=await nav.newContext({...opc,locale:'es-CO',timezoneId:'America/Bogota'});await c.addInitScript(inicio,token);
+ await c.addInitScript(()=>{window.__abre=[];window.open=(u)=>{window.__abre.push(u);return {closed:false,focus(){},opener:null,location:{}}}});
+ const p=await c.newPage();const n=cel?'cel':'pc';p.on('pageerror',e=>console.log('ERR',n,e.message.slice(0,200)));
+ await p.goto(B+'/admin/plans');await p.waitForTimeout(3500);await p.getByTitle(/Generar oferta/).click();await p.waitForTimeout(1200);
+ const d=p.getByRole('dialog',{name:'Oferta rápida'});
+ const grupo=(t)=>d.locator('fieldset',{hasText:t});
+ console.log('RESP',n,'pantallas',JSON.stringify(await grupo('Pantallas').first().locator('label').allInnerTexts()),'planes',JSON.stringify(await d.locator('fieldset').nth(1).locator('label').allInnerTexts()));
+ await foto(p,n+'1');
+ const marca=async(fs,t)=>{await d.locator('fieldset').nth(fs).locator('label',{hasText:t}).first().click();await p.waitForTimeout(200)};
+ const marcadas=async()=>JSON.stringify(await d.locator('input[type=checkbox]:checked').evaluateAll(x=>x.map(i=>i.parentElement.innerText.trim())));
+ await marca(0,/^1 pantalla/);console.log('RESP',n,'no deja vacio',await marcadas());
+ await marca(0,/^2 pantallas/);await marca(1,/^Anual/);await marca(1,/^Semestral/);await marca(1,/^Mensual/).catch(()=>{});
+ console.log('RESP',n,'marcadas',await marcadas(),'filas',JSON.stringify(await d.locator('li').evaluateAll(l=>l.map(x=>x.innerText.replace(/\n/g,' ')+'='+x.querySelector('input').value))));
+ await foto(p,n+'2');const i=d.locator('li input').first();await i.fill('19000');await p.waitForTimeout(200);console.log('RESP',n,'negociado',await d.locator('li').first().innerText());
+ await p.getByText('Elige tu plan').scrollIntoViewIfNeeded();await p.waitForTimeout(3000);await foto(p,n+'3');
+ console.log('RESP',n,'boton',await d.getByRole('button',{name:/WhatsApp|Preparando|Intentar/}).first().innerText(),'ancho',await p.evaluate(()=>{const v=document.querySelector('.ventana');return v.scrollWidth-v.clientWidth}));
+ await d.getByRole('button',{name:'Texto'}).click();await p.waitForTimeout(400);console.log('RESP',n,'texto',JSON.stringify(await d.locator('.whitespace-pre-wrap').innerText()));await p.evaluate(()=>document.querySelector('.ventana').parentElement.scrollTo(0,99999));await foto(p,n+'4');
+ await d.getByRole('button',{name:'USD',exact:true}).click();await p.waitForTimeout(300);await p.evaluate(()=>document.querySelector('.ventana').parentElement.scrollTo(0,300));await foto(p,n+'5');
  await c.close()}
 await wk.close()});
 await b.close();console.log('RESP FIN')
