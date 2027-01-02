@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo } from 'react'
+import { useEffect, useRef, useState, useMemo } from 'react'
 import { Plus, Pencil, Trash2, X, Search, Tv, CheckCircle, XCircle, Package, Upload, Wallet, TrendingUp, ChevronDown, Banknote, PiggyBank, Tag, Percent } from 'lucide-react'
 import { EnlaceCliente } from '../../components/ui/EnlaceCliente'
 import { BotonExcel } from '../../components/ui/BotonExcel'
@@ -13,6 +13,8 @@ import { DataTable } from '../../components/ui/DataTable'
 import { Badge } from '../../components/ui/Badge'
 import { formatCurrency } from '../../utils/excelUtils'
 import { cn } from '../../utils/cn'
+import { textoTrm } from '../../utils/trm'
+import { useTrm } from '../../hooks/useTrm'
 import { todayStr } from '../../utils/dateUtils'
 import { KpiCard } from '../../components/ui/KpiCard'
 import SubirExcelModal from './inventario/SubirExcelModal'
@@ -97,8 +99,6 @@ export default function DevicesPage() {
   const [savingInv, setSavingInv] = useState(false)
   const [referencias, setReferencias] = useState([])
   const [refCustom, setRefCustom] = useState(false)
-  const [trmInfo, setTrmInfo] = useState(null)
-  const [loadingTrm, setLoadingTrm] = useState(false)
   const [invSeries, setInvSeries] = useState([''])
 
   // Listas vacías = "todos". Se puede elegir varios valores a la vez
@@ -178,27 +178,22 @@ export default function DevicesPage() {
     }
   }
 
-  // TRM del día: se consulta al abrir la sección de costos de importación y se
-  // prellena el campo si está vacío (fuente oficial con respaldo local)
-  const cargarTrm = async () => {
-    if (trmInfo || loadingTrm) return trmInfo
-    setLoadingTrm(true)
-    try {
-      const { data } = await api.get('/admin/inventario-equipos/trm')
-      setTrmInfo(data)
-      if (data.trm) setInvForm(f => (f.trm ? f : { ...f, trm: String(data.trm) }))
-      return data
-    } catch {
-      return null
-    } finally {
-      setLoadingTrm(false)
-    }
-  }
+  // TRM del día de la compra: llena el campo si está vacío o si tenía una puesta sola.
+  // La guardada con un equipo no se toca: con esa se pagó.
+  const trm = useTrm(showInvForm && showCostosImport, invForm.fechaCompra)
+  const trmPuesta = useRef('')
+  useEffect(() => {
+    if (trm.delDia == null || !showInvForm || !showCostosImport) return
+    const nueva = String(trm.delDia)
+    setInvForm(f => {
+      if (f.trm && f.trm !== trmPuesta.current) return f
+      trmPuesta.current = nueva
+      return f.trm === nueva ? f : { ...f, trm: nueva }
+    })
+  }, [trm.delDia, showInvForm, showCostosImport])
 
   const toggleCostosImport = () => {
-    const abrir = !showCostosImport
-    setShowCostosImport(abrir)
-    if (abrir) cargarTrm()
+    setShowCostosImport(a => !a)
   }
 
   // Conversión automática USD → COP (fórmula del negocio):
@@ -268,7 +263,7 @@ export default function DevicesPage() {
     setRefCustom(Boolean(r.descripcion) && !referencias.some(ref => ref.toLowerCase() === (r.descripcion || '').trim().toLowerCase()))
     const tieneUSD = Boolean(r.costoUnitarioUSD || r.envioUSD || r.impuestosUSD || r.transporteCOP || r.trm)
     setShowCostosImport(tieneUSD)
-    if (tieneUSD) cargarTrm()
+    trmPuesta.current = ''
     setInvForm({
       idInventario: r.idInventario,
       fechaCompra: r.fechaCompra || '',
@@ -836,14 +831,13 @@ export default function DevicesPage() {
                             <CurrencyInput
                               label="TRM del día" decimals={2} value={invForm.trm}
                               onChange={(e) => setInvForm({ ...invForm, trm: e.target.value })}
-                              placeholder={loadingTrm ? 'Consultando…' : ''}
+                              placeholder={trm.estado === 'cargando' ? 'Consultando…' : ''}
                             />
-                            <p className="text-[10px] text-slate-500 mt-1 font-medium">
-                              {loadingTrm
-                                ? 'Consultando TRM...'
-                                : trmInfo?.trm
-                                  ? `Fuente: ${trmInfo.fuente}`
-                                  : 'Sin conexión, ingresa manual'}
+                            <p role="status" className="mt-1 text-[11px] font-medium text-slate-600">
+                              {trm.estado === 'cargando' ? 'Consultando la TRM del día…'
+                                : trm.delDia != null && Number(invForm.trm) !== trm.delDia
+                                  ? <>{invEditing ? 'La que tiene guardada.' : 'Escrita a mano.'} <button type="button" onClick={() => setInvForm(f => ({ ...f, trm: String(trm.delDia) }))} className="font-bold text-indigo-700 underline">Usar la del día: ${trm.delDia.toLocaleString('es-CO')}</button></>
+                                  : textoTrm(trm.info, todayStr()).texto}
                             </p>
                           </div>
                         </div>

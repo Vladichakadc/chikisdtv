@@ -6,7 +6,8 @@ const multer = require('multer');
 const { Op } = require('sequelize');
 const sequelize = require('../../config/database');
 const { claveEquipo } = require('../../utils/nombreEquipo');
-const { InventarioEquipo, VentaEquipo, CostoPantalla } = require('../../models');
+const { InventarioEquipo, VentaEquipo } = require('../../models');
+const { trmDelDia } = require('../../services/trm');
 const asyncHandler = require('../../middleware/asyncHandler');
 const { MAX_CANTIDAD_INVENTARIO: MAX_LOTE, errorCantidadInventario } = require('../../utils/validaciones');
 const { leerExcelOrigen, autoImportarSiDisponible } = require('../../utils/excelOrigen');
@@ -211,30 +212,8 @@ router.get('/inventario-equipos/referencias', asyncHandler(async (_req, res) => 
   res.json({ referencias: referencias.sort((a, b) => a.localeCompare(b, 'es')) });
 }));
 
-// TRM del día: fuente oficial (Superfinanciera vía datos.gov.co); si no hay
-// internet cae al último TRM registrado en Costo Pantalla.
-router.get('/inventario-equipos/trm', asyncHandler(async (_req, res) => {
-  try {
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 5000);
-    const r = await fetch('https://www.datos.gov.co/resource/32sa-8pi3.json?$limit=1&$order=vigenciadesde%20DESC', { signal: ctrl.signal });
-    clearTimeout(timer);
-    if (r.ok) {
-      const [row] = await r.json();
-      const valor = Number(row?.valor);
-      if (valor > 0) {
-        return res.json({ trm: valor, fuente: 'datos.gov.co (oficial)', vigencia: String(row.vigenciadesde || '').slice(0, 10) });
-      }
-    }
-  } catch { /* sin conexión: usar el respaldo local */ }
-  const ult = await CostoPantalla.findOne({
-    where: { trm: { [Op.gt]: 0 } },
-    order: [['anio', 'DESC'], ['id', 'DESC']],
-    raw: true,
-  });
-  if (ult) return res.json({ trm: Number(ult.trm), fuente: 'último registro de Costo Pantalla', vigencia: `${ult.mes} ${ult.anio}` });
-  res.json({ trm: null, fuente: null, vigencia: null });
-}));
+// TRM oficial del día, o de ?fecha=AAAA-MM-DD (services/trm.js)
+router.get('/inventario-equipos/trm', asyncHandler(async (req, res) => res.json(await trmDelDia(req.query.fecha))));
 
 // Fórmula de importación del negocio:
 // costoUniCOP = (USD unitario + envío USD + impuestos USD) × TRM + transporte COP

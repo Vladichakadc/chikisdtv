@@ -1027,7 +1027,6 @@ export default function PlansPage() {
         <OfertaRapidaModal
           plan={ofertaPlan}
           planes={plans}
-          trmInicial={perf?.costoPantalla?.trmVigente}
           onClose={() => setOfertaPlan(null)}
         />
       )}
