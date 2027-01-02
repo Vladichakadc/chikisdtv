@@ -26,7 +26,7 @@ async function leer() {
     de(TablaCliente, ['customerId', 'nombre', 'apellido', 'ciudad', 'pais', 'canal', 'tipoCliente', 'referido', 'movil']), de(Client, ['customerId', 'phone']),
     filasPlanificador(['idPantalla', 'cuentaId', 'customerId', 'nombre', 'apellido', 'nickname', 'pantallas', 'tipoPlan', 'duracionReal', 'finalizacion', 'cortesia', 'alertaReal', 'debe', 'montoDebe', 'montoDebeUSD', 'debeDesde']),
     de(Venta, ['customerId', 'nickname', 'nombre', 'apellido', 'fecha', 'anio', 'mes', 'precioVenta', 'tipoPago', 'tipoPlan', 'medioPago', 'cuentaId']),
-    de(VentaEquipo, ['customerId', 'nickname', 'fecha', 'precioVenta']), de(Baja, ['customerId', 'nickname', 'nombre', 'apellido', 'fechaBaja', 'motivo', 'tipoPlan']),
+    de(VentaEquipo, ['customerId', 'nickname', 'fecha', 'anio', 'mes', 'precioVenta', 'medioPago']), de(Baja, ['customerId', 'nickname', 'nombre', 'apellido', 'fechaBaja', 'motivo', 'tipoPlan']),
     de(FallaCuenta, ['cuentaId', 'customerId', 'idPantalla', 'clientes', 'fecha', 'tipo', 'solucionada']),
   ]);
   const hoy = hoyISO(), hace12 = (() => { const d = new Date(); d.setFullYear(d.getFullYear() - 1); return d.toLocaleDateString('en-CA'); })(), hace90 = (() => { const d = new Date(); d.setDate(d.getDate() - 90); return d.toLocaleDateString('en-CA'); })();
@@ -58,7 +58,13 @@ async function leer() {
     c?.pagos.push(x);
     return x;
   });
-  for (const v of equipos) { const c = cliente(v); if (c) c.equipos += 1; }
+  // Las ventas de equipos van aparte: pagar un equipo no es pagar el servicio
+  const compras = [];
+  for (const v of equipos) {
+    const c = cliente(v);
+    if (c) c.equipos += 1;
+    if (num(v.precioVenta) > 0 && (!dia(v.fecha) || dia(v.fecha) <= hoy)) compras.push({ cliente: c, fecha: dia(v.fecha) || null, mes: dia(v.fecha).slice(0, 7) || claveMes(v), monto: num(v.precioVenta), plan: null, meses: null, medio: txt(v.medioPago) ? medioNormal(v.medioPago) : null, cuenta: null, tipo: 'equipo' });
+  }
   const salidas = bajas.map((b) => {
     const c = cliente(b), x = { cliente: c, fecha: dia(b.fechaBaja) || null, motivo: categoriaMotivo(b.motivo), detalle: txt(b.motivo), plan: familiaPlan(b.tipoPlan) };
     c?.bajas.push(x);
@@ -82,7 +88,7 @@ async function leer() {
     if (!c.planes.length && c.pagos.length) c.planes = [c.pagos.at(-1).plan].filter(p => p !== 'Sin plan');
     if (c.referidoPor && m.has(c.referidoPor)) m.get(c.referidoPor).refirio += 1;
   }
-  return { hoy, clientes: [...m.values()], pagos, bajas: salidas };
+  return { hoy, clientes: [...m.values()], pagos, compras, bajas: salidas };
 }
 
 const datos = () => enCache('asistente-perfiles', leer);

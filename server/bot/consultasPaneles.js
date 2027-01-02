@@ -6,6 +6,7 @@
 // el mismo servicio que su página.
 const { analisisPagos, familiaPlan, porDia } = require('../services/analisisPagos');
 const { arbolIngresos } = require('../services/arbolIngresos');
+const { conLinea, equiposVendidos } = require('../services/lineas');
 const { bajasConVentas } = require('../services/analisisBajas');
 const { factoresBaja } = require('../services/factoresBaja');
 const { fallasCuenta } = require('../services/fallasCuenta');
@@ -22,6 +23,7 @@ const { enCache } = require('../utils/cacheDashboard');
 const { todayStr } = require('../utils/dateUtils');
 const { periodoDe, mesesHastaHoy, enPeriodo, planDe, nombreMes } = require('./entidades');
 const { columnas, conBarras, avance } = require('./graficos');
+const { lineaDe, POR, PAGOS_DE } = require('./linea');
 const { MESES, cop, plano, recortar } = require('./texto');
 
 const n = (k, uno, varios) => `${k} ${k === 1 ? uno : varios}`;
@@ -40,19 +42,21 @@ const cuandoEs = (p) => (p.tipo === 'dias' && !/^l[oa]s? /.test(p.nombre) ? p.no
 // ── Ventas por día (Análisis de Pagos → Por fecha) ──
 const MAX_DIAS = 92;
 async function ventasDia(texto) {
-  const t = plano(texto), dicho = periodoDe(t.replace(/\b(por|cada|de cada|al) dias?\b|\bdia (por|a) dia\b/g, ' ')), hoy = todayStr(), plan = planDe(texto), enlaces = ir('Análisis de Pagos', '/admin/analisis-pagos?vista=meses');
-  const pagos = await enCache('asistente-ventas-dia', async () => (await Venta.findAll({ attributes: ['fecha', 'precioVenta', 'tipoPlan'], raw: true })).filter(v => v.fecha && esPago(v)).map(v => ({ fecha: String(v.fecha).slice(0, 10), monto: Number(v.precioVenta) || 0, plan: familiaPlan(v.tipoPlan) })));
+  const t = plano(texto), dicho = periodoDe(t.replace(/\b(por|cada|de cada|al) dias?\b|\bdia (por|a) dia\b/g, ' ')), hoy = todayStr(), plan = planDe(texto), linea = lineaDe(texto), enlaces = ir('Análisis de Pagos', '/admin/analisis-pagos?vista=meses');
+  const licencias = await enCache('asistente-ventas-dia', async () => (await Venta.findAll({ attributes: ['fecha', 'precioVenta', 'tipoPlan'], raw: true })).filter(v => v.fecha && esPago(v)).map(v => ({ fecha: String(v.fecha).slice(0, 10), monto: Number(v.precioVenta) || 0, plan: familiaPlan(v.tipoPlan) })));
+  const pagos = conLinea(linea, licencias, (await equiposVendidos()).map(e => ({ fecha: String(e.fecha).slice(0, 10), monto: Number(e.precioVenta), equipo: true })));
   const p = dicho.dicho ? dicho : { ...periodoDe('ultimos 30 dias'), nombre: 'los últimos 30 días' };
   // De qué día a qué día va el período, sin pasar de hoy
   const posibles = pagos.filter(x => x.fecha <= hoy && enPeriodo(p, x.fecha)), limites = [];
   for (let f = new Date(`${hoy}T12:00:00`), k = 0; k < 800; k++, f.setDate(f.getDate() - 1)) { const d = f.toLocaleDateString('en-CA'); if (enPeriodo(p, d)) limites.push(d); else if (limites.length) break; }
   if (!limites.length) return { texto: `No tengo días para mostrar ${cuandoEs(p)}.`, enlaces };
   if (limites.length > MAX_DIAS) return { texto: `${mayus(p.nombre)} son ${limites.length} días: son muchos para verlos uno por uno. Pídeme un mes, o las ventas por mes.`, enlaces, sugerencias: ['Ventas por día de este mes', 'Ventas por mes'] };
-  const { dias } = porDia(posibles.filter(x => !plan || x.plan === plan), limites.at(-1), limites[0]), total = suma(dias, d => d.ingresos), con = dias.filter(d => d.ventas), cual = plan ? ` del plan ${plan}` : '';
-  if (!con.length) return { texto: `No hay pagos de licencias${cual} ${cuandoEs(p)}.`, enlaces };
+  const suyos = posibles.filter(x => !plan || x.plan === plan), deEquipos = linea === 'todas' ? suma(suyos.filter(x => x.equipo), x => x.monto) : 0;
+  const { dias } = porDia(suyos, limites.at(-1), limites[0]), total = suma(dias, d => d.ingresos), con = dias.filter(d => d.ventas), cual = plan ? ` del plan ${plan}` : '';
+  if (!con.length) return { texto: `No hay ${PAGOS_DE[linea]}${cual} ${cuandoEs(p)}.`, enlaces };
   const mejor = con.reduce((a, d) => (d.ingresos > a.ingresos ? d : a));
   return {
-    texto: `${mayus(cuandoEs(p))} entraron ${cop(total)} por licencias${cual}, ${cop(Math.round(total / dias.length))} al día en promedio. El mejor día fue el ${conSemanaLarga(mejor.fecha)}, con ${cop(mejor.ingresos)}.${con.length < dias.length ? ` Hubo ${n(dias.length - con.length, 'día', 'días')} sin pagos.` : ''}`,
+    texto: `${mayus(cuandoEs(p))} entraron ${cop(total)} ${deEquipos || linea !== 'todas' ? POR[linea] : POR.licencias}${cual}, ${cop(Math.round(total / dias.length))} al día en promedio. El mejor día fue el ${conSemanaLarga(mejor.fecha)}, con ${cop(mejor.ingresos)}.${con.length < dias.length ? ` Hubo ${n(dias.length - con.length, 'día', 'días')} sin pagos.` : ''}${deEquipos ? ` De equipos fueron ${cop(deEquipos)}.` : ''}`,
     grafico: columnas(dias.map(d => ({ nombre: String(Number(d.fecha.slice(8))), titulo: conSemana(d.fecha), valor: d.ingresos, marcado: d.fecha === mejor.fecha, parcial: d.fecha === hoy }))),
     ...recortar([...con].reverse().map(d => fila(conSemana(d.fecha), `${cop(d.ingresos)} · ${n(d.ventas, 'pago', 'pagos')}`))), enlaces, sugerencias: ['¿Qué día de la semana entra más plata?', 'Ventas por mes'],
   };
@@ -151,9 +155,9 @@ const CAMBIO = /\b(por que|a que se debe|que hizo que|que|cual(es)?|quien(es)?)\
 const cambioDe = (t) => (CAMBIO.test(t) && DINERO.test(t) ? DIM.find(([, re]) => re.test(t)) : null);
 async function cambioIngreso(texto) {
   const t = plano(texto), [clave, , como] = cambioDe(t) || DIM.at(-1), periodo = /\b(mes pasado|ultimo mes (completo|cerrado)|mes anterior)\b/.test(t) ? 'cerrado' : /\b(este mes|mes actual|en el mes)\b/.test(t) ? 'mes' : /\b(tres|3) meses\b|\btrimestre\b/.test(t) ? 'tres' : 'doce', contra = /\bano (pasado|anterior)\b/.test(t) ? 'anio' : 'anterior';
-  const d = await arbolIngresos({ periodo, contra, camino: [] }), x = d.niveles[0], g = d.dimensiones.find(y => y.clave === clave), enlaces = ir('Por qué cambió', '/admin/analisis-financiero?vista=cambio');
-  const que = { mes: `el ingreso de ${nombreMes(d.rangos.ahora.hasta)}, hasta hoy,`, cerrado: `el ingreso de ${nombreMes(d.rangos.ahora.hasta)}`, tres: 'el ingreso de los últimos 3 meses', doce: 'el ingreso de los últimos 12 meses' }[periodo], frente = contra === 'anio' ? 'hace un año' : { mes: 'el mes anterior al mismo día', cerrado: 'el mes anterior', tres: 'los 3 meses anteriores', doce: 'los 12 anteriores' }[periodo];
-  if (!x.antes && !x.ahora) return { texto: `No hay ingresos para comparar ${que.replace('el ingreso de ', 'en ').replace(/,$/, '')}.`, enlaces };
+  const linea = lineaDe(t), d = await arbolIngresos({ periodo, contra, linea, camino: [] }), x = d.niveles[0], g = d.dimensiones.find(y => y.clave === clave), enlaces = ir('Por qué cambió', '/admin/analisis-financiero?vista=cambio');
+  const que = { mes: `el ingreso de ${nombreMes(d.rangos.ahora.hasta)}, hasta hoy,`, cerrado: `el ingreso de ${nombreMes(d.rangos.ahora.hasta)}`, tres: 'el ingreso de los últimos 3 meses', doce: 'el ingreso de los últimos 12 meses' }[periodo].replace('el ingreso', linea === 'todas' ? 'el ingreso' : `el ingreso por ${linea}`), frente = contra === 'anio' ? 'hace un año' : { mes: 'el mes anterior al mismo día', cerrado: 'el mes anterior', tres: 'los 3 meses anteriores', doce: 'los 12 anteriores' }[periodo];
+  if (!x.antes && !x.ahora) return { texto: `No hay ingresos para comparar ${que.replace(/^el ingreso( por \w+)? de /, 'en ').replace(/,$/, '')}.`, enlaces };
   const m = g.grupos.find(y => Math.sign(y.cambio) === Math.sign(x.cambio)), signo = (v) => `${v > 0 ? '+' : v < 0 ? '-' : ''}${cop(Math.abs(v))}`;
   return {
     texto: `${x.cambio ? `${mayus(que)} ${x.cambio > 0 ? 'subió' : 'bajó'} ${cop(Math.abs(x.cambio))} frente a ${frente}: de ${cop(x.antes)} a ${cop(x.ahora)}.` : `${mayus(que)} quedó igual que ${frente}: ${cop(x.ahora)}.`}${m && x.cambio ? ` Mirado ${como}, lo que más pesó fue ${m.valor}, con ${signo(m.cambio)}.` : ''}`,
@@ -164,8 +168,8 @@ async function cambioIngreso(texto) {
 
 // ── Clientes que repiten, recuperados y ofertas ──
 async function repiten() {
-  const c = (await analisisPagos({})).resumen.clientes, enlaces = ir('Análisis de Pagos', '/admin/analisis-pagos');
-  if (!c.pagaron) return { texto: 'No hay pagos de clientes en los últimos 12 meses.', enlaces };
+  const c = (await analisisPagos({ filtros: { linea: 'licencias' } })).resumen.clientes, enlaces = ir('Análisis de Pagos', '/admin/analisis-pagos');
+  if (!c.pagaron) return { texto: 'No hay pagos de licencias en los últimos 12 meses.', enlaces };
   return { texto: `${c.recurrentes} de ${n(c.pagaron, 'cliente que pagó', 'clientes que pagaron')} en los últimos 12 meses ${c.recurrentes === 1 ? 'es recurrente: pagó' : 'son recurrentes: pagaron'} dos veces o más. Es el ${pct(c.pctRecurrentes)}.`, filas: [fila('Pagaron dos veces o más', String(c.recurrentes)), fila('Pagaron una sola vez', String(c.pagaron - c.recurrentes))], enlaces, sugerencias: ['¿Quiénes son mis mejores clientes?', '¿En qué renovación se pierden?'] };
 }
 async function recuperados(texto) {
@@ -189,13 +193,14 @@ async function ofertasSirven() {
 const PAISES = ['Colombia', 'Honduras', 'Ecuador', 'Venezuela', 'Panamá', 'México', 'Perú', 'Chile', 'Argentina', 'España', 'Estados Unidos', 'Guatemala', 'Costa Rica', 'Nicaragua', 'El Salvador', 'Bolivia', 'Uruguay', 'Paraguay', 'Brasil', 'Canadá', 'República Dominicana', 'Puerto Rico'];
 const paisDe = (t) => PAISES.find(p => new RegExp(`\\b${plano(p)}\\b`).test(t));
 async function ingresosPais(texto) {
-  const pais = paisDe(plano(texto)), dicho = periodoDe(texto), p = dicho.dicho ? dicho : { ...mesesHastaHoy(), nombre: 'los últimos 12 meses' }, plan = planDe(texto), enlaces = ir('Análisis de Pagos', '/admin/analisis-pagos?vista=clientes');
-  const [ventas, fichas] = await enCache('asistente-pagos-pais', () => Promise.all([Venta.findAll({ attributes: ['customerId', 'fecha', 'precioVenta', 'tipoPlan', 'tipoPago'], raw: true }), TablaCliente.findAll({ attributes: ['customerId', 'pais'], raw: true })]));
+  const pais = paisDe(plano(texto)), dicho = periodoDe(texto), p = dicho.dicho ? dicho : { ...mesesHastaHoy(), nombre: 'los últimos 12 meses' }, plan = planDe(texto), linea = lineaDe(texto), enlaces = ir('Análisis de Pagos', '/admin/analisis-pagos?vista=clientes');
+  const [licencias, fichas] = await enCache('asistente-pagos-pais', () => Promise.all([Venta.findAll({ attributes: ['customerId', 'fecha', 'precioVenta', 'tipoPlan', 'tipoPago'], raw: true }), TablaCliente.findAll({ attributes: ['customerId', 'pais'], raw: true })]));
   const nombre = nombrador(fichas.map(f => f.pais)), suyos = new Set(fichas.filter(f => plano(nombre(f.pais)) === plano(pais)).map(f => String(f.customerId).trim()));
   if (!suyos.size) return { texto: `No hay clientes con ${pais} en su ficha.`, enlaces, sugerencias: ['Ingresos por país', 'Clientes por país'] };
-  const todos = ventas.filter(v => v.fecha && esPago(v) && String(v.fecha).slice(0, 10) <= todayStr() && enPeriodo(p, String(v.fecha).slice(0, 10)) && (!plan || familiaPlan(v.tipoPlan) === plan)), l = todos.filter(v => suyos.has(String(v.customerId ?? '').trim())), total = suma(l, v => v.precioVenta), cual = plan ? ` del plan ${plan}` : '';
-  if (!l.length) return { texto: `No hay pagos de licencias${cual} de clientes de ${pais} ${cuandoEs(p)}.`, enlaces };
-  return { texto: `De ${pais} entraron ${cop(Math.round(total))} por licencias${cual} ${cuandoEs(p)}: ${n(l.length, 'pago', 'pagos')} de ${n(new Set(l.map(v => v.customerId)).size, 'cliente', 'clientes')}. Es el ${pct((total / suma(todos, v => v.precioVenta)) * 100)} de lo que entró.`, enlaces, sugerencias: ['Ingresos por país', '¿Por qué cambió el ingreso por país?'] };
+  const ventas = conLinea(linea, licencias.filter(esPago), await equiposVendidos());
+  const todos = ventas.filter(v => v.fecha && String(v.fecha).slice(0, 10) <= todayStr() && enPeriodo(p, String(v.fecha).slice(0, 10)) && (!plan || familiaPlan(v.tipoPlan) === plan)), l = todos.filter(v => suyos.has(String(v.customerId ?? '').trim())), total = suma(l, v => v.precioVenta), cual = plan ? ` del plan ${plan}` : '';
+  if (!l.length) return { texto: `No hay ${PAGOS_DE[linea]}${cual} de clientes de ${pais} ${cuandoEs(p)}.`, enlaces };
+  return { texto: `De ${pais} entraron ${cop(Math.round(total))} ${POR[linea]}${cual} ${cuandoEs(p)}: ${n(l.length, 'pago', 'pagos')} de ${n(new Set(l.map(v => v.customerId)).size, 'cliente', 'clientes')}. Es el ${pct((total / suma(todos, v => v.precioVenta)) * 100)} de lo que entró.`, enlaces, sugerencias: ['Ingresos por país', '¿Por qué cambió el ingreso por país?'] };
 }
 // ── Indicadores de la suscripción (Análisis Retención → Indicadores) ──
 const INDICADORES = ir('Indicadores', '/admin/retencion?vista=indicadores');
@@ -260,7 +265,7 @@ function panelDe(t) {
     if (dice(/\bdistribucion (de |por )?(los )?(dispositivos|equipos|aparatos)\b|\b(equipos?|dispositivos?|aparatos?)\b.*\b(usan?|utilizan?|tienen|ven)\b.*\bclientes?\b|\bclientes?\b.*\b(usan?|utilizan?|tienen|ven (el servicio )?(en|con))\b.*\b(equipos?|dispositivos?|fire ?(tv|stick)?|tv ?box|onn|xiaomi|smart)\b|\bclientes? por (equipo|dispositivo|aparato)s?\b|\b(que|cual) (equipo|dispositivo|aparato)s? (usan|utilizan) mas\b|\ben que (ven|miran) (el servicio|la tele\w*|los canales)\b/) && !dice(/\b(garantia|fall\w*|problemas?|vencid\w*|deben?)\b/)) return 'equipos_clientes';
   }
   if (metaDe(t)) return 'meta';
-  if (paisDe(t) && dice(/\b(ingresos?|ventas|vend\w*|recaudo|plata|entro|entra|entraron|deja|dejan|pagan|pagaron|factur\w*)\b/) && !dice(/\b(hora|clima|tiempo|quien(es)?|equipos?|por que|ciudad(es)?)\b/)) return 'ingresos_pais';
+  if (paisDe(t) && dice(/\b(ingresos?|ventas|vend\w*|recaudo|plata|entro|entra|entraron|deja|dejan|pagan|pagaron|factur\w*)\b/) && !dice(/\b(hora|clima|tiempo|quien(es)?|por que|ciudad(es)?)\b/)) return 'ingresos_pais';
   if (dice(/\b(ofertas?|descuentos?|promocion(es)?)\b/) && dice(/\b(sirv\w*|funcion\w*|efectiv\w*|resultados?|mejor|dan? resultado|traen?)\b/) && (dice(/\bofertas?\b/) || dice(/\b(regreso|volver|vuelvan|recuper\w*|funciona mejor|trae mas)\b/))) return 'ofertas_sirven';
   if (dice(/\bclientes? recuperados\b|\bcuantos (clientes )?(he |hemos )?(recupere|recuperado|recuperamos|recuperaron)\b|\brecuperados (este|en|del|por)\b/)) return 'recuperados';
   if (dice(/\b(vale la pena|sirve de algo|conviene)\b.*\b(descuentos?|ofertas?)\b.*\b(vuelv\w*|regres\w*|volver)\b/)) return 'ofertas_sirven';
@@ -277,7 +282,7 @@ function panelDe(t) {
     if (dice(/\b(por|del?|segun|cada|son|culpa|fueron|fue) (la |el |los |las |cada |un |nuestro )?(servidor(es)?|proveedor(es)?|aplicacion(es)?|app|apps|operador|internet|amazon)\b|\bdonde (estuvo|estan?|esta) (el|los) problemas?\b/) && dice(/\b(cuant[oa]s?|por|segun|donde|incidencias?|fallas|problemas)\b/)) return 'fallas_lugar';
   }
   if (dice(/\b(tiempo|promedio|demora) .*\b(resolucion|en (arreglar|resolver|solucionar))\b/)) return 'fallas_detalle';
-  if (dice(/\b(ventas?|vend\w*|ingresos?|recaudo|plata|entro|entra|entradas?|pagos?|factur\w*)\b/) && dice(/\b(por|cada) dia\b|\bdia (por|a) dia\b|\b(ventas?|ingresos?|pagos?|recaudo) diari[oa]s?\b/) && !dice(/\b(promedio|semana (pasad|anterior)|dias? de la semana|que dia|equipos?|en promedio)\b/)) return 'ventas_dia';
+  if (dice(/\b(ventas?|vend\w*|ingresos?|recaudo|plata|entro|entra|entradas?|pagos?|factur\w*)\b/) && dice(/\b(por|cada) dia\b|\bdia (por|a) dia\b|\b(ventas?|ingresos?|pagos?|recaudo) diari[oa]s?\b/) && !dice(/\b(promedio|semana (pasad|anterior)|dias? de la semana|que dia|en promedio)\b/)) return 'ventas_dia';
   return null;
 }
 

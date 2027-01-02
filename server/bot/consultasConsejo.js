@@ -14,6 +14,8 @@ const { calcDias } = require('../utils/planificadorAlerta');
 const { enCache } = require('../utils/cacheDashboard');
 const { ventanaVence, periodoDe, mesesHastaHoy, enPeriodo, nombreMes } = require('./entidades');
 const { medioDicho } = require('./medios');
+const { lineaDe, POR, PAGOS_DE } = require('./linea');
+const { conLinea, equiposVendidos } = require('../services/lineas');
 const { notaMes } = require('./consultasCalculo');
 const { alMismoDia, festejoDe, mesesComunes } = require('./superados');
 const { columnas, conBarras, mesCorto } = require('./graficos');
@@ -56,12 +58,13 @@ const sumar = (l) => l.reduce((s, m) => { for (const k of ['ingresos', 'costos',
 
 const consultasConsejo = {
   async finanzas(texto) {
-    const p = periodoDe(texto), enlaces = enlace('Abrir Análisis Financiero', '/admin/analisis-financiero');
+    const p = periodoDe(texto), enlaces = enlace('Abrir Análisis Financiero', '/admin/analisis-financiero'), linea = lineaDe(texto);
     if (p.tipo === 'dias') {
       // Por día solo hay ventas: los costos se registran por mes
       const [lic, equ] = await Promise.all([pagos(), VentaEquipo.findAll({ attributes: ['fecha', 'precioVenta'], raw: true })]);
       const a = lic.filter(v => enPeriodo(p, v.fecha)), b = equ.filter(v => enPeriodo(p, v.fecha));
       const suma = (l) => l.reduce((s, v) => s + num(v.precioVenta), 0);
+      if (linea !== 'todas') { const l = linea === 'equipos' ? b : a; return { texto: l.length ? `${mayus(p.nombre)} entraron ${cop(suma(l))} ${POR[linea]}, en ${linea === 'equipos' ? n(l.length, 'venta', 'ventas') : n(l.length, 'pago', 'pagos')}.` : `No hay ${PAGOS_DE[linea]} ${p.nombre}.`, enlaces, sugerencias: ['¿Y este mes?'] }; }
       if (!a.length && !b.length) return { texto: `No hay ventas registradas ${p.nombre}.`, enlaces, sugerencias: ['¿Y este mes?'] };
       return {
         texto: `${mayus(p.nombre)} entraron ${cop(suma(a) + suma(b))}.`,
@@ -71,13 +74,18 @@ const consultasConsejo = {
     }
     const { serie } = await analisisFinanciero({});
     const l = serie.filter(m => enPeriodo(p, m.mes));
+    // Solo se pidió una línea: su ingreso, sus costos y lo que dejó
+    if (linea !== 'todas' && l.length) {
+      const t = sumar(l), eq = linea === 'equipos', entro = eq ? t.ingEquipos : t.ingLicencias, costo = l.reduce((s, m) => s + (eq ? m.costoEquipos : m.recargas + m.impuesto), 0);
+      return { texto: `En ${p.nombre} entraron ${cop(entro)} ${POR[linea]} y dejaron ${signo(entro - costo)}, antes de gastos fijos.${l.some(m => m.parcial) ? ' Incluye el mes en curso, que aún no cierra.' : ''}`, filas: [fila('Ingresos', cop(entro)), fila(eq ? 'Costo de los equipos' : 'Recargas y 4x1000', cop(costo)), fila('Margen', entro > 0 ? pct(((entro - costo) / entro) * 100) : 'sin ingresos')], enlaces, sugerencias: [`¿Cuánto entró ${eq ? 'por licencias' : 'por equipos'}?`, '¿Licencias o equipos?'] };
+    }
     if (!l.length) return { texto: `No hay movimientos registrados en ${p.nombre}.`, enlaces };
     const t = sumar(l), parcial = l.some(m => m.parcial);
     const previo = p.tipo === 'mes' && !parcial ? serie[serie.indexOf(l[0]) - 1] : null;
     let cierre = '';
     if (previo && contra(t.ingresos, previo.ingresos)) cierre = ` Son ${contra(t.ingresos, previo.ingresos)} ingresos que en ${nombreMes(previo.mes)}.`;
     else if (parcial && p.tipo === 'mes') {
-      const c = (await analisisPagos()).resumen.enCurso;
+      const c = (await analisisPagos({ filtros: { linea: 'licencias' } })).resumen.enCurso;
       cierre = ` El mes aún no cierra.${c.mismaAlturaMesAnterior ? ` Por fecha de pago, en licencias llevas ${cop(c.ingresos)}; a esta altura del mes pasado ibas en ${cop(c.mismaAlturaMesAnterior)}.` : ''}`;
     } else if (parcial) cierre = ' Incluye el mes en curso, que aún no cierra.';
     // Contra el año pasado. Un mes abierto solo se menciona si ya lo pasó
@@ -180,14 +188,14 @@ const consultasConsejo = {
   },
 
   async medios_pago(texto) {
-    const p = doce(texto), t = plano(texto);
-    const l = agrupar((await pagos()).filter(v => enPeriodo(p, v.fecha)), nombreMedio(await pagos())).sort((a, b) => b.total - a.total), dicho = medioDicho(t, await pagos());
-    if (!l.length) return { texto: `No hay pagos registrados en ${p.nombre}.` };
+    const p = doce(texto), t = plano(texto), linea = lineaDe(texto), todos = conLinea(linea, await pagos(), await equiposVendidos());
+    const l = agrupar(todos.filter(v => enPeriodo(p, v.fecha)), nombreMedio(todos)).sort((a, b) => b.total - a.total), dicho = medioDicho(t, todos);
+    if (!l.length) return { texto: `No hay ${PAGOS_DE[linea]} en ${p.nombre}.` };
     const total = l.reduce((s, x) => s + x.total, 0), uno = dicho && l.find(x => plano(x.nombre) === plano(dicho));
-    if (dicho && !uno) return { texto: `No entró nada por ${dicho} en ${p.nombre}, en pagos de licencias.`, enlaces: enlace('Abrir Análisis Pagos', '/admin/analisis-pagos') };
+    if (dicho && !uno) return { texto: `No entró nada por ${dicho} en ${p.nombre}, en ${PAGOS_DE[linea]}.`, enlaces: enlace('Abrir Análisis Pagos', '/admin/analisis-pagos') };
     const parte = (x) => (total ? pct((x.total / total) * 100) : '0%');
     return {
-      texto: uno ? `En ${p.nombre} entraron ${cop(uno.total)} por ${uno.nombre}, el ${parte(uno)} de los pagos de licencias.` : `En ${p.nombre} la mayor parte entró por ${l[0].nombre}: ${cop(l[0].total)}, el ${parte(l[0])}.`,
+      texto: uno ? `En ${p.nombre} entraron ${cop(uno.total)} por ${uno.nombre}, el ${parte(uno)} de ${{ todas: 'lo que entró', licencias: 'los pagos de licencias', equipos: 'las ventas de equipos' }[linea]}.` : `En ${p.nombre} la mayor parte${linea === 'todas' ? '' : ` de ${linea}`} entró por ${l[0].nombre}: ${cop(l[0].total)}, el ${parte(l[0])}.`,
       ...recortar(conBarras(l.map(x => fila(x.nombre, `${cop(x.total)} · ${parte(x)}`)), l.map(x => x.total))), enlaces: enlace('Abrir Análisis Pagos', '/admin/analisis-pagos'), sugerencias: ['¿Y este mes?', '¿Y el mes pasado?'],
     };
   },

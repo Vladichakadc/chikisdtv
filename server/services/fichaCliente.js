@@ -54,7 +54,7 @@ async function fichaCliente(customerId) {
     sinIdConNombre(nombreDe(base)),
   ]);
   const hoy = todayStr();
-  const vacio = { pantallas: 0, estado: 'sin_servicio', proximoVence: null, diasVence: null, ultimoPago: null, diasSinPagar: null, totalPagado: 0, pagos: 0, recaudo12m: 0, bajas: 0 };
+  const vacio = { pantallas: 0, estado: 'sin_servicio', proximoVence: null, diasVence: null, ultimoPago: null, diasSinPagar: null, totalPagado: 0, pagos: 0, recaudo12m: 0, compras: 0, unidades: 0, totalEquipos: 0, equipos12m: 0, bajas: 0 };
   const suma = (l, campo) => l.reduce((s, x) => s + (Number(x[campo]) || 0), 0);
   const deben = enUso.filter(p => p.debe), equiposDeben = equipos.filter(e => e.debe === 'SI');
   const fallaDe = new Map(avisadas.map(f => [f.id, f]));
@@ -71,7 +71,7 @@ async function fichaCliente(customerId) {
     },
     referidoPor: referidoPor && { customerId: referidoPor.customerId, nombre: nombreDe(referidoPor) },
     referidos: referidos.map(r => ({ customerId: r.customerId, nombre: nombreDe(r) || r.customerId })),
-    servicio: calcularServicioClientes({ pantallas: filas, ventas: pagos, bajas }, { hoy })[id] || vacio,
+    servicio: calcularServicioClientes({ pantallas: filas, ventas: pagos, equipos, bajas }, { hoy })[id] || vacio,
     deuda: { cop: suma(deben, 'montoDebe') + suma(equiposDeben, 'saldoDebe'), usd: suma(deben, 'montoDebeUSD'), registros: deben.length + equiposDeben.length },
     pantallas: pantallas.map(p => sinPassword(enrichPantalla(p))),
     pagos: pagos.sort(recientes('fecha')).map(v => ({ id: v.idVM, fecha: v.fecha, tipoPago: v.tipoPago, tipoPlan: v.tipoPlan, nickname: v.nickname, idPantalla: v.idPantalla, precioVenta: v.precioVenta, medioPago: v.medioPago })),

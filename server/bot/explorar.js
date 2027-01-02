@@ -5,6 +5,8 @@ const { CANALES } = require('../utils/canales');
 const { MOTIVOS_BAJA } = require('../utils/motivosBaja');
 const { datos } = require('./perfiles');
 const { periodoDe, enPeriodo, ventanaVence, umbralMonto, planDe, cifra, nombreDe, nombreMes } = require('./entidades');
+const { lineaDe, POR } = require('./linea');
+const { conLinea } = require('../services/lineas');
 const { columnas, conBarras, mesCorto } = require('./graficos');
 const { plano, cop, dias, deuda, vence, recortar, ruta } = require('./texto');
 
@@ -70,7 +72,7 @@ function leerConsulta(texto, { lugares, medios }) {
   const canal = CANALES.filter(c => c !== 'Otro').map(c => [c, c === 'Referido' ? busca(/\b(por |de )?(referid[oa]s|recomendad[oa]s|recomendacion)\b/) : busca(new RegExp(`\\b(?:por|de|desde|en) ${escapar(plano(c).split(' ')[0])}\\b`))]).find(([, m]) => m);
   if (canal && !busca(/\brefer\w* mas\b|\bmas (clientes )?(referid|recomendad)/)) poner('canal', canal[0] === 'Referido' ? 'que llegaron referidos' : `que llegaron por ${canal[0]}`, x => { const c = x.pantallas ? x : x.cliente; return !!c && plano(c.canal) === plano(canal[0]); }, canal[1]);
   const tipo = busca(/\b(revendedor(?:es)?|revenden|familiar(?:es)?|individual(?:es)?|clientes? final(?:es)?)\b/);
-  if (tipo) { const r = tipo[1].startsWith('reven') ? 'revend' : tipo[1].startsWith('fam') ? 'famil' : tipo[1].startsWith('ind') ? 'indiv' : 'final'; poner('tipo', `de tipo ${{ revend: 'revendedor', famil: 'familiar', indiv: 'individual', final: 'final' }[r]}`, x => { const c = x.pantallas ? x : x.cliente; return !!c && plano(c.tipo).startsWith(r); }, tipo); }
+  if (tipo) { const r = tipo[1].startsWith('reven') ? 'revend' : 'final'; poner('tipo', `de tipo ${{ revend: 'revendedor', final: 'final' }[r]}`, x => { const c = x.pantallas ? x : x.cliente; return !!c && plano(c.tipo).startsWith(r); }, tipo); }
   if (tema === 'pagos') {
     const clase = busca(/\b(renovaciones|activaciones)\b/);
     if (clase) { const k = clase[1].startsWith('renov') ? 'renovacion' : 'activacion'; usar(clase); filtros.push({ clave: 'clase', dice: `de ${clase[1]}`, pasa: v => v.tipo === k, leve: true }); }
@@ -165,7 +167,7 @@ function hay(q, soloAnalisis) {
 
 async function consultar(texto) {
   const d = await datos();
-  const lugares = new Map(d.clientes.flatMap(c => [c.ciudad, c.pais]).filter(x => plano(x).length > 2).map(x => [plano(x), x])), medios = new Set(d.pagos.map(v => v.medio).filter(Boolean));
+  const lugares = new Map(d.clientes.flatMap(c => [c.ciudad, c.pais]).filter(x => plano(x).length > 2).map(x => [plano(x), x])), medios = new Set([...d.pagos, ...d.compras].map(v => v.medio).filter(Boolean));
   return { d, q: leerConsulta(texto, { lugares, medios }) };
 }
 const puedeExplorar = async (texto) => hay((await consultar(texto)).q);
@@ -190,18 +192,20 @@ async function explorar(texto) {
   const { tema, filtros, grupo } = q, claves = filtros.map(f => f.clave);
   const p = q.p.dicho ? q.p : grupo === 'ano' || (grupo === 'cliente' && /\bmejores clientes\b/.test(q.t)) ? { tipo: 'todo', desde: '0000-01', hasta: '9999-12', nombre: 'todo el historial' } : { ...periodoDe('ultimos 12 meses'), hasta: '9999-12', nombre: 'los últimos 12 meses y lo que va de este' };
   const cuando = p.tipo === 'dias' ? p.nombre : `en ${p.nombre}`;
-  let l = tema === 'clientes' ? d.clientes.filter(c => claves.includes('sin_servicio') || c.activo) : tema === 'pagos' ? d.pagos.filter(v => enPeriodo(p, p.tipo === 'dias' ? v.fecha : v.mes)) : d.bajas.filter(b => enPeriodo(p, b.fecha));
+  // Un equipo no tiene plan: ahí solo cuentan las licencias
+  const linea = claves.some(c => ['plan', 'clase', 'equipo'].includes(c)) || grupo === 'plan' ? 'licencias' : lineaDe(texto), dinero = tema === 'pagos' ? conLinea(linea, d.pagos, d.compras) : [];
+  let l = tema === 'clientes' ? d.clientes.filter(c => claves.includes('sin_servicio') || c.activo) : tema === 'pagos' ? dinero.filter(v => enPeriodo(p, p.tipo === 'dias' ? v.fecha : v.mes)) : d.bajas.filter(b => enPeriodo(p, b.fecha));
   l = l.filter(x => filtros.every(f => f.pasa(x)));
   // "que deben, más de $20.000" se lee mejor junto
   const con = filtros.filter(f => f.clave !== 'monto').map(f => (f.clave === 'deuda' && claves.includes('monto') ? `que deben ${filtros.find(x => x.clave === 'monto').dice}` : f.dice))
     .map(x => (tema !== 'clientes' && /^(que|sin|con (más|menos|fallas|2))\b/.test(x) ? `de clientes ${x}` : x)).join(', '), sinUsar = raras(q.resto);
   const notas = [];
   if (sinUsar.length) notas.push(`No reconocí "${sinUsar.join('", "')}", así que no filtré por eso.`);
-  if (grupo === 'mes' && tema === 'pagos') notas.push('Son licencias, por la fecha del pago, como en Pagos.');
+  if (grupo === 'mes' && tema === 'pagos') notas.push(`Van ${POR[linea].slice(4)}, por la fecha del pago.`);
   if (q.dijoGanancia && tema === 'pagos') notas.push('Son ingresos: la ganancia solo la calculo por mes.');
   if (tema === 'clientes' && q.p.dicho && q.p.tipo !== 'todo' && !claves.some(c => ['llego', 'vence'].includes(c))) notas.push('No separé por la fecha: es la situación de hoy.');
   const cierre = notas.length ? ` ${notas.join(' ')}` : '';
-  const que = { clientes: ['cliente', 'clientes'], pagos: ['pago', 'pagos'], bajas: ['baja', 'bajas'] }[tema];
+  const que = { clientes: ['cliente', 'clientes'], pagos: linea === 'equipos' ? ['venta de equipo', 'ventas de equipos'] : linea === 'licencias' ? ['pago de licencias', 'pagos de licencias'] : ['pago', 'pagos'], bajas: ['baja', 'bajas'] }[tema];
   const suma = (xs) => xs.reduce((s, x) => s + (tema === 'clientes' ? x.total : x.monto || 0), 0);
   const base = `${tema === 'clientes' && !claves.includes('sin_servicio') ? ' activos' : ''}${con ? ` ${con}` : ''}${tema === 'clientes' ? '' : ` ${cuando}`}`;
   if (!l.length) return { texto: `No hay ${que[1]}${base}.${cierre}`, enlaces };
@@ -221,7 +225,7 @@ async function explorar(texto) {
     if (porCabeza) g = [...g.filter(x => x.xs.length >= 3), ...g.filter(x => x.xs.length < 3)];
     const [a, b] = g, cifraDe = (x) => (porValor ? `${cop(x.v)} · ${pct(x.v, total)}` : porCabeza ? `${cop(x.v)} por cliente · ${n(x.xs.length, 'cliente', 'clientes')}` : `${n(x.v, ...que)} · ${pct(x.v, total)}`);
     const orden = cronologico ? [...g].sort((x, y) => (x.k < y.k ? 1 : -1)) : g, empate = b && b.v === a.v, filas = orden.map(x => ({ titulo: mayus(nombrar(x.k)), detalle: cifraDe(x), a: grupo === 'cliente' ? ruta(x.xs[0].cliente.id) : undefined }));
-    const extra = porValor ? ` en ${n(a.xs.length, 'pago', 'pagos')}` : '';
+    const extra = porValor ? ` en ${n(a.xs.length, ...(linea === 'equipos' ? ['venta', 'ventas'] : ['pago', 'pagos']))}` : '';
     return {
       texto: `${empate ? `Hay un empate: ${mayus(nombrar(a.k))} y ${mayus(nombrar(b.k))} tienen` : `${mayus(nombrar(a.k))} es ${GRUPOS[grupo].uno} con ${menos ? 'menos' : 'más'} ${porValor ? 'ingresos' : porCabeza ? 'valor por cliente' : que[1]}:`} ${porValor ? cop(a.v) : porCabeza ? `${cop(a.v)} pagados por cada uno` : `${a.v} de ${total}`}${extra}. Miré ${n(l.length, ...que)}${base}.`
         + `${sin ? ` ${sin} no ${sin === 1 ? 'tiene' : 'tienen'} ese dato.` : ''}${l.length < 10 ? ' Son pocos registros: tómalo como una pista.' : ''}${cierre}`,
@@ -239,9 +243,9 @@ async function explorar(texto) {
   }
   if (tema === 'pagos') {
     const gente = new Set(l.map(v => v.cliente?.clave).filter(Boolean)).size;
-    const todo = d.pagos.filter(v => enPeriodo(p, p.tipo === 'dias' ? v.fecha : v.mes)), s = suma(l);
+    const todo = dinero.filter(v => enPeriodo(p, p.tipo === 'dias' ? v.fecha : v.mes)), s = suma(l);
     return {
-      texto: `${mayus(cuando)} entraron ${cop(s)} en licencias ${con}: ${n(l.length, 'pago', 'pagos')} de ${n(gente, 'cliente', 'clientes')}, ${cop(s / l.length)} en promedio. Es el ${pct(s, suma(todo))} de los ingresos por licencias de ese período.${cierre}`,
+      texto: `${mayus(cuando)} entraron ${cop(s)} ${POR[linea]} ${con}: ${n(l.length, ...(linea === 'equipos' ? ['venta', 'ventas'] : ['pago', 'pagos']))} de ${n(gente, 'cliente', 'clientes')}, ${cop(s / l.length)} en promedio. Es el ${pct(s, suma(todo))} de los ingresos ${POR[linea]} de ese período.${cierre}`,
       ...recortar([...l].sort((a, b) => ((a.fecha || '') < (b.fecha || '') ? 1 : -1)).map(v => ({ titulo: v.cliente?.nombre || 'Sin nombre', detalle: [cop(v.monto), v.fecha].filter(Boolean).join(' · '), a: ruta(v.cliente?.id) }))), enlaces,
     };
   }

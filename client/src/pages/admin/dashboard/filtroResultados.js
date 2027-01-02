@@ -3,8 +3,9 @@
 import { COLOR } from '../financiero/lecturas'
 import { MES_LABELS } from './biShared'
 
+export { LINEAS } from '../../../config/lineas'
+
 export const SIN_FILTROS = { linea: 'todas', anios: [], meses: [] }
-export const LINEAS = [['todas', 'Todas'], ['licencias', 'Licencias'], ['equipos', 'Equipos']]
 const NOMBRE_LINEA = { licencias: ['Licencias TV'], equipos: ['Equipos'] }
 
 export const hayPeriodo = (f) => f.anios.length > 0 || f.meses.length > 0

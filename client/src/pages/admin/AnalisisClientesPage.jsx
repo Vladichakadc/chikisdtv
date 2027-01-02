@@ -21,8 +21,11 @@ import { unirConServicio, resumenClientes, ESTADOS, CAMPOS_CLAVE } from './clien
 import { prepararClientes, filtrarClientes, opcionesClientes, agrupar, porEstado, porTipo, porUltimoPago, mejoresClientes, quienRefiere, porCanal, SIN_FILTROS, SIN_CIUDAD } from './clientes/analisisClientes'
 import { filtrosIniciales } from '../../utils/filtrosGuardados'
 import { sumaDe, total } from '../../utils/totales'
+import { LINEAS, QUE_SUMA } from '../../config/lineas'
 
 const TOP = 10
+// La línea no quita clientes: cambia qué plata se suma
+const VACIOS = { ...SIN_FILTROS, linea: 'todas' }
 // Ámbar con texto oscuro: el blanco no se lee sobre ese color
 const SERIES_ESTADO = Object.entries(ESTADOS).map(([k, e]) => ({ nombre: e.nombre, color: e.color, ...(k === 'por_vencer' || k === 'sin_servicio' ? { texto: '#1e293b' } : {}) }))
 const num = (n) => Number(n || 0).toLocaleString('es-CO', { maximumFractionDigits: 1 })
@@ -67,10 +70,10 @@ const PESTANAS = [
 
 export default function AnalisisClientesPage() {
   const [pestana, abrirPestana] = usePestana(PESTANAS)
-  const [datos, setDatos] = useState([])
+  const [origen, setOrigen] = useState(null) // como llegó del servidor
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
-  const [filtros, setFiltros] = useState(() => filtrosIniciales('analisis-clientes', SIN_FILTROS))
+  const [filtros, setFiltros] = useState(() => filtrosIniciales('analisis-clientes', VACIOS))
   const [medidaEstado, setMedidaEstado] = useState('clientes')
   const [medidaTipo, setMedidaTipo] = useState('clientes')
   const [medidaCanal, setMedidaCanal] = useState('clientes')
@@ -80,11 +83,13 @@ export default function AnalisisClientesPage() {
 
   useEffect(() => {
     Promise.all([api.get('/admin/clients/tabla-clientes'), api.get('/admin/clients/tabla-clientes/servicio')])
-      .then(([c, s]) => setDatos(prepararClientes(unirConServicio(c.data, s.data.clientes))))
+      .then(([c, s]) => setOrigen({ filas: c.data, servicio: s.data.clientes }))
       .catch(err => setError(err.response?.data?.error || err.message))
       .finally(() => setLoading(false))
   }, [])
 
+  const { linea } = filtros, suma = QUE_SUMA[linea]
+  const datos = useMemo(() => (origen ? prepararClientes(unirConServicio(origen.filas, origen.servicio, linea)) : []), [origen, linea])
   const listas = useMemo(() => opcionesClientes(datos), [datos])
   const filas = useMemo(() => filtrarClientes(datos, filtros), [datos, filtros])
   const d = useMemo(() => ({
@@ -95,7 +100,7 @@ export default function AnalisisClientesPage() {
 
   if (error) return <p role="alert" className="p-8 text-center text-red-600">No se pudo cargar el análisis: {error}</p>
 
-  const hayFiltros = Object.values(filtros).some(v => v.length > 0)
+  const hayFiltros = Object.keys(SIN_FILTROS).some(k => filtros[k].length > 0)
   const { resumen: r } = d
   const porRenovar = r.porEstado.por_vencer + r.porEstado.vencido
   const sinCiudad = r.total - d.ciudades.reduce((s, c) => s + c.clientes, 0)
@@ -117,10 +122,10 @@ export default function AnalisisClientesPage() {
       queEs: 'Clientes a los que conviene escribirles ya.', comoSeCalcula: 'Clientes con alguna pantalla **vencida** o que vence en los próximos **7 días**.' },
     { icon: Tv, label: 'Pantallas', value: num(r.pantallas), sub: r.conServicio ? `${num(r.pantallasPorCliente)} por cliente con servicio` : 'Sin servicio activo',
       queEs: 'Cuántas pantallas usan estos clientes.', comoSeCalcula: 'Suma de las pantallas asignadas en el Planificador. No incluye las libres.' },
-    { icon: DollarSign, label: 'Recaudo 12 meses', value: pesosTarjeta(r.recaudo12m), completo: formatCurrency(r.recaudo12m), sub: `${clientes(r.pagaron12m)} con pagos`,
-      queEs: 'Lo que pagaron estos clientes en el último año.', comoSeCalcula: 'Suma de todos los pagos de licencias de los últimos 12 meses. No incluye la venta de equipos.' },
-    { icon: TrendingUp, label: 'Valor por cliente', value: formatCurrency(r.ltv), sub: 'Promedio pagado en toda la historia',
-      queEs: 'Cuánto deja en promedio un cliente desde que empezó.', comoSeCalcula: 'Total pagado ÷ clientes que han pagado al menos una vez. No incluye equipos.' },
+    { icon: DollarSign, label: 'Recaudo 12 meses', value: pesosTarjeta(r.recaudo12m), completo: formatCurrency(r.recaudo12m), sub: `${clientes(r.pagaron12m)} ${linea === 'equipos' ? 'compraron' : 'con pagos'} · ${suma}`,
+      queEs: 'Lo que pagaron estos clientes en el último año.', comoSeCalcula: `Suma de los últimos 12 meses: **${suma}**. Cámbialo con el botón de arriba.` },
+    { icon: TrendingUp, label: 'Valor por cliente', value: formatCurrency(r.ltv), sub: `Promedio en toda la historia · ${suma}`,
+      queEs: 'Cuánto deja en promedio un cliente desde que empezó.', comoSeCalcula: `Total pagado ÷ clientes que han pagado al menos una vez. Suma **${suma}**.` },
     { icon: Crown, label: `Peso de los ${TOP} mejores`, value: fmtPct(d.mejores.pct), sub: d.mejores.top[0] ? `El primero es ${d.mejores.top[0].nombre}` : 'Sin pagos en 12 meses',
       queEs: 'Qué tanto depende el negocio de pocos clientes. Entre más alto, más duele perder a uno.', comoSeCalcula: `Recaudo de 12 meses de los ${TOP} clientes que más pagan ÷ recaudo total.` },
     { icon: ClipboardCheck, label: 'Datos completos', value: r.total ? fmtPct(r.pctCompletos) : '—', sub: `${num(r.total - r.completos)} con algún dato pendiente`,
@@ -142,8 +147,9 @@ export default function AnalisisClientesPage() {
       <KpiExplainModal info={explain} onClose={() => setExplain(null)} />
       <EncabezadoPagina titulo="Análisis de Clientes"
         pestanas={<Pestanas etiqueta="Secciones del análisis" opciones={PESTANAS} activa={pestana} onChange={abrirPestana} />}>
-        <FiltrosPagina modulo="analisis-clientes" valores={filtros} vacios={SIN_FILTROS} onLimpiar={() => setFiltros(SIN_FILTROS)} columnas={7}
-          estado={loading ? 'Cargando…' : hayFiltros ? <>Analizando <strong>{num(filas.length)}</strong> de <strong>{num(datos.length)}</strong> clientes. Tarjetas, gráficas y tabla usan este filtro.</> : <>Analizando los <strong>{num(datos.length)}</strong> clientes.</>}>
+        <FiltrosPagina modulo="analisis-clientes" valores={filtros} vacios={VACIOS} onLimpiar={() => setFiltros(VACIOS)} columnas={7}
+          antes={<SelectorMedida etiqueta="Línea de negocio" opciones={LINEAS} valor={linea} onChange={(l) => setFiltros(f => ({ ...f, linea: l }))} />}
+          estado={loading ? 'Cargando…' : hayFiltros ? <>Analizando <strong>{num(filas.length)}</strong> de <strong>{num(datos.length)}</strong> clientes. Tarjetas, gráficas y tabla usan este filtro. La plata suma {suma}.</> : <>Analizando los <strong>{num(datos.length)}</strong> clientes. La plata suma {suma}.</>}>
           {FILTROS.map(([campo, label, placeholder]) => (
             <MultiSelect key={campo} label={label} placeholder={placeholder} options={opciones(campo)}
               selected={filtros[campo]} onChange={(v) => setFiltros(f => ({ ...f, [campo]: v }))} />
@@ -161,7 +167,7 @@ export default function AnalisisClientesPage() {
           {tarjetas.map(({ queEs, comoSeCalcula, completo, ...t }) => (
             <TarjetaIndicador key={t.label} titulo={t.label} valor={loading ? '…' : t.value} detalle={t.sub} tono={loading ? undefined : t.tono}
               onClick={() => setExplain({ title: t.label, value: completo || t.value, icon: t.icon, queEs, comoSeCalcula,
-                origen: `Tabla de **Clientes**, unida con Planificador y Pagos${hayFiltros ? ', con los filtros actuales' : ''}.`, action: { label: 'Ver Clientes', onClick: () => navigate('/admin/clients') } })} />
+                origen: `Tabla de **Clientes**, unida con Planificador, Pagos y Venta de Equipos${hayFiltros ? ', con los filtros actuales' : ''}.`, action: { label: 'Ver Clientes', onClick: () => navigate('/admin/clients') } })} />
           ))}
         </div>
         {sinDatos}
@@ -172,7 +178,7 @@ export default function AnalisisClientesPage() {
               <Torta movil={movil} datos={d.estados.map(e => ({ ...e, valor: e[medidaEstado] })).filter(e => e.valor > 0)} formato={medidaEstado === 'clientes' ? clientes : pantallas}
                 centro={medidaEstado === 'clientes' ? { valor: num(r.total), texto: 'clientes' } : { valor: num(r.pantallas), texto: 'pantallas' }} />
             </Panel>
-            <Panel titulo="¿Qué tipo de cliente tienes?" totales={medidaTipo === 'clientes' ? total(r.total, clientes) : total(r.recaudo12m, formatCurrency)} detalle={medidaTipo === 'clientes' ? 'Clientes por tipo' : 'Recaudo COP de los últimos 12 meses por tipo'}
+            <Panel titulo="¿Qué tipo de cliente tienes?" totales={medidaTipo === 'clientes' ? total(r.total, clientes) : total(r.recaudo12m, formatCurrency)} detalle={medidaTipo === 'clientes' ? 'Clientes por tipo' : `Recaudo de los últimos 12 meses por tipo: ${suma}`}
               accion={<SelectorMedida opciones={[['clientes', 'Clientes'], ['recaudo', 'Recaudo']]} valor={medidaTipo} onChange={setMedidaTipo} />}>
               <Torta movil={movil} datos={d.tipos.map(t => ({ ...t, valor: t[medidaTipo] })).filter(t => t.valor > 0)} formato={medidaTipo === 'clientes' ? clientes : formatCurrency}
                 centro={medidaTipo === 'clientes' ? { valor: num(r.total), texto: 'clientes' } : { valor: fmtPesosCorto(r.recaudo12m), texto: '12 meses' }} />
@@ -191,7 +197,7 @@ export default function AnalisisClientesPage() {
         {sinDatos}
         {listo && (
           <div className="grid gap-5 lg:grid-cols-2">
-            <Panel titulo="Clientes que más pagan" totales={total(r.recaudo12m, formatCurrency)} detalle={`Los ${TOP} primeros, en pesos de los últimos 12 meses. El total es de todos los clientes.`}>
+            <Panel titulo="Clientes que más pagan" totales={total(r.recaudo12m, formatCurrency)} detalle={`Los ${TOP} primeros, en pesos de los últimos 12 meses: ${suma}. El total es de todos los clientes.`}>
               <Ranking datos={d.mejores.top} campo="nombre" valor="recaudo" formato={fmtPesosCorto} color="#16a34a" movil={movil}
                 detalle={(c) => [formatCurrency(c.recaudo), `${fmtPct(c.pct, 1)} del recaudo`, pantallas(c.pantallas)]} vacio="Sin pagos en los últimos 12 meses." />
             </Panel>

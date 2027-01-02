@@ -5,6 +5,7 @@ import { ChevronRight, Loader2 } from 'lucide-react'
 import api from '../../../config/api'
 import { cn } from '../../../utils/cn'
 import { Panel, SelectorMedida } from '../../../components/ui/Panel'
+import { LINEAS } from '../../../config/lineas'
 import { fmtPesos } from '../pagos/lecturas'
 import { PERIODOS, conSigno, lecturaArbol, siguienteDimension } from './arbol'
 
@@ -43,6 +44,7 @@ function Fila({ nombre, g, max, onAbrir }) {
 }
 
 export function ArbolIngresos() {
+  const [linea, setLinea] = useState('todas')
   const [periodo, setPeriodo] = useState('doce')
   const [contra, setContra] = useState('anterior')
   const [camino, setCamino] = useState([])
@@ -54,11 +56,11 @@ export function ArbolIngresos() {
   useEffect(() => {
     const n = ++pedido.current
     setCargando(true)
-    api.get('/admin/dashboard-bi/arbol-ingresos', { params: { periodo, contra, ...(camino.length && { camino: JSON.stringify(camino) }) } })
+    api.get('/admin/dashboard-bi/arbol-ingresos', { params: { periodo, contra, linea, ...(camino.length && { camino: JSON.stringify(camino) }) } })
       .then(r => { if (n === pedido.current) { setD(r.data); setError(false) } })
       .catch(() => { if (n === pedido.current) setError(true) })
       .finally(() => { if (n === pedido.current) setCargando(false) })
-  }, [periodo, contra, camino])
+  }, [periodo, contra, linea, camino])
 
   if (error && !d) return <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-700">No se pudo cargar esta vista. Recarga la página para intentarlo de nuevo.</p>
   if (!d) return <div className="flex justify-center p-16 text-slate-400"><Loader2 className="animate-spin" aria-label="Cargando" /></div>
@@ -66,8 +68,10 @@ export function ArbolIngresos() {
   const clave = siguienteDimension(d.dimensiones, dim), actual = d.dimensiones.find(x => x.clave === clave), lectura = lecturaArbol(d)
   const max = Math.max(1, ...(actual ? [...actual.grupos, actual.resto].filter(Boolean).map(g => Math.abs(g.cambio)) : []))
   return (
-    <Panel titulo="¿Por qué cambió el ingreso?" detalle="Licencias y equipos. Toca un grupo para abrirlo por otro dato. No usa los filtros de arriba: compara los períodos que elijas aquí."
+    <Panel titulo="¿Por qué cambió el ingreso?" detalle="Toca un grupo para abrirlo por otro dato. No usa los filtros de arriba: compara los períodos que elijas aquí."
       accion={<div className="flex max-w-full flex-wrap gap-2">
+        {/* El recorrido de una línea puede no existir en la otra: empieza de nuevo */}
+        <SelectorMedida etiqueta="Línea de negocio" opciones={LINEAS} valor={linea} onChange={(l) => { setLinea(l); setCamino([]) }} />
         <SelectorMedida etiqueta="Período" opciones={PERIODOS} valor={periodo} onChange={setPeriodo} />
         {/* Con 12 meses, el período anterior ya es el año pasado */}
         {periodo !== 'doce' && <SelectorMedida etiqueta="Contra qué se compara" opciones={[['anterior', 'Contra el anterior'], ['anio', 'Contra el año pasado']]} valor={contra} onChange={setContra} />}

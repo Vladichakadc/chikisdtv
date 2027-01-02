@@ -582,7 +582,7 @@ export default function BajasPage() {
                   <Input label="Pantallas" type="number" value={form.pantallas || 1} onChange={(e) => setForm({ ...form, pantallas: e.target.value })} min="1" />
                   <Input label="Cantidad" type="number" value={form.itemQuantity || 1} onChange={(e) => setForm({ ...form, itemQuantity: e.target.value })} min="1" />
                   <Input label="Tipo de Plan" value={form.tipoPlan || ''} onChange={(e) => setForm({ ...form, tipoPlan: e.target.value })} placeholder="Plan Mensual, Semestral..." />
-                  <Input label="Tipo Pantalla" value={form.tipoPantalla || ''} onChange={(e) => setForm({ ...form, tipoPantalla: e.target.value })} placeholder="Individual, Revendedor..." />
+                  <Input label="Tipo Pantalla" value={form.tipoPantalla || ''} onChange={(e) => setForm({ ...form, tipoPantalla: e.target.value })} placeholder="Final, Revendedor..." />
                   <Select label="Cuenta Dedicada" value={form.cuentaDedicada || ''} onChange={(e) => setForm({ ...form, cuentaDedicada: e.target.value })}>
                     <option value="">--</option>
                     <option value="SI">SI</option>

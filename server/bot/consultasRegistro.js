@@ -12,6 +12,8 @@ const { FALLIDOS } = require('../services/ingresosSesion');
 const { enCache } = require('../utils/cacheDashboard');
 const { daysFromNow, todayStr } = require('../utils/dateUtils');
 const { periodoDe, mesesHastaHoy, anioHastaHoy, enPeriodo, planDe, porCodigo } = require('./entidades');
+const { lineaDe, PAGOS_DE } = require('./linea');
+const { conLinea, equiposVendidos } = require('../services/lineas');
 const { buscarClientes, nClientes } = require('./clientes');
 const { plano, palabras, dias, cop, recortar, ruta } = require('./texto');
 
@@ -171,18 +173,19 @@ async function fallasDetalle(texto) {
   return { texto: `${mayus(cuandoEs(p))} ${total < 0.05 ? 'las fallas se arreglaron el mismo día' : `una falla tardó en promedio ${enDias(total)} en arreglarse`}. Es el promedio de ${n(r.length, 'falla solucionada', 'fallas solucionadas')}${abiertas ? `; ${n(abiertas, 'sigue abierta y no cuenta', 'siguen abiertas y no cuentan')}` : ''}.`, ...recortar(agrupar(r, f => f.tipo).map(([k, x]) => ({ k, v: prom(x), c: x.length })).sort((a, b) => b.v - a.v).map(x => fila(x.k, `${enDias(x.v)} · ${n(x.c, 'falla', 'fallas')}`))), enlaces };
 }
 
-// ── Pagos de licencias (reglas de services/analisisPagos.js) ──
+// ── Pagos de licencias y equipos (reglas de services/analisisPagos.js) ──
 async function pagosDetalle(texto) {
   const t = plano(texto), dice = (re) => re.test(t), enlaces = enlace('Abrir Análisis de Pagos', '/admin/analisis-pagos'), // En "los días del mes", el mes no es una fecha
-    dicho = periodoDe(t.replace(/\bdias? del mes\b/, 'dias')), p = dicho.dicho ? dicho : { ...periodoDe(DOCE), nombre: 'los últimos 12 meses, hasta hoy' }, plan = planDe(texto);
-  const todos = await enCache('asistente-pagos-detalle', async () => (await Venta.findAll({ attributes: ['fecha', 'precioVenta', 'tipoPago', 'tipoPlan', 'medioPago'], raw: true })).filter(v => v.fecha && esPago(v))
+    dicho = periodoDe(t.replace(/\bdias? del mes\b/, 'dias')), p = dicho.dicho ? dicho : { ...periodoDe(DOCE), nombre: 'los últimos 12 meses, hasta hoy' }, plan = planDe(texto), linea = lineaDe(texto), nombres = PAGOS_DE[linea];
+  const licencias = await enCache('asistente-pagos-detalle', async () => (await Venta.findAll({ attributes: ['fecha', 'precioVenta', 'tipoPago', 'tipoPlan', 'medioPago'], raw: true })).filter(v => v.fecha && esPago(v))
     .map(v => ({ fecha: txt(v.fecha).slice(0, 10), monto: num(v.precioVenta), plan: familiaPlan(v.tipoPlan), tipo: tipoDe(v.tipoPago), medio: medioNormal(v.medioPago), usd: esUSD(v.medioPago) })));
+  const todos = conLinea(linea, licencias, (await equiposVendidos()).map(e => ({ fecha: txt(e.fecha).slice(0, 10), monto: num(e.precioVenta), plan: 'Equipos', tipo: 'equipos', medio: medioNormal(e.medioPago), usd: esUSD(e.medioPago) })));
   const l = todos.filter(v => v.fecha <= todayStr() && enPeriodo(p, v.fecha) && (!plan || v.plan === plan)), ing = (x) => suma(x, v => v.monto), cual = plan ? ` del plan ${plan}` : '', cuando = mayus(cuandoEs(p)), total = ing(l);
-  if (!l.length) return { texto: `No hay pagos de licencias${cual} ${cuandoEs(p)}.`, enlaces };
+  if (!l.length) return { texto: `No hay ${nombres}${cual} ${cuandoEs(p)}.`, enlaces };
   const reparto = (clave) => agrupar(l, clave).map(([k, x]) => ({ k, c: x.length, m: ing(x) })).sort((a, b) => b.m - a.m);
   if (dice(/\b(dolar(es)?|usd|moneda)\b/)) {
     const d = l.filter(v => v.usd), m = agrupar(d, v => v.medio).map(([k, x]) => fila(k, `${cop(ing(x))} · ${n(x.length, 'pago', 'pagos')}`));
-    return { texto: d.length ? `${cuando} entraron ${cop(ing(d))} por medios en dólares, el ${pct(ing(d), total)} de los pagos de licencias${cual}. Está en pesos porque así se guarda cada pago.` : `${cuando} no hubo pagos de licencias${cual} por medios en dólares, como PayPal o Western Union.`, ...recortar(m), enlaces };
+    return { texto: d.length ? `${cuando} entraron ${cop(ing(d))} por medios en dólares, el ${pct(ing(d), total)} de ${linea === 'equipos' ? 'las' : 'los'} ${nombres}${cual}. Está en pesos porque así se guarda cada pago.` : `${cuando} no hubo ${nombres}${cual} por medios en dólares, como PayPal o Western Union.`, ...recortar(m), enlaces };
   }
   if (dice(/\brenovaci\w*\b.*\b(nuev\w*|activaci\w*)\b|\b(nuev\w*|activaci\w*)\b.*\brenovaci\w*\b/)) {
     const N = { renovacion: 'Renovaciones', activacion: 'Clientes o pantallas nuevas', otros: 'Otros pagos' }, g = reparto(v => v.tipo);
@@ -192,7 +195,7 @@ async function pagosDetalle(texto) {
     const g = TRAMOS_DIA.map((x, i) => { const d = l.filter(v => { const k = Number(v.fecha.slice(8)); return k > (i ? TRAMOS_DIA[i - 1].hasta : 0) && k <= x.hasta; }); return { k: x.tramo, m: ing(d), c: d.length }; }), a = g.reduce((m, x) => (x.m > m.m ? x : m));
     return { texto: `${cuando} donde más entra plata es del ${a.k} de cada mes: ${cop(a.m)}, el ${pct(a.m, total)}${cual}.${l.length < 30 ? ` Son solo ${n(l.length, 'pago', 'pagos')}: tómalo como una pista.` : ''}`, ...recortar(g.map(x => fila(`Del ${x.k}`, `${cop(x.m)} · ${n(x.c, 'pago', 'pagos')}`))), enlaces };
   }
-  return { texto: `${cuando} cada pago de licencia${cual} fue en promedio de ${cop(total / l.length)}: ${cop(total)} en ${n(l.length, 'pago', 'pagos')}.`, ...recortar(plan ? [] : reparto(v => v.plan).map(x => fila(x.k, `${cop(x.m / x.c)} en promedio · ${n(x.c, 'pago', 'pagos')}`))), enlaces };
+  return { texto: `${cuando} cada ${linea === 'todas' ? 'pago' : linea === 'equipos' ? 'venta de equipo' : 'pago de licencia'}${cual} fue en promedio de ${cop(total / l.length)}: ${cop(total)} en ${linea === 'equipos' ? n(l.length, 'venta', 'ventas') : n(l.length, 'pago', 'pagos')}.`, ...recortar(plan ? [] : reparto(v => v.plan).map(x => fila(x.k, `${cop(x.m / x.c)} en promedio · ${n(x.c, 'pago', 'pagos')}`))), enlaces };
 }
 
 // Qué consulta de este archivo pide el mensaje; null si ninguna
@@ -210,10 +213,10 @@ function registroDe(t, { esCliente = false } = {}) {
   if (deBaja && (dice(/\b(cuant[oa]|plata|dinero|ingresos?)\b.*\b(perd\w*|deje de recibir|dejamos de recibir|cost\w*|cuesta\w*)\b/) || dice(/\bcuanto (tiempo |meses )?(duran?|duraron|alcanz\w*)\b/) || dice(/\b(que|cual) plan\b.*\bse van?\b/))) return 'bajas_detalle';
   if (dice(/\bcuanto (tiempo )?duran? (un |los |mis |cada )?clientes?\b/)) return 'bajas_detalle';
   if (dice(/\bcausas?\b.*\bfallas?\b|\bfallas?\b.*\bcausas?\b/) || (dice(/\bfallas?\b/) && dice(/\b(cuanto|tiempo)\b.*\b(demor\w*|tard\w*|arregl\w*|solucion\w*|resolver)\b/))) return 'fallas_detalle';
-  if (dice(/\bticket\b|\b(pago|venta|compra|cobro) promedio\b|\bcuanto paga\b.*\ben promedio\b/) && !dice(/\bequipos?\b/)) return 'pagos_detalle';
+  if (dice(/\bticket\b|\b(pago|venta|compra|cobro) promedio\b|\bcuanto paga\b.*\ben promedio\b/)) return 'pagos_detalle';
   if (dice(/\b(entro|entraron|entra|recib\w*|pagaron|pagan|pagado|ingres\w*|vendi\w*|gane|cobre|pagos|ventas)\b.*\b(dolares|usd|moneda)\b|\b(que|cual) moneda\b/)) return 'pagos_detalle';
   if (dice(/\brenovaci\w*\b.*\b(o|contra|vs|y)\b.*\b(nuev\w*|activaci\w*)\b/) && dice(/\b(mas|que|cual|entra|entro|entraron|deja)\b/)) return 'pagos_detalle';
-  if (dice(/\bdias? del mes\b/) && dice(/\b(pag\w*|entra\w*|ingres\w*|plata)\b/)) return 'pagos_detalle';
+  if (dice(/\bdias? del mes\b/) && dice(/\b(pag\w*|entra\w*|ingres\w*|plata|compran?|vend\w*)\b/)) return 'pagos_detalle';
   return null;
 }
 

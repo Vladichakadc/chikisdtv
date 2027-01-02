@@ -1,6 +1,7 @@
 const { DataTypes } = require('sequelize');
 const sequelize = require('../config/database');
 const { normalizarMedioPago } = require('../utils/medioPago');
+const { columnaTipoCliente } = require('../utils/tipoCliente');
 
 const Venta = sequelize.define('Venta', {
   idVM:           { type: DataTypes.STRING, primaryKey: true },
@@ -25,7 +26,7 @@ const Venta = sequelize.define('Venta', {
   itemQuantity:   DataTypes.INTEGER,
   tipoPago:       DataTypes.STRING,
   tipoPlan:       DataTypes.STRING,
-  tipoPantalla:   DataTypes.STRING,
+  tipoPantalla:   columnaTipoCliente('tipoPantalla'),
   cuentaDedicada: DataTypes.STRING,
 }, {
   tableName: 'ventas',

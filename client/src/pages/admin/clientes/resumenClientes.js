@@ -22,16 +22,19 @@ export const CAMPOS_CLAVE = {
 }
 export const faltantes = (r) => Object.keys(CAMPOS_CLAVE).filter(k => !String(r[k] ?? '').trim() || (k === 'movil' && !String(r.movil).replace(/\D/g, '').replace(/^\d{1,3}$/, '')))
 
-const SIN = { estado: 'sin_servicio', pantallas: 0, proximoVence: null, diasVence: null, ultimoPago: null, diasSinPagar: null, totalPagado: 0, pagos: 0, recaudo12m: 0, bajas: 0 }
+const SIN = { estado: 'sin_servicio', pantallas: 0, proximoVence: null, diasVence: null, ultimoPago: null, diasSinPagar: null, totalPagado: 0, pagos: 0, recaudo12m: 0, compras: 0, totalEquipos: 0, equipos12m: 0, bajas: 0 }
 
-export function unirConServicio(rows, servicio = {}) {
+// Lo que pagó por licencias y lo que pagó por equipos, según la línea elegida
+const deLinea = (linea, licencias, equipos) => (linea === 'licencias' ? 0 : equipos || 0) + (linea === 'equipos' ? 0 : licencias || 0)
+
+export function unirConServicio(rows, servicio = {}, linea = 'todas') {
   return rows.map(r => {
     const s = servicio[String(r.customerId ?? '').trim()] || SIN
     return {
       ...r,
       estadoServicio: s.estado, pantallas: s.pantallas, proximoVence: s.proximoVence, diasVence: s.diasVence,
-      ultimoPago: s.ultimoPago, diasSinPagar: s.diasSinPagar, totalPagado: s.totalPagado, pagos: s.pagos,
-      recaudo12m: s.recaudo12m, bajas: s.bajas, canalLlegada: canalDe(r),
+      ultimoPago: s.ultimoPago, diasSinPagar: s.diasSinPagar, totalPagado: deLinea(linea, s.totalPagado, s.totalEquipos), pagos: s.pagos,
+      recaudo12m: deLinea(linea, s.recaudo12m, s.equipos12m), bajas: s.bajas, canalLlegada: canalDe(r),
     }
   })
 }

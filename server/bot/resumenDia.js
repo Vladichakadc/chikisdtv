@@ -47,8 +47,8 @@ async function rarezas() {
   const v = rareza(porSemana(ventas.filter(x => esPago(x) && Number(x.precioVenta) > 0 && x.fecha).map(x => ({ fecha: dia(x.fecha), valor: Number(x.precioVenta) }))));
   if (b?.alto && b.ahora >= 3 && b.ahora >= b.media + 2) l.push({ clave: 'bajas', peso: 85, titulo: 'Más bajas de lo normal', detalle: `${b.ahora} en 7 días; lo normal es ${normal(b.media)}`, pregunta: '¿Por qué se van los clientes?' });
   if (f?.alto && f.ahora >= 3 && f.ahora >= f.media + 2) l.push({ clave: 'fallas_raras', peso: 88, titulo: 'Más fallas de lo normal', detalle: `${f.ahora} en 7 días; lo normal es ${normal(f.media)}`, pregunta: '¿Qué cuenta falla más?' });
-  if (v?.bajo && v.media > 0) l.push({ clave: 'ventas_bajas', peso: 80, titulo: 'Entró menos de lo normal', detalle: `${cop(Math.round(v.ahora))} en 7 días; lo normal es ${cop(Math.round(v.media))}`, pregunta: '¿Qué cambió frente al mes anterior?' });
-  if (v?.alto && v.media > 0) l.push({ clave: 'ventas_altas', peso: 20, buena: true, titulo: 'Entró más de lo normal', detalle: `${cop(Math.round(v.ahora))} en 7 días; lo normal es ${cop(Math.round(v.media))}`, pregunta: '¿Quién me pagó esta semana?' });
+  if (v?.bajo && v.media > 0) l.push({ clave: 'ventas_bajas', peso: 80, titulo: 'Entró menos de lo normal', detalle: `${cop(Math.round(v.ahora))} por licencias en 7 días; lo normal es ${cop(Math.round(v.media))}`, pregunta: '¿Qué cambió frente al mes anterior?' });
+  if (v?.alto && v.media > 0) l.push({ clave: 'ventas_altas', peso: 20, buena: true, titulo: 'Entró más de lo normal', detalle: `${cop(Math.round(v.ahora))} por licencias en 7 días; lo normal es ${cop(Math.round(v.media))}`, pregunta: '¿Quién me pagó esta semana?' });
   return l;
 }
 

@@ -19,9 +19,10 @@ const { ensureVentasEquiposSchema } = require('./utils/ensureVentasEquiposSchema
 const { ensureModelColumns, dropStaleBackupTables } = require('./utils/ensureModelColumns');
 const { ensureIndexes } = require('./utils/ensureIndexes');
 const { migrarCredenciales } = require('./services/migrarCredenciales');
-const { programarCopias, restaurarSiSePidio } = require('./services/copiasDiarias');
+const { programarCopias, restaurarSiSePidio, asegurarCopiaDeHoy } = require('./services/copiasDiarias');
 const { recuperarFechasDeuda } = require('./services/fechaDeuda');
 const { unificarMediosPago } = require('./utils/medioPago');
+const { unificarTiposGuardados } = require('./utils/tipoCliente');
 
 const app = express();
 const PORT = process.env.PORT || 4000;
@@ -219,6 +220,11 @@ async function seedDevicesFromVentas() {
     // ALTER dirigido e idempotente — debe correr ANTES de seedDevicesFromVentas,
     // que hace el primer SELECT del modelo y falla si falta alguna columna.
     await ensureVentasEquiposSchema();
+    // "Individual", "Familiar" y "Final" son el mismo tipo de cliente: todo queda como "Final".
+    // Si falla, la app arranca igual y se vuelve a intentar en el próximo arranque.
+    try {
+      for (const c of await unificarTiposGuardados(sequelize, asegurarCopiaDeHoy)) console.log(`[MIGRACION] Tipo de cliente en ${c.tabla}: ${c.n} "${c.antes}" quedaron como "${c.ahora}".`);
+    } catch (e) { console.error('[MIGRACION] No se pudo unificar el tipo de cliente:', e.message); }
     // Índices del comprobante/último pago y de recordatorios (idempotente)
     await ensureIndexes();
     console.log('[DB] Tablas sincronizadas');

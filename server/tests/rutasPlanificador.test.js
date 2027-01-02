@@ -148,7 +148,7 @@ describe('renovación por la API', () => {
     const v = await Venta.findOne({ where: { tipoPago: 'Renovacion' }, order: [['createdAt', 'DESC']] });
     assert.equal(v.sku, '0014K');
     assert.equal(v.tipoFire, 'Fire TV 4K');
-    assert.equal(v.tipoPantalla, 'Individual');
+    assert.equal(v.tipoPantalla, 'Final');
     assert.equal(v.cuentaDedicada, 'NO');
     assert.equal(v.estado, 'Activo');
     assert.equal(v.itemQuantity, 1);
@@ -172,7 +172,7 @@ describe('renovación por la API', () => {
   });
   test('el comprobante trae el Tipo Cliente y el SKU del último pago', async () => {
     const r = await api('GET', '/planificador/comprobante/Ana%201?idPantalla=M001-1&customerId=100');
-    assert.equal(r.body.tipoCliente, 'Individual');
+    assert.equal(r.body.tipoCliente, 'Final');
     assert.ok(r.body.pago.sku);
   });
   test('valida: plan vacío → 400; pantalla inexistente → 404', async () => {

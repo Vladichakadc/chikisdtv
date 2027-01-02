@@ -10,20 +10,24 @@ const dedo=async(s,de,a,x=195)=>{await s.send('Input.dispatchTouchEvent',{type:'
 
 
 
-await intenta('graf',async()=>{
-const h={headers:{authorization:'Bearer '+token}};const q=async u=>(await fetch(B+'/api/admin/dashboard-bi/'+u,h)).json();
-const mv=await q('movimiento-clientes');console.log('RESP mov',mv.siguenHoy,JSON.stringify(mv.meses.slice(-3)));const ca=await q('calendario');console.log('RESP cal',ca.dias.reduce((s,d)=>s+d.vencen.length,0),ca.dias.reduce((s,d)=>s+d.ingresos,0));
-const ab=await q('arbol-casos?de=bajas');console.log('RESP arb',ab.total,JSON.stringify(ab.dimensiones.map(x=>[x.clave,x.grupos.length,x.grupos.reduce((s,g)=>s+g.casos,0)+(x.resto?.casos||0)])));console.log('RESP camb',JSON.stringify((await q('suscripcion')).renovacion.cambios));
-for(const u of ['arbol-casos?de=x','calendario?mes=2027-13'])console.log('RESP malo',(await fetch(B+'/api/admin/dashboard-bi/'+u,h)).status);
+await intenta('lin',async()=>{
+const h={headers:{authorization:'Bearer '+token}};const q=async u=>(await fetch(B+'/api/admin/'+u,h)).json();
+for(const l of ['todas','licencias','equipos']){const a=await q('payments/analisis?linea='+l),c=await q('dashboard-bi/ingresos-por-cliente?linea='+l),t=await q('dashboard-bi/arbol-ingresos?linea='+l);console.log('RESP lin',l,a.seleccion.ingresos,a.seleccion.ventas,c.totalIngresos,c.numClientes,t.niveles[0].ahora)}
+console.log('RESP malo',(await fetch(B+'/api/admin/dashboard-bi/arbol-ingresos?linea=x',h)).status);
 for(const [n,o] of [['cel',{...devices['Pixel 7'],defaultBrowserType:undefined}],['pc',{viewport:{width:1280,height:1000}}]]){const c=await b.newContext({...o,locale:'es-CO',timezoneId:'America/Bogota'});await c.addInitScript(inicio,token);const p=await c.newPage();p.on('pageerror',e=>console.log('ERR',n,e.message.slice(0,200)));
-const ver=async(t,k)=>{const e=p.getByRole('heading',{name:t,exact:true}).filter({visible:true}).first();await e.evaluate(x=>x.scrollIntoView({block:'start'}));await p.evaluate(()=>document.querySelector('main')?.scrollBy(0,-90));await p.waitForTimeout(900);await foto(p,n+k);console.log('RESP ancho',n,k,await p.evaluate(()=>{const m=document.querySelector('main');return m.scrollWidth-m.clientWidth}))};
-await p.goto(B+'/admin/analisis-pagos?vista=calendario');await p.waitForTimeout(4500);await ver('Calendario del mes','cal');await p.getByRole('button',{name:'Mes anterior'}).click();await p.getByRole('button',{name:'Pagos',exact:true}).last().click();await p.waitForTimeout(1500);await ver('Calendario del mes','ca2');
-await p.goto(B+'/admin/retencion');await p.waitForTimeout(4500);await p.getByRole('button',{name:'12 meses',exact:true}).last().click();await p.waitForTimeout(600);await ver('¿Cómo cambió el número de clientes?','cas');
-await p.goto(B+'/admin/analisis-financiero?vista=inversionistas');await p.waitForTimeout(4500);await ver('¿Qué movió la ganancia?','pue').catch(e=>console.log('RESP sinpuente'));await p.goto(B+'/admin/retencion?vista=indicadores');await p.waitForTimeout(4500);await ver('¿Qué parte renueva cada mes?','ren');await ver('¿A qué plan se pasan al renovar?','cam');
-await p.goto(B+'/admin/analisis-bajas?vista=arbol');await p.waitForTimeout(4500);await ver('¿De dónde salen las bajas?','arb');await p.getByRole('button',{name:/^Abrir .+, \d+ baja/}).first().click();await p.waitForTimeout(1500);console.log('RESP ruta',(await p.getByLabel('Recorrido').innerText()).replace(/\n/g,' > '));await ver('¿De dónde salen las bajas?','ar2');
-await p.goto(B+'/admin/fallas?vista=arbol');await p.waitForTimeout(4500);await ver('¿De dónde salen las fallas?','arf');
-await p.getByRole('button',{name:/^Preguntar/}).first().click();await p.waitForTimeout(1500);
-for(const x of ['¿qué días vencen más planes?','¿con cuántos clientes empecé el mes?','¿de dónde salen las bajas?','fallas por equipo y causa','¿a qué plan se pasan?','¿cuántos pasaron de mensual a anual?']){const i=p.locator('form textarea, form input').last();await i.fill(x);await i.press('Enter');await p.waitForTimeout(2600)}
-console.log('RESP chat',n,(await p.locator('[role=dialog], aside').last().innerText()).replace(/\n+/g,' / ').slice(300,2900));await c.close()}
+const ancho=async k=>console.log('RESP ancho',n,k,await p.evaluate(()=>{const m=document.querySelector('main');return m.scrollWidth-m.clientWidth}));
+const ver=async(t,k)=>{const e=p.getByRole('heading',{name:t,exact:true}).filter({visible:true}).first();await e.evaluate(x=>x.scrollIntoView({block:'start'}));await p.evaluate(()=>document.querySelector('main')?.scrollBy(0,-90));await p.waitForTimeout(900);await foto(p,n+k);await ancho(k)};
+const linea=async(x)=>{await p.getByRole('group',{name:'Línea de negocio'}).filter({visible:true}).first().getByRole('button',{name:x,exact:true}).click();await p.waitForTimeout(1800)};
+await p.goto(B+'/admin/analisis-pagos');await p.waitForTimeout(4500);await foto(p,n+'pag');await ancho('pag');await ver('¿Cuánto entra cada mes?','mes');
+await linea('Equipos');await p.evaluate(()=>document.querySelector('main').scrollTo(0,0));await p.waitForTimeout(700);await foto(p,n+'peq');await linea('Todas');
+await p.goto(B+'/admin/analisis-pagos?vista=medios');await p.waitForTimeout(4000);await ver('¿Licencias o equipos?','lin');await ver('¿Qué equipos venden más?','equ');
+await p.goto(B+'/admin/analisis-pagos?vista=calendario');await p.waitForTimeout(4000);await p.getByRole('button',{name:'Mes anterior'}).click();await p.getByRole('button',{name:'Pagos',exact:true}).last().click();await p.waitForTimeout(1500);await ver('Calendario del mes','cal');
+await p.goto(B+'/admin/analisis-clientes');await p.waitForTimeout(4500);await foto(p,n+'cli');await ancho('cli');await linea('Equipos');await foto(p,n+'cle');
+await p.goto(B+'/admin/analisis-financiero?vista=cambio');await p.waitForTimeout(4500);await ver('¿Por qué cambió el ingreso?','arb');
+await p.goto(B+'/admin/analisis-financiero?vista=clientes');await p.waitForTimeout(4500);await p.getByRole('button',{name:/Ver por cliente/}).click();await p.waitForTimeout(2500);await foto(p,n+'pan');
+await p.goto(B+'/admin/clients/101');await p.waitForTimeout(3500);await foto(p,n+'fic');
+await p.goto(B+'/admin/analisis-pagos');await p.waitForTimeout(3500);await p.getByRole('button',{name:/^Preguntar/}).first().click();await p.waitForTimeout(1500);
+for(const x of ['ventas por día','¿cuánto entró por equipos en diciembre?','¿licencias o equipos?','¿por dónde me pagan los equipos?','ingresos por país']){const i=p.locator('form textarea, form input').last();await i.fill(x);await i.press('Enter');await p.waitForTimeout(2600)}
+console.log('RESP chat',n,(await p.locator('[role=dialog], aside').last().innerText()).replace(/\n+/g,' / ').slice(300,2600));await c.close()}
 });
 await b.close();console.log('RESP FIN')

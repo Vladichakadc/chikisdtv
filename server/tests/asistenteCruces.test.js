@@ -55,7 +55,8 @@ test('cruza varios filtros y dice con cuáles', async () => {
 
 test('reparte por ciudad, plan o canal, y sin nada que cruzar no se mete', async () => {
   // Pasto y Cali: 2 mensuales con dos pagos, 2 anuales y 4 que se fueron cada una
-  assert.match((await pedir('¿qué ciudad me deja más plata?')).texto, /empate.*\$420\.000/);
+  assert.match((await pedir('¿qué ciudad me deja más plata?')).texto, /Cali.*\$620\.000/); // suma el equipo de $200.000
+  assert.match((await pedir('¿qué ciudad me deja más ingresos por licencias?')).texto, /empate.*\$420\.000/);
   assert.match((await pedir('¿qué plan pierde más clientes?')).texto, /Mensual es el plan con más bajas: 8 de 8/);
   assert.match((await pedir('¿por dónde llegan mis clientes?')).texto, /Instagram.*8 de 8/);
   assert.match((await pedir('¿quién me ha referido más clientes?')).texto, /Adela Prueba, con 2/);

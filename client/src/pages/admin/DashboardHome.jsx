@@ -330,7 +330,7 @@ export default function DashboardHome() {
       <KpiExplainModal info={explain} onClose={() => setExplain(null)} />
 
       {showArpuPanel && (
-        <IngresoPorClientePanel onClose={() => setShowArpuPanel(false)} />
+        <IngresoPorClientePanel lineaInicial={filtros.linea} onClose={() => setShowArpuPanel(false)} />
       )}
 
       <style hidden>{CSS}</style>

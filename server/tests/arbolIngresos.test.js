@@ -46,7 +46,7 @@ test('períodos', () => {
 test('12 meses: el mismo ingreso de Análisis Financiero', () => {
   const sin = ventas.filter(x => x.fecha <= '2026-12-15'), periodo = { anioActual: 2026, mesActual: 12, mesesCerrados: 11, dia: 15 };
   const f = calcularFinanzas({ ventas: sin, equipos, costos: [] }, { anios: ['2026'] }, periodo);
-  assert.equal(descomponer(prepararFilas({ ventas: sin, equipos, fichas }), { periodo: 'doce', contra: 'anterior', camino: [] }, HOY).niveles[0].ahora, f.totales.ingresos);
+  assert.equal(descomponer(prepararFilas({ ventas: sin, equipos, fichas }), { periodo: 'doce', contra: 'anterior', linea: 'todas', camino: [] }, HOY).niveles[0].ahora, f.totales.ingresos);
 });
 test('muchos grupos: ocho y los demás juntos', () => {
   const l = Array.from({ length: 12 }, (_, i) => v(`p${i}`, '2026-12-03', 1000 * (i + 1), { nickname: `p${i}` }));
@@ -56,6 +56,6 @@ test('muchos grupos: ocho y los demás juntos', () => {
   assert.equal(suma(d), 78000);
 });
 test('opciones de la URL: solo lo conocido', () => {
-  assert.deepEqual(leerOpciones({}), { periodo: 'doce', contra: 'anterior', camino: [] });
+  assert.deepEqual(leerOpciones({}), { periodo: 'doce', contra: 'anterior', linea: 'todas', camino: [] });
   for (const x of [{ periodo: 'x' }, { contra: 'x' }, { camino: '{' }, { camino: '{}' }, { camino: '[{"dim":"clave","valor":"a"}]' }, { camino: '[{"dim":"plan","valor":1}]' }, { camino: '[null]' }, { camino: '[{"dim":"plan","valor":"a"},{"dim":"plan","valor":"b"}]' }]) assert.equal(leerOpciones(x), null, JSON.stringify(x));
 });

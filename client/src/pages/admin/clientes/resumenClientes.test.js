@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, test } from 'vitest'
 import { unirConServicio, resumenClientes, formatoTelefono, faltantes } from './resumenClientes'
 
 const rows = [
@@ -36,4 +36,10 @@ describe('módulo Clientes', () => {
     expect(formatoTelefono('+34 612345678', 'España')).toBe('+34 612 345 678')
     expect(formatoTelefono('', 'Colombia')).toBe('')
   })
+})
+
+test('lo que pagó un cliente suma licencias y equipos, o una sola línea', () => {
+  const s = { 9: { estado: 'activo', recaudo12m: 100, totalPagado: 300, equipos12m: 50, totalEquipos: 80 } }
+  const de = (linea) => { const [r] = unirConServicio([{ customerId: '9' }], s, linea); return [r.recaudo12m, r.totalPagado] }
+  expect([de('todas'), de('licencias'), de('equipos'), de(undefined)]).toEqual([[150, 380], [100, 300], [50, 80], [150, 380]])
 })

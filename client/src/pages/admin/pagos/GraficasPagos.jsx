@@ -70,7 +70,7 @@ export function EvolucionMensual({ serie, movil, compacto = movil, onMes, tiposA
     rotulo: m.ingresos && (i % paso === (meses.length - 1) % paso) ? `${fmtPesosCorto(m.ingresos)}${m.parcial ? '*' : ''}` : '',
   }))
   if (!filas.some(f => f.ingresos)) return <Vacio texto="Aún no hay pagos registrados en este período." />
-  const tipos = ['renovacion', 'activacion', 'otros'].filter(t => filas.some(f => f[t]))
+  const tipos = ['renovacion', 'activacion', 'equipos', 'otros'].filter(t => filas.some(f => f[t]))
   return (
     <>
       <ResponsiveContainer width="100%" height={movil ? 260 : 320}>
