@@ -9,6 +9,8 @@ import { cn } from '../../../utils/cn'
 import { useUi } from '../../../context/UiContext'
 import { todayStr } from '../../../utils/dateUtils'
 import { formatDate, formatCurrency, formatUSD } from '../../../utils/excelUtils'
+import { CampoTrm } from '../../../components/ui/CampoTrm'
+import { useTrm } from '../../../hooks/useTrm'
 import { CurrencyInput } from '../../../components/ui/CurrencyInput'
 import { planesParaRenovar, tipoPlanDePagos, mesesPorPlan, precioPorPlan, sumarMeses, inicioSugerido, diasRestantesDe, datosPagoSugeridos, esMedioUSD, usdAPesos, pesosAUsd } from './renovacion'
 import { TIPOS_FIRE, MESES, tipoFireDeSku } from '../../../config/equipos'
@@ -44,8 +46,9 @@ export function RenovarModal({ row, onClose, onRenovado, onAbrirPagos }) {
   const [tipoCliente, setTipoCliente] = useState(null)
   // Pago en dólares: el precio se escribe en USD y se guarda en pesos con la TRM
   const [precioUSD, setPrecioUSD] = useState('')
-  const [trm, setTrm] = useState({ valor: '', fuente: null, vigencia: null, cargando: false, error: false })
+  const [usdEscrito, setUsdEscrito] = useState(false) // lo recibido se escribió a mano
   const enUSD = esMedioUSD(form.medioPago)
+  const trm = useTrm(enUSD, form.fecha) // la del día del pago
 
   useEffect(() => {
     let vivo = true
@@ -78,19 +81,10 @@ export function RenovarModal({ row, onClose, onRenovado, onAbrirPagos }) {
     return () => { vivo = false }
   }, [row.idPantalla, row.nickname, row.customerId, pantallas])
 
-  // TRM del día (oficial; si no hay conexión, la última registrada) al elegir
-  // un medio de pago en dólares
+  // Con la TRM lista, se sugiere el valor en dólares del precio del plan; si cambia el día
+  // del pago se recalcula, salvo que la persona ya haya escrito lo que recibió
   useEffect(() => {
-    if (!enUSD || trm.valor || trm.cargando) return
-    setTrm(t => ({ ...t, cargando: true, error: false }))
-    api.get('/admin/inventario-equipos/trm')
-      .then(r => setTrm({ valor: r.data?.trm ? String(Math.round(Number(r.data.trm) * 100) / 100) : '', fuente: r.data?.fuente || null, vigencia: r.data?.vigencia || null, cargando: false, error: !r.data?.trm }))
-      .catch(() => setTrm(t => ({ ...t, cargando: false, error: true })))
-  }, [enUSD]) // eslint-disable-line react-hooks/exhaustive-deps
-
-  // Con la TRM lista, se sugiere el valor en dólares del precio del plan
-  useEffect(() => {
-    if (enUSD && !precioUSD && trm.valor && form.precioVenta) setPrecioUSD(pesosAUsd(form.precioVenta, trm.valor))
+    if (enUSD && !usdEscrito && trm.valor && form.precioVenta) setPrecioUSD(pesosAUsd(form.precioVenta, trm.valor))
   }, [enUSD, trm.valor]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
@@ -107,7 +101,7 @@ export function RenovarModal({ row, onClose, onRenovado, onAbrirPagos }) {
       meses: mesesPorPlan(tipoPlan, opciones?.catalogo, pantallas) ?? f.meses,
       precioVenta: precio ?? f.precioVenta,
     }))
-    if (enUSD && precio != null) setPrecioUSD(pesosAUsd(precio, trm.valor)) // el valor en dólares sigue al plan
+    if (enUSD && precio != null) { setPrecioUSD(pesosAUsd(precio, trm.valor)); setUsdEscrito(false) } // el valor en dólares sigue al plan
   }
   // Plan actual y siguiente, con el nombre que usa Pagos para poder elegirlos
   const planes = useMemo(() => {
@@ -204,7 +198,7 @@ export function RenovarModal({ row, onClose, onRenovado, onAbrirPagos }) {
               </Campo>
               {enUSD ? (
                 <Campo label="Precio en dólares (USD)" hint={precioPesos != null ? `Se registra como ${formatCurrency(precioPesos)} COP` : 'Escribe el valor recibido en USD'}>
-                  <CurrencyInput prefix="US$" decimals={2} value={precioUSD} onChange={e => setPrecioUSD(e.target.value)} />
+                  <CurrencyInput prefix="US$" decimals={2} value={precioUSD} onChange={e => { setPrecioUSD(e.target.value); setUsdEscrito(e.target.value !== '') }} />
                 </Campo>
               ) : (
                 <Campo label="Precio">
@@ -219,22 +213,12 @@ export function RenovarModal({ row, onClose, onRenovado, onAbrirPagos }) {
               </Campo>
               {enUSD && (
                 <div className="col-span-2 rounded-xl border border-sky-200 bg-sky-50 px-3 py-2.5">
-                  <div className="flex flex-wrap items-end gap-3">
-                    <label className="block w-40">
-                      <span className="block text-xs font-semibold text-sky-900 mb-1">TRM (pesos por dólar)</span>
-                      <CurrencyInput decimals={2} value={trm.valor} onChange={e => setTrm(t => ({ ...t, valor: e.target.value, fuente: 'escrita a mano', vigencia: null }))} />
-                    </label>
-                    <div className="flex-1 min-w-[180px] text-xs text-sky-900 pb-2">
-                      {trm.cargando ? 'Consultando la TRM del día…'
-                        : trm.error && !trm.valor ? 'No se pudo consultar la TRM: escríbela.'
-                        : <>TRM {trm.fuente ? `· ${trm.fuente}` : ''}{trm.vigencia ? ` · vigente ${trm.vigencia}` : ''}</>}
-                      {precioPesos != null && (
-                        <p className="mt-0.5 text-sm font-bold text-sky-950">
-                          US{formatUSD(Number(String(precioUSD).replace(',', '.')))} × {Number(trm.valor).toLocaleString('es-CO', { maximumFractionDigits: 2 })} = {formatCurrency(precioPesos)}
-                        </p>
-                      )}
-                    </div>
-                  </div>
+                  <CampoTrm trm={trm} />
+                  {precioPesos != null && (
+                    <p className="text-sm font-bold text-sky-950">
+                      US{formatUSD(Number(String(precioUSD).replace(',', '.')))} × {trm.numero.toLocaleString('es-CO', { maximumFractionDigits: 2 })} = {formatCurrency(precioPesos)}
+                    </p>
+                  )}
                 </div>
               )}
               <Campo label="Fecha del pago">
