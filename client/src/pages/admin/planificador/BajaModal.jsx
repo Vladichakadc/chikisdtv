@@ -82,8 +82,8 @@ export function BajaModal({ row, onClose, onRegistrada }) {
   return (
     <div className="fixed inset-0 z-[80] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm overflow-auto"
       onClick={e => { if (e.target === e.currentTarget && !guardando) onClose() }}>
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-[560px] my-auto" role="dialog" aria-modal="true" aria-label="Dar de baja">
-        <div className="rounded-t-2xl px-5 py-4 flex items-center justify-between text-white bg-gradient-to-r from-rose-700 to-rose-500">
+      <div className="ventana bg-white rounded-2xl shadow-2xl w-full max-w-[560px] my-auto" role="dialog" aria-modal="true" aria-label="Dar de baja">
+        <div className="ventana-cabecera rounded-t-2xl px-5 py-4 flex items-center justify-between text-white bg-gradient-to-r from-rose-700 to-rose-500">
           <div className="flex items-center gap-3">
             <div className="bg-white/20 rounded-lg p-2"><UserMinus size={20} /></div>
             <div>

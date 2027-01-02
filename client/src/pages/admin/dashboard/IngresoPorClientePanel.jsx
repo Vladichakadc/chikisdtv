@@ -81,9 +81,9 @@ export function IngresoPorClientePanel({ onClose, lineaInicial = 'todas' }) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/40 backdrop-blur-sm overflow-y-auto py-8">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-4xl mx-4">
-        <div className="max-md:sticky top-0 z-20 bg-gradient-to-r from-orange-500 to-orange-600 rounded-t-2xl px-6 py-4 flex items-center justify-between">
+    <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/40 backdrop-blur-sm overflow-y-auto py-4 md:py-8">
+      <div className="ventana bg-white rounded-2xl shadow-2xl w-full max-w-4xl mx-4">
+        <div className="ventana-cabecera bg-gradient-to-r from-orange-500 to-orange-600 rounded-t-2xl px-6 py-4 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="bg-white/20 rounded-lg p-2.5"><UserCheck size={22} className="text-white" /></div>
             <div>

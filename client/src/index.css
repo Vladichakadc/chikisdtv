@@ -64,6 +64,16 @@ h1, h2, h3 { text-wrap: balance; }
   }
 }
 
+/* Ventana que puede ser más alta que la pantalla: se desplaza por dentro y su
+   encabezado, con la X, se queda arriba. Antes se iba con el contenido al bajar. */
+@media (max-width: 767px) {
+  .ventana { max-height: calc(100vh - 2rem); max-height: calc(100dvh - 2rem); overflow-y: auto; overscroll-behavior: contain; }
+  .ventana-cabecera { position: sticky; top: 0; z-index: 20; }
+  /* Las de encabezado claro tienen margen interno: el encabezado lo cubre al bajar */
+  .ventana.p-4 > .ventana-cabecera { top: -1rem; margin: -1rem -1rem 0; padding: .75rem 1rem; background: inherit; }
+  .ventana.p-5 > .ventana-cabecera { top: -1.25rem; margin: -1.25rem -1.25rem 0; padding: .75rem 1.25rem; background: inherit; }
+}
+
 /* ── Deslizar en el celular ───────────────────────────────────────────────
    Un solo desplazamiento a la vez: con una ventana abierta la página de atrás no se
    mueve, y al llegar al final de la ventana el dedo no arrastra lo de atrás. */

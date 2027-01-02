@@ -114,8 +114,8 @@ export function RecordatorioLote({ directo = false, titulo, screens, recordatori
       className="fixed inset-0 z-[80] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm overflow-auto"
       onClick={e => { if (e.target === e.currentTarget) onClose() }}
     >
-      <div className="bg-slate-100 rounded-2xl shadow-2xl p-4 sm:p-5 my-auto w-full max-w-[440px]" role="dialog" aria-label="Recordatorios en lote">
-        <div className="flex items-center justify-between mb-3">
+      <div className="ventana bg-slate-100 rounded-2xl shadow-2xl p-4 sm:p-5 my-auto w-full max-w-[440px]" role="dialog" aria-label="Recordatorios en lote">
+        <div className="ventana-cabecera flex items-center justify-between mb-3">
           <p className="text-sm font-bold text-slate-700 flex items-center gap-2"><ListChecks size={16} /> {directo ? titulo : `Recordar a todos · ${titulo}`}</p>
           <button onClick={onClose} className="text-slate-400 hover:text-slate-600 p-1 rounded-lg" aria-label="Cerrar"><X size={18} /></button>
         </div>
