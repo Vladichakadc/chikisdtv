@@ -3,7 +3,8 @@ import { LogOut, Menu, X, ChevronDown, ChevronsLeft, MessageCircle, Search } fro
 import { lazy, useCallback, useState, useEffect, useRef, Suspense, useLayoutEffect } from 'react'
 import { cn } from '../utils/cn'
 import { moduloDe } from '../utils/tabla'
-import { grupoDe, navSections, paginaDe } from './navegacion'
+import { grupoDe, navSections, paginaDe, unidaDe } from './navegacion'
+import { PartesPagina } from './PartesPagina'
 import { chikiVisible } from '../components/asistente/chikiVisible'
 import { olvidarSaludo } from '../components/asistente/saludo'
 import { leerPreferencia, prepararVoz } from '../components/asistente/voz'
@@ -97,7 +98,7 @@ export default function DashboardLayout() {
   const [vez, setVez] = useState(0)
   const [expanded, setExpanded] = useState({})    // submenús abiertos, por ruta del padre
 
-  const pagina = paginaDe(location.pathname)
+  const pagina = paginaDe(location.pathname), unida = unidaDe(location.pathname)
   const nombre = localStorage.getItem('name') || 'Administrador'
 
   // Al cambiar de página: cierra el drawer móvil, muestra los análisis de su
@@ -241,7 +242,7 @@ export default function DashboardLayout() {
                             'text-[13.5px] font-medium transition duration-200 touch-manipulation',
                             hasSubs && showLabels && 'pr-9',
                             !showLabels && 'md:justify-center md:px-0',
-                            isActive
+                            isActive || unida === item
                               ? 'bg-gradient-to-r from-brand-primary to-orange-500 text-white shadow-lg shadow-brand-primary/30'
                               : isSubActive
                                 ? 'bg-white/[.06] text-white'
@@ -380,7 +381,7 @@ export default function DashboardLayout() {
           </button>
           <div className="min-w-0 flex-1">
             <p className="truncate text-[15px] font-bold leading-tight">
-              {pagina?.label ?? <>Chikids<span className="text-brand-primary">TV</span></>}
+              {(unida || pagina)?.label ?? <>Chikids<span className="text-brand-primary">TV</span></>}
             </p>
             {pagina && <p className="text-[10px] font-medium text-slate-400 leading-tight">ChikidsTV · Admin</p>}
           </div>
@@ -403,6 +404,7 @@ export default function DashboardLayout() {
         <main ref={caja} className="flex-1 overflow-y-auto overscroll-y-none">
           {/* Espacio al final para que Chiki no tape lo último de la página */}
           <div className={cn('p-3 md:p-6', chikiVisible() && 'pb-24 md:pb-36')}>
+            {unida && <PartesPagina pagina={unida} />}
             {/* Suspense local: al navegar entre páginas el shell (sidebar/header)
                 permanece visible y solo el contenido muestra el loader */}
             <Protegido key={`${location.pathname}|${vez}`}>
