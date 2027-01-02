@@ -21,7 +21,7 @@ for(const [cel,nav,opc] of [[true,wk,{...devices['iPhone 13'],defaultBrowserType
  const grupo=(t)=>d.locator('fieldset',{hasText:t});
  console.log('RESP',n,'pantallas',JSON.stringify(await grupo('Pantallas').first().locator('label').allInnerTexts()),'planes',JSON.stringify(await d.locator('fieldset').nth(1).locator('label').allInnerTexts()));
  await foto(p,n+'1');
- const marca=async(fs,t)=>{await d.locator('fieldset').nth(fs).locator('label',{hasText:t}).first().click();await p.waitForTimeout(200)};
+ const marca=async(fs,t)=>{await d.locator('fieldset').nth(fs).locator('label',{hasText:t}).first().click({force:true,timeout:5000});await p.waitForTimeout(200)};
  const marcadas=async()=>JSON.stringify(await d.locator('input[type=checkbox]:checked').evaluateAll(x=>x.map(i=>i.parentElement.innerText.trim())));
  await marca(0,/^1 pantalla/);console.log('RESP',n,'no deja vacio',await marcadas());
  await marca(0,/^2 pantallas/);await marca(1,/^Anual/);await marca(1,/^Semestral/);await marca(1,/^Mensual/).catch(()=>{});
@@ -33,4 +33,4 @@ for(const [cel,nav,opc] of [[true,wk,{...devices['iPhone 13'],defaultBrowserType
  await d.getByRole('button',{name:'USD',exact:true}).click();await p.waitForTimeout(300);await p.evaluate(()=>document.querySelector('.ventana').parentElement.scrollTo(0,300));await foto(p,n+'5');
  await c.close()}
 await wk.close()});
-await b.close();console.log('RESP FIN')
+await b.close();console.log('RESP FIN');setTimeout(()=>process.exit(0),3000)
