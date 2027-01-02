@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  filtrarInventario, opcionesFiltros, porEstado, porReferencia, porProveedor, porMes, antiguedadBodega, composicionCosto, SIN_FECHA,
+  prepararInventario, filtrarInventario, opcionesFiltros, porEstado, porReferencia, porProveedor, porMes, antiguedadBodega, composicionCosto, SIN_FECHA,
 } from './analisisInventario'
 
 const eq = (descripcion, estado, extra = {}) => ({
@@ -72,4 +72,10 @@ it('composición del costo: solo importados, multiplicado por unidades', () => {
 it('por mes: el mes en curso aparece aunque aún no tenga movimientos', () => {
   expect(porMes(filas, 12, '2027-01').at(-1)).toEqual({ mes: '2027-01', compradas: 0, vendidas: 0 })
   expect(porMes(filas, 12, '2026-11').at(-1).mes).toBe('2026-12')
+})
+
+it('un equipo, proveedor o estado escrito de varias formas sale una sola vez en los filtros', () => {
+  const l = prepararInventario([eq('Fire TV 4K MAX', 'Vendido'), eq('Fire TV 4K MAX', 'vendido '), eq('fire tv 4kmax', 'EN GARANTIA', { proveedor: 'AMAZON ' })])
+  expect(opcionesFiltros(l)).toMatchObject({ estados: ['En Garantía', 'Vendido'], referencias: ['Fire TV 4K MAX'], proveedores: ['Amazon'] })
+  expect(filtrarInventario(l, { referencias: ['Fire TV 4KMAX'], proveedores: ['amazon'] })).toHaveLength(3)
 })

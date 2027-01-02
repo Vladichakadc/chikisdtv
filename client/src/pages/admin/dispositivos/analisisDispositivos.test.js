@@ -73,3 +73,9 @@ it('si lo último es muy viejo no muestra puros ceros, y los filtros deciden si 
   expect(incluyeMesActual({ anios: ['2025'], meses: [] }, '2026-12-31')).toBe(false)
   expect(incluyeMesActual({ anios: [], meses: ['enero'] }, '2026-12-31')).toBe(false)
 })
+
+it('cobro, estado y garantía: sin mayúsculas repetidas y sin inventar vencimientos', () => {
+  const l = prepararVentas([v('ONN', '2026-01-01', 1, 1, { estado: 'ACTIVO', debe: 'SI', saldoDebe: 10 }), v('onn', null, 1, 1, { estado: 'activo ', garantia: 'NO', debe: 'SI', saldoDebe: 0 })])
+  expect(opcionesVentas(l)).toMatchObject({ tipos: [l[0]._tipo], estados: ['Activo'], garantias: ['Vigente', SIN_FECHA], cobros: ['Al día', 'Debe'] })
+  expect(filtrarVentas(l, { ...SIN_FILTROS, cobros: ['Debe'] })).toHaveLength(1)
+})

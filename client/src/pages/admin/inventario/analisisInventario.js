@@ -1,6 +1,7 @@
 // Cálculos del Análisis de Inventario. Todos reciben las filas ya filtradas:
 // tarjetas, gráficas y tabla salen siempre de los mismos equipos.
 import { estadoVisible } from './resumenInventario'
+import { claveEquipo, unificarNombres } from '../../../utils/equipos'
 import { finDeSerie } from '../dispositivos/analisisDispositivos'
 
 const num = (v) => Number(v) || 0
@@ -20,8 +21,13 @@ export const ESTADOS = [
   { nombre: OTRO_ESTADO, color: '#94a3b8' },
 ]
 
-export const referenciaDe = (r) => (r.descripcion || '').trim() || 'Sin referencia'
-export const proveedorDe = (r) => (r.proveedor || '').trim() || SIN_PROVEEDOR
+// Un equipo o un proveedor escrito de varias formas es uno solo: toma la más usada
+export function prepararInventario(filas) {
+  const ref = unificarNombres(filas.map(r => r.descripcion), 'Sin referencia'), prov = unificarNombres(filas.map(r => r.proveedor), SIN_PROVEEDOR)
+  return filas.map(r => ({ ...r, _ref: ref(r.descripcion), _prov: prov(r.proveedor) }))
+}
+export const referenciaDe = (r) => r._ref || (r.descripcion || '').trim() || 'Sin referencia'
+export const proveedorDe = (r) => r._prov || (r.proveedor || '').trim() || SIN_PROVEEDOR
 export const mesCompraDe = (r) => mesDe(r.fechaCompra) || SIN_FECHA
 
 const simple = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
@@ -32,8 +38,10 @@ function estadoGrafica(r) {
 
 export function filtrarInventario(filas, { estados = [], referencias = [], proveedores = [], meses = [] }) {
   const pasa = (lista, valor) => !lista.length || lista.includes(valor)
-  return filas.filter(r => pasa(estados, estadoVisible(r)) && pasa(referencias, referenciaDe(r))
-    && pasa(proveedores, proveedorDe(r)) && pasa(meses, mesCompraDe(r)))
+  // Por clave: un filtro guardado con otra forma de escribir el equipo sigue sirviendo
+  const [refs, provs] = [referencias, proveedores].map(l => l.map(claveEquipo))
+  return filas.filter(r => pasa(estados, estadoVisible(r)) && pasa(refs, claveEquipo(referenciaDe(r)))
+    && pasa(provs, claveEquipo(proveedorDe(r))) && pasa(meses, mesCompraDe(r)))
 }
 
 export function opcionesFiltros(filas) {
