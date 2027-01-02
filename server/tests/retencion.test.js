@@ -201,3 +201,10 @@ describe('calcularRetencion', () => {
     });
   });
 });
+
+test('un país escrito de varias formas es uno solo en el filtro y en la lista', () => {
+  const fichas = ['Colombia', 'colombia ', 'Colombia', 'MÉXICO'].map((pais, i) => ({ customerId: `P${i}`, pais }));
+  const r = calcularRetencion(fichas.map(f => v(f.customerId, '2026-01-05', 'Activacion Pantalla')), { corte: '2026-06', fichas });
+  assert.deepEqual(r.opciones.paises, ['Colombia', 'México']);
+  assert.deepEqual(r.porPais.map(p => [p.nombre, p.clientes]), [['Colombia', 3], ['México', 1]]);
+});

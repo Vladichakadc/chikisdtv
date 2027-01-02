@@ -22,6 +22,7 @@ const { Op } = require('sequelize');
 const { Venta, TablaCliente } = require('../models');
 const { todayStr } = require('../utils/dateUtils');
 const { enCache } = require('../utils/cacheDashboard');
+const { nombrador } = require('../utils/lugares');
 const { leerFiltros: leerFiltrosURL } = require('../utils/leerFiltros');
 
 const MAX_MESES = 18;
@@ -107,6 +108,7 @@ function calcularRetencion(ventas, { hoy = null, corte = hoy ? sumarMeses(ym(hoy
   const tope = hoy ? ym(hoy) : corte;
   // Cubre el mes en curso, o pagó el pasado y aún no le toca renovar
   const vigente = (c) => c.hasta >= tope || (!!hoy && c.hasta === corte && c.vence >= hoy);
+  const nombrePais = nombrador(fichas.map(f => f.pais)); // «colombia» y «Colombia» son uno
   const ficha = new Map(fichas.map(f => [String(f.customerId).trim(), f]));
   const texto = (v, vacio) => String(v || '').trim() || vacio;
   const clientes = new Map(); // customerId → { cohorte, plan, hasta }
@@ -120,7 +122,7 @@ function calcularRetencion(ventas, { hoy = null, corte = hoy ? sumarMeses(ym(hoy
     clientes.set(id, {
       id, cohorte: ym(v.fecha), activo: String(v.fecha).slice(0, 10), vence: null, plan: v.tipoPlan || 'Sin clasificar', hasta: null,
       nombre: [f?.nombre || v.nombre, f?.apellido || v.apellido].map(t => texto(t, '')).filter(Boolean).join(' ') || id,
-      tipo: texto(f?.tipoCliente, 'Sin tipo'), pais: texto(f?.pais, 'Sin país'),
+      tipo: texto(f?.tipoCliente, 'Sin tipo'), pais: nombrePais(f?.pais) || 'Sin país',
     });
   }
   // 2. Hasta dónde llega la cobertura de cada cliente
