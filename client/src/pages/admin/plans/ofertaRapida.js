@@ -80,7 +80,7 @@ export function opcionesOferta(grupos, claves, pantallas, precios = {}) {
       return { id, nombre: g.nombre, pantallas: n, dur, catalogo, precio, negociado: escrito > 0 && escrito !== catalogo, porMes: precio && dur.totalMeses > 1 ? precio / dur.totalMeses : null }
     }))
 }
-export const precioEn = (moneda, trm) => (cop) => (moneda === 'USD' ? `USD ${formatUSD(cop / trm)}` : formatCurrency(Math.round(cop)))
+export const precioEn = (moneda, trm) => (cop) => (moneda === 'USD' ? (trm > 0 ? `USD ${formatUSD(cop / trm)}` : 'USD —') : formatCurrency(Math.round(cop)))
 
 // [[pantallas, opciones], …] con el número que el cliente puede responder
 export function porPantallas(ofrecidas) {
