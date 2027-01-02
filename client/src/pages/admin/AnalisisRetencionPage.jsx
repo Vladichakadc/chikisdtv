@@ -12,11 +12,13 @@ import { PanelPestana, Pestanas, usePestana } from '../../components/ui/Pestanas
 import { TarjetaIndicador } from '../../components/ui/TarjetaIndicador'
 import { Lectura, Recomendaciones } from '../../components/ui/LecturaAnalisis'
 import { Plegable } from '../../components/ui/Plegable'
-import { Panel } from '../../components/ui/Panel'
+import { Panel, SelectorMedida } from '../../components/ui/Panel'
 import { KpiExplainModal } from '../../components/ui/KpiExplainModal'
 import { MultiSelect } from '../../components/ui/MultiSelect'
 import { DataTable } from '../../components/ui/DataTable'
-import { Torta, Ranking, Columnas } from './inventario/GraficasInventario'
+import { Apiladas, Torta, Ranking, Columnas, ColumnasApiladas } from './inventario/GraficasInventario'
+import { graficaClientes, SERIES, VISTAS } from './retencion/clientePorCliente'
+import { coincide } from '../../utils/equipos'
 import { causaDelMes, duracionDeIdos, gruposConfiables, recomendaciones, tarjetas, textoDeDiez, textoMes, titular } from './retencion/lecturas'
 import { HALO, etiquetaEnIndices, fmtCorto } from './retencion/etiquetas'
 import { AntiguedadActual, COLORES_PLAN, CurvasPorPlan, MovimientoMensual, RetencionPorAnio } from './retencion/GraficasRetencion'
@@ -248,24 +250,35 @@ const COLUMNAS_CLIENTES = [
   { key: 'pais', label: 'País' },
 ]
 
-function DetalleClientes({ clientes }) {
+function DetalleClientes({ clientes, hasta, esMovil }) {
   const [ver, setVer] = useState(['idos'])
   const [busca, setBusca] = useState('')
-  const lista = useMemo(() => {
-    const q = busca.trim().toLowerCase()
-    return clientes.filter(c => (ver.length !== 1 || c.sigue === (ver[0] === 'siguen')) && (!q || c.nombre.toLowerCase().includes(q) || c.id.toLowerCase().includes(q)))
-  }, [clientes, ver, busca])
+  const [vista, setVista] = useState('mes')
+  const lista = useMemo(() => clientes.filter(c => (ver.length !== 1 || c.sigue === (ver[0] === 'siguen')) && coincide([c.nombre, c.id], busca)), [clientes, ver, busca])
+  // La gráfica sale de la misma lista que la tabla: siempre cuentan a los mismos
+  const grafica = useMemo(() => graficaClientes(lista, vista, ver, hasta), [lista, vista, ver, hasta])
+  const siguen = lista.filter(c => c.sigue).length
+  const Grafica = grafica.columnas ? ColumnasApiladas : Apiladas
   return (
-    <Panel titulo="Cliente por cliente" detalle="Quiénes se fueron y quiénes siguen. Sirve para llamar primero a los que se fueron hace poco.">
-      <div className="flex flex-wrap gap-2 mb-3">
+    <Panel titulo="Cliente por cliente" detalle="Quiénes se fueron y quiénes siguen. Sirve para llamar primero a los que se fueron hace poco."
+      totales={[['Total', clientesTxt(lista.length)], ...(ver.length !== 1 ? [['Siguen', siguen.toLocaleString('es-CO')], ['Se fueron', (lista.length - siguen).toLocaleString('es-CO')]] : [])]}>
+      <div className="flex flex-wrap gap-2 mb-4">
       <div className="w-full sm:w-44"><MultiSelect placeholder="Todos los clientes" selected={ver} onChange={setVer} options={[{ value: 'idos', label: 'Se fueron' }, { value: 'siguen', label: 'Siguen' }]} /></div>
       <label className="relative block w-full sm:w-72">
         <span className="sr-only">Buscar cliente</span>
         <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-        <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar por nombre o ID"
-          className="dash-txt w-full pl-9 pr-3 py-2 rounded-lg border border-ui-border text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary/40" />
+        <input type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar por nombre o ID"
+          className="dash-txt w-full min-h-[44px] md:min-h-0 pl-9 pr-3 py-2 rounded-lg border border-ui-border text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary/40" />
       </label>
       </div>
+      {lista.length > 0 && (
+        <div className="mb-5">
+          <SelectorMedida etiqueta="Agrupar la gráfica" opciones={VISTAS} valor={vista} onChange={setVista} />
+          <p className="my-2 text-[13px] text-slate-600">{grafica.nota}</p>
+          <Grafica datos={grafica.datos} campo="nombre" total="clientes" series={SERIES} unidad={clientesTxt} movil={esMovil}
+            {...(grafica.columnas && { etiqueta: vista === 'mes' ? nombreMes : (t) => `${t} ${esMovil ? '' : 'meses'}`.trim(), vacio: 'Ninguno en los últimos 12 meses.' })} />
+        </div>
+      )}
       <DataTable key={ver.join()} columns={COLUMNAS_CLIENTES} data={lista} defaultSortKey="hasta" defaultSortDir="desc" emptyMessage="Ningún cliente con estos filtros" />
     </Panel>
   )
@@ -421,7 +434,7 @@ export default function AnalisisRetencionPage() {
 
           <PanelPestana clave="clientes" activa={pestana}>
             <div className="space-y-5">
-              <DetalleClientes clientes={data.clientes} />
+              <DetalleClientes clientes={data.clientes} hasta={data.hasta} esMovil={esMovil} />
               <Panel titulo="¿Cuánto duraron los que se fueron?" totales={total(sumaDe(idos, 'clientes'), clientesTxt)} detalle="Clientes que ya no siguen, según los meses que tuvieron servicio. El 7 es el fin del plan semestral y el 14, el del anual.">
                 <Columnas datos={idos} campo="tramo" valor="clientes" formato={(v) => v.toLocaleString('es-CO')} color="#c2500a"
                   detalle={(t) => [`${t.tramo} meses`, clientesTxt(t.clientes)]} vacio="Ninguno de estos clientes se ha ido." />

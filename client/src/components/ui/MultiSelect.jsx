@@ -20,13 +20,14 @@ export function MultiSelect({ label, options, selected = [], onChange, placehold
   const wrapperRef = useRef(null)
   const panelRef = useRef(null)
 
+  const cuantas = options.length
   const updateRect = useCallback(() => {
     if (!wrapperRef.current) return
     const r = wrapperRef.current.getBoundingClientRect()
     // Sin espacio debajo (al final de la pantalla del celular) se abre hacia arriba
-    const abajo = window.innerHeight - r.bottom, arriba = abajo < ALTO && r.top > abajo
+    const abajo = window.innerHeight - r.bottom, arriba = abajo < Math.min(ALTO, cuantas * 38 + 44) && r.top > abajo
     setRect({ ...(arriba ? { bottom: window.innerHeight - r.top + 4 } : { top: r.bottom + 4 }), maxHeight: Math.min(ALTO, (arriba ? r.top : abajo) - 12), left: r.left, width: r.width })
-  }, [])
+  }, [cuantas])
 
   useLayoutEffect(() => {
     if (!open) return
