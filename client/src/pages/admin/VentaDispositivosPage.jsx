@@ -33,6 +33,11 @@ import { CurrencyInput } from '../../components/ui/CurrencyInput'
 import { KpiExplainModal } from '../../components/ui/KpiExplainModal'
 import { KpiCard } from '../../components/ui/KpiCard'
 import { formatDate, formatCurrency } from '../../utils/excelUtils'
+import { coincide } from '../../utils/equipos'
+import { filtrosIniciales } from '../../utils/filtrosGuardados'
+import { MultiSelect } from '../../components/ui/MultiSelect'
+import { FiltrosPagina } from '../../components/ui/FiltrosPagina'
+import { debeVenta, filtrarVentas, opcionesVentas, prepararVentas, SIN_FILTROS } from './dispositivos/analisisDispositivos'
 import { usePorPartes } from '../../hooks/usePorPartes'
 import { VerMas } from '../../components/ui/VerMas'
 
@@ -197,7 +202,7 @@ function SkeletonTable() {
 }
 
 /** Empty state */
-function EmptyState({ onNew }) {
+function EmptyState({ onNew, onLimpiar }) {
   return (
     <div className="py-20 flex flex-col items-center gap-5 text-center px-4">
       <div className="relative">
@@ -211,9 +216,10 @@ function EmptyState({ onNew }) {
         </div>
       </div>
       <div className="max-w-xs">
-        <p className="text-lg font-semibold text-slate-700">Sin registros</p>
-        <p className="text-slate-400 text-sm mt-1.5">No se encontraron equipos con los filtros actuales.</p>
+        <p className="text-lg font-semibold text-slate-700">{onLimpiar ? 'Ninguna venta coincide' : 'Aún no hay ventas de equipos'}</p>
+        <p className="text-slate-500 text-sm mt-1.5">{onLimpiar ? 'Quita algún filtro o cambia la búsqueda.' : 'Registra la primera para verla aquí.'}</p>
       </div>
+      {onLimpiar && <button type="button" onClick={onLimpiar} className="min-h-[44px] px-4 rounded-xl border border-slate-300 text-sm font-semibold text-slate-700 hover:bg-slate-50">Limpiar filtros</button>}
       <button onClick={onNew} data-testid="empty-new-btn"
         className="iv-cta px-5 py-2.5 rounded-xl text-sm font-semibold text-white flex items-center gap-2">
         <Plus size={15} /> Nueva Venta de Equipo
@@ -539,6 +545,13 @@ function EquipoDrawer({
 ══════════════════════════════════════════════════════════════ */
 const faltaCosto = (venta) => !(Number(venta.costo) > 0)
 
+// Los mismos filtros de Análisis de Dispositivos, para que las dos páginas den igual
+const FILTROS = [
+  ['tipos', 'Equipo', 'Todos'], ['anios', 'Año', 'Todos'], ['meses', 'Mes', 'Todos'], ['medios', 'Medio de pago', 'Todos'],
+  ['cobros', 'Cobro', 'Todos'], ['garantias', 'Garantía', 'Todas'], ['estados', 'Estado', 'Todos'],
+]
+const opciones = (lista) => lista.map(v => ({ value: v, label: v.charAt(0).toUpperCase() + v.slice(1) }))
+
 export default function VentaDispositivosPage() {
   const { showToast } = useUi()
   const navigate  = useNavigate()
@@ -548,7 +561,8 @@ export default function VentaDispositivosPage() {
   const [error, setError]       = useState(null)
   const [search, setSearch]     = useState('')
   const [soloSinCosto, setSoloSinCosto] = useState(false)
-  useBusquedaInicial(q => { setSoloSinCosto(false); setSearch(q) })
+  const [filtros, setFiltros] = useState(() => filtrosIniciales('ventas-dispositivos', SIN_FILTROS))
+  useBusquedaInicial(q => { setSoloSinCosto(false); setFiltros(SIN_FILTROS); setSearch(q) })
   const [sortCol, setSortCol]   = useState('fecha')
   const [sortDir, setSortDir]   = useState('desc')
   const [explain, setExplain]   = useState(null)
@@ -667,7 +681,8 @@ export default function VentaDispositivosPage() {
     } catch (e) { console.error(e) }
   }
 
-  const openEdit = (row) => { setEditing(row); setInvSeleccionado(null); setForm({ ...EMPTY, ...row }); setShowForm(true) }
+  // La fila de la tabla trae datos de los filtros: se edita la venta original
+  const openEdit = (fila) => { const row = rows.find(r => r.idVM === fila.idVM) || fila; setEditing(row); setInvSeleccionado(null); setForm({ ...EMPTY, ...row }); setShowForm(true) }
 
   /* ── CRUD ── */
   const handleSubmit = async (e) => {
@@ -776,24 +791,18 @@ export default function VentaDispositivosPage() {
   }
 
   /* ── Search + sort ── */
-  // Misma regla que Análisis Financiero: sin costo, la ganancia sale inflada.
-  const cuantasSinCosto = useMemo(() => rows.filter(faltaCosto).length, [rows])
+  const preparadas = useMemo(() => prepararVentas(rows), [rows])
+  const listas = useMemo(() => opcionesVentas(preparadas), [preparadas])
+  const hayFiltros = Boolean(search) || soloSinCosto || Object.values(filtros).some(l => l.length > 0)
+  const limpiarFiltros = () => { setSearch(''); setSoloSinCosto(false); setFiltros(SIN_FILTROS) }
 
-  const searched = useMemo(() => {
-    const base = soloSinCosto ? rows.filter(faltaCosto) : rows
-    if (!search) return base
-    const s = search.toLowerCase()
-    return base.filter(r =>
-      (r.idVM || '').toLowerCase().includes(s) ||
-      (r.customerId || '').toString().toLowerCase().includes(s) ||
-      (r.nombre || '').toLowerCase().includes(s) ||
-      (r.apellido || '').toLowerCase().includes(s) ||
-      (r.tipoFire || '').toLowerCase().includes(s) ||
-      (r.idPantalla || '').toLowerCase().includes(s) ||
-      (r.sku || '').toLowerCase().includes(s) ||
-      (r.serial || '').toLowerCase().includes(s)
-    )
-  }, [rows, search, soloSinCosto])
+  const coinciden = useMemo(() => filtrarVentas(preparadas, filtros).filter(r => coincide(
+    [r.idVM, r.customerId, r.nombre, r.apellido, r.nickname, r.tipoFire, r._tipo, r.idPantalla, r.sku, r.serial], search)),
+  [preparadas, filtros, search])
+  // Misma regla que Análisis Financiero: sin costo, la ganancia sale inflada.
+  // Se cuentan dentro de lo filtrado: el número es lo que se verá al tocar el botón.
+  const cuantasSinCosto = useMemo(() => coinciden.filter(faltaCosto).length, [coinciden])
+  const searched = useMemo(() => (soloSinCosto ? coinciden.filter(faltaCosto) : coinciden), [coinciden, soloSinCosto])
 
   const stats = useMemo(() => {
     const total    = searched.length
@@ -805,7 +814,7 @@ export default function VentaDispositivosPage() {
     const utilidad       = ingresos - costoTotal
     const margenPct      = ingresos > 0 ? (utilidad / ingresos) * 100 : null
     const ticketPromedio = total > 0 ? ingresos / total : 0
-    const ventasConDeuda = searched.filter(r => r.debe === 'SI' && Number(r.saldoDebe) > 0)
+    const ventasConDeuda = searched.filter(debeVenta)
     const saldoPorCobrar = ventasConDeuda.reduce((s, r) => s + (Number(r.saldoDebe) || 0), 0)
     return {
       total, ingresos, firetv, onn,
@@ -920,10 +929,10 @@ export default function VentaDispositivosPage() {
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           <KpiCard icon={ShoppingCart} label="Total Equipos"    value={stats.total.toLocaleString()}  loading={loading}
             gradFrom="#6366f1" gradTo="#818cf8" delay={2}
-            sub={search ? 'Resultados filtrados' : 'Ventas totales'}
+            sub={hayFiltros ? 'Con los filtros elegidos' : 'Ventas totales'}
             onClick={() => setExplain({
               title: 'Total Equipos', value: stats.total.toLocaleString(), icon: ShoppingCart,
-              queEs: 'Cuántos dispositivos físicos (Fire TV, ONN…) se han vendido. Si hay búsqueda activa, refleja solo lo filtrado.',
+              queEs: 'Cuántos dispositivos físicos (Fire TV, ONN…) se han vendido. Si hay filtros o búsqueda, cuenta solo lo que coincide.',
               comoSeCalcula: 'Conteo de los registros de venta de equipos visibles en la tabla.',
               origen: 'Tabla de ventas de equipos. Las gráficas de tendencia viven en Análisis Dispositivos.',
               action: { label: 'Ver Análisis Dispositivos', onClick: () => navigate('/admin/analisis-dispositivos') },
@@ -1007,29 +1016,34 @@ export default function VentaDispositivosPage() {
 
         {/* ── SEARCH + TABLE ── */}
         <div className="iv-a4">
-          {/* Search bar */}
-          <div className="flex flex-wrap items-center gap-3 mb-4">
-            <div className="relative flex-1 min-w-[14rem] max-w-sm">
-              <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
-              <input type="search" placeholder="Buscar por ID, nombre, equipo, serial…"
-                value={search} onChange={e => setSearch(e.target.value)}
-                data-testid="search-input"
-                className="iv-search w-full pl-9 pr-4 py-2.5 rounded-xl border border-slate-200
-                           bg-white text-sm text-slate-700 placeholder:text-slate-400 transition-shadow" />
+          <div className="mb-4 rounded-2xl border border-ui-border bg-white p-3 sm:p-4 shadow-sm">
+            <div className="flex flex-wrap items-center gap-3 mb-3">
+              <div className="relative flex-1 min-w-[14rem] max-w-xl">
+                <Search size={15} aria-hidden="true" className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                <input type="search" aria-label="Buscar ventas de equipos" placeholder="Cliente, equipo, serial o pantalla"
+                  value={search} onChange={e => setSearch(e.target.value)}
+                  data-testid="search-input"
+                  className="iv-search w-full min-h-[44px] pl-9 pr-4 py-2 rounded-lg border border-ui-border
+                             bg-white text-sm text-slate-700 placeholder:text-slate-500 transition-shadow" />
+              </div>
+              {!loading && (cuantasSinCosto > 0 || soloSinCosto) && (
+                <button type="button" aria-pressed={soloSinCosto} onClick={() => setSoloSinCosto(v => !v)}
+                  title="Ventas sin costo registrado: su ganancia sale más alta de lo real"
+                  className={`inline-flex min-h-[44px] items-center gap-1.5 px-3 rounded-lg border text-sm font-medium whitespace-nowrap transition-colors ${
+                    soloSinCosto ? 'bg-amber-500 border-amber-500 text-slate-900' : 'bg-white border-amber-300 text-amber-800 hover:bg-amber-50'}`}>
+                  <AlertTriangle size={14} aria-hidden="true" /> Sin costo ({cuantasSinCosto.toLocaleString('es-CO')})
+                </button>
+              )}
             </div>
-            {!loading && (cuantasSinCosto > 0 || soloSinCosto) && (
-              <button type="button" aria-pressed={soloSinCosto} onClick={() => setSoloSinCosto(v => !v)}
-                title="Ventas sin costo registrado: su ganancia sale más alta de lo real"
-                className={`inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl border text-sm font-medium whitespace-nowrap transition-colors ${
-                  soloSinCosto ? 'bg-amber-500 border-amber-500 text-slate-900' : 'bg-white border-amber-300 text-amber-800 hover:bg-amber-50'}`}>
-                <AlertTriangle size={14} aria-hidden="true" /> Sin costo ({cuantasSinCosto.toLocaleString('es-CO')})
-              </button>
-            )}
-            {!loading && (
-              <span className="text-xs text-slate-400 whitespace-nowrap">
-                {filtered.length.toLocaleString()} de {rows.length.toLocaleString()} registros
-              </span>
-            )}
+            <FiltrosPagina modulo="ventas-dispositivos" valores={filtros} vacios={SIN_FILTROS} onLimpiar={limpiarFiltros} columnas={7} busqueda={Boolean(search) || soloSinCosto}
+              estado={loading ? 'Cargando…' : hayFiltros
+                ? <>Mostrando <strong className="tabular-nums">{filtered.length.toLocaleString('es-CO')}</strong> de <strong className="tabular-nums">{rows.length.toLocaleString('es-CO')}</strong> ventas. Las tarjetas y el Excel usan este filtro.</>
+                : <><strong className="tabular-nums">{rows.length.toLocaleString('es-CO')}</strong> ventas, sin filtros.</>}>
+              {FILTROS.map(([campo, label, placeholder]) => (
+                <MultiSelect key={campo} label={label} placeholder={placeholder} options={opciones(listas[campo])}
+                  selected={filtros[campo]} onChange={(valor) => setFiltros(f => ({ ...f, [campo]: valor }))} />
+              ))}
+            </FiltrosPagina>
           </div>
 
           {/* Table card */}
@@ -1050,13 +1064,13 @@ export default function VentaDispositivosPage() {
                   ? (soloSinCosto && cuantasSinCosto === 0
                     ? (
                       <div className="py-16 text-center">
-                        <p className="text-slate-600 text-sm">Todas las ventas ya tienen costo registrado.</p>
+                        <p className="text-slate-600 text-sm">Todas las ventas que buscas ya tienen costo registrado.</p>
                         <button onClick={() => setSoloSinCosto(false)} className="mt-4 px-4 py-2 rounded-xl border border-slate-200 text-sm text-slate-600 hover:bg-slate-50 transition-colors">
                           Ver todas las ventas
                         </button>
                       </div>
                     )
-                    : <EmptyState onNew={openNew} />)
+                    : <EmptyState onNew={openNew} onLimpiar={hayFiltros ? limpiarFiltros : null} />)
                   : (
                     <>
                       <div className="overflow-auto md:max-h-[36rem] [&::-webkit-scrollbar]:h-2.5 [&::-webkit-scrollbar]:w-2.5

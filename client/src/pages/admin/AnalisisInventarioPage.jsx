@@ -15,7 +15,7 @@ import { DataTable } from '../../components/ui/DataTable'
 import { Panel, SelectorMedida } from '../../components/ui/Panel'
 import { fmtPesosCorto, fmtPct, nombreMes } from './pagos/lecturas'
 import { resumenInventario } from './inventario/resumenInventario'
-import { filtrarInventario, opcionesFiltros, porEstado, porReferencia, porProveedor, porMes, antiguedadBodega, composicionCosto, SIN_FECHA } from './inventario/analisisInventario'
+import { prepararInventario, filtrarInventario, opcionesFiltros, porEstado, porReferencia, porProveedor, porMes, antiguedadBodega, composicionCosto, SIN_FECHA } from './inventario/analisisInventario'
 import { Torta, ExistenciasPorReferencia, CapitalYGanancia, Ranking, ComprasYVentas, Antiguedad, Vacio } from './inventario/GraficasInventario'
 import { filtrosIniciales } from '../../utils/filtrosGuardados'
 import { sumaDe, total } from '../../utils/totales'
@@ -53,7 +53,7 @@ export default function AnalisisInventarioPage() {
 
   useEffect(() => {
     api.get('/admin/inventario-equipos')
-      .then(r => setInventario(r.data))
+      .then(r => setInventario(prepararInventario(r.data)))
       .catch(err => setError(err.response?.data?.error || err.message))
       .finally(() => setLoading(false))
   }, [])

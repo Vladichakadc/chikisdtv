@@ -3,6 +3,8 @@ import { createPortal } from 'react-dom'
 import { ChevronDown, Check } from 'lucide-react'
 import { cn } from '../../utils/cn'
 
+const ALTO = 264 // lo más alta que se abre la lista, en px
+
 // Dropdown de selección múltiple con checkboxes — mismo lenguaje visual que
 // Input/Select. `selected` vacío significa "todos" (sin filtro aplicado),
 // igual que la opción "todos" de los <select> nativos que reemplaza.
@@ -21,7 +23,9 @@ export function MultiSelect({ label, options, selected = [], onChange, placehold
   const updateRect = useCallback(() => {
     if (!wrapperRef.current) return
     const r = wrapperRef.current.getBoundingClientRect()
-    setRect({ top: r.bottom, left: r.left, width: r.width })
+    // Sin espacio debajo (al final de la pantalla del celular) se abre hacia arriba
+    const abajo = window.innerHeight - r.bottom, arriba = abajo < ALTO && r.top > abajo
+    setRect({ ...(arriba ? { bottom: window.innerHeight - r.top + 4 } : { top: r.bottom + 4 }), maxHeight: Math.min(ALTO, (arriba ? r.top : abajo) - 12), left: r.left, width: r.width })
   }, [])
 
   useLayoutEffect(() => {
@@ -83,8 +87,8 @@ export function MultiSelect({ label, options, selected = [], onChange, placehold
           ref={panelRef}
           role="group"
           aria-label={label || placeholder}
-          style={{ position: 'fixed', top: rect.top + 4, left: rect.left, width: rect.width }}
-          className="t-menu z-[90] max-h-64 overflow-y-auto rounded-lg border border-ui-border bg-white shadow-lg py-1"
+          style={{ position: 'fixed', ...rect }}
+          className="t-menu z-[90] overflow-y-auto rounded-lg border border-ui-border bg-white shadow-lg py-1"
         >
           {selected.length > 0 && (
             <button

@@ -16,7 +16,10 @@ import { cn } from '../../utils/cn'
 import { todayStr } from '../../utils/dateUtils'
 import { KpiCard } from '../../components/ui/KpiCard'
 import SubirExcelModal from './inventario/SubirExcelModal'
-import { GuardarFiltros } from '../../components/ui/GuardarFiltros'
+import { FiltrosPagina } from '../../components/ui/FiltrosPagina'
+import { prepararInventario, filtrarInventario, opcionesFiltros, referenciaDe, SIN_FECHA } from './inventario/analisisInventario'
+import { nombreMes } from './pagos/lecturas'
+import { coincide } from '../../utils/equipos'
 import { filtrosIniciales } from '../../utils/filtrosGuardados'
 import { useBusquedaInicial } from '../../hooks/useBusquedaInicial'
 
@@ -68,8 +71,12 @@ const EMPTY_INV = {
 }
 
 // Cada pestaña guarda sus propios filtros
-const VACIOS_INV = { estados: [], referencias: [] }
+const VACIOS_INV = { estados: [], referencias: [], proveedores: [], meses: [] }
 const VACIOS_CLIENTE = { tipos: [], activo: [] }
+const opciones = (lista) => lista.map(v => ({ value: v, label: v }))
+const TIPOS_CLIENTE = opciones(['Smart TV', 'PC', 'Celular', 'Tablet', 'Otro'])
+const ACTIVO = [{ value: 'true', label: 'Activos' }, { value: 'false', label: 'Inactivos' }]
+const mesCompra = (m) => ({ value: m, label: m === SIN_FECHA ? m : nombreMes(m) })
 
 export default function DevicesPage() {
   const { showToast } = useUi()
@@ -94,28 +101,18 @@ export default function DevicesPage() {
   const [loadingTrm, setLoadingTrm] = useState(false)
   const [invSeries, setInvSeries] = useState([''])
 
-  // Arrays vacíos = "todos" (sin filtro). Selección múltiple: se puede filtrar
-  // por varios valores a la vez (ej. "En Bodega" + "En Garantía").
-  const [inicial] = useState(() => ({ ...filtrosIniciales('inventario-equipos', VACIOS_INV), ...filtrosIniciales('equipos-cliente', VACIOS_CLIENTE) }))
-  const [filterTipo, setFilterTipo] = useState(inicial.tipos)
-  const [filterActivo, setFilterActivo] = useState(inicial.activo)
-  const [filterEstadoInv, setFilterEstadoInv] = useState(inicial.estados)
-  const [filterRefInv, setFilterRefInv] = useState(inicial.referencias)
+  // Listas vacías = "todos". Se puede elegir varios valores a la vez
+  // (ej. "En Bodega" + "En Garantía").
+  const [filtrosInv, setFiltrosInv] = useState(() => filtrosIniciales('inventario-equipos', VACIOS_INV))
+  const [filtrosCliente, setFiltrosCliente] = useState(() => filtrosIniciales('equipos-cliente', VACIOS_CLIENTE))
   const [search, setSearch] = useState('')
-  useBusquedaInicial(q => { setTab('inventario'); setFilterEstadoInv([]); setFilterRefInv([]); setSearch(q) })
-
-  const estadosInv = useMemo(
-    () => [...new Set(inventario.map(estadoVisible))],
-    [inventario]
-  )
-
-  const referenciasInv = useMemo(
-    () => [...new Set(inventario.map(r => (r.descripcion || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es')),
-    [inventario]
-  )
+  useBusquedaInicial(q => { setTab('inventario'); setFiltrosInv(VACIOS_INV); setSearch(q) })
+  const ponerInv = (campo) => (valor) => setFiltrosInv(f => ({ ...f, [campo]: valor }))
+  const ponerCliente = (campo) => (valor) => setFiltrosCliente(f => ({ ...f, [campo]: valor }))
+  const listasInv = useMemo(() => opcionesFiltros(inventario), [inventario])
 
   const refColor = useMemo(() => {
-    const refs = [...new Set(inventario.map(r => (r.descripcion || 'Sin referencia').trim()))].sort()
+    const refs = [...new Set(inventario.map(referenciaDe))].sort()
     const map = {}
     refs.forEach((ref, i) => { map[ref] = REF_COLORS[i % REF_COLORS.length] })
     return map
@@ -133,65 +130,52 @@ export default function DevicesPage() {
     }
   }, [invForm.costoUniCOP, invForm.cantidad, invForm.precioSugerido])
 
-  const filteredInventario = useMemo(() => {
-    return inventario.filter(r => {
-      if (filterEstadoInv.length > 0 && !filterEstadoInv.includes(estadoVisible(r))) return false
-      if (filterRefInv.length > 0 && !filterRefInv.includes((r.descripcion || '').trim())) return false
-      if (search) {
-        const s = search.toLowerCase()
-        if (!((r.descripcion || '').toLowerCase().includes(s) ||
-              (r.serie || '').toLowerCase().includes(s) ||
-              (r.proveedor || '').toLowerCase().includes(s) ||
-              (r.idInventario || '').toLowerCase().includes(s))) return false
-      }
-      return true
-    })
-  }, [inventario, filterEstadoInv, filterRefInv, search])
+  const filteredInventario = useMemo(() => filtrarInventario(inventario, filtrosInv).filter(r => coincide(
+    [r.idInventario, r.descripcion, r._ref, r.serie, r.proveedor, r.venta?.nombre, r.venta?.apellido, r.venta?.nickname, r.venta?.idVM], search)),
+  [inventario, filtrosInv, search])
 
-  const filteredDevices = useMemo(() => {
-    return devices.filter(d => {
-      if (filterTipo.length > 0 && !filterTipo.includes(d.tipo)) return false;
-      if (filterActivo.length && !filterActivo.includes(String(d.activo))) return false;
-      if (search) {
-        const s = search.toLowerCase();
-        if (!((d.nombre || '').toLowerCase().includes(s) || (d.mac || '').toLowerCase().includes(s) || (d.client?.name || '').toLowerCase().includes(s))) return false;
-      }
-      return true;
-    });
-  }, [devices, filterTipo, filterActivo, search])
+  const filteredDevices = useMemo(() => devices.filter(d =>
+    (!filtrosCliente.tipos.length || filtrosCliente.tipos.includes(d.tipo))
+    && (!filtrosCliente.activo.length || filtrosCliente.activo.includes(String(!!d.activo)))
+    && coincide([d.nombre, d.mac, d.client?.name], search)),
+  [devices, filtrosCliente, search])
 
   // Las tarjetas se calculan sobre lo filtrado: siempre coinciden con la tabla
   const invStats = useMemo(() => resumenInventario(filteredInventario), [filteredInventario])
   const stats = useMemo(() => resumenDispositivos(filteredDevices), [filteredDevices])
 
-  const hayFiltros = Boolean(search) || (tab === 'inventario'
-    ? filterEstadoInv.length > 0 || filterRefInv.length > 0
-    : filterTipo.length > 0 || filterActivo.length > 0)
+  const hayFiltros = Boolean(search) || Object.values(tab === 'inventario' ? filtrosInv : filtrosCliente).some(l => l.length > 0)
   const [mostrados, totalFilas] = tab === 'inventario'
     ? [filteredInventario.length, inventario.length]
     : [filteredDevices.length, devices.length]
 
   const limpiarFiltros = () => {
     setSearch('')
-    if (tab === 'inventario') { setFilterEstadoInv([]); setFilterRefInv([]) }
-    else { setFilterTipo([]); setFilterActivo([]) }
+    if (tab === 'inventario') setFiltrosInv(VACIOS_INV)
+    else setFiltrosCliente(VACIOS_CLIENTE)
   }
 
   const load = async () => {
     setLoading(true)
-    const [d, c, s, inv, refs] = await Promise.all([
-      api.get('/admin/devices'),
-      api.get('/admin/clients'),
-      api.get('/admin/subscriptions'),
-      api.get('/admin/inventario-equipos'),
-      api.get('/admin/inventario-equipos/referencias').catch(() => ({ data: { referencias: [] } }))
-    ])
-    setDevices(d.data)
-    setClients(c.data.filter((x) => x.role === 'user'))
-    setSubs(s.data)
-    setInventario(inv.data)
-    setReferencias(refs.data.referencias || [])
-    setLoading(false)
+    try {
+      const [d, c, s, inv, refs] = await Promise.all([
+        api.get('/admin/devices'),
+        api.get('/admin/clients'),
+        api.get('/admin/subscriptions'),
+        api.get('/admin/inventario-equipos'),
+        api.get('/admin/inventario-equipos/referencias').catch(() => ({ data: { referencias: [] } }))
+      ])
+      setDevices(d.data)
+      setClients(c.data.filter((x) => x.role === 'user'))
+      setSubs(s.data)
+      setInventario(prepararInventario(inv.data))
+      setReferencias(refs.data.referencias || [])
+    } catch (e) {
+      // Sin esto la página se quedaba en “Cargando datos…” para siempre
+      showToast(e.response?.data?.error || 'No se pudo cargar el inventario. Revisa la conexión y baja la página para intentar otra vez.', 'error')
+    } finally {
+      setLoading(false)
+    }
   }
 
   // TRM del día: se consulta al abrir la sección de costos de importación y se
@@ -435,7 +419,7 @@ export default function DevicesPage() {
       key: 'descripcion', label: 'Referencia',
       render: (r) => (
         <span className="flex items-center gap-2 font-medium text-brand-accent whitespace-nowrap">
-          <span className="h-2.5 w-2.5 rounded-full flex-shrink-0" style={{ backgroundColor: refColor[(r.descripcion || 'Sin referencia').trim()] || '#94a3b8' }} />
+          <span className="h-2.5 w-2.5 rounded-full flex-shrink-0" style={{ backgroundColor: refColor[referenciaDe(r)] || '#94a3b8' }} />
           {r.descripcion || '—'}
         </span>
       )
@@ -577,70 +561,41 @@ export default function DevicesPage() {
         </div>
       )}
 
-      <div className="flex flex-col sm:flex-row gap-4 mb-4 dev-a2">
-        <div className="relative flex-1 max-w-md">
-          <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+      <div className="dev-a2 mb-4 rounded-2xl border border-ui-border bg-white p-3 sm:p-4 shadow-sm">
+        <div className="relative mb-3 max-w-xl">
+          <Search size={18} aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
           <input
-            type="text"
-            placeholder={tab === 'inventario' ? 'Buscar por descripción, serie o proveedor...' : 'Buscar por cliente, dispositivo o MAC...'}
+            type="search"
+            aria-label="Buscar equipos"
+            placeholder={tab === 'inventario' ? 'Referencia, serie, proveedor o cliente' : 'Cliente, dispositivo o MAC'}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-10 pr-4 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-400 outline-none transition shadow-sm"
+            className="w-full min-h-[44px] pl-10 pr-4 py-2 border border-ui-border rounded-lg focus:ring-2 focus:ring-indigo-400 outline-none transition shadow-sm"
           />
         </div>
-        {tab === 'inventario' ? (
-          <>
-            <div className="w-full sm:w-56">
-              <MultiSelect
-                placeholder="Todos los estados"
-                options={estadosInv.map((e) => ({ value: e, label: e }))}
-                selected={filterEstadoInv}
-                onChange={setFilterEstadoInv}
-              />
-            </div>
-            <div className="w-full sm:w-56">
-              <MultiSelect
-                placeholder="Todas las referencias"
-                options={referenciasInv.map((r) => ({ value: r, label: r }))}
-                selected={filterRefInv}
-                onChange={setFilterRefInv}
-              />
-            </div>
-            <GuardarFiltros key="inv" modulo="inventario-equipos" valores={{ estados: filterEstadoInv, referencias: filterRefInv }} vacios={VACIOS_INV} />
-          </>
-        ) : (
-          <>
-            <div className="w-full sm:w-56">
-              <MultiSelect
-                placeholder="Todos los tipos"
-                options={[
-                  { value: 'Smart TV', label: 'Smart TV' },
-                  { value: 'PC', label: 'PC' },
-                  { value: 'Celular', label: 'Celular' },
-                  { value: 'Tablet', label: 'Tablet' },
-                  { value: 'Otro', label: 'Otro' },
-                ]}
-                selected={filterTipo}
-                onChange={setFilterTipo}
-              />
-            </div>
-            <div className="w-full sm:w-48">
-              <MultiSelect placeholder="Todos los estados" selected={filterActivo} onChange={setFilterActivo}
-                options={[{ value: 'true', label: 'Activos' }, { value: 'false', label: 'Inactivos' }]} />
-            </div>
-            <GuardarFiltros key="cliente" modulo="equipos-cliente" valores={{ tipos: filterTipo, activo: filterActivo }} vacios={VACIOS_CLIENTE} />
-          </>
-        )}
+        {/* `key`: cada pestaña tiene sus propios filtros guardados */}
+        <FiltrosPagina key={tab} {...(tab === 'inventario'
+          ? { modulo: 'inventario-equipos', valores: filtrosInv, vacios: VACIOS_INV }
+          : { modulo: 'equipos-cliente', valores: filtrosCliente, vacios: VACIOS_CLIENTE })}
+          columnas={4} busqueda={Boolean(search)} onLimpiar={limpiarFiltros}
+          estado={loading ? 'Cargando…' : hayFiltros
+            ? <>Mostrando <strong className="tabular-nums">{mostrados}</strong> de <strong className="tabular-nums">{totalFilas}</strong> registros. Las tarjetas usan este filtro.</>
+            : <><strong className="tabular-nums">{totalFilas}</strong> registros, sin filtros.</>}>
+          {tab === 'inventario' ? (
+            <>
+              <MultiSelect label="Estado" placeholder="Todos" options={opciones(listasInv.estados)} selected={filtrosInv.estados} onChange={ponerInv('estados')} />
+              <MultiSelect label="Referencia" placeholder="Todas" options={opciones(listasInv.referencias)} selected={filtrosInv.referencias} onChange={ponerInv('referencias')} />
+              <MultiSelect label="Proveedor" placeholder="Todos" options={opciones(listasInv.proveedores)} selected={filtrosInv.proveedores} onChange={ponerInv('proveedores')} />
+              <MultiSelect label="Mes de compra" placeholder="Todos" options={listasInv.meses.map(mesCompra)} selected={filtrosInv.meses} onChange={ponerInv('meses')} />
+            </>
+          ) : (
+            <>
+              <MultiSelect label="Tipo" placeholder="Todos" options={TIPOS_CLIENTE} selected={filtrosCliente.tipos} onChange={ponerCliente('tipos')} />
+              <MultiSelect label="Estado" placeholder="Todos" options={ACTIVO} selected={filtrosCliente.activo} onChange={ponerCliente('activo')} />
+            </>
+          )}
+        </FiltrosPagina>
       </div>
-
-      {hayFiltros && !loading && (
-        <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 mb-4 text-sm text-slate-600">
-          <span>Mostrando <strong className="tabular-nums">{mostrados}</strong> de <strong className="tabular-nums">{totalFilas}</strong> registros. Las tarjetas reflejan este filtro.</span>
-          <button type="button" onClick={limpiarFiltros} className="inline-flex items-center gap-1 font-semibold text-indigo-600 hover:underline">
-            <X size={14} /> Limpiar filtros
-          </button>
-        </div>
-      )}
 
       <Card className="overflow-hidden">
         <CardBody className="p-0">

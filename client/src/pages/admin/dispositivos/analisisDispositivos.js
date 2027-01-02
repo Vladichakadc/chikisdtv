@@ -1,6 +1,7 @@
 // Cálculos del Análisis de Dispositivos (ventas de equipos). Reciben las ventas
 // ya filtradas. Una venta = un equipo, igual que en Venta de Equipos.
 import { todayStr } from '../../../utils/dateUtils'
+import { claveEquipo, unificarNombres } from '../../../utils/equipos'
 import { medioDe } from '../pagos/resumenPagos'
 
 const num = (v) => Number(v) || 0
@@ -8,16 +9,9 @@ const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', '
 export const SIN_FECHA = 'Sin fecha'
 export const SIN_TIPO = 'No especificado'
 
-// Mismo criterio del servidor (inventarioEquipos.js): nombres históricos que
-// son el mismo equipo físico ("Fire TV 4KMAX" = "Fire TV 4K MAX")
-const ALIAS = {
-  watchonn4kchina: 'watchonnchina', firetvstickhd: 'firetvhd', firetvsticklite: 'firetvlite',
-  firetvstick4k: 'firetv4k', firetvstick4kmax: 'firetv4kmax',
-}
-function canon(nombre) {
-  const base = String(nombre || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '')
-  return ALIAS[base] || base
-}
+// “ACTIVO” y “activo” son el mismo estado
+const capital = (t) => { const s = String(t || '').trim(); return s.charAt(0).toUpperCase() + s.slice(1).toLowerCase() }
+export const debeVenta = (v) => v.debe === 'SI' && num(v.saldoDebe) > 0
 
 // Mes de la venta (AAAA-MM): de la fecha; si falta, de los campos año y mes
 export function mesVenta(v) {
@@ -35,34 +29,27 @@ const MARCAS = [
 
 // Agrega a cada venta los datos con los que se filtra y agrupa
 export function prepararVentas(ventas) {
-  const nombres = new Map()
-  for (const v of ventas) {
-    const nombre = String(v.tipoFire || '').trim()
-    const c = canon(nombre)
-    if (!c) continue
-    if (!nombres.has(c)) nombres.set(c, new Map())
-    nombres.get(c).set(nombre, (nombres.get(c).get(nombre) || 0) + 1)
-  }
-  // Se muestra la forma más usada de escribir cada equipo
-  const etiqueta = new Map([...nombres].map(([c, m]) => [c, [...m].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'es'))[0][0]]))
+  const tipo = unificarNombres(ventas.map(v => v.tipoFire), SIN_TIPO)
   return ventas.map(v => {
-    const c = canon(v.tipoFire)
+    const c = claveEquipo(v.tipoFire)
     const ym = mesVenta(v)
     return {
       ...v,
-      _tipo: etiqueta.get(c) || SIN_TIPO,
+      _tipo: tipo(v.tipoFire),
       _marca: MARCAS.find(m => m.es(c)).nombre,
       _ym: ym,
       _anio: ym ? ym.slice(0, 4) : SIN_FECHA,
       _mes: ym ? MESES[Number(ym.slice(5)) - 1] : SIN_FECHA,
       _medio: medioDe(v.medioPago),
-      _estado: String(v.estado || '').trim() || 'Sin estado',
-      _garantia: v.garantia === 'SI' ? 'Vigente' : 'Vencida',
+      _estado: capital(v.estado) || 'Sin estado',
+      // Sin fecha de venta no se sabe si venció
+      _garantia: v.garantia === 'SI' ? 'Vigente' : ym ? 'Vencida' : SIN_FECHA,
+      _cobro: debeVenta(v) ? 'Debe' : 'Al día',
     }
   })
 }
 
-const CAMPOS = { tipos: '_tipo', anios: '_anio', meses: '_mes', medios: '_medio', estados: '_estado', garantias: '_garantia' }
+const CAMPOS = { tipos: '_tipo', anios: '_anio', meses: '_mes', medios: '_medio', estados: '_estado', garantias: '_garantia', cobros: '_cobro' }
 export const SIN_FILTROS = Object.fromEntries(Object.keys(CAMPOS).map(k => [k, []]))
 
 export const filtrarVentas = (ventas, filtros) =>
@@ -78,7 +65,8 @@ export function opcionesVentas(ventas) {
     meses: unicos('_mes').sort((a, b) => orden(a) - orden(b)),
     medios: alfabetico('_medio'),
     estados: alfabetico('_estado'),
-    garantias: unicos('_garantia').sort().reverse(),
+    garantias: ['Vigente', 'Vencida', SIN_FECHA].filter(g => ventas.some(v => v._garantia === g)),
+    cobros: alfabetico('_cobro'),
   }
 }
 
@@ -86,7 +74,7 @@ export function resumenVentas(ventas) {
   const suma = (campo) => ventas.reduce((s, v) => s + num(v[campo]), 0)
   const ingresos = suma('precioVenta')
   const costo = suma('costo')
-  const conDeuda = ventas.filter(v => v.debe === 'SI' && num(v.saldoDebe) > 0)
+  const conDeuda = ventas.filter(debeVenta)
   return {
     total: ventas.length,
     activos: ventas.filter(v => v._estado === 'Activo').length,
@@ -130,7 +118,7 @@ export function porMarca(ventas) {
   return MARCAS.map(({ nombre, color }) => ({ ...grupos.find(g => g.nombre === nombre), nombre, color })).filter(m => m.unidades > 0)
 }
 
-export const porGarantia = (ventas) => [['Vigente', '#0b7a55'], ['Vencida', '#94a3b8']]
+export const porGarantia = (ventas) => [['Vigente', '#0b7a55'], ['Vencida', '#94a3b8'], [SIN_FECHA, '#cbd5e1']]
   .map(([nombre, color]) => ({ nombre, color, valor: ventas.filter(v => v._garantia === nombre).length }))
   .filter(g => g.valor > 0)
 
