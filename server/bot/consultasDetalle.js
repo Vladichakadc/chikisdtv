@@ -4,6 +4,8 @@ const { CuentaPadre, TablaCliente, Client, Venta, VentaEquipo, FallaCuenta, BotP
 const { familiaPlan, medioNormal } = require('../services/analisisPagos');
 const { analisisFinanciero } = require('../services/finanzas');
 const { nombreCompleto } = require('../services/fallasCuenta');
+const { conLinea, equiposVendidos } = require('../services/lineas');
+const { todayStr } = require('../utils/dateUtils');
 const { esPago } = require('../utils/ingresos');
 const { calcDias, varianteDe } = require('../utils/planificadorAlerta');
 const { enCache } = require('../utils/cacheDashboard');
@@ -13,6 +15,7 @@ const { porCliente, conPantallas, cuantasPantallas, nPantallas, nClientes } = re
 const { codigosDe, lugarDe } = require('./reglas');
 const { guia } = require('./guia');
 const { conBarras } = require('./graficos');
+const { lineaDe } = require('./linea');
 const { medioDicho } = require('./medios');
 const { plano, dias, cop, vence, recortar, ruta } = require('./texto');
 
@@ -93,6 +96,23 @@ const consultasDetalle = {
     }
     const cero = l.filter(v => !num(v.precioVenta)).length;
     return { texto: `${mayus(cuando)} hubo ${n(l.length, uno, varios)} de licencias${con}, de ${nClientes(gente)}, por ${cop(total)}.${cero && cero < l.length ? ` ${n(cero, 'está', 'están')} en $0.` : ''}${usd}`, ...recortar(filas), enlaces, sugerencias: dicho.dicho ? ['¿Y ayer?', '¿Y el mes pasado?'] : undefined };
+  },
+
+  // "¿a nombre de quién fue la venta de hoy?": cada venta con su cliente, licencias y
+  // equipos. Sin decir cuándo, la última
+  async ventas_quien(texto) {
+    const t = plano(texto), p = periodoDe(texto), plan = planDe(texto), linea = lineaDe(texto), hoy = todayStr(), enlaces = enlace('Abrir Pagos', '/admin/payments');
+    const licencias = (await ventas()).map(v => ({ ...v, que: txt(v.tipoPlan) || 'Licencia', plan: familiaPlan(v.tipoPlan) })), equipos = (await equiposVendidos()).map(v => ({ ...v, que: v.tipoFire || 'Equipo', plan: null }));
+    const todas = conLinea(linea, licencias, equipos).filter(v => v.fecha && v.fecha.slice(0, 10) <= hoy), medio = medioDicho(t, todas);
+    const sirven = todas.filter(v => (!plan || v.plan === plan) && (!medio || plano(medioNormal(v.medioPago)) === plano(medio))).sort((a, b) => b.fecha.localeCompare(a.fecha));
+    const quien = (v) => nombreCompleto(v) || v.nickname || 'un cliente sin nombre', dia = (v) => v.fecha.slice(0, 10), datos = (v) => [v.que, cop(v.precioVenta), txt(v.medioPago) && medioNormal(v.medioPago)].filter(Boolean).join(' · ');
+    const de = `${plan ? ` de plan ${plan.toLowerCase()}` : ''}${linea === 'equipos' ? ' de equipos' : ''}${medio ? ` por ${medio}` : ''}`, l = p.dicho ? sirven.filter(v => enPeriodo(p, v.fecha)) : sirven.slice(0, 1), u = sirven[0];
+    if (!u) return { texto: `No hay ventas${de} registradas.`, enlaces };
+    if (!l.length) return { texto: `No hay ventas${de} registradas ${cuandoEs(p)}. La última fue a nombre de ${quien(u)}, el ${dia(u)}: ${datos(u)}.`, enlaces, sugerencias: ['¿Y ayer?', '¿Y este mes?'] };
+    const filas = recortar(l.map(v => fila(quien(v), `${datos(v)} · ${dia(v)}`, ruta(v.customerId)))), sugerencias = p.dicho ? ['¿Y ayer?', '¿Y esta semana?'] : undefined;
+    if (l.length === 1) return { texto: `${p.dicho ? `${mayus(cuandoEs(p))} hubo una venta${de}, a` : `La última venta${de} fue a`} nombre de ${quien(l[0])}: ${datos(l[0])}${p.dicho && p.desde === p.hasta ? '' : `, el ${dia(l[0])}`}.`, ...filas, enlaces, sugerencias };
+    const gente = [...new Map(l.map(v => [quienPaga(v), quien(v)])).values()], total = cop(l.reduce((s, v) => s + num(v.precioVenta), 0));
+    return { texto: `${mayus(cuandoEs(p))} hubo ${l.length} ventas${de} por ${total}, ${gente.length === 1 ? `todas a nombre de ${gente[0]}` : gente.length <= 4 ? `a nombre de ${gente.slice(0, -1).join(', ')} y ${gente.at(-1)}` : `de ${nClientes(gente.length)}`}.`, ...filas, enlaces, sugerencias };
   },
 
   async por_plan(texto) {

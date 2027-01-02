@@ -17,7 +17,7 @@ module.exports = [
   ['quien me quedo mal con la plata', 'deudas'], ['total de lo que me deben', 'deudas'],
   ['quien debe mas', 'deudas'], ['a quien le tengo que cobrar', 'deudas|tareas|por_vencer|vencidas'],
   // Pagos
-  ['quien consigno hoy', 'pagos_lista'], ['me entro algun pago ayer', 'pagos_lista|finanzas'],
+  ['quien consigno hoy', 'pagos_lista'], ['a nombre de quien fue la venta de hoy', 'ventas_quien'], ['a quien le vendi ayer', 'ventas_quien'], ['me entro algun pago ayer', 'pagos_lista|finanzas'],
   ['cuales fueron los ultimos que pagaron', 'pagos_lista'], ['muestrame lo que pagaron por nequi este mes', 'pagos_lista|medios_pago'],
   ['cuanto me llego por bancolombia', 'medios_pago|pagos_lista|explorar'], ['la gente me paga mas por nequi o por bancolombia', 'medios_pago'],
   ['cuantas renovaciones hice este mes', 'pagos_lista'], ['quien fue el ultimo en pagar', 'pagos_lista'],

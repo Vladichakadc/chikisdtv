@@ -44,7 +44,7 @@ function leerContexto(c, consultas) {
 }
 
 // Las que cambian de respuesta con otro período
-const CON_PERIODO = new Set(['por_vencer', 'cuentas_padre', 'por_cobrar', 'finanzas', 'bajas', 'motivos_baja', 'ventas_equipos', 'nuevos', 'medios_pago', 'planes_vendidos', 'mejores_clientes', 'explicar', 'pagos_lista', 'fallas_resumen', 'investigar', 'recargas_hechas', 'margen', 'lineas', 'historial', 'contactos', 'accesos_claves', 'ofertas', 'ventas_dia', 'fallas_equipo', 'fallas_lugar', 'fallas_resueltas', 'recuperados', 'ingresos_pais', 'tasa_renovacion', 'tasa_recuperacion', 'calendario', 'cascada']);
+const CON_PERIODO = new Set(['por_vencer', 'cuentas_padre', 'por_cobrar', 'finanzas', 'bajas', 'motivos_baja', 'ventas_equipos', 'nuevos', 'medios_pago', 'planes_vendidos', 'mejores_clientes', 'explicar', 'pagos_lista', 'ventas_quien', 'fallas_resumen', 'investigar', 'recargas_hechas', 'margen', 'lineas', 'historial', 'contactos', 'accesos_claves', 'ofertas', 'ventas_dia', 'fallas_equipo', 'fallas_lugar', 'fallas_resueltas', 'recuperados', 'ingresos_pais', 'tasa_renovacion', 'tasa_recuperacion', 'calendario', 'cascada']);
 const RELLENO = new Set('y e a al de del el la los las en para por entonces que tal pero ahora solo tambien fue es era son este esta ese esa cuanto cuantos como mejor'.split(' '));
 const PERIODO = new Set([...MESES, ...'hoy ayer manana pasado anterior semana quincena mes meses ano anos dia dias proximo proxima proximos proximas ultimo ultimos ultimas antes total siempre dos tres cuatro cinco seis quince treinta sesenta noventa semanas anos quincenas viene entrante siguiente lunes martes miercoles jueves viernes sabado domingo'.split(' ')]);
 // "te dije 90 días", "no, era noviembre": corrige lo anterior; lo que queda es el dato
