@@ -829,7 +829,7 @@ export default function DevicesPage() {
                           />
                           <div>
                             <CurrencyInput
-                              label="TRM" decimals={2} value={invForm.trm}
+                              label="TRM del día" decimals={2} value={invForm.trm}
                               onChange={(e) => setInvForm({ ...invForm, trm: e.target.value })}
                               placeholder={trm.estado === 'cargando' ? 'Consultando…' : ''}
                             />
