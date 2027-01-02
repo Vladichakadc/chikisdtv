@@ -36,7 +36,8 @@ const PARA_QUE = {
   '/admin/change-password': 'es donde cambias tu contraseña para entrar y ves quién ha entrado y los intentos fallidos',
 };
 
-const TITULO = /\btitulo(?:=|: ?)(["'])((?:(?!\1).){3,90})\1/g;
+// El botón de ampliar repite el título de su gráfica: no es otra sección
+const TITULO = /(?<!<Ampliar )\btitulo(?:=|: ?)(["'])((?:(?!\1).){3,90})\1/g;
 // Tarjetas, columnas y campos: sirven para decir dónde está algo
 const CAMPO = /\b(?:label|title|etiqueta)(?:=|: ?)(["'])((?:(?!\1).){3,40})\1/g;
 const NO_ES_DATO = /^(cerrar|editar|eliminar|borrar|filtr|buscar|leyenda|secciones|ver |todos|todas|rangos|acciones|indicadores|nombre|apellido|que clientes|opcional)/;

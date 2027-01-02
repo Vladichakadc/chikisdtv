@@ -672,11 +672,11 @@ export default function DashboardHome() {
             accion={<SelectorMedida opciones={[['ganancia', 'Ganancia'], ['ingresos', 'Ingresos'], ['costos', 'Costos'], ...(f.linea === 'equipos' ? [] : [['mrr', 'MRR']])]} valor={medida} onChange={setMedidaMes} />}>
             {medida === 'mrr'
               ? <LineaMensual datos={vista.porMes} campo="mrr" formato={fmtPesosCorto} color={COLOR.recargas} desdeCero movil={esMovil} vacio="Se necesitan al menos dos meses." />
-              : <MesAMes serie={vista.porMes.map(m => ({ ...m, margen: m.margenPct }))} medida={medida} movil={esMovil} />}
+              : <MesAMes serie={vista.porMes.map(m => ({ ...m, margen: m.margenPct }))} medida={medida} movil={esMovil} metas={f.linea === 'todas' ? plan?.metasIngresos : null} />}
             <ChartInsight text={narrarTendenciaMensual(vista.porMes, medida, conPeriodo)} />
           </Panel>
 
-          <div className={atenuar}><VentasPorMes historial={vista.historial} filtros={f} movil={esMovil} /></div>
+          <div className={atenuar}><VentasPorMes historial={vista.historial} filtros={f} metas={plan?.metasIngresos} movil={esMovil} /></div>
 
           {/* ─── Composición del ingreso + tabla año a año ─────────────────── */}
           <div className={cn('grid grid-cols-1 lg:grid-cols-5 gap-4', atenuar)}>

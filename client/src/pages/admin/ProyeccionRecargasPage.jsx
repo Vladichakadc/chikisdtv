@@ -5,9 +5,11 @@ import {
   Save, Loader2,
 } from 'lucide-react'
 import {
-  ResponsiveContainer, ComposedChart, Bar, Line, XAxis, YAxis, CartesianGrid,
+  ComposedChart, Bar, Line, XAxis, YAxis, CartesianGrid,
   Tooltip, Legend, LabelList, Cell, ReferenceLine,
 } from 'recharts'
+import { Ampliar } from '../../components/ui/Ampliar'
+import { ResponsiveContainer } from '../../components/ui/Lienzo'
 import api from '../../config/api'
 import { useApiResource } from '../../hooks/useApiResource'
 import { useUi } from '../../context/UiContext'
@@ -413,6 +415,74 @@ export default function ProyeccionRecargasPage() {
   const haySaldo = proyeccion.some(m => m.cuentas > 0)
   const haySaldoFiltrado = proyeccionFiltrada.some(m => m.cuentas > 0)
 
+  // También salen en la ventana de ampliar
+  const graficaCosto = (
+    <ResponsiveContainer width="100%" height={250}>
+      <ComposedChart data={serieMensualCosto} margin={{ top: 10, right: 12, left: 0, bottom: 0 }}>
+        <CartesianGrid strokeDasharray="3 3" stroke="#fed7aa" opacity={0.4} />
+        <XAxis dataKey="label" tick={{ fontSize: 10, fill: '#78716c' }} interval="preserveStartEnd" />
+        <YAxis yAxisId="cop" tickFormatter={(v) => v >= 1e6 ? `${(v / 1e6).toFixed(1)}M` : `${Math.round(v / 1e3)}K`} tick={{ fontSize: 10, fill: '#78716c' }} width={52} />
+        <YAxis yAxisId="trm" orientation="right" tickFormatter={(v) => `$${v.toLocaleString('es-CO')}`} tick={{ fontSize: 10, fill: '#78716c' }} width={54} domain={['auto', 'auto']} />
+        <Tooltip formatter={(v, name) => name === 'TRM promedio' ? [`$${Number(v).toLocaleString('es-CO')}`, name] : [formatCurrency(v), name]} />
+        <Legend wrapperStyle={{ fontSize: 12 }} />
+        <Bar yAxisId="cop" dataKey="costo" name="Costo total" fill="#94a3b8" radius={[3, 3, 0, 0]} />
+        <Line yAxisId="trm" dataKey="trm" name="TRM promedio" stroke="#3b82f6" strokeWidth={2} dot={false} connectNulls />
+      </ComposedChart>
+    </ResponsiveContainer>
+  )
+  const graficaMeses = (
+    <ResponsiveContainer width="100%" height={340}>
+      <ComposedChart data={proyeccionFiltrada} margin={{ top: 20, right: hayCost ? 64 : 16, left: 0, bottom: 0 }}>
+        <defs>
+          <linearGradient id="saldoGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="5%" stopColor="#10b981" stopOpacity={0.15} />
+            <stop offset="95%" stopColor="#10b981" stopOpacity={0.02} />
+          </linearGradient>
+        </defs>
+        <CartesianGrid strokeDasharray="3 3" stroke="#c7d2fe" opacity={0.35} />
+        <XAxis dataKey="mesLabel" tick={{ fontSize: 11, fill: '#6b7280' }} />
+        <YAxis yAxisId="left" orientation="left"
+          tick={{ fontSize: 10, fill: '#6b7280' }}
+          label={{ value: 'CPs / Saldo Cr', angle: -90, position: 'insideLeft', style: { fontSize: 9, fill: '#9ca3af' }, dy: 55 }}
+          width={44}
+        />
+        {hayCost && (
+          <YAxis yAxisId="right" orientation="right"
+            tick={{ fontSize: 10, fill: '#dc2626' }}
+            tickFormatter={v => v > 0 ? `${(v / 1000).toFixed(0)}k` : '0'}
+            label={{ value: 'COP (miles)', angle: 90, position: 'insideRight', style: { fontSize: 9, fill: '#dc2626' }, dy: -45 }}
+            width={48}
+          />
+        )}
+        <Tooltip content={<ProyeccionTooltip hayCost={hayCost} fmtC={fmtC} />} />
+        <Legend wrapperStyle={{ fontSize: 11 }} iconType="square" />
+        <ReferenceLine yAxisId="left" y={saldoInicioFiltro}
+          stroke="#10b981" strokeDasharray="5 3" strokeWidth={1.5}
+          label={{ value: `Saldo al iniciar ${aniosVistos[0]}: ${saldoInicioFiltro} Cr`, position: 'insideTopRight', fontSize: 9, fill: '#059669', dy: -4 }}
+        />
+        <Bar yAxisId="left" dataKey="cuentas" name="CPs que vencen" radius={[5, 5, 0, 0]} maxBarSize={44}>
+          {proyeccionFiltrada.map((m, i) => (
+            <Cell key={i} fill={m.cuentas === 0 ? '#e0e7ff' : m.packs100 > 0 ? '#f97316' : '#6366f1'} />
+          ))}
+          <LabelList dataKey="labelCuentas" position="top"
+            style={{ fontSize: 10, fill: '#1e293b', fontWeight: 700, stroke: '#fff', strokeWidth: 3, strokeLinejoin: 'round', paintOrder: 'stroke' }} />
+        </Bar>
+        <Bar yAxisId="left" dataKey="packs100" name="Packs 100 Cr" fill="#ef4444" radius={[5, 5, 0, 0]} maxBarSize={44} opacity={0.85}>
+          <LabelList dataKey="labelPacks" position="top"
+            style={{ fontSize: 10, fill: '#7f1d1d', fontWeight: 700, stroke: '#fff', strokeWidth: 3, strokeLinejoin: 'round', paintOrder: 'stroke' }} />
+        </Bar>
+        <Line yAxisId="left" type="monotone" dataKey="saldoDespues" name="Saldo Cr"
+          stroke="#10b981" strokeWidth={2.5}
+          dot={{ r: 5, fill: '#10b981', strokeWidth: 2, stroke: '#fff' }}
+          activeDot={{ r: 7, stroke: '#059669', strokeWidth: 2 }} />
+        {hayCost && (
+          <Line yAxisId="right" type="monotone" dataKey="costoCOP" name="Costo COP"
+            stroke="#dc2626" strokeWidth={2} strokeDasharray="5 3"
+            dot={{ r: 3, fill: '#dc2626', strokeWidth: 0 }} />
+        )}
+      </ComposedChart>
+    </ResponsiveContainer>
+  )
   return (
     <div>
       <style>{CSS}</style>
@@ -442,22 +512,11 @@ export default function ProyeccionRecargasPage() {
       {serieMensualCosto.length >= 2 && (
         <Card className="border-orange-100 mb-6 pr-a2">
           <CardHeader className="border-orange-50">
-            <CardTitle>Evolución mensual del costo (con 4x1000) y TRM</CardTitle>
+            <div className="flex items-start justify-between gap-2"><CardTitle>Evolución mensual del costo (con 4x1000) y TRM</CardTitle><Ampliar titulo="Evolución mensual del costo (con 4x1000) y TRM">{graficaCosto}</Ampliar></div>
             <p className="text-sm text-gray-400 mt-0.5">Barras = costo total del mes (la misma serie "OPEX" de Análisis Financiero) · Línea azul = TRM promedio pagada</p>
           </CardHeader>
           <CardBody>
-            <ResponsiveContainer width="100%" height={250}>
-              <ComposedChart data={serieMensualCosto} margin={{ top: 10, right: 12, left: 0, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#fed7aa" opacity={0.4} />
-                <XAxis dataKey="label" tick={{ fontSize: 10, fill: '#78716c' }} interval="preserveStartEnd" />
-                <YAxis yAxisId="cop" tickFormatter={(v) => v >= 1e6 ? `${(v / 1e6).toFixed(1)}M` : `${Math.round(v / 1e3)}K`} tick={{ fontSize: 10, fill: '#78716c' }} width={52} />
-                <YAxis yAxisId="trm" orientation="right" tickFormatter={(v) => `$${v.toLocaleString('es-CO')}`} tick={{ fontSize: 10, fill: '#78716c' }} width={54} domain={['auto', 'auto']} />
-                <Tooltip formatter={(v, name) => name === 'TRM promedio' ? [`$${Number(v).toLocaleString('es-CO')}`, name] : [formatCurrency(v), name]} />
-                <Legend wrapperStyle={{ fontSize: 12 }} />
-                <Bar yAxisId="cop" dataKey="costo" name="Costo total" fill="#94a3b8" radius={[3, 3, 0, 0]} />
-                <Line yAxisId="trm" dataKey="trm" name="TRM promedio" stroke="#3b82f6" strokeWidth={2} dot={false} connectNulls />
-              </ComposedChart>
-            </ResponsiveContainer>
+            {graficaCosto}
             <ChartInsightCP text={(() => {
               const conTrm = serieMensualCosto.filter(m => m.trm != null)
               if (conTrm.length < 2) return null
@@ -548,7 +607,7 @@ export default function ProyeccionRecargasPage() {
 
           <Card className="border-indigo-100 mb-4">
             <CardHeader className="border-indigo-50">
-              <CardTitle>Recargas proyectadas mes a mes · {textoAnios}</CardTitle>
+              <div className="flex items-start justify-between gap-2"><CardTitle>Recargas proyectadas mes a mes · {textoAnios}</CardTitle><Ampliar titulo={`Recargas proyectadas mes a mes · ${textoAnios}`} detalle="Morado: cubierto con saldo. Naranja: requiere compra. Línea verde: saldo de créditos disponible.">{graficaMeses}</Ampliar></div>
               <p className="text-sm text-gray-400 mt-0.5">
                 <span className="inline-flex items-center gap-1 mr-2">
                   <span className="inline-block w-3 h-3 rounded-sm bg-indigo-500" /> Cubierto con saldo
@@ -563,57 +622,7 @@ export default function ProyeccionRecargasPage() {
               </p>
             </CardHeader>
             <CardBody>
-              <ResponsiveContainer width="100%" height={340}>
-                <ComposedChart data={proyeccionFiltrada} margin={{ top: 20, right: hayCost ? 64 : 16, left: 0, bottom: 0 }}>
-                  <defs>
-                    <linearGradient id="saldoGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#10b981" stopOpacity={0.15} />
-                      <stop offset="95%" stopColor="#10b981" stopOpacity={0.02} />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#c7d2fe" opacity={0.35} />
-                  <XAxis dataKey="mesLabel" tick={{ fontSize: 11, fill: '#6b7280' }} />
-                  <YAxis yAxisId="left" orientation="left"
-                    tick={{ fontSize: 10, fill: '#6b7280' }}
-                    label={{ value: 'CPs / Saldo Cr', angle: -90, position: 'insideLeft', style: { fontSize: 9, fill: '#9ca3af' }, dy: 55 }}
-                    width={44}
-                  />
-                  {hayCost && (
-                    <YAxis yAxisId="right" orientation="right"
-                      tick={{ fontSize: 10, fill: '#dc2626' }}
-                      tickFormatter={v => v > 0 ? `${(v / 1000).toFixed(0)}k` : '0'}
-                      label={{ value: 'COP (miles)', angle: 90, position: 'insideRight', style: { fontSize: 9, fill: '#dc2626' }, dy: -45 }}
-                      width={48}
-                    />
-                  )}
-                  <Tooltip content={<ProyeccionTooltip hayCost={hayCost} fmtC={fmtC} />} />
-                  <Legend wrapperStyle={{ fontSize: 11 }} iconType="square" />
-                  <ReferenceLine yAxisId="left" y={saldoInicioFiltro}
-                    stroke="#10b981" strokeDasharray="5 3" strokeWidth={1.5}
-                    label={{ value: `Saldo al iniciar ${aniosVistos[0]}: ${saldoInicioFiltro} Cr`, position: 'insideTopRight', fontSize: 9, fill: '#059669', dy: -4 }}
-                  />
-                  <Bar yAxisId="left" dataKey="cuentas" name="CPs que vencen" radius={[5, 5, 0, 0]} maxBarSize={44}>
-                    {proyeccionFiltrada.map((m, i) => (
-                      <Cell key={i} fill={m.cuentas === 0 ? '#e0e7ff' : m.packs100 > 0 ? '#f97316' : '#6366f1'} />
-                    ))}
-                    <LabelList dataKey="labelCuentas" position="top"
-                      style={{ fontSize: 10, fill: '#1e293b', fontWeight: 700, stroke: '#fff', strokeWidth: 3, strokeLinejoin: 'round', paintOrder: 'stroke' }} />
-                  </Bar>
-                  <Bar yAxisId="left" dataKey="packs100" name="Packs 100 Cr" fill="#ef4444" radius={[5, 5, 0, 0]} maxBarSize={44} opacity={0.85}>
-                    <LabelList dataKey="labelPacks" position="top"
-                      style={{ fontSize: 10, fill: '#7f1d1d', fontWeight: 700, stroke: '#fff', strokeWidth: 3, strokeLinejoin: 'round', paintOrder: 'stroke' }} />
-                  </Bar>
-                  <Line yAxisId="left" type="monotone" dataKey="saldoDespues" name="Saldo Cr"
-                    stroke="#10b981" strokeWidth={2.5}
-                    dot={{ r: 5, fill: '#10b981', strokeWidth: 2, stroke: '#fff' }}
-                    activeDot={{ r: 7, stroke: '#059669', strokeWidth: 2 }} />
-                  {hayCost && (
-                    <Line yAxisId="right" type="monotone" dataKey="costoCOP" name="Costo COP"
-                      stroke="#dc2626" strokeWidth={2} strokeDasharray="5 3"
-                      dot={{ r: 3, fill: '#dc2626', strokeWidth: 0 }} />
-                  )}
-                </ComposedChart>
-              </ResponsiveContainer>
+            {graficaMeses}
               <ChartInsightCP text={narrarProyeccion(proyeccionFiltrada, precioPack100, saldoInicioFiltro)} />
             </CardBody>
           </Card>

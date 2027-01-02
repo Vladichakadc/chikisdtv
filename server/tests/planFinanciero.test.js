@@ -117,6 +117,7 @@ describe('meses, meta y punto de equilibrio', () => {
     assert.equal(r.actual.cierreEsperado, 700);
     assert.equal(r.referencia.promedio3, 1000);
     assert.equal(r.referencia.anioAnterior, 700);
+    assert.deepEqual(r.metasIngresos, { '2026-02': 900, '2026-03': 2000 });
     assert.deepEqual(r.historialMetas, [{ mes: '2026-02', meta: 900, metaActivaciones: null, ingresos: 1000, activaciones: 4, metaRenovaciones: null, renovaciones: 0, metaRecuperados: null, recuperados: 0 }]);
   });
 });

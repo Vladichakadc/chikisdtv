@@ -575,8 +575,8 @@ export default function DevicesPage() {
         </div>
         {/* `key`: cada pestaña tiene sus propios filtros guardados */}
         <FiltrosPagina key={tab} {...(tab === 'inventario'
-          ? { modulo: 'inventario-equipos', valores: filtrosInv, vacios: VACIOS_INV }
-          : { modulo: 'equipos-cliente', valores: filtrosCliente, vacios: VACIOS_CLIENTE })}
+          ? { modulo: 'inventario-equipos', valores: filtrosInv, vacios: VACIOS_INV, onAplicar: setFiltrosInv, nombreDe: (k, v) => (k === 'meses' ? mesCompra(v).label : v) }
+          : { modulo: 'equipos-cliente', valores: filtrosCliente, vacios: VACIOS_CLIENTE, onAplicar: setFiltrosCliente })}
           columnas={4} busqueda={Boolean(search)} onLimpiar={limpiarFiltros}
           estado={loading ? 'Cargando…' : hayFiltros
             ? <>Mostrando <strong className="tabular-nums">{mostrados}</strong> de <strong className="tabular-nums">{totalFilas}</strong> registros. Las tarjetas usan este filtro.</>

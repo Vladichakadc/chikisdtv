@@ -1,7 +1,9 @@
 import { Valor } from '../../components/ui/Valor'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Gauge, Tv, TriangleAlert, Users, Info, UserPlus, UserMinus, UserCheck, CalendarCheck, Hourglass, Heart, Clock, Search, Tags, CalendarDays } from 'lucide-react'
-import { ResponsiveContainer, LineChart, Line, BarChart, Bar, Cell, XAxis, YAxis, CartesianGrid, Tooltip, ReferenceLine, LabelList } from 'recharts'
+import { LineChart, Line, BarChart, Bar, Cell, XAxis, YAxis, CartesianGrid, Tooltip, ReferenceLine, LabelList } from 'recharts'
+import { nombreEje } from '../../components/ui/Referencia'
+import { ResponsiveContainer } from '../../components/ui/Lienzo'
 import api from '../../config/api'
 import { cn } from '../../utils/cn'
 import { useEsMovil } from '../../hooks/useEsMovil'
@@ -26,7 +28,7 @@ import { CascadaClientes } from './retencion/CascadaClientes'
 import { IndicadoresSuscripcion } from './retencion/IndicadoresSuscripcion'
 import { PodrianIrse } from './retencion/PodrianIrse'
 import { PorQueSeVan } from './retencion/PorQueSeVan'
-import { filtrosIniciales } from '../../utils/filtrosGuardados'
+import { alternar, filtrosIniciales } from '../../utils/filtrosGuardados'
 import { sumaDe, total } from '../../utils/totales'
 
 // Análisis de Retención: "de los clientes que activamos, ¿cuántos siguen con
@@ -100,7 +102,7 @@ function CurvaSiguen({ curva, esMovil }) {
     <ResponsiveContainer width="100%" height={esMovil ? 240 : 300}>
       <LineChart data={datos} margin={{ top: 30, right: esMovil ? 22 : 30, left: 0, bottom: 0 }}>
         <CartesianGrid stroke="#eef2f7" vertical={false} />
-        <XAxis dataKey="mes" tick={{ fontSize: 11, fill: '#64748b' }} tickFormatter={(n) => (n === 0 ? 'Inicio' : `${n}`)} interval={esMovil ? 2 : 0} />
+        <XAxis dataKey="mes" tick={{ fontSize: 11, fill: '#64748b' }} height={42} label={nombreEje('Meses desde que activó')} tickFormatter={(n) => (n === 0 ? 'Inicio' : `${n}`)} interval={esMovil ? 2 : 0} />
         <YAxis domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} tickFormatter={(v) => `${v}%`} tick={{ fontSize: 11, fill: '#64748b' }} width={40} />
         <Tooltip content={<TooltipCurva />} />
         {[7, 14].map(n => (
@@ -125,7 +127,7 @@ function CuandoSeVan({ salidas, momentoCritico, esMovil }) {
       <ResponsiveContainer width="100%" height={esMovil ? 200 : 240}>
         <BarChart data={datos} margin={{ top: 24, right: 8, left: 0, bottom: 0 }}>
           <CartesianGrid stroke="#eef2f7" vertical={false} />
-          <XAxis dataKey="mes" tick={{ fontSize: 11, fill: '#64748b' }} interval={esMovil ? 1 : 0} />
+          <XAxis dataKey="mes" tick={{ fontSize: 11, fill: '#64748b' }} interval={esMovil ? 1 : 0} height={42} label={nombreEje('Meses desde que activó')} />
           <YAxis tickFormatter={(v) => `${v}%`} tick={{ fontSize: 11, fill: '#64748b' }} width={36} allowDecimals={false} />
           <Tooltip cursor={{ fill: '#f1f5f9' }} formatter={(v, _n, p) => [`${fmtPct(v)} (${p.payload.seVan} de ${p.payload.base})`, 'Se fueron ese mes']} labelFormatter={(n) => `Mes ${n}`} />
           <Bar dataKey="pct" radius={[5, 5, 0, 0]} maxBarSize={34} isAnimationActive={false}>
@@ -317,6 +319,7 @@ export default function AnalisisRetencionPage() {
   const hayFiltros = Object.values(filtros).some(l => l.length)
   const recos = useMemo(() => recomendaciones(data), [data])
 
+  const elegir = (campo) => (v) => setFiltros(f => ({ ...f, [campo]: alternar(f[campo], v) })) // tocando una gráfica
   const todos = data ? total(data.totalClientes, clientesTxt) : []
   const siguen = data?.totalClientes ? total((data.siguenHoy / data.totalClientes) * 100, fmtPct, 'Entre todos') : []
   const idos = data ? duracionDeIdos(data.clientes || []) : []
@@ -341,7 +344,7 @@ export default function AnalisisRetencionPage() {
         <>
           <EncabezadoPagina titulo="Análisis de Retención"
             pestanas={<Pestanas etiqueta="Secciones del análisis" opciones={PESTANAS} activa={pestana} onChange={abrirPestana} />}>
-            <FiltrosPagina modulo="analisis-retencion" valores={filtros} vacios={SIN_FILTROS} onLimpiar={() => setFiltros(SIN_FILTROS)} columnas={4} cargando={cargando}
+            <FiltrosPagina modulo="analisis-retencion" valores={filtros} vacios={SIN_FILTROS} onLimpiar={() => setFiltros(SIN_FILTROS)} onAplicar={setFiltros} columnas={4} cargando={cargando}
               estado={<>
                 Analizando <strong>{clientesTxt(data.totalClientes)}</strong>{hayFiltros ? ` de ${data.sinFiltrar.toLocaleString('es-CO')}, con filtros` : ''} · hasta hoy.
                 {data.totalClientes > 0 && data.totalClientes < 20 && ' Son pocos clientes: toma los porcentajes como una guía.'}
@@ -406,8 +409,8 @@ export default function AnalisisRetencionPage() {
 
           <PanelPestana clave="grupos" activa={pestana}>
             <div className="grid gap-5 lg:grid-cols-2">
-              <Panel titulo="¿Con qué plan entran?" totales={todos} detalle="Clientes según el plan de su primera activación.">
-                <Torta movil={esMovil} formato={clientesTxt} centro={{ valor: data.totalClientes.toLocaleString('es-CO'), texto: 'clientes' }}
+              <Panel filtra="un plan" titulo="¿Con qué plan entran?" totales={todos} detalle="Clientes según el plan de su primera activación.">
+                <Torta movil={esMovil} onElegir={elegir('planes')} formato={clientesTxt} centro={{ valor: data.totalClientes.toLocaleString('es-CO'), texto: 'clientes' }}
                   datos={Object.keys(COLORES_PLAN).map(p => ({ nombre: p, color: COLORES_PLAN[p], valor: data.porPlanEntrada.find(g => g.nombre === p)?.clientes || 0 })).filter(p => p.valor)} />
               </Panel>
               <Panel titulo="¿Siguen o se fueron?" totales={todos} detalle={`Todos los clientes activados, según tengan servicio hoy.`}>
@@ -421,12 +424,12 @@ export default function AnalisisRetencionPage() {
                   <div className="mt-4"><SegunPlan porPlan={data.porPlan} /></div>
                 </Panel>
               )}
-              <Panel titulo="¿Qué tipo de cliente se queda más?" totales={siguen} detalle="Porcentaje que sigue hoy, en grupos de 5 clientes o más.">
-                <Ranking datos={gruposConfiables(data.porTipo)} campo="nombre" valor="pct" formato={fmtPct} color="#7c4ddb" movil={esMovil}
+              <Panel filtra="una barra" titulo="¿Qué tipo de cliente se queda más?" totales={siguen} detalle="Porcentaje que sigue hoy, en grupos de 5 clientes o más.">
+                <Ranking onElegir={elegir('tipos')} datos={gruposConfiables(data.porTipo)} campo="nombre" valor="pct" formato={fmtPct} color="#7c4ddb" movil={esMovil}
                   detalle={(g) => [`Siguen ${g.siguen} de ${clientesTxt(g.clientes)} (${fmtPct(g.pct)})`]} vacio="Ningún tipo de cliente llega a 5 clientes con estos filtros." />
               </Panel>
-              <Panel titulo="¿En qué país se quedan más?" totales={siguen} detalle="Porcentaje que sigue hoy, en grupos de 5 clientes o más.">
-                <Ranking datos={gruposConfiables(data.porPais).slice(0, 8)} campo="nombre" valor="pct" formato={fmtPct} color="#2a6fd6" movil={esMovil}
+              <Panel filtra="una barra" titulo="¿En qué país se quedan más?" totales={siguen} detalle="Porcentaje que sigue hoy, en grupos de 5 clientes o más.">
+                <Ranking onElegir={elegir('paises')} datos={gruposConfiables(data.porPais).slice(0, 8)} campo="nombre" valor="pct" formato={fmtPct} color="#2a6fd6" movil={esMovil}
                   detalle={(g) => [`Siguen ${g.siguen} de ${clientesTxt(g.clientes)} (${fmtPct(g.pct)})`]} vacio="Ningún país llega a 5 clientes con estos filtros." />
               </Panel>
             </div>

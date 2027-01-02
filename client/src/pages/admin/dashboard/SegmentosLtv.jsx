@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import {
-  ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, LabelList, Legend,
+  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, LabelList, Legend,
 } from 'recharts'
+import { ResponsiveContainer } from '../../../components/ui/Lienzo'
 import { AlertCircle, ChevronRight, Crown } from 'lucide-react'
 import { formatCurrency } from '../../../utils/excelUtils'
 import { cn } from '../../../utils/cn'

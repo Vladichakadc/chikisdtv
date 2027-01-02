@@ -6,6 +6,7 @@ import { medioDe } from '../pagos/resumenPagos'
 
 const num = (v) => Number(v) || 0
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
+export const nombreMesFiltro = (n) => MESES[n - 1]
 export const SIN_FECHA = 'Sin fecha'
 export const SIN_TIPO = 'No especificado'
 

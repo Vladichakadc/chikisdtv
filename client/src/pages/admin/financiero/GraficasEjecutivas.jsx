@@ -1,6 +1,7 @@
 // Gráficas para inversionistas y directivos: las usan el Resumen del Dashboard y
 // la pestaña Inversionistas de Análisis Financiero. Un solo eje y barras desde cero.
-import { Bar, BarChart, Cell, LabelList, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { Bar, BarChart, Cell, LabelList, Line, LineChart, ReferenceLine, Tooltip, XAxis, YAxis } from 'recharts'
+import { ResponsiveContainer } from '../../../components/ui/Lienzo'
 import { cn } from '../../../utils/cn'
 import { HALO } from '../retencion/etiquetas'
 import { Caja, EJE, Leyenda, Vacio, cuadricula } from '../inventario/GraficasInventario'

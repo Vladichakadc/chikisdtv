@@ -1,5 +1,6 @@
 // Gráficas de Gastos y Metas: un solo eje en pesos y barras desde cero.
-import { ResponsiveContainer, ComposedChart, BarChart, Bar, Line, Cell, XAxis, YAxis, Tooltip, LabelList, ReferenceLine } from 'recharts'
+import { ComposedChart, BarChart, Bar, Line, Cell, XAxis, YAxis, Tooltip, LabelList, ReferenceLine } from 'recharts'
+import { ResponsiveContainer } from '../../../components/ui/Lienzo'
 import { Caja, EJE, Leyenda, cuadricula } from '../inventario/GraficasInventario'
 import { HALO } from '../retencion/etiquetas'
 import { fmtCompacto, fmtPesos, fmtPesosCorto, nombreMes } from '../pagos/lecturas'

@@ -3,8 +3,12 @@
 // Los rótulos viajan en el propio dato (campo "rotulo"): el index que entrega
 // LabelList no es confiable con barras apiladas.
 import {
-  ResponsiveContainer, BarChart, ComposedChart, Bar, Line, XAxis, YAxis, CartesianGrid, Tooltip, Cell, LabelList,
+  BarChart, ComposedChart, Bar, Line, XAxis, YAxis, CartesianGrid, Tooltip, Cell, LabelList,
 } from 'recharts'
+import { ResponsiveContainer } from '../../../components/ui/Lienzo'
+import { LeyendaPromedio, lineaPromedio, nombreEje } from '../../../components/ui/Referencia'
+import { promedioDe } from '../../../utils/referencias'
+import { alTocar } from '../../../utils/toque'
 import { HALO } from '../retencion/etiquetas'
 import { COLORES_MOTIVO, fmtPesos, fmtPesosCorto } from './lecturas'
 
@@ -60,7 +64,7 @@ function TooltipCaja({ active, payload, render }) {
 }
 
 // ── 1. Motivos de baja (ranking) ────────────────────────────────────────────
-export function MotivosRanking({ categorias, movil }) {
+export function MotivosRanking({ categorias, movil, onElegir }) {
   const filas = categorias.map(c => ({ ...c, rotulo: `${c.bajas} · ${pct0(c.pctConMotivo)}` }))
   if (!filas.length) return <Vacio texto="Aún no hay bajas con motivo en este período. Clasifícalas en el panel de abajo." />
   return (
@@ -75,7 +79,7 @@ export function MotivosRanking({ categorias, movil }) {
           <p>Ingreso mensual que se fue: {fmtPesos(d.ingresoMensual)}</p>
           {d.vidaPromedio != null && <p>Estuvieron en promedio {d.vidaPromedio.toLocaleString('es-CO', { maximumFractionDigits: 1 })} meses</p>}
         </>)} />} />
-        <Bar dataKey="bajas" radius={[0, 6, 6, 0]} maxBarSize={26} minPointSize={3} isAnimationActive={false}>
+        <Bar dataKey="bajas" {...alTocar(onElegir, 'clave')} radius={[0, 6, 6, 0]} maxBarSize={26} minPointSize={3} isAnimationActive={false}>
           {filas.map(f => <Cell key={f.clave} fill={COLORES_MOTIVO[f.clave] || '#94a3b8'} />)}
           <LabelList dataKey="rotulo" content={RotuloDerecha} />
         </Bar>
@@ -85,7 +89,7 @@ export function MotivosRanking({ categorias, movil }) {
 }
 
 // ── 2. Ingreso mensual perdido por motivo ───────────────────────────────────
-export function IngresoPorMotivo({ categorias, movil }) {
+export function IngresoPorMotivo({ categorias, movil, onElegir }) {
   const filas = [...categorias].filter(c => c.ingresoMensual > 0)
     .sort((a, b) => b.ingresoMensual - a.ingresoMensual)
     .map(c => ({ ...c, rotulo: fmtPesosCorto(c.ingresoMensual) }))
@@ -101,7 +105,7 @@ export function IngresoPorMotivo({ categorias, movil }) {
           <p>{fmtPesos(d.ingresoMensual)} al mes dejaron de entrar</p>
           <p>{d.pantallas} pantalla{d.pantallas === 1 ? '' : 's'}</p>
         </>)} />} />
-        <Bar dataKey="ingresoMensual" radius={[0, 6, 6, 0]} maxBarSize={26} minPointSize={3} isAnimationActive={false}>
+        <Bar dataKey="ingresoMensual" {...alTocar(onElegir, 'clave')} radius={[0, 6, 6, 0]} maxBarSize={26} minPointSize={3} isAnimationActive={false}>
           {filas.map(f => <Cell key={f.clave} fill={COLORES_MOTIVO[f.clave] || '#94a3b8'} fillOpacity={f.clave === 'sin_motivo' ? 1 : 0.9} />)}
           <LabelList dataKey="rotulo" content={RotuloDerecha} />
         </Bar>
@@ -111,12 +115,12 @@ export function IngresoPorMotivo({ categorias, movil }) {
 }
 
 // ── 3. Bajas por mes, apiladas por motivo ───────────────────────────────────
-export function BajasPorMes({ porMes, top, catalogo, movil }) {
+export function BajasPorMes({ porMes, top, catalogo, movil, onElegir }) {
   const meses = movil ? porMes.slice(-12) : porMes
   const series = [...top, 'otros', 'sin_motivo']
   const nombre = (k) => k === 'otros' ? 'Otros motivos' : k === 'sin_motivo' ? 'Sin motivo' : (catalogo.find(c => c.clave === k)?.nombre || k)
   const filas = meses.map(m => ({ ...m, rotulo: m.bajas ? String(m.bajas) : '' }))
-  const maxY = Math.max(1, ...filas.map(f => f.bajas))
+  const maxY = Math.max(1, ...filas.map(f => f.bajas)), promedio = promedioDe(filas, 'bajas')
   if (!filas.some(f => f.bajas)) return <Vacio texto="No hubo bajas en estos meses." />
   return (
     <>
@@ -133,8 +137,9 @@ export function BajasPorMes({ porMes, top, catalogo, movil }) {
             ))}
             {d.ingresoPerdido > 0 && <p className="pt-1 text-slate-500">Ingreso mensual perdido: {fmtPesos(d.ingresoPerdido)}</p>}
           </>)} />} />
+          {lineaPromedio(promedio)}
           {series.map(k => (
-            <Bar key={k} dataKey={k} stackId="m" isAnimationActive={false} fill={COLORES_MOTIVO[k]} maxBarSize={34} />
+            <Bar key={k} dataKey={k} stackId="m" {...alTocar(onElegir, 'mes')} isAnimationActive={false} fill={COLORES_MOTIVO[k]} maxBarSize={34} />
           ))}
           {/* Total del mes sobre la pila (línea invisible que solo lleva el rótulo) */}
           <Line dataKey="bajas" stroke="none" dot={false} activeDot={false} isAnimationActive={false} legendType="none">
@@ -147,6 +152,7 @@ export function BajasPorMes({ porMes, top, catalogo, movil }) {
           <li key={k} className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-sm" style={{ background: COLORES_MOTIVO[k] }} />{nombre(k)}</li>
         ))}
       </ul>
+      <LeyendaPromedio valor={promedio} formato={(v) => `${v.toLocaleString('es-CO', { maximumFractionDigits: 1 })} bajas`} />
     </>
   )
 }
@@ -166,7 +172,7 @@ export function VidaAntesDeLaBaja({ vida, movil }) {
     <ResponsiveContainer width="100%" height={movil ? 230 : 250}>
       <BarChart data={filas} margin={{ top: 22, right: 8, left: -18, bottom: 0 }}>
         {GRID}
-        <XAxis dataKey="tramo" tick={EJE} axisLine={false} tickLine={false} interval={0}
+        <XAxis dataKey="tramo" tick={EJE} axisLine={false} tickLine={false} interval={0} height={42} label={nombreEje('Tiempo con servicio')}
           tickFormatter={(t) => (movil ? (TRAMO_CORTO[t] || t) : t)} />
         <YAxis allowDecimals={false} tick={EJE} axisLine={false} tickLine={false} {...ejeY(maxY)} />
         <Tooltip cursor={{ fill: '#f8fafc' }} content={<TooltipCaja render={(d) => (<>
@@ -183,13 +189,13 @@ export function VidaAntesDeLaBaja({ vida, movil }) {
 }
 
 // ── 5. Motivo según el plan (100 %) ─────────────────────────────────────────
-export function MotivoSegunPlan({ porPlan, catalogo, movil }) {
+export function MotivoSegunPlan({ porPlan, catalogo, movil, onElegir }) {
   const claves = catalogo.map(c => c.clave).filter(k => k !== 'cambio_cuenta')
   const planes = porPlan.filter(p => p.conMotivo > 0 && p.plan !== 'Sin plan')
   if (!planes.length) return <Vacio texto="Aún no hay suficientes bajas con motivo para comparar por plan." />
   const usados = claves.filter(k => planes.some(p => p[k] > 0))
   const filas = planes.map(p => {
-    const f = { plan: p.plan.replace(/^Plan\s+/i, ''), conMotivo: p.conMotivo, bajas: p.bajas }
+    const f = { valorPlan: p.plan, plan: p.plan.replace(/^Plan\s+/i, ''), conMotivo: p.conMotivo, bajas: p.bajas }
     for (const k of usados) {
       const v = p.conMotivo ? (p[k] / p.conMotivo) * 100 : 0
       f[k] = v
@@ -211,7 +217,7 @@ export function MotivoSegunPlan({ porPlan, catalogo, movil }) {
             {usados.filter(k => d[k] > 0).map(k => <p key={k} className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full" style={{ background: COLORES_MOTIVO[k] }} />{nombre(k)}: {pct0(d[k])}</p>)}
           </>)} />} />
           {usados.map(k => (
-            <Bar key={k} dataKey={k} stackId="p" isAnimationActive={false} fill={COLORES_MOTIVO[k]} maxBarSize={30}>
+            <Bar key={k} dataKey={k} stackId="p" {...alTocar(onElegir, 'valorPlan')} isAnimationActive={false} fill={COLORES_MOTIVO[k]} maxBarSize={30}>
               <LabelList dataKey={`r_${k}`} position="center" fill="#fff" fontSize={11} fontWeight={700} />
             </Bar>
           ))}
@@ -225,7 +231,7 @@ export function MotivoSegunPlan({ porPlan, catalogo, movil }) {
 }
 
 // ── 6. ¿Volvieron? Recuperación por motivo ──────────────────────────────────
-export function RecuperacionPorMotivo({ categorias, movil }) {
+export function RecuperacionPorMotivo({ categorias, movil, onElegir }) {
   const filas = categorias.filter(c => c.bajas > 0)
     .map(c => ({ ...c, rotulo: `${pct0(c.pctRecuperados)} (${c.recuperados}/${c.bajas})` }))
     .sort((a, b) => b.pctRecuperados - a.pctRecuperados)
@@ -240,7 +246,7 @@ export function RecuperacionPorMotivo({ categorias, movil }) {
           <p className="font-bold text-slate-900">{d.nombre}</p>
           <p>{d.recuperados} de {d.bajas} volvieron a comprar después de la baja</p>
         </>)} />} />
-        <Bar dataKey="pctRecuperados" radius={[0, 6, 6, 0]} maxBarSize={24} fill="#16a34a" minPointSize={3} isAnimationActive={false}>
+        <Bar dataKey="pctRecuperados" {...alTocar(onElegir, 'clave')} radius={[0, 6, 6, 0]} maxBarSize={24} fill="#16a34a" minPointSize={3} isAnimationActive={false}>
           {filas.map(f => <Cell key={f.clave} fill={f.clave === 'sin_motivo' ? '#cbd5e1' : '#16a34a'} />)}
           <LabelList dataKey="rotulo" content={RotuloDerecha} />
         </Bar>
