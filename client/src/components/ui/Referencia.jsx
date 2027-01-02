@@ -9,7 +9,7 @@ export const RESULTADO = { bien: '#0b7a55', mal: '#c2500a', linea: '#334155', cu
 export const lineaPromedio = (valor) => (valor == null ? null : <ReferenceLine y={valor} stroke={RESULTADO.linea} strokeDasharray="4 3" strokeWidth={1.5} ifOverflow="extendDomain" />)
 
 // Nombre de un eje cuyos números no se explican solos (el XAxis necesita height={42})
-export const nombreEje = (value) => ({ value, position: 'insideBottom', offset: 0, fontSize: 11, fill: '#475569' })
+export const nombreEje = (value) => ({ value, position: 'insideBottom', offset: 5, fontSize: 11, fill: '#475569' })
 
 const Cuadro = ({ color }) => <span aria-hidden="true" className="h-2.5 w-2.5 rounded-sm" style={{ background: color }} />
 
