@@ -8,6 +8,7 @@ import {
 } from 'lucide-react'
 import { BotonExcel } from '../../components/ui/BotonExcel'
 import api from '../../config/api'
+import { useTrm } from '../../hooks/useTrm'
 import { useApiResource } from '../../hooks/useApiResource'
 import { useUi } from '../../context/UiContext'
 import { Card, CardBody, CardHeader, CardTitle } from '../../components/ui/Card'
@@ -198,6 +199,7 @@ export default function CostoPantallaPage() {
   const [explain, setExplain]           = useState(null)
   const [editing, setEditing]           = useState(null)
   const [form, setForm]                 = useState(EMPTY)
+  const trmOficial = useTrm(showForm, form.fecha) // solo para comparar: la del formulario es la que se pagó
 
   const handleSort = (key) => {
     if (key === 'acciones') return
@@ -653,6 +655,9 @@ export default function CostoPantallaPage() {
                       <label className="block text-sm font-medium text-gray-700 mb-1">TRM</label>
                       <CurrencyInput value={form.trm} onChange={f('trm')} decimals={2} prefix=""
                         className="w-full px-3 py-2.5 border border-gray-200 rounded-xl focus:ring-2 focus:ring-orange-400 outline-none text-sm transition" />
+                      <p role="status" className="mt-1 text-xs text-slate-600">
+                        La que pagaste: Costo COP ÷ Costo USD.{trmOficial.delDia != null && trmOficial.info.oficial ? ` La oficial del día: $${trmOficial.delDia.toLocaleString('es-CO')}.` : ''}
+                      </p>
                     </div>
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1">Cto. Unit. Cuenta USD</label>

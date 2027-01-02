@@ -5,7 +5,7 @@
 //  · Texto: mensaje con formato WhatsApp (negritas y emojis) prellenado.
 // Se marcan uno o varios planes y una o varias cantidades de pantallas: va una opción
 // por cada cruce (reglas en ofertaRapida.js). Cada precio parte del catálogo y se puede
-// cambiar; en dólares se convierte con la TRM editable.
+// cambiar; en dólares se convierte con la TRM oficial del día, que también se puede cambiar.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   X, Copy, Check, MessageCircle, Monitor, Loader2,
@@ -15,6 +15,8 @@ import {
 import { cn } from '../../../utils/cn'
 import { useUi } from '../../../context/UiContext'
 import { formatCurrency } from '../../../utils/excelUtils'
+import { CampoTrm } from '../../../components/ui/CampoTrm'
+import { useTrm } from '../../../hooks/useTrm'
 import { CurrencyInput } from '../../../components/ui/CurrencyInput'
 import { LogoChiki } from '../../../components/ui/LogoChiki'
 import { MARCA_CLIENTE, PAGO_NEQUI, PAGO_LLAVE } from '../../../config/negocio'
@@ -24,8 +26,6 @@ import { compartirImagen, puedeCompartir } from '../../../utils/imagen'
 import { ImagenLista } from '../../../components/ui/ImagenLista'
 import { useImagenPrecargada } from '../../../hooks/useImagenPrecargada'
 import { INCLUYE, SERVICIO, agruparPlanes, alternar, cantidadesDe, grupoDe, mensajeOferta, opcionesOferta, porPantallas, precioEn, textoDuracion, textoPantallas } from './ofertaRapida'
-
-const TRM_POR_DEFECTO = 3700
 
 const ICONOS_SERVICIO = [Wrench, MonitorSmartphone, Zap] // en el orden de SERVICIO
 
@@ -61,7 +61,7 @@ function Marcar({ titulo, opciones, elegidas, onCambio, columnas }) {
   )
 }
 
-export function OfertaRapidaModal({ plan, planes = [], trmInicial, onClose }) {
+export function OfertaRapidaModal({ plan, planes = [], onClose }) {
   const { showToast } = useUi()
   const cardRef = useRef(null)
   const grupos = useMemo(() => { const g = agruparPlanes(planes); return g.length || !plan ? g : agruparPlanes([{ ...plan, activo: true }]) }, [planes, plan])
@@ -71,7 +71,7 @@ export function OfertaRapidaModal({ plan, planes = [], trmInicial, onClose }) {
   const [precios, setPrecios] = useState({}) // { 'anual|2': '120000' }: los escritos a mano
   const [formato, setFormato] = useState('imagen')
   const [moneda, setMoneda] = useState('COP')
-  const [trm, setTrm] = useState(() => Math.round(Number(trmInicial) || TRM_POR_DEFECTO))
+  const trm = useTrm() // se pide al abrir: al pasar a dólares ya está lista
   const [copiado, setCopiado] = useState(false)
   const [trabajando, setTrabajando] = useState(false)
 
@@ -84,13 +84,12 @@ export function OfertaRapidaModal({ plan, planes = [], trmInicial, onClose }) {
   const opciones = useMemo(() => opcionesOferta(grupos, claves, pantallas, precios), [grupos, claves, pantallas, precios])
   const ofrecidas = useMemo(() => opciones.filter(o => o.precio > 0), [opciones])
   const sinPrecio = opciones.length - ofrecidas.length
-  const varias = ofrecidas.length > 1, vacia = ofrecidas.length === 0
+  const enUSD = moneda === 'USD', sinTrm = enUSD && !trm.numero
+  // Sin TRM no hay precio en dólares que mandar: nunca se inventa una
+  const varias = ofrecidas.length > 1, vacia = ofrecidas.length === 0 || sinTrm
   const negociado = ofrecidas.some(o => o.negociado)
-  const trmValida = Number(trm) > 0
-  const trmUsada = trmValida ? Number(trm) : TRM_POR_DEFECTO
-  const enUSD = moneda === 'USD'
-  const precioDe = precioEn(moneda, trmUsada)
-  const mensaje = useMemo(() => mensajeOferta(ofrecidas, { moneda, trm: trmUsada }), [ofrecidas, moneda, trmUsada])
+  const precioDe = precioEn(moneda, trm.numero)
+  const mensaje = useMemo(() => mensajeOferta(ofrecidas, { moneda, trm: trm.numero }), [ofrecidas, moneda, trm.numero])
 
   const cambiarFormato = (f) => { setFormato(f); setCopiado(false) }
 
@@ -210,11 +209,7 @@ export function OfertaRapidaModal({ plan, planes = [], trmInicial, onClose }) {
             </div>
           </div>
           {enUSD && (
-            <label className="mt-2 flex items-center gap-2 text-xs font-semibold text-slate-600">
-              TRM
-              <input type="number" min="1" value={trm} onChange={e => setTrm(e.target.value)}
-                className="w-28 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-right text-sm font-bold text-slate-800" />
-            </label>
+            <CampoTrm trm={trm} className="mt-2" />
           )}
           <ul className="divide-y divide-slate-100">
             {opciones.map(o => (
@@ -244,11 +239,6 @@ export function OfertaRapidaModal({ plan, planes = [], trmInicial, onClose }) {
           )}
           {opciones.length === 0 && <p role="status" className="py-2 text-xs text-amber-900">Ese plan no existe con esas pantallas. Marca otra cantidad u otro plan.</p>}
         </div>
-        {enUSD && !trmValida && (
-          <p className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5 -mt-1 mb-3">
-            TRM inválida — se usa {TRM_POR_DEFECTO.toLocaleString('es-CO')} por defecto.
-          </p>
-        )}
 
         {formato === 'imagen' ? (
           <>
