@@ -5,6 +5,7 @@ const XLSX = require('xlsx');
 const multer = require('multer');
 const { Op } = require('sequelize');
 const sequelize = require('../../config/database');
+const { claveEquipo } = require('../../utils/nombreEquipo');
 const { InventarioEquipo, VentaEquipo, CostoPantalla } = require('../../models');
 const asyncHandler = require('../../middleware/asyncHandler');
 const { MAX_CANTIDAD_INVENTARIO: MAX_LOTE, errorCantidadInventario } = require('../../utils/validaciones');
@@ -161,27 +162,7 @@ const REFERENCIAS_CONOCIDAS = [
 const REFERENCIAS_EXCLUIDAS = new Set(['watch-onn-china', 'onn tv box 4k', 'onn streaming stick']);
 
 // ─── Cruce con Ventas de Equipos ─────────────────────────────────────────────
-// Canoniza nombres de dispositivo para cruzar `tipoFire` (ventas) con
-// `descripcion` (inventario): minúsculas, sin acentos ni separadores, más un
-// mapa de alias para nombres históricos que refieren al mismo equipo físico
-// ("Fire TV 4KMAX" ≡ "Fire TV 4K MAX" ≡ "FireTV Stick 4K Max").
-const DEVICE_ALIAS = {
-  watchonn4kchina:  'watchonnchina',
-  firetvstickhd:    'firetvhd',
-  firetvsticklite:  'firetvlite',
-  firetvstick4k:    'firetv4k',
-  firetvstick4kmax: 'firetv4kmax',
-};
-
-function canonDevice(nombre) {
-  const base = (nombre ?? '')
-    .toString()
-    .normalize('NFD').replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]/g, '');
-  return DEVICE_ALIAS[base] || base;
-}
-
+// `tipoFire` (ventas) y `descripcion` (inventario) se comparan con claveEquipo().
 // GET /inventario-equipos/disponibles?tipo=<nombre de dispositivo>
 // Unidades del inventario que se pueden vender: con serie, sin venta asociada
 // (serie ↔ VentaEquipo.serial) y no marcadas como vendidas. Si viene `tipo`,
@@ -193,10 +174,10 @@ router.get('/inventario-equipos/disponibles', asyncHandler(async (req, res) => {
     order: [['idInventario', 'ASC']],
   });
 
-  const tipoCanon = canonDevice(req.query.tipo);
+  const tipoCanon = claveEquipo(req.query.tipo);
   const disponibles = items
     .filter(i => !i.venta && (i.estado || '').toLowerCase() !== 'vendido')
-    .filter(i => !tipoCanon || canonDevice(i.descripcion) === tipoCanon)
+    .filter(i => !tipoCanon || claveEquipo(i.descripcion) === tipoCanon)
     .map(i => ({
       idInventario: i.idInventario,
       serie: i.serie,

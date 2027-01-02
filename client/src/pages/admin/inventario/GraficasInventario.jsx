@@ -226,3 +226,32 @@ export function Columnas({ datos, campo, valor, formato, eje = formato, color, d
     </ResponsiveContainer>
   )
 }
+
+// Columnas apiladas por serie ({ nombre, color }), en el orden recibido. El total va
+// arriba y el reparto, en el detalle; `campo` es el rótulo del eje.
+export function ColumnasApiladas({ datos, campo, total, series, unidad, etiqueta = (v) => v, vacio }) {
+  if (!datos.some(d => d[total] > 0)) return <Vacio>{vacio}</Vacio>
+  const presentes = series.filter(e => datos.some(d => d[e.nombre] > 0))
+  return (
+    <>
+      <ResponsiveContainer width="100%" height={240}>
+        <BarChart key={presentes.map(e => e.nombre).join()} data={datos} margin={{ top: 22, right: 8, left: 0, bottom: 0 }}>
+          {cuadricula({ vertical: false })}
+          <XAxis dataKey={campo} tick={EJE} axisLine={{ stroke: '#cbd5e1' }} tickLine={false} tickFormatter={etiqueta} />
+          <YAxis allowDecimals={false} tick={EJE} axisLine={false} tickLine={false} width={34} />
+          <Tooltip cursor={{ fill: '#f8fafc' }} content={<Caja render={(d) => (<>
+            <p className="font-bold text-slate-900 first-letter:uppercase">{etiqueta(d[campo])}</p>
+            {presentes.map(e => <p key={e.nombre}>{e.nombre}: {unidad(d[e.nombre])}</p>)}
+          </>)} />} />
+          {presentes.map((e, i) => (
+            <Bar key={e.nombre} dataKey={e.nombre} stackId="serie" fill={e.color} stroke="#fff" strokeWidth={1} maxBarSize={40} isAnimationActive={false}>
+              {/* El total va sobre la última serie que tenga algo en esa columna */}
+              <LabelList dataKey={(d) => (d[e.nombre] > 0 && !presentes.slice(i + 1).some(o => d[o.nombre] > 0) ? d[total] : null)} content={rotuloArriba(entero)} />
+            </Bar>
+          ))}
+        </BarChart>
+      </ResponsiveContainer>
+      <Leyenda items={presentes} />
+    </>
+  )
+}

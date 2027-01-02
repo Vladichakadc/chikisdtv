@@ -37,6 +37,7 @@ const FILTROS = [
   ['medios', 'Medio de pago', 'Todos'],
   ['estados', 'Estado', 'Todos'],
   ['garantias', 'Garantía', 'Todas'],
+  ['cobros', 'Cobro', 'Todos'],
 ]
 
 const COLUMNAS = [
@@ -125,7 +126,7 @@ export default function AnalisisDispositivosPage() {
       <KpiExplainModal info={explain} onClose={() => setExplain(null)} />
       <EncabezadoPagina titulo="Análisis de Dispositivos"
         pestanas={<Pestanas etiqueta="Secciones del análisis" opciones={PESTANAS} activa={pestana} onChange={abrirPestana} />}>
-        <FiltrosPagina modulo="analisis-dispositivos" valores={filtros} vacios={SIN_FILTROS} onLimpiar={() => setFiltros(SIN_FILTROS)} columnas={6}
+        <FiltrosPagina modulo="analisis-dispositivos" valores={filtros} vacios={SIN_FILTROS} onLimpiar={() => setFiltros(SIN_FILTROS)} columnas={7}
           estado={loading ? 'Cargando…' : hayFiltros ? <>Analizando <strong>{filas.length}</strong> de <strong>{ventas.length}</strong> ventas. Tarjetas, gráficas y tabla usan este filtro.</> : <>Analizando las <strong>{ventas.length}</strong> ventas de equipos.</>}>
           {FILTROS.map(([campo, label, placeholder]) => (
             <MultiSelect key={campo} label={label} placeholder={placeholder} options={opciones(listas[campo])}

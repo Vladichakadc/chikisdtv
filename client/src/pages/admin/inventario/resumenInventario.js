@@ -5,11 +5,15 @@ const num = (v) => Number(v) || 0
 const unidadesDe = (r) => Number(r.cantidad) || 1
 const suma = (filas, fn) => filas.reduce((s, r) => s + fn(r), 0)
 
+// “vendido”, “VENDIDO” y “Vendido” son el mismo estado: en el filtro sale una vez
+const CONOCIDOS = ['En Bodega', 'Vendido', 'Averiado', 'En Garantía']
+const simple = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+
 // Estado tal como lo muestra la tabla: una venta asociada manda sobre el estado manual
 export function estadoVisible(r) {
   if (r.venta) return 'Vendido'
   const estado = (r.estado || '').trim()
-  return estado.toLowerCase() === 'en bodega' ? 'En Bodega' : estado || 'Vendido'
+  return CONOCIDOS.find(e => simple(e) === simple(estado)) || estado || 'Vendido'
 }
 
 export function resumenInventario(filas) {
@@ -26,7 +30,7 @@ export function resumenInventario(filas) {
 
   return {
     unidades,
-    referencias: new Set(filas.map(r => (r.descripcion || 'Sin referencia').trim())).size,
+    referencias: new Set(filas.map(r => r._ref || (r.descripcion || 'Sin referencia').trim())).size,
     enBodega,
     vendidos,
     // Averiados, en garantía, etc.: ni disponibles ni vendidos

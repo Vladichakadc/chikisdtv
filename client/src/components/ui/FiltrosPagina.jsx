@@ -7,7 +7,8 @@ const COLUMNAS = { 3: 'md:grid-cols-3', 4: 'md:grid-cols-4', 6: 'md:grid-cols-3 
 
 // Filtros dentro del encabezado de una página de análisis: los campos (children),
 // qué se está analizando y guardar o limpiar. En celular se abren con un botón.
-export function FiltrosPagina({ modulo, valores, vacios, onLimpiar, columnas = 4, antes, estado, cargando, error, children }) {
+// `busqueda`: hay algo escrito en el buscador de la página, que “Limpiar filtros” también quita.
+export function FiltrosPagina({ modulo, valores, vacios, onLimpiar, columnas = 4, antes, estado, cargando, error, busqueda = false, children }) {
   const [abiertos, setAbiertos] = useState(false)
   const activos = Object.keys(vacios).filter(k => JSON.stringify(valores[k]) !== JSON.stringify(vacios[k])).length
   return (
@@ -26,8 +27,8 @@ export function FiltrosPagina({ modulo, valores, vacios, onLimpiar, columnas = 4
           {cargando && <Loader2 size={13} className="ml-1.5 inline animate-spin text-slate-500" aria-label="Actualizando" />}
           {error && <span className="block text-red-700">{error} Se muestran las cifras anteriores.</span>}
         </p>
-        <div className={cn('flex-wrap items-center gap-3 md:flex', abiertos || activos > 0 ? 'flex' : 'hidden')}>
-          {activos > 0 && <button type="button" onClick={onLimpiar} className="text-sm font-semibold text-brand-dark hover:underline">Limpiar filtros</button>}
+        <div className={cn('flex-wrap items-center gap-3 md:flex', abiertos || activos > 0 || busqueda ? 'flex' : 'hidden')}>
+          {(activos > 0 || busqueda) && <button type="button" onClick={onLimpiar} className="text-sm font-semibold text-brand-dark hover:underline">Limpiar filtros</button>}
           <GuardarFiltros modulo={modulo} valores={valores} vacios={vacios} />
         </div>
       </div>
