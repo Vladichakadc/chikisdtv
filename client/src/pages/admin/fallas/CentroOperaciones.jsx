@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Activity, AlertOctagon, Check, CheckCircle2, Maximize2, MessageCircle, MessageCircleQuestion, Minimize2, TriangleAlert } from 'lucide-react'
-import { Area, AreaChart, Bar, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { Area, AreaChart, Bar, CartesianGrid, ComposedChart, Line, Tooltip, XAxis, YAxis } from 'recharts'
+import { Ampliar } from '../../../components/ui/Ampliar'
+import { ResponsiveContainer } from '../../../components/ui/Lienzo'
 import { cn } from '../../../utils/cn'
 import { formatDate } from '../../../utils/excelUtils'
 import { MUCHAS, VENTANA } from './resumen'
@@ -28,9 +30,12 @@ const CASILLA = {
 }
 const NIVEL = { 1: 'bg-red-600 text-white', 2: 'bg-amber-400 text-slate-900', 3: 'bg-slate-600 text-white' }
 
-const Bloque = ({ titulo, detalle, className, accion, children }) => (
+const Bloque = ({ titulo, detalle, className, accion, ampliar, children }) => (
   <section className={cn('min-w-0 rounded-xl border border-slate-700/70 bg-slate-900/70 p-3.5 sm:p-4', className)}>
-    <h3 className="text-[15px] font-semibold text-slate-100">{titulo}</h3>
+    <div className="flex items-start justify-between gap-2">
+      <h3 className="text-[15px] font-semibold text-slate-100">{titulo}</h3>
+      {ampliar && <Ampliar oscuro titulo={titulo} detalle={detalle} className="-mr-1.5 -mt-1.5 text-slate-400 hover:bg-slate-800 hover:text-slate-100">{children}</Ampliar>}
+    </div>
     {detalle && <p className="mt-0.5 text-[12.5px] text-slate-400">{detalle}</p>}
     {accion && <div className="mt-2.5">{accion}</div>}
     <div className="mt-3">{children}</div>
@@ -179,7 +184,7 @@ export function CentroOperaciones({ datos, movil, actualizado, onCuenta, onAvisa
       </div>
 
       <div className="grid gap-3 lg:grid-cols-2">
-        <Bloque titulo="Disponibilidad del servicio" detalle={`Pantallas con servicio cada día, ${DIAS_SERVICIO} días`}>
+        <Bloque ampliar={s.pct != null} titulo="Disponibilidad del servicio" detalle={`Pantallas con servicio cada día, ${DIAS_SERVICIO} días`}>
           {s.pct == null ? <Nada>No hay pantallas en uso.</Nada> : (
             <div role="img" aria-label={`Disponibilidad de ${decimal(s.pct)}% en ${DIAS_SERVICIO} días. El peor día fue ${decimal(bajo)}%.`}>
               <ResponsiveContainer width="100%" height={210}>
@@ -194,7 +199,7 @@ export function CentroOperaciones({ datos, movil, actualizado, onCuenta, onAvisa
             </div>
           )}
         </Bloque>
-        <Bloque titulo="Entran y se arreglan" detalle={`Fallas por semana, ${movil ? 8 : SEMANAS} semanas`}>
+        <Bloque ampliar titulo="Entran y se arreglan" detalle={`Fallas por semana, ${movil ? 8 : SEMANAS} semanas`}>
           {!semanas.some(x => x.entran || x.arregladas || x.pendientes) ? <Nada>No hubo fallas en estas semanas.</Nada> : (
             <div role="img" aria-label={semanas.map(x => `Semana del ${corta(x.desde)}: entraron ${x.entran}, se arreglaron ${x.arregladas}, quedaron ${x.pendientes}`).join('. ')}>
               <ResponsiveContainer width="100%" height={190}>

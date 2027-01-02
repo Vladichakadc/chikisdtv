@@ -1035,7 +1035,7 @@ export default function VentaDispositivosPage() {
                 </button>
               )}
             </div>
-            <FiltrosPagina modulo="ventas-dispositivos" valores={filtros} vacios={SIN_FILTROS} onLimpiar={limpiarFiltros} columnas={7} busqueda={Boolean(search) || soloSinCosto}
+            <FiltrosPagina modulo="ventas-dispositivos" valores={filtros} vacios={SIN_FILTROS} onLimpiar={limpiarFiltros} onAplicar={setFiltros} columnas={7} busqueda={Boolean(search) || soloSinCosto}
               estado={loading ? 'Cargando…' : hayFiltros
                 ? <>Mostrando <strong className="tabular-nums">{filtered.length.toLocaleString('es-CO')}</strong> de <strong className="tabular-nums">{rows.length.toLocaleString('es-CO')}</strong> ventas. Las tarjetas y el Excel usan este filtro.</>
                 : <><strong className="tabular-nums">{rows.length.toLocaleString('es-CO')}</strong> ventas, sin filtros.</>}>

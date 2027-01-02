@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
-import { Bar, Cell, ComposedChart, LabelList, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { Bar, Cell, ComposedChart, LabelList, Line, ReferenceLine, Tooltip, XAxis, YAxis } from 'recharts'
+import { ResponsiveContainer } from '../../../components/ui/Lienzo'
 import { cn } from '../../../utils/cn'
 import { MultiSelect } from '../../../components/ui/MultiSelect'
 import { Panel, SelectorMedida } from '../../../components/ui/Panel'

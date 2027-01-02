@@ -18,8 +18,8 @@ import { fmtPesosCorto, fmtPct } from './pagos/lecturas'
 import { Torta, Ranking, Apiladas, Vacio } from './inventario/GraficasInventario'
 import { GraficaUltimoPago } from './clientes/GraficaUltimoPago'
 import { unirConServicio, resumenClientes, ESTADOS, CAMPOS_CLAVE } from './clientes/resumenClientes'
-import { prepararClientes, filtrarClientes, opcionesClientes, agrupar, porEstado, porTipo, porUltimoPago, mejoresClientes, quienRefiere, porCanal, SIN_FILTROS, SIN_CIUDAD } from './clientes/analisisClientes'
-import { filtrosIniciales } from '../../utils/filtrosGuardados'
+import { prepararClientes, filtrarClientes, opcionesClientes, agrupar, porEstado, porTipo, porUltimoPago, mejoresClientes, quienRefiere, porCanal, SIN_FILTROS, SIN_CIUDAD, TIPOS } from './clientes/analisisClientes'
+import { alternar, alternarGrupo, filtrosIniciales } from '../../utils/filtrosGuardados'
 import { sumaDe, total } from '../../utils/totales'
 import { LINEAS, QUE_SUMA } from '../../config/lineas'
 
@@ -132,6 +132,9 @@ export default function AnalisisClientesPage() {
       queEs: 'Clientes con móvil, país, ciudad, apellido y género registrados.', comoSeCalcula: faltan ? `Falta por completar — ${faltan}.` : 'Todos los clientes tienen los cinco datos.' },
   ]
 
+  // Filtrar tocando las gráficas
+  const elegir = (campo) => (v) => setFiltros(f => ({ ...f, [campo]: alternar(f[campo], v) }))
+  const elegirTipo = (t) => setFiltros(f => ({ ...f, tipos: alternarGrupo(f.tipos, t, listas.tipos, TIPOS.map(([n]) => n)) }))
   const opciones = (campo) => listas[campo].map(v => ({ value: v, label: v }))
 
   const sinDatos = !loading && filas.length === 0 && (
@@ -147,7 +150,7 @@ export default function AnalisisClientesPage() {
       <KpiExplainModal info={explain} onClose={() => setExplain(null)} />
       <EncabezadoPagina titulo="Análisis de Clientes"
         pestanas={<Pestanas etiqueta="Secciones del análisis" opciones={PESTANAS} activa={pestana} onChange={abrirPestana} />}>
-        <FiltrosPagina modulo="analisis-clientes" valores={filtros} vacios={VACIOS} onLimpiar={() => setFiltros(VACIOS)} columnas={7}
+        <FiltrosPagina modulo="analisis-clientes" valores={filtros} vacios={VACIOS} onLimpiar={() => setFiltros(VACIOS)} onAplicar={setFiltros} columnas={7}
           antes={<SelectorMedida etiqueta="Línea de negocio" opciones={LINEAS} valor={linea} onChange={(l) => setFiltros(f => ({ ...f, linea: l }))} />}
           estado={loading ? 'Cargando…' : hayFiltros ? <>Analizando <strong>{num(filas.length)}</strong> de <strong>{num(datos.length)}</strong> clientes. Tarjetas, gráficas y tabla usan este filtro. La plata suma {suma}.</> : <>Analizando los <strong>{num(datos.length)}</strong> clientes. La plata suma {suma}.</>}>
           {FILTROS.map(([campo, label, placeholder]) => (
@@ -173,18 +176,18 @@ export default function AnalisisClientesPage() {
         {sinDatos}
         {listo && (
           <div className="grid gap-5 lg:grid-cols-2">
-            <Panel titulo="¿Cómo está su servicio?" totales={medidaEstado === 'clientes' ? total(r.total, clientes) : total(r.pantallas, pantallas)} detalle="Según la pantalla que vence primero"
+            <Panel filtra="un estado" titulo="¿Cómo está su servicio?" totales={medidaEstado === 'clientes' ? total(r.total, clientes) : total(r.pantallas, pantallas)} detalle="Según la pantalla que vence primero"
               accion={<SelectorMedida opciones={[['clientes', 'Clientes'], ['pantallas', 'Pantallas']]} valor={medidaEstado} onChange={setMedidaEstado} />}>
-              <Torta movil={movil} datos={d.estados.map(e => ({ ...e, valor: e[medidaEstado] })).filter(e => e.valor > 0)} formato={medidaEstado === 'clientes' ? clientes : pantallas}
+              <Torta movil={movil} onElegir={elegir('estados')} datos={d.estados.map(e => ({ ...e, valor: e[medidaEstado] })).filter(e => e.valor > 0)} formato={medidaEstado === 'clientes' ? clientes : pantallas}
                 centro={medidaEstado === 'clientes' ? { valor: num(r.total), texto: 'clientes' } : { valor: num(r.pantallas), texto: 'pantallas' }} />
             </Panel>
-            <Panel titulo="¿Qué tipo de cliente tienes?" totales={medidaTipo === 'clientes' ? total(r.total, clientes) : total(r.recaudo12m, formatCurrency)} detalle={medidaTipo === 'clientes' ? 'Clientes por tipo' : `Recaudo de los últimos 12 meses por tipo: ${suma}`}
+            <Panel filtra="un tipo" titulo="¿Qué tipo de cliente tienes?" totales={medidaTipo === 'clientes' ? total(r.total, clientes) : total(r.recaudo12m, formatCurrency)} detalle={medidaTipo === 'clientes' ? 'Clientes por tipo' : `Recaudo de los últimos 12 meses por tipo: ${suma}`}
               accion={<SelectorMedida opciones={[['clientes', 'Clientes'], ['recaudo', 'Recaudo']]} valor={medidaTipo} onChange={setMedidaTipo} />}>
-              <Torta movil={movil} datos={d.tipos.map(t => ({ ...t, valor: t[medidaTipo] })).filter(t => t.valor > 0)} formato={medidaTipo === 'clientes' ? clientes : formatCurrency}
+              <Torta movil={movil} onElegir={elegirTipo} datos={d.tipos.map(t => ({ ...t, valor: t[medidaTipo] })).filter(t => t.valor > 0)} formato={medidaTipo === 'clientes' ? clientes : formatCurrency}
                 centro={medidaTipo === 'clientes' ? { valor: num(r.total), texto: 'clientes' } : { valor: fmtPesosCorto(r.recaudo12m), texto: '12 meses' }} />
             </Panel>
-            <Panel titulo="Estado del servicio por tipo" totales={total(r.total, clientes)} detalle={`Clientes; el total de cada tipo va entre paréntesis.${nota(d.tiposDetalle)}`}>
-              <Apiladas datos={d.tiposDetalle.slice(0, TOP)} campo="nombre" total="clientes" series={SERIES_ESTADO} unidad={clientes} movil={movil} />
+            <Panel filtra="una barra" titulo="Estado del servicio por tipo" totales={total(r.total, clientes)} detalle={`Clientes; el total de cada tipo va entre paréntesis.${nota(d.tiposDetalle)}`}>
+              <Apiladas onElegir={elegir('tipos')} datos={d.tiposDetalle.slice(0, TOP)} campo="nombre" total="clientes" series={SERIES_ESTADO} unidad={clientes} movil={movil} />
             </Panel>
             <Panel titulo="¿Hace cuánto pagaron?" totales={total(r.total, clientes)} detalle="Clientes según los días desde su último pago de licencia">
               <GraficaUltimoPago datos={d.pagos} />
@@ -205,10 +208,10 @@ export default function AnalisisClientesPage() {
               <Ranking datos={d.refieren.slice(0, TOP)} campo="nombre" valor="clientes" formato={num} color="#7c4ddb" movil={movil}
                 detalle={(x) => [`Refirió ${clientes(x.clientes)}`, `${num(x.conServicio)} con servicio`, `${formatCurrency(x.recaudo)} en 12 meses`]} vacio="Ningún cliente filtrado tiene referido." />
             </Panel>
-            <Panel className="lg:col-span-2" titulo="¿De dónde llegan tus clientes?" totales={totalCanal}
+            <Panel filtra="una barra" className="lg:col-span-2" titulo="¿De dónde llegan tus clientes?" totales={totalCanal}
               detalle={`${MEDIDAS_CANAL[medidaCanal][2]}${sinCanal > 0 && d.canales.length ? ` ${plural(sinCanal, 'cliente no tiene', 'clientes no tienen')} este dato y no se cuentan.` : ''}`}
               accion={<SelectorMedida opciones={Object.entries(MEDIDAS_CANAL).map(([k, [t]]) => [k, t])} valor={medidaCanal} onChange={setMedidaCanal} />}>
-              <Ranking datos={[...d.canales].sort((a, b) => b[medidaCanal] - a[medidaCanal])} campo="nombre" valor={medidaCanal} formato={MEDIDAS_CANAL[medidaCanal][1]} color="#0e7490" movil={movil}
+              <Ranking onElegir={elegir('canales')} datos={[...d.canales].sort((a, b) => b[medidaCanal] - a[medidaCanal])} campo="nombre" valor={medidaCanal} formato={MEDIDAS_CANAL[medidaCanal][1]} color="#0e7490" movil={movil}
                 detalle={(c) => [clientes(c.clientes), `${num(c.conServicio)} con servicio (${fmtPct(c.pctServicio)})`, `${formatCurrency(c.recaudo)} en 12 meses`]} vacio="Aún no has anotado cómo llegaron estos clientes. Hazlo al crear o editar un cliente." />
             </Panel>
           </div>
@@ -219,12 +222,12 @@ export default function AnalisisClientesPage() {
         {sinDatos}
         {listo && (
           <div className="grid gap-5 lg:grid-cols-2">
-            <Panel titulo="Clientes por país" totales={total(sumaDe(d.paises, 'clientes'), clientes)} detalle={`Cantidad de clientes.${nota(d.paises)}`}>
-              <Ranking datos={d.paises.slice(0, TOP)} campo="nombre" valor="clientes" formato={num} color="#2a6fd6" movil={movil}
+            <Panel filtra="un país" titulo="Clientes por país" totales={total(sumaDe(d.paises, 'clientes'), clientes)} detalle={`Cantidad de clientes.${nota(d.paises)}`}>
+              <Ranking onElegir={elegir('paises')} datos={d.paises.slice(0, TOP)} campo="nombre" valor="clientes" formato={num} color="#2a6fd6" movil={movil}
                 detalle={(p) => [`${clientes(p.clientes)} (${pct(p.clientes, r.total)})`, `${num(p.conServicio)} con servicio`]} vacio="Sin países." />
             </Panel>
-            <Panel titulo="Clientes por ciudad" totales={total(sumaDe(d.ciudades, 'clientes'), clientes, 'Total con ciudad')} detalle={`Cantidad de clientes.${nota(d.ciudades)}${sinCiudad > 0 ? ` ${plural(sinCiudad, 'cliente no tiene', 'clientes no tienen')} ciudad.` : ''}`}>
-              <Ranking datos={d.ciudades.slice(0, TOP)} campo="nombre" valor="clientes" formato={num} color="#c2500a" movil={movil}
+            <Panel filtra="una ciudad" titulo="Clientes por ciudad" totales={total(sumaDe(d.ciudades, 'clientes'), clientes, 'Total con ciudad')} detalle={`Cantidad de clientes.${nota(d.ciudades)}${sinCiudad > 0 ? ` ${plural(sinCiudad, 'cliente no tiene', 'clientes no tienen')} ciudad.` : ''}`}>
+              <Ranking onElegir={elegir('ciudades')} datos={d.ciudades.slice(0, TOP)} campo="nombre" valor="clientes" formato={num} color="#c2500a" movil={movil}
                 detalle={(c) => [clientes(c.clientes), `${num(c.conServicio)} con servicio`]} vacio="Ningún cliente filtrado tiene ciudad registrada." />
             </Panel>
             <Panel className="lg:col-span-2" titulo="Detalle por país" detalle="Todos los países del filtro. Toca un encabezado para ordenar.">

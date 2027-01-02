@@ -13,20 +13,25 @@ const ESPERA_MS = 350
 const LETRA = ['Plus Jakarta Sans', 'Inter']
 const PREPARA = { blob: null, estado: 'prepara' }
 
-export function useImagenPrecargada(ref, activo = true) {
+// El detalle que sale al pasar o tocar una gráfica no va en la imagen: no hay que repetirla
+const DETALLE = '.recharts-tooltip-wrapper, .recharts-tooltip-cursor, .recharts-active-dot'
+const esDetalle = (n) => !!(n.closest || n.parentElement) && !!(n.closest ? n : n.parentElement).closest(DETALLE)
+const soloDetalle = (c) => esDetalle(c.target) || (c.type === 'childList' && [...c.addedNodes, ...c.removedNodes].every(esDetalle))
+
+export function useImagenPrecargada(ref, activo = true, letra = LETRA) {
   const promesa = useRef(null)
   const [imagen, setImagen] = useState(PREPARA)
 
   const generar = useCallback(() => {
     const el = ref.current
     if (!el) return Promise.reject(new Error('La imagen todavía no está lista.'))
-    const p = aImagen(el, { familias: LETRA })
+    const p = aImagen(el, { familias: letra })
     promesa.current = p
     setImagen(PREPARA)
     p.then(blob => { if (promesa.current === p) setImagen({ blob, estado: 'lista' }) },
       () => { if (promesa.current === p) { promesa.current = null; setImagen({ blob: null, estado: 'error' }) } })
     return p
-  }, [ref])
+  }, [ref, letra])
 
   useEffect(() => {
     promesa.current = null
@@ -40,7 +45,7 @@ export function useImagenPrecargada(ref, activo = true) {
     }
     precargar()
     const el = ref.current
-    const obs = el ? new MutationObserver(precargar) : null
+    const obs = el ? new MutationObserver(cambios => { if (!cambios.every(soloDetalle)) precargar() }) : null
     obs?.observe(el, { subtree: true, childList: true, characterData: true, attributes: true })
     return () => { clearTimeout(t); obs?.disconnect(); promesa.current = null }
   }, [activo, ref, generar])

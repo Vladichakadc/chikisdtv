@@ -1,8 +1,13 @@
 // Gráficas del Análisis de Inventario: barras desde cero, un solo eje de valores
 // y rótulos en cada dato con halo blanco para que se lean sobre la cuadrícula.
 import {
-  ResponsiveContainer, BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip, LabelList,
+  BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip, LabelList,
 } from 'recharts'
+import { useContext } from 'react'
+import { AltoGrafica, ResponsiveContainer } from '../../../components/ui/Lienzo'
+import { LeyendaPromedio, RESULTADO, lineaPromedio } from '../../../components/ui/Referencia'
+import { enCurso, esMalo, promedioDe } from '../../../utils/referencias'
+import { alTocar } from '../../../utils/toque'
 import { HALO } from '../retencion/etiquetas'
 import { fmtPesos, fmtPesosCorto, fmtPct, nombreMes } from '../pagos/lecturas'
 import { ESTADOS } from './analisisInventario'
@@ -50,9 +55,16 @@ const rotuloDentro = (color = '#fff') => function RotuloDentro({ x, y, width, he
   return <text x={x + width / 2} y={y + height / 2 + 4} textAnchor="middle" fontSize={11} fontWeight={700} fill={color}>{value}</text>
 }
 
+const Renglon = ({ onElegir, nombre, children }) => (onElegir
+  ? <button type="button" title={`Filtrar por ${nombre}`} onClick={() => onElegir(nombre)} className="flex min-h-[36px] w-full items-center gap-2 text-left hover:bg-slate-50">{children}</button>
+  : <div className="flex items-center gap-2 py-1.5">{children}</div>)
+
 // Torta con rótulos: nombre y porcentaje junto a cada porción (solo el porcentaje
 // en el celular o si es pequeña) y lista debajo con los valores completos
-export function Torta({ datos, formato, centro, movil }) {
+// `onElegir(nombre)`: tocar una porción o su renglón de la lista filtra la página
+export function Torta({ datos, formato, centro, movil, onElegir }) {
+  const ampliada = useContext(AltoGrafica)
+  const k = ampliada > 240 ? Math.min(movil ? 1.15 : 1.9, ampliada / 240) : 1
   const total = datos.reduce((s, d) => s + d.valor, 0)
   if (!total) return <Vacio>Sin datos para esta gráfica con los filtros actuales.</Vacio>
   const rotulo = ({ cx, cy, midAngle, outerRadius, percent, name }) => {
@@ -72,7 +84,7 @@ export function Torta({ datos, formato, centro, movil }) {
       <div className="relative">
         <ResponsiveContainer width="100%" height={240}>
           <PieChart>
-            <Pie data={datos} dataKey="valor" nameKey="nombre" innerRadius={58} outerRadius={88} startAngle={90} endAngle={-270}
+            <Pie data={datos} dataKey="valor" nameKey="nombre" innerRadius={58 * k} outerRadius={88 * k} {...alTocar(onElegir)} startAngle={90} endAngle={-270}
               stroke="#fff" strokeWidth={2} label={rotulo} labelLine={false} isAnimationActive={false}>
               {datos.map(d => <Cell key={d.nombre} fill={d.color} />)}
             </Pie>
@@ -86,11 +98,13 @@ export function Torta({ datos, formato, centro, movil }) {
       </div>
       <ul className="mt-2 divide-y divide-slate-100 text-xs text-slate-700">
         {datos.map(d => (
-          <li key={d.nombre} className="flex items-center gap-2 py-1.5">
-            <span className="w-2.5 h-2.5 rounded-sm shrink-0" style={{ background: d.color }} />
-            <span className="flex-1">{d.nombre}</span>
-            <strong className="tabular-nums">{formato(d.valor)}</strong>
-            <span className="w-12 text-right tabular-nums text-slate-500">{fmtPct((d.valor / total) * 100, 1)}</span>
+          <li key={d.nombre}>
+            <Renglon onElegir={onElegir} nombre={d.nombre}>
+              <span className="w-2.5 h-2.5 rounded-sm shrink-0" style={{ background: d.color }} />
+              <span className="flex-1">{d.nombre}</span>
+              <strong className="tabular-nums">{formato(d.valor)}</strong>
+              <span className="w-12 text-right tabular-nums text-slate-500">{fmtPct((d.valor / total) * 100, 1)}</span>
+            </Renglon>
           </li>
         ))}
       </ul>
@@ -105,7 +119,7 @@ const ejeNombre = (campo, movil, extra, ancho = movil ? 112 : 160) => (
 export const cuadricula = (props) => <CartesianGrid stroke="#eef2f7" {...props} />
 
 // Barras apiladas por serie ({ nombre, color, texto? }), con el total junto al nombre
-export function Apiladas({ datos, campo, total, series, unidad, movil }) {
+export function Apiladas({ datos, campo, total, series, unidad, movil, onElegir }) {
   const presentes = series.filter(e => datos.some(d => d[e.nombre] > 0))
   const filas = [...datos].sort((a, b) => b[total] - a[total])
   return (
@@ -121,7 +135,7 @@ export function Apiladas({ datos, campo, total, series, unidad, movil }) {
             {presentes.filter(e => d[e.nombre] > 0).map(e => <p key={e.nombre}>{e.nombre}: {unidad(d[e.nombre])}</p>)}
           </>)} />} />
           {presentes.map(e => (
-            <Bar key={e.nombre} dataKey={e.nombre} stackId="serie" fill={e.color} stroke="#fff" strokeWidth={1} maxBarSize={22} isAnimationActive={false}>
+            <Bar key={e.nombre} dataKey={e.nombre} stackId="serie" fill={e.color} stroke="#fff" strokeWidth={1} maxBarSize={22} isAnimationActive={false} {...alTocar(onElegir, campo)}>
               <LabelList dataKey={e.nombre} content={rotuloDentro(e.texto)} />
             </Bar>
           ))}
@@ -132,10 +146,10 @@ export function Apiladas({ datos, campo, total, series, unidad, movil }) {
   )
 }
 
-export const ExistenciasPorReferencia = ({ datos, movil }) =>
-  <Apiladas datos={datos} campo="referencia" total="unidades" series={ESTADOS} unidad={unidades} movil={movil} />
+export const ExistenciasPorReferencia = ({ datos, movil, onElegir }) =>
+  <Apiladas datos={datos} campo="referencia" total="unidades" series={ESTADOS} unidad={unidades} movil={movil} onElegir={onElegir} />
 
-export function CapitalYGanancia({ datos, movil }) {
+export function CapitalYGanancia({ datos, movil, onElegir }) {
   const filas = datos.filter(d => d.capital > 0).sort((a, b) => b.capital - a.capital)
   if (!filas.length) return <Vacio>No hay equipos en bodega con los filtros actuales.</Vacio>
   return (
@@ -151,8 +165,8 @@ export function CapitalYGanancia({ datos, movil }) {
             <p>Capital: {fmtPesos(d.capital)}</p>
             <p>Ganancia esperada: {fmtPesos(d.ganancia)}</p>
           </>)} />} />
-          <Bar dataKey="capital" fill={COSTO} radius={[0, 4, 4, 0]} maxBarSize={18} isAnimationActive={false}><LabelList dataKey="capital" content={rotuloDerecha(fmtPesosCorto)} /></Bar>
-          <Bar dataKey="ganancia" fill={GANANCIA} radius={[0, 4, 4, 0]} maxBarSize={18} isAnimationActive={false}><LabelList dataKey="ganancia" content={rotuloDerecha(fmtPesosCorto)} /></Bar>
+          <Bar dataKey="capital" {...alTocar(onElegir, 'referencia')} fill={COSTO} radius={[0, 4, 4, 0]} maxBarSize={18} isAnimationActive={false}><LabelList dataKey="capital" content={rotuloDerecha(fmtPesosCorto)} /></Bar>
+          <Bar dataKey="ganancia" {...alTocar(onElegir, 'referencia')} fill={GANANCIA} radius={[0, 4, 4, 0]} maxBarSize={18} isAnimationActive={false}><LabelList dataKey="ganancia" content={rotuloDerecha(fmtPesosCorto)} /></Bar>
         </BarChart>
       </ResponsiveContainer>
       <Leyenda items={[{ nombre: 'Capital en bodega', color: COSTO }, { nombre: 'Ganancia esperada a precio sugerido', color: GANANCIA }]} />
@@ -162,7 +176,7 @@ export function CapitalYGanancia({ datos, movil }) {
 
 // Barras horizontales de una sola medida, ordenadas de mayor a menor
 // `nombresLargos`: el nombre va completo en varias líneas, sin recortar
-export function Ranking({ datos, campo, valor, formato, eje = formato, color, detalle, movil, vacio, nombresLargos }) {
+export function Ranking({ datos, campo, valor, formato, eje = formato, color, detalle, movil, vacio, nombresLargos, onElegir }) {
   if (!datos.length) return <Vacio>{vacio}</Vacio>
   return (
     <ResponsiveContainer width="100%" height={datos.length * (nombresLargos && movil ? 44 : 34) + 34}>
@@ -171,13 +185,13 @@ export function Ranking({ datos, campo, valor, formato, eje = formato, color, de
         <XAxis type="number" allowDecimals={false} tick={EJE} tickFormatter={eje} axisLine={false} tickLine={false} tickCount={movil ? 3 : 5} />
         {nombresLargos ? ejeNombre(campo, movil, (v) => v, movil ? 160 : 200) : ejeNombre(campo, movil)}
         <Tooltip cursor={{ fill: '#f8fafc' }} content={<Caja render={(d) => <><p className="font-bold text-slate-900">{d[campo]}</p>{detalle(d).map(t => <p key={t}>{t}</p>)}</>} />} />
-        <Bar dataKey={valor} fill={color} radius={[0, 4, 4, 0]} maxBarSize={20} minPointSize={1} isAnimationActive={false}><LabelList dataKey={valor} content={rotuloDerecha(formato)} /></Bar>
+        <Bar dataKey={valor} {...alTocar(onElegir, campo)} fill={color} radius={[0, 4, 4, 0]} maxBarSize={20} minPointSize={1} isAnimationActive={false}><LabelList dataKey={valor} content={rotuloDerecha(formato)} /></Bar>
       </BarChart>
     </ResponsiveContainer>
   )
 }
 
-export function ComprasYVentas({ datos }) {
+export function ComprasYVentas({ datos, onElegir }) {
   if (!datos.length) return <Vacio>Ningún equipo filtrado tiene fecha de compra o de venta.</Vacio>
   return (
     <>
@@ -188,7 +202,7 @@ export function ComprasYVentas({ datos }) {
             tickFormatter={(m, i) => (i === 0 || m.endsWith('-01') ? `${nombreMes(m, { corto: true, conAnio: false })} ${m.slice(2, 4)}` : nombreMes(m, { corto: true, conAnio: false }))} />
           <YAxis allowDecimals={false} tick={EJE} axisLine={false} tickLine={false} />
           <Tooltip cursor={{ fill: '#f8fafc' }} content={<Caja render={(d) => <><p className="font-bold text-slate-900">{nombreMes(d.mes)}</p><p>Compradas: {unidades(d.compradas)}</p><p>Vendidas: {unidades(d.vendidas)}</p></>} />} />
-          <Bar dataKey="compradas" fill={COMPRA} radius={[4, 4, 0, 0]} maxBarSize={24} isAnimationActive={false}><LabelList dataKey="compradas" content={rotuloArriba(entero)} /></Bar>
+          <Bar dataKey="compradas" {...alTocar(onElegir, 'mes')} fill={COMPRA} radius={[4, 4, 0, 0]} maxBarSize={24} isAnimationActive={false}><LabelList dataKey="compradas" content={rotuloArriba(entero)} /></Bar>
           <Bar dataKey="vendidas" fill={VENTA} radius={[4, 4, 0, 0]} maxBarSize={24} isAnimationActive={false}><LabelList dataKey="vendidas" content={rotuloArriba(entero)} /></Bar>
         </BarChart>
       </ResponsiveContainer>
@@ -211,19 +225,30 @@ export function Antiguedad({ tramos }) {
   )
 }
 
-// Columnas de una sola medida en el orden recibido (meses, años, tramos)
-export function Columnas({ datos, campo, valor, formato, eje = formato, color, detalle, etiqueta = (v) => v, anchoEje = 40, vacio }) {
+// Columnas de una sola medida en el orden recibido (meses, años, tramos).
+// `promedio` ('abajo' o 'arriba': el lado malo) traza el promedio de los meses completos y
+// pinta cada mes según el lado en que quedó; el mes en curso va en gris, sin juzgar.
+export function Columnas({ datos, campo, valor, formato, eje = formato, color, detalle, etiqueta = (v) => v, anchoEje = 40, vacio, onElegir, promedio }) {
   if (!datos.some(d => d[valor] > 0)) return <Vacio>{vacio}</Vacio>
+  const p = promedio ? promedioDe(datos, valor) : null
+  const pinta = (d) => (p == null ? color : enCurso(d) ? RESULTADO.curso : esMalo(d[valor], p, promedio) ? RESULTADO.mal : RESULTADO.bien)
   return (
+    <>
     <ResponsiveContainer width="100%" height={250}>
       <BarChart data={datos} margin={{ top: 22, right: 8, left: 0, bottom: 0 }}>
         {cuadricula({ vertical: false })}
         <XAxis dataKey={campo} tick={EJE} axisLine={{ stroke: '#cbd5e1' }} tickLine={false} tickFormatter={etiqueta} />
         <YAxis allowDecimals={false} tick={EJE} tickFormatter={eje} axisLine={false} tickLine={false} width={anchoEje} />
         <Tooltip cursor={{ fill: '#f8fafc' }} content={<Caja render={(d) => detalle(d).map((t, i) => <p key={t} className={i === 0 ? 'font-bold text-slate-900' : undefined}>{t}</p>)} />} />
-        <Bar dataKey={valor} fill={color} radius={[4, 4, 0, 0]} maxBarSize={40} isAnimationActive={false}><LabelList dataKey={valor} content={rotuloArriba(formato)} /></Bar>
+        {lineaPromedio(p)}
+        <Bar dataKey={valor} {...alTocar(onElegir, campo)} fill={color} radius={[4, 4, 0, 0]} maxBarSize={40} isAnimationActive={false}>
+          {promedio && datos.map(d => <Cell key={d[campo]} fill={pinta(d)} fillOpacity={p == null && enCurso(d) ? 0.45 : 1} />)}
+          <LabelList dataKey={valor} content={rotuloArriba(formato)} />
+        </Bar>
       </BarChart>
     </ResponsiveContainer>
+    <LeyendaPromedio valor={p} formato={formato} colores enCurso={datos.some(d => enCurso(d))} />
+    </>
   )
 }
 

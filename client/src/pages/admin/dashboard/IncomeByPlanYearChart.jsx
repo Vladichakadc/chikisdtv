@@ -10,7 +10,8 @@
  */
 
 import { useMemo, useState } from 'react'
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, LineChart, Line, LabelList } from 'recharts'
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, LineChart, Line, LabelList } from 'recharts'
+import { ResponsiveContainer } from '../../../components/ui/Lienzo'
 
 // Paleta de colores profesional — Accesible + Financiero
 // Criterios: WCAG AA contrast, color-blind safe, diferenciación clara

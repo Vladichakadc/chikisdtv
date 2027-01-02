@@ -1,8 +1,11 @@
 import { useMemo, useState } from 'react'
 import {
-  ResponsiveContainer, ComposedChart, LineChart, BarChart, Bar, Line, Cell, XAxis, YAxis,
+  ComposedChart, LineChart, BarChart, Bar, Line, Cell, XAxis, YAxis,
   CartesianGrid, Tooltip, Legend, ReferenceLine, LabelList,
 } from 'recharts'
+import { nombreEje } from '../../../components/ui/Referencia'
+import { Panel } from '../../../components/ui/Panel'
+import { ResponsiveContainer } from '../../../components/ui/Lienzo'
 import { cn } from '../../../utils/cn'
 import { HALO, etiquetaEnIndices, fmtCorto, separarEtiquetas, ultimoConDato } from './etiquetas'
 
@@ -19,20 +22,7 @@ const etiquetaMes = (ym) => {
 }
 const ejeIzq = (esMovil) => ({ tick: { fontSize: 11, fill: '#64748b' }, width: esMovil ? 40 : 42 })
 
-function Tarjeta({ titulo, bajada, acciones, children, className }) {
-  return (
-    <section className={cn('rounded-xl border border-ui-border bg-ui-surface shadow-card p-4 sm:p-5 min-w-0', className)}>
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0">
-          <h2 className="text-lg font-semibold text-brand-accent leading-tight">{titulo}</h2>
-          {bajada && <p className="dash-txt text-sm text-slate-500 mt-1 max-w-3xl leading-relaxed">{bajada}</p>}
-        </div>
-        {acciones}
-      </div>
-      <div className="mt-4">{children}</div>
-    </section>
-  )
-}
+const Tarjeta = ({ titulo, bajada, acciones, children, className }) => <Panel titulo={titulo} detalle={bajada} accion={acciones} className={className}>{children}</Panel>
 
 function Selector({ opciones, valor, onCambio }) {
   return (
@@ -158,7 +148,7 @@ export function RetencionPorAnio({ porAnio = [], esMovil }) {
       <ResponsiveContainer width="100%" height={esMovil ? 230 : 270}>
         <LineChart data={datos} margin={{ top: 12, right: esMovil ? 76 : 80, left: 0, bottom: 0 }}>
           <CartesianGrid stroke="#eef2f7" vertical={false} />
-          <XAxis dataKey="mes" tick={{ fontSize: 11, fill: '#64748b' }} tickFormatter={(n) => (n === 0 ? 'Inicio' : n)} interval={esMovil ? 2 : 0} />
+          <XAxis dataKey="mes" tick={{ fontSize: 11, fill: '#64748b' }} height={42} label={nombreEje('Meses desde que activó')} tickFormatter={(n) => (n === 0 ? 'Inicio' : n)} interval={esMovil ? 2 : 0} />
           <YAxis domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} tickFormatter={(v) => `${v}%`} {...ejeIzq(esMovil)} />
           <Tooltip formatter={(v, name) => [fmtPct(v), `Activaron en ${name}`]} labelFormatter={(n) => (n === 0 ? 'Inicio' : `Mes ${n}`)} />
           {series.map((s, i) => {
@@ -236,7 +226,7 @@ export function CurvasPorPlan({ porPlan = [], esMovil }) {
     <ResponsiveContainer width="100%" height={esMovil ? 230 : 270}>
       <LineChart data={datos} margin={{ top: 26, right: esMovil ? 86 : 104, left: 0, bottom: 0 }}>
         <CartesianGrid stroke="#eef2f7" vertical={false} />
-        <XAxis dataKey="mes" tick={{ fontSize: 11, fill: '#64748b' }} tickFormatter={(n) => (n === 0 ? 'Inicio' : n)} interval={esMovil ? 2 : 0} />
+        <XAxis dataKey="mes" tick={{ fontSize: 11, fill: '#64748b' }} height={42} label={nombreEje('Meses desde que activó')} tickFormatter={(n) => (n === 0 ? 'Inicio' : n)} interval={esMovil ? 2 : 0} />
         <YAxis domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} tickFormatter={(v) => `${v}%`} {...ejeIzq(esMovil)} />
         <Tooltip formatter={(v, name) => [fmtPct(v), name]} labelFormatter={(n) => (n === 0 ? 'Inicio' : `Mes ${n}`)} />
         {[7, 14].map(n => (

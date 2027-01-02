@@ -48,7 +48,7 @@ export function textoPeriodo(f, doceMeses) {
 // Elegir un año o un mes cambia el período a "personalizado"; al quitarlos vuelve a los 12 meses
 export function conPeriodo(f, cambios) {
   const n = { ...f, ...cambios }
-  return { ...n, periodo: n.anios.length || n.meses.length ? 'personalizado' : f.periodo === 'todo' ? 'todo' : '12m' }
+  return { ...n, periodo: n.anios.length || n.meses.length ? 'personalizado' : n.periodo === 'todo' ? 'todo' : '12m' }
 }
 
 // Al cambiar de línea, un plan o un tipo de pago que esa línea no tiene dejaría todo vacío
@@ -58,7 +58,7 @@ export function FiltrosPagos({ filtros, opciones, onCambio, cargando, error, est
   const op = (v) => ({ value: v, label: v })
   const set = (k) => (v) => onCambio({ ...filtros, [k]: v })
   return (
-    <FiltrosPagina modulo="analisis-pagos" valores={filtros} vacios={FILTROS_VACIOS} onLimpiar={() => onCambio(FILTROS_VACIOS)} columnas={6} estado={estado} cargando={cargando} error={error}
+    <FiltrosPagina modulo="analisis-pagos" valores={filtros} vacios={FILTROS_VACIOS} onLimpiar={() => onCambio(FILTROS_VACIOS)} onAplicar={(f) => onCambio(conPeriodo(f, {}))} nombreDe={(k, v) => (k === 'meses' ? MESES_LARGOS[v - 1] : k === 'tipos' ? NOMBRE_TIPO[v] || v : v)} columnas={6} estado={estado} cargando={cargando} error={error}
       antes={<div className="flex max-w-full flex-wrap gap-2"><SelectorMedida etiqueta="Línea de negocio" opciones={LINEAS} valor={filtros.linea} onChange={(l) => onCambio(conLinea(filtros, l))} />
         <SelectorMedida etiqueta="Período" opciones={[['12m', 'Últimos 12 meses'], ['todo', 'Todo el historial']]} valor={filtros.periodo} onChange={(p) => onCambio({ ...filtros, periodo: p, anios: [], meses: [] })} /></div>}>
       <MultiSelect label="Año" selected={filtros.anios} onChange={(v) => onCambio(conPeriodo(filtros, { anios: v }))} options={opciones.anios.map(op)} />

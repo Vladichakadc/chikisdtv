@@ -2,7 +2,8 @@
 // llegaron, volvieron y se fueron. Cálculo: server/services/movimientoClientes.js
 import { useEffect, useRef, useState } from 'react'
 import { Loader2 } from 'lucide-react'
-import { Bar, BarChart, Cell, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { Bar, BarChart, Cell, LabelList, Tooltip, XAxis, YAxis } from 'recharts'
+import { ResponsiveContainer } from '../../../components/ui/Lienzo'
 import api from '../../../config/api'
 import { cn } from '../../../utils/cn'
 import { Panel, SelectorMedida } from '../../../components/ui/Panel'

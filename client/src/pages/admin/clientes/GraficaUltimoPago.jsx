@@ -1,4 +1,5 @@
-import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, LabelList } from 'recharts'
+import { BarChart, Bar, XAxis, YAxis, Tooltip, LabelList } from 'recharts'
+import { ResponsiveContainer } from '../../../components/ui/Lienzo'
 import { Caja, rotuloArriba, cuadricula, EJE } from '../inventario/GraficasInventario'
 
 const entero = (v) => Number(v).toLocaleString('es-CO')

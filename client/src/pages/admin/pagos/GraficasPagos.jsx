@@ -2,10 +2,15 @@
 // para que se lean sobre barras y cuadrícula), barras desde 0 y pesos en
 // formato colombiano. Los rótulos viajan en el propio dato (campo "rotulo").
 import {
-  ResponsiveContainer, ComposedChart, BarChart, LineChart, Bar, Line, XAxis, YAxis, CartesianGrid, Tooltip, Cell, LabelList,
+  ComposedChart, BarChart, LineChart, Bar, Line, XAxis, YAxis, CartesianGrid, Tooltip, Cell, LabelList,
 } from 'recharts'
+import { ResponsiveContainer } from '../../../components/ui/Lienzo'
+import { LeyendaPromedio, lineaPromedio } from '../../../components/ui/Referencia'
+import { promedioDe } from '../../../utils/referencias'
+import { alTocar } from '../../../utils/toque'
 import { HALO, separarEtiquetas } from '../retencion/etiquetas'
 import { COLORES_TIPO, NOMBRE_TIPO, colorMedio, fmtPesos, fmtPesosCorto, fmtCompacto, fmtPct, nombreMes } from './lecturas'
+import { nombreEje } from '../../../components/ui/Referencia'
 import { cn } from '../../../utils/cn'
 
 const EJE = { fontSize: 11, fill: '#64748b' }
@@ -70,7 +75,7 @@ export function EvolucionMensual({ serie, movil, compacto = movil, onMes, tiposA
     rotulo: m.ingresos && (i % paso === (meses.length - 1) % paso) ? `${fmtPesosCorto(m.ingresos)}${m.parcial ? '*' : ''}` : '',
   }))
   if (!filas.some(f => f.ingresos)) return <Vacio texto="Aún no hay pagos registrados en este período." />
-  const tipos = ['renovacion', 'activacion', 'equipos', 'otros'].filter(t => filas.some(f => f[t]))
+  const tipos = ['renovacion', 'activacion', 'equipos', 'otros'].filter(t => filas.some(f => f[t])), promedio = promedioDe(filas, 'ingresos')
   return (
     <>
       <ResponsiveContainer width="100%" height={movil ? 260 : 320}>
@@ -84,9 +89,10 @@ export function EvolucionMensual({ serie, movil, compacto = movil, onMes, tiposA
             <p>{fmtPesos(d.ingresos)} · {d.ventas} pagos · ticket {fmtPesos(d.ticket)}</p>
             {tipos.filter(t => d[t]).map(t => <p key={t} className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full" style={{ background: COLORES_TIPO[t] }} />{NOMBRE_TIPO[t]}: {fmtPesos(d[t])}</p>)}
           </>)} />} />
+          {lineaPromedio(promedio)}
           {tipos.map(t => (
             <Bar key={t} dataKey={t} stackId="t" fill={COLORES_TIPO[t]} maxBarSize={36} isAnimationActive={false}
-              cursor={onMes ? 'pointer' : undefined} onClick={onMes ? (e) => { const m = e?.payload?.mes ?? e?.mes; if (m) onMes(m) } : undefined}>
+              {...alTocar(onMes, 'mes')}>
               {filas.map(f => <Cell key={f.mes} fillOpacity={f.parcial ? 0.45 : 1} />)}
             </Bar>
           ))}
@@ -107,6 +113,7 @@ export function EvolucionMensual({ serie, movil, compacto = movil, onMes, tiposA
           ))}
         </ul>
       ) : <Leyenda items={tipos.map(t => ({ nombre: NOMBRE_TIPO[t], color: COLORES_TIPO[t] }))} />}
+      <LeyendaPromedio valor={promedio} formato={fmtPesos} enCurso={filas.some(f => f.parcial)} />
       <p className="text-[11px] text-slate-400 mt-1">* Mes en curso (incompleto), en tono claro.</p>
     </>
   )
@@ -174,7 +181,7 @@ export function MediosDePago({ medios, orden, movil, activos = [], onElegir }) {
           <p>{d.ventas} pagos · ticket {fmtPesos(d.ticket)}</p>
         </>)} />} />
         <Bar dataKey="ingresos" radius={[0, 6, 6, 0]} maxBarSize={24} minPointSize={3} isAnimationActive={false}
-          cursor={onElegir ? 'pointer' : undefined} onClick={onElegir ? (e) => { const n = e?.payload?.nombre ?? e?.nombre; if (n) onElegir(n) } : undefined}>
+          {...alTocar(onElegir)}>
           {filas.map(f => <Cell key={f.nombre} fill={f.color} stroke={activos.includes(f.nombre) ? '#0f172a' : undefined} strokeWidth={activos.includes(f.nombre) ? 1.5 : 0} />)}
           <LabelList dataKey="rotulo" content={RotuloDerecha} />
         </Bar>
@@ -200,7 +207,7 @@ export function MixDePlanes({ planes, movil, activos = [], onElegir }) {
           <p>{d.ventas} pagos · ticket {fmtPesos(d.ticket)}</p>
         </>)} />} />
         <Bar dataKey="ingresos" radius={[0, 6, 6, 0]} maxBarSize={28} minPointSize={3} isAnimationActive={false}
-          cursor={onElegir ? 'pointer' : undefined} onClick={onElegir ? (e) => { const n = e?.payload?.nombre ?? e?.nombre; if (n) onElegir(n) } : undefined}>
+          {...alTocar(onElegir)}>
           {filas.map(f => <Cell key={f.nombre} fill={COLORES_PLAN[f.nombre] || '#94a3b8'} stroke={activos.includes(f.nombre) ? '#0f172a' : undefined} strokeWidth={activos.includes(f.nombre) ? 1.5 : 0} />)}
           <LabelList dataKey="rotulo" content={RotuloDerecha} />
         </Bar>
@@ -218,7 +225,7 @@ export function DiasDePago({ dias, movil }) {
     <ResponsiveContainer width="100%" height={movil ? 220 : 240}>
       <BarChart data={filas} margin={{ top: 22, right: 8, left: movil ? -6 : 4, bottom: 0 }}>
         {GRID}
-        <XAxis dataKey="tramo" tick={EJE} axisLine={false} tickLine={false} interval={0} />
+        <XAxis dataKey="tramo" tick={EJE} axisLine={false} tickLine={false} interval={0} height={42} label={nombreEje('Día del mes')} />
         <YAxis tick={EJE} axisLine={false} tickLine={false} tickFormatter={fmtPesosCorto} width={movil ? 62 : 72} {...ejeY(max)} />
         <Tooltip cursor={{ fill: '#f8fafc' }} content={<Caja render={(d) => (<>
           <p className="font-bold text-slate-900">Días {d.tramo}</p>

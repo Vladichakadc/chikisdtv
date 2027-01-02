@@ -46,7 +46,7 @@ async function letras(familias) {
 
 export async function aImagen(el, { familias = ['Inter'], limite = LIMITE_IMAGEN, ...opciones } = {}) {
   const fontEmbedCSS = await letras(familias)
-  const blob = await conLimite(htmlToImage.toBlob(el, { pixelRatio: 2, backgroundColor: '#ffffff', ...opciones, fontEmbedCSS }), limite, 'La imagen se demoró demasiado. Inténtalo otra vez.')
+  const blob = await conLimite(htmlToImage.toBlob(el, { pixelRatio: 2, backgroundColor: '#ffffff', filter: (n) => !n.dataset?.sinImagen && !n.classList?.contains('recharts-tooltip-wrapper'), ...opciones, fontEmbedCSS }), limite, 'La imagen se demoró demasiado. Inténtalo otra vez.')
   if (!blob) throw new Error('No se pudo generar la imagen.')
   return blob
 }

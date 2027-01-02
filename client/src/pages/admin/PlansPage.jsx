@@ -18,12 +18,14 @@ import {
   Search, Plus, Pencil, Trash2, X,
   CheckCircle2, XCircle,
   Activity, AlertTriangle, Layers, Monitor, Calendar,
-  Wallet, Trophy, RefreshCw, AlertCircle, ZoomIn, Megaphone,
+  Wallet, Trophy, RefreshCw, AlertCircle, Megaphone,
 } from 'lucide-react'
 import {
-  ResponsiveContainer, ComposedChart, Bar, Line, XAxis, YAxis, CartesianGrid,
+  ComposedChart, Bar, Line, XAxis, YAxis, CartesianGrid,
   Tooltip, PieChart, Pie, Cell, LabelList,
 } from 'recharts'
+import { Ampliar } from '../../components/ui/Ampliar'
+import { ResponsiveContainer } from '../../components/ui/Lienzo'
 import api from '../../config/api'
 import { useUi } from '../../context/UiContext'
 import { CurrencyInput } from '../../components/ui/CurrencyInput'
@@ -626,7 +628,6 @@ export default function PlansPage() {
   const [inicial] = useState(() => filtrosIniciales('catalogo', FILTROS_VACIOS))
   const [serieAnio, setSerieAnio] = useState(inicial.anio)          // años; vacío = últimos 12 meses
   const [seriePlanesOcultos, setSeriePlanesOcultos] = useState(() => new Set(inicial.ocultos))
-  const [chartZoom, setChartZoom] = useState(false)
 
   const aniosSerie = useMemo(
     () => (perf ? [...new Set(perf.serieMensual.map(m => m.key.slice(0, 4)))].sort((a, b) => b.localeCompare(a)) : []),
@@ -669,12 +670,6 @@ export default function PlansPage() {
   const tituloSerie = !serieAnio.length ? 'últimos 12 meses' : [...serieAnio].sort().join(', ')
 
   // Cerrar la lupa con Escape
-  useEffect(() => {
-    if (!chartZoom) return
-    const onKey = (e) => { if (e.key === 'Escape') setChartZoom(false) }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [chartZoom])
 
   // Economía de cada plan del catálogo con el costo VIGENTE por pantalla-mes:
   // costo = pantallas × (duración/30 meses) × costo pantalla-mes
@@ -731,6 +726,17 @@ export default function PlansPage() {
     }
   }
 
+  const controlesSerie = <SerieControls anios={aniosSerie} elegidos={serieAnio} onAnios={setSerieAnio} keys={serieKeys} activos={serieActivos} onToggle={toggleSeriePlan} />
+  const dona = (
+    <ResponsiveContainer width="100%" height={230}>
+      <PieChart>
+        <Pie data={donutData} dataKey="value" nameKey="name" cx="50%" cy="50%" innerRadius={52} outerRadius={88} paddingAngle={3} label={renderDonutLabel} labelLine={false}>
+          {donutData.map((d, i) => <Cell key={i} fill={planColor(d.name)} />)}
+        </Pie>
+        <Tooltip content={<ChartTooltip />} />
+      </PieChart>
+    </ResponsiveContainer>
+  )
   return (
     <>
       <style>{CSS}</style>
@@ -800,16 +806,14 @@ export default function PlansPage() {
         {perf && donutData.length > 0 && (
           <div className="grid grid-cols-1 lg:grid-cols-5 gap-3 sm:gap-4 pl-a4">
             <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4 sm:p-5 lg:col-span-2">
-              <h3 className="font-bold text-slate-800">Composición del ingreso por plan</h3>
-              <p className="text-xs text-slate-400 mb-2">Histórico de ventas de licencias ($ COP)</p>
-              <ResponsiveContainer width="100%" height={230}>
-                <PieChart>
-                  <Pie data={donutData} dataKey="value" nameKey="name" cx="50%" cy="50%" innerRadius={52} outerRadius={88} paddingAngle={3} label={renderDonutLabel} labelLine={false}>
-                    {donutData.map((d, i) => <Cell key={i} fill={planColor(d.name)} />)}
-                  </Pie>
-                  <Tooltip content={<ChartTooltip />} />
-                </PieChart>
-              </ResponsiveContainer>
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <h3 className="font-bold text-slate-800">Composición del ingreso por plan</h3>
+                  <p className="mb-2 text-xs text-slate-500">Histórico de ventas de licencias ($ COP)</p>
+                </div>
+                <Ampliar titulo="Composición del ingreso por plan" detalle="Histórico de ventas de licencias, en pesos">{dona}</Ampliar>
+              </div>
+              {dona}
               <div className="space-y-1.5 mt-1">
                 {donutData.map((d, i) => (
                   <div key={i} className="flex items-center justify-between text-sm">
@@ -829,15 +833,13 @@ export default function PlansPage() {
                   <h3 className="font-bold text-slate-800">Ingresos por plan — {tituloSerie}</h3>
                   <p className="text-xs text-slate-400">Barras apiladas ($ COP) · la etiqueta sobre cada barra es el total del mes de los planes visibles</p>
                 </div>
-                <button
-                  onClick={() => setChartZoom(true)} title="Ampliar gráfico"
-                  className="p-2 rounded-lg text-slate-400 hover:text-sky-600 hover:bg-sky-50 transition-colors flex-shrink-0"
-                >
-                  <ZoomIn size={17} />
-                </button>
+                <Ampliar titulo={`Ingresos por plan — ${tituloSerie}`} detalle="Pesos por mes. La etiqueta de cada barra es el total de los planes visibles.">
+                  <div data-sin-imagen="si" className="mb-4">{controlesSerie}</div>
+                  {serieVisible.length > 0 && <SeriePlanChart data={serieVisible} keys={keysVisibles} className="h-[60vh]" compact={isMobile} />}
+                </Ampliar>
               </div>
               <div className="mb-3 flex flex-wrap items-center gap-3">
-                <SerieControls anios={aniosSerie} elegidos={serieAnio} onAnios={setSerieAnio} keys={serieKeys} activos={serieActivos} onToggle={toggleSeriePlan} />
+                {controlesSerie}
                 <GuardarFiltros modulo="catalogo" valores={{ anio: serieAnio, ocultos: [...seriePlanesOcultos] }} vacios={FILTROS_VACIOS} />
               </div>
               {serieVisible.length > 0
@@ -1007,41 +1009,6 @@ export default function PlansPage() {
         </div>
 
       </div>
-
-      {/* ── LUPA: gráfico de serie mensual ampliado ──
-           En móvil es una hoja a pantalla completa; en escritorio, un modal centrado */}
-      {chartZoom && perf && (
-        <div
-          className="pl-overlay fixed inset-0 bg-black/60 backdrop-blur-[3px] z-[70] flex items-stretch sm:items-center justify-center p-0 sm:p-8"
-          onClick={() => setChartZoom(false)}
-        >
-          <div
-            className="pl-confirm bg-white w-full h-full sm:h-auto sm:rounded-2xl sm:shadow-2xl sm:max-w-6xl sm:max-h-[92dvh] flex flex-col overflow-hidden"
-            onClick={e => e.stopPropagation()}
-          >
-            <div className="flex items-start justify-between gap-3 px-4 sm:px-6 pt-4 sm:pt-5 pb-3 sm:pb-4 border-b border-slate-100 flex-shrink-0">
-              <div>
-                <h3 className="text-base sm:text-lg font-bold text-slate-800">Ingresos por plan — {tituloSerie}</h3>
-                <p className="text-xs text-slate-400 mt-0.5">
-                  Barras apiladas ($ COP){isMobile ? ' · toca una barra para ver el detalle' : ' · la etiqueta sobre cada barra es el total del mes de los planes visibles · Esc para cerrar'}
-                </p>
-              </div>
-              <button
-                onClick={() => setChartZoom(false)}
-                className="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition flex-shrink-0"
-              >
-                <X size={20} />
-              </button>
-            </div>
-            <div className="px-4 sm:px-6 py-4 space-y-4 overflow-y-auto flex-1">
-              <SerieControls anios={aniosSerie} elegidos={serieAnio} onAnios={setSerieAnio} keys={serieKeys} activos={serieActivos} onToggle={toggleSeriePlan} />
-              {serieVisible.length > 0
-                ? <SeriePlanChart data={serieVisible} keys={keysVisibles} className="h-[60vh] sm:h-[460px]" compact={isMobile} />
-                : <div className="py-16 text-center text-sm text-slate-400">Sin ventas registradas en {tituloSerie}.</div>}
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* ── DRAWER ── */}
       {showForm && (

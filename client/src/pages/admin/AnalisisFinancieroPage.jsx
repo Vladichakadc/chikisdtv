@@ -26,7 +26,8 @@ import { Inversionistas } from './financiero/Inversionistas'
 import { PorPantalla } from './financiero/GraficasEjecutivas'
 import { calcularPulso } from './dashboard/pulso'
 import { PanelPestana, Pestanas, usePestana } from '../../components/ui/Pestanas'
-import { filtrosIniciales } from '../../utils/filtrosGuardados'
+import { alternar, filtrosIniciales } from '../../utils/filtrosGuardados'
+import { alternarMes } from '../../utils/referencias'
 import { notaParte, total } from '../../utils/totales'
 
 // Análisis Financiero: "¿cuánto entra, cuánto cuesta y cuánto queda?".
@@ -90,6 +91,7 @@ export default function AnalisisFinancieroPage() {
   const [retencion, setRetencion] = useState(null)
   const [operacion, setOperacion] = useState(null)
   const [todo, setTodo] = useState(null) // sin filtros: para la vista de inversionistas
+  const [metas, setMetas] = useState(null) // ingreso esperado de cada mes (Gastos y Metas)
   const [error, setError] = useState(null)
   const [errorBi, setErrorBi] = useState(false)
   const [cargando, setCargando] = useState(false)
@@ -114,6 +116,7 @@ export default function AnalisisFinancieroPage() {
     api.get('/admin/dashboard-bi/retencion').then(r => setRetencion(r.data)).catch(() => {})
     api.get('/admin/dashboard/operacion').then(r => setOperacion(r.data)).catch(() => {})
     api.get('/admin/dashboard-bi/finanzas').then(r => setTodo(r.data)).catch(() => {})
+    api.get('/admin/plan-financiero').then(r => setMetas(r.data.metasIngresos)).catch(() => {}) // sin ellas la gráfica sale igual
   }, [])
 
   const cards = useMemo(() => (data ? tarjetas(data) : []), [data])
@@ -124,6 +127,8 @@ export default function AnalisisFinancieroPage() {
   if (!data) return <div className="p-16 flex justify-center text-slate-400"><Loader2 className="animate-spin" /></div>
 
   const poner = (k) => (v) => setFiltros(f => ({ ...f, [k]: v }))
+  const elegir = (k) => (v) => setFiltros(f => ({ ...f, [k]: alternar(f[k], v) })) // tocando una gráfica
+  const elegirMes = (ym) => setFiltros(f => alternarMes(f, ym, String))
   const periodo = textoPeriodo(filtros)
   const t = data.totales
   const c = data.comparacion
@@ -156,7 +161,7 @@ export default function AnalisisFinancieroPage() {
       {porCliente && <IngresoPorClientePanel lineaInicial={filtros.lineas.length !== 1 ? 'todas' : soloEquipos ? 'equipos' : 'licencias'} onClose={() => setPorCliente(false)} />}
       <EncabezadoPagina titulo="Análisis Financiero"
         pestanas={<Pestanas etiqueta="Secciones del análisis financiero" opciones={PESTANAS} activa={pestana} onChange={abrirPestana} />}>
-        <FiltrosPagina modulo="analisis-financiero" valores={filtros} vacios={VACIOS} onLimpiar={() => setFiltros(VACIOS)} columnas={3} cargando={cargando} error={error}
+        <FiltrosPagina modulo="analisis-financiero" valores={filtros} vacios={VACIOS} onLimpiar={() => setFiltros(VACIOS)} onAplicar={setFiltros} nombreDe={(k, v) => (k === 'meses' ? NOMBRES_MES[v - 1] : v)} columnas={3} cargando={cargando} error={error}
           estado={<>
             Analizando <strong>{data.serie.length} {data.serie.length === 1 ? 'mes' : 'meses'}</strong> · {periodo}{filtros.lineas.length === 1 ? ` · solo ${filtros.lineas[0]}` : ''}.
             {c ? ` Los cambios comparan ${c.meses} ${c.meses === 1 ? 'mes' : 'meses'} con los mismos de ${c.anio}${c.hastaHoy ? '; el mes en curso, hasta el mismo día' : ''}.` : filtros.anios.length !== 1 ? ' Elige un solo año para compararlo con el anterior.' : ' No hay datos del año anterior para comparar.'}
@@ -186,13 +191,13 @@ export default function AnalisisFinancieroPage() {
 
         {sinDatos || (
         <div className={cn('grid gap-5 lg:grid-cols-2 transition-opacity', cargando && 'opacity-60')}>
-          <Panel titulo={{ ganancia: '¿Cuánto queda cada mes?', ingresos: '¿Cuánto entra cada mes?', costos: '¿Cuánto cuesta cada mes?' }[medida]} detalle={`Pesos por mes · ${periodo}.${movil ? notaParte(12, data.serie.length) : ''}`} totales={total(t[medida], fmtPesos)} className="lg:col-span-2"
+          <Panel filtra="un mes" titulo={{ ganancia: '¿Cuánto queda cada mes?', ingresos: '¿Cuánto entra cada mes?', costos: '¿Cuánto cuesta cada mes?' }[medida]} detalle={`Pesos por mes · ${periodo}.${movil ? notaParte(12, data.serie.length) : ''}`} totales={total(t[medida], fmtPesos)} className="lg:col-span-2"
             accion={<SelectorMedida opciones={[['ganancia', 'Ganancia'], ['ingresos', 'Ingresos'], ['costos', 'Costos']]} valor={medida} onChange={setMedida} />}>
-            <MesAMes serie={data.serie} medida={medida} movil={movil} />
+            <MesAMes serie={data.serie} medida={medida} movil={movil} onElegir={elegirMes} metas={filtros.lineas.length === 1 ? null : metas} />
           </Panel>
           {data.anual.length > 1 && (
-            <Panel titulo="Año por año" totales={[...total(t.ingresos, fmtPesos, 'Ingresos'), ...total(t.costos, fmtPesos, 'Costos'), ...total(t.ganancia, fmtPesos, 'Ganancia')]} detalle="Ingresos, costos y ganancia del período elegido" className="lg:col-span-2">
-              <PorAnio anual={data.anual} movil={movil} />
+            <Panel filtra="un año" titulo="Año por año" totales={[...total(t.ingresos, fmtPesos, 'Ingresos'), ...total(t.costos, fmtPesos, 'Costos'), ...total(t.ganancia, fmtPesos, 'Ganancia')]} detalle="Ingresos, costos y ganancia del período elegido" className="lg:col-span-2">
+              <PorAnio anual={data.anual} movil={movil} onElegir={elegir('anios')} />
             </Panel>
           )}
           {margen}
@@ -220,8 +225,8 @@ export default function AnalisisFinancieroPage() {
         <div className={cn('grid gap-5 lg:grid-cols-2 lg:[&>:last-child:nth-child(even)]:col-span-2 lg:[&>:only-child]:col-span-2 transition-opacity', cargando && 'opacity-60')}>
           {!soloEquipos && <RepartoMensual datos={data.distribuido} filtros={filtros} movil={movil} />}
           {lineas.length > 1 ? (
-            <Panel titulo="¿Licencias o equipos?" totales={ingresoTotal} detalle={`Ingresos por línea de negocio · ${periodo}`}>
-              <Torta movil={movil} datos={lineas} formato={fmtPesos} centro={{ valor: fmtPct((t.ingLicencias / t.ingresos) * 100), texto: 'licencias' }} />
+            <Panel filtra="una línea" titulo="¿Licencias o equipos?" totales={ingresoTotal} detalle={`Ingresos por línea de negocio · ${periodo}`}>
+              <Torta movil={movil} onElegir={elegir('lineas')} datos={lineas} formato={fmtPesos} centro={{ valor: fmtPct((t.ingLicencias / t.ingresos) * 100), texto: 'licencias' }} />
             </Panel>
           ) : null}
           {data.planes.length > 0 && (

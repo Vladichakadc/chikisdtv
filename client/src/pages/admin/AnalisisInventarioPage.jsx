@@ -15,9 +15,9 @@ import { DataTable } from '../../components/ui/DataTable'
 import { Panel, SelectorMedida } from '../../components/ui/Panel'
 import { fmtPesosCorto, fmtPct, nombreMes } from './pagos/lecturas'
 import { resumenInventario } from './inventario/resumenInventario'
-import { prepararInventario, filtrarInventario, opcionesFiltros, porEstado, porReferencia, porProveedor, porMes, antiguedadBodega, composicionCosto, SIN_FECHA } from './inventario/analisisInventario'
+import { prepararInventario, filtrarInventario, opcionesFiltros, porEstado, porReferencia, porProveedor, porMes, antiguedadBodega, composicionCosto, ESTADOS, SIN_FECHA } from './inventario/analisisInventario'
 import { Torta, ExistenciasPorReferencia, CapitalYGanancia, Ranking, ComprasYVentas, Antiguedad, Vacio } from './inventario/GraficasInventario'
-import { filtrosIniciales } from '../../utils/filtrosGuardados'
+import { alternar, alternarGrupo, filtrosIniciales } from '../../utils/filtrosGuardados'
 import { sumaDe, total } from '../../utils/totales'
 
 const SIN_FILTROS = { estados: [], referencias: [], proveedores: [], meses: [] }
@@ -73,6 +73,10 @@ export default function AnalisisInventarioPage() {
   const hayFiltros = Object.values(filtros).some(v => v.length > 0)
   const cambiar = (campo) => (valor) => setFiltros(f => ({ ...f, [campo]: valor }))
 
+  // Filtrar tocando las gráficas
+  const elegir = (campo) => (v) => setFiltros(f => ({ ...f, [campo]: alternar(f[campo], v) }))
+  const elegirEstado = (e) => setFiltros(f => ({ ...f, estados: alternarGrupo(f.estados, e, listas.estados, ESTADOS.map(x => x.nombre)) }))
+
   if (error) return <p role="alert" className="p-8 text-center text-red-600">No se pudo cargar el inventario: {error}</p>
 
   const { resumen: r } = d
@@ -95,7 +99,7 @@ export default function AnalisisInventarioPage() {
       <style hidden>{DASH_TIPOS}</style>
       <EncabezadoPagina titulo="Análisis de Inventario"
         pestanas={<Pestanas etiqueta="Secciones del análisis" opciones={PESTANAS} activa={pestana} onChange={abrirPestana} />}>
-        <FiltrosPagina modulo="analisis-inventario" valores={filtros} vacios={SIN_FILTROS} onLimpiar={() => setFiltros(SIN_FILTROS)} columnas={4}
+        <FiltrosPagina modulo="analisis-inventario" valores={filtros} vacios={SIN_FILTROS} onLimpiar={() => setFiltros(SIN_FILTROS)} onAplicar={setFiltros} nombreDe={(k, v) => (k === 'meses' && v !== SIN_FECHA ? `Comprado en ${nombreMes(v)}` : v)} columnas={4}
           estado={loading ? 'Cargando…' : hayFiltros ? <>Analizando <strong>{filas.length}</strong> de <strong>{inventario.length}</strong> registros. Tarjetas, gráficas y tabla usan este filtro.</> : <>Analizando los <strong>{inventario.length}</strong> registros del inventario.</>}>
 
           <MultiSelect label="Estado" placeholder="Todos los estados" options={opciones(listas.estados)} selected={filtros.estados} onChange={cambiar('estados')} />
@@ -124,9 +128,9 @@ export default function AnalisisInventarioPage() {
         {sinDatos}
         {listo && (
           <div className="grid gap-5 lg:grid-cols-2">
-            <Panel titulo="¿En qué estado está el inventario?" totales={medida === 'unidades' ? total(r.unidades, unidades) : total(r.inversion, formatCurrency)} detalle={medida === 'unidades' ? 'Unidades por estado' : 'Inversión COP por estado'}
+            <Panel filtra="un estado" titulo="¿En qué estado está el inventario?" totales={medida === 'unidades' ? total(r.unidades, unidades) : total(r.inversion, formatCurrency)} detalle={medida === 'unidades' ? 'Unidades por estado' : 'Inversión COP por estado'}
               accion={<SelectorMedida opciones={[['unidades', 'Unidades'], ['inversion', 'Inversión']]} valor={medida} onChange={setMedida} />}>
-              <Torta movil={movil} datos={d.estados.map(e => ({ ...e, valor: e[medida] }))}
+              <Torta movil={movil} onElegir={elegirEstado} datos={d.estados.map(e => ({ ...e, valor: e[medida] }))}
                 formato={medida === 'unidades' ? (v) => plural(v, 'unidad', 'unidades') : formatCurrency}
                 centro={medida === 'unidades' ? { valor: r.unidades.toLocaleString('es-CO'), texto: 'unidades' } : { valor: fmtPesosCorto(r.inversion), texto: 'invertidos' }} />
             </Panel>
@@ -141,14 +145,14 @@ export default function AnalisisInventarioPage() {
         {sinDatos}
         {listo && (
           <div className="grid gap-5 lg:grid-cols-2">
-            <Panel titulo="Existencias por referencia" totales={total(r.unidades, unidades)} detalle={`Unidades por estado; el total va entre paréntesis.${notaTop}`}>
-              <ExistenciasPorReferencia datos={top} movil={movil} />
+            <Panel filtra="una barra" titulo="Existencias por referencia" totales={total(r.unidades, unidades)} detalle={`Unidades por estado; el total va entre paréntesis.${notaTop}`}>
+              <ExistenciasPorReferencia datos={top} movil={movil} onElegir={elegir('referencias')} />
             </Panel>
-            <Panel titulo="Capital y ganancia por referencia" totales={[...total(r.capitalBodega, formatCurrency, 'Capital'), ...total(r.gananciaPotencial, formatCurrency, 'Ganancia')]} detalle={`Solo equipos en bodega, en pesos.${notaTop}`}>
-              <CapitalYGanancia datos={top} movil={movil} />
+            <Panel filtra="una barra" titulo="Capital y ganancia por referencia" totales={[...total(r.capitalBodega, formatCurrency, 'Capital'), ...total(r.gananciaPotencial, formatCurrency, 'Ganancia')]} detalle={`Solo equipos en bodega, en pesos.${notaTop}`}>
+              <CapitalYGanancia datos={top} movil={movil} onElegir={elegir('referencias')} />
             </Panel>
-            <Panel className="lg:col-span-2" titulo="¿Qué referencia deja más utilidad?" totales={total(utilidadTodas, (v) => fmtPct(v, 1), 'Entre todas')} detalle={`Ganancia sobre el costo, a precio sugerido.${notaTop}`}>
-              <Ranking datos={conMargen} campo="referencia" valor="margenPct" formato={(v) => fmtPct(v, 1)} eje={(v) => fmtPct(v)} color="#16a34a" movil={movil}
+            <Panel filtra="una barra" className="lg:col-span-2" titulo="¿Qué referencia deja más utilidad?" totales={total(utilidadTodas, (v) => fmtPct(v, 1), 'Entre todas')} detalle={`Ganancia sobre el costo, a precio sugerido.${notaTop}`}>
+              <Ranking onElegir={elegir('referencias')} datos={conMargen} campo="referencia" valor="margenPct" formato={(v) => fmtPct(v, 1)} eje={(v) => fmtPct(v)} color="#16a34a" movil={movil}
                 detalle={(x) => [`Utilidad: ${fmtPct(x.margenPct, 1)}`, plural(x.unidades, 'unidad', 'unidades')]} vacio="Ningún equipo filtrado tiene costo y precio sugerido." />
             </Panel>
             <Panel className="lg:col-span-2" titulo="Detalle por referencia" detalle="Todas las referencias del filtro. Capital y ganancia son de lo que sigue en bodega.">
@@ -167,12 +171,12 @@ export default function AnalisisInventarioPage() {
                 ? <Torta movil={movil} datos={d.costo.partes} formato={formatCurrency} centro={{ valor: fmtPesosCorto(d.costo.partes.reduce((s, p) => s + p.valor, 0)), texto: 'costo total' }} />
                 : <Vacio>Ningún equipo filtrado tiene costo en USD y TRM registrados.</Vacio>}
             </Panel>
-            <Panel titulo="Inversión por proveedor" totales={total(r.inversion, formatCurrency)} detalle="Costo total en pesos">
-              <Ranking datos={d.proveedores.slice(0, MAX_REFERENCIAS)} campo="proveedor" valor="inversion" formato={fmtPesosCorto} color="#c2500a" movil={movil}
+            <Panel filtra="un proveedor" titulo="Inversión por proveedor" totales={total(r.inversion, formatCurrency)} detalle="Costo total en pesos">
+              <Ranking onElegir={elegir('proveedores')} datos={d.proveedores.slice(0, MAX_REFERENCIAS)} campo="proveedor" valor="inversion" formato={fmtPesosCorto} color="#c2500a" movil={movil}
                 detalle={(x) => [formatCurrency(x.inversion), plural(x.unidades, 'unidad', 'unidades')]} vacio="Sin proveedores." />
             </Panel>
-            <Panel className="lg:col-span-2" titulo="Compras y ventas por mes" totales={[...total(sumaDe(d.meses, 'compradas'), unidades, 'Compradas'), ...total(sumaDe(d.meses, 'vendidas'), unidades, 'Vendidas')]} detalle="Unidades. Ventas asociadas por la serie del equipo; máximo los últimos 12 meses">
-              <ComprasYVentas datos={d.meses} />
+            <Panel filtra="una barra de compras" className="lg:col-span-2" titulo="Compras y ventas por mes" totales={[...total(sumaDe(d.meses, 'compradas'), unidades, 'Compradas'), ...total(sumaDe(d.meses, 'vendidas'), unidades, 'Vendidas')]} detalle="Unidades. Ventas asociadas por la serie del equipo; máximo los últimos 12 meses">
+              <ComprasYVentas datos={d.meses} onElegir={elegir('meses')} />
             </Panel>
           </div>
         )}
