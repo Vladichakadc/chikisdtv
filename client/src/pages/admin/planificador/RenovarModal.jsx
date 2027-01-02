@@ -46,6 +46,7 @@ export function RenovarModal({ row, onClose, onRenovado, onAbrirPagos }) {
   const [tipoCliente, setTipoCliente] = useState(null)
   // Pago en dólares: el precio se escribe en USD y se guarda en pesos con la TRM
   const [precioUSD, setPrecioUSD] = useState('')
+  const [usdEscrito, setUsdEscrito] = useState(false) // lo recibido se escribió a mano
   const enUSD = esMedioUSD(form.medioPago)
   const trm = useTrm(enUSD, form.fecha) // la del día del pago
 
@@ -80,9 +81,10 @@ export function RenovarModal({ row, onClose, onRenovado, onAbrirPagos }) {
     return () => { vivo = false }
   }, [row.idPantalla, row.nickname, row.customerId, pantallas])
 
-  // Con la TRM lista, se sugiere el valor en dólares del precio del plan
+  // Con la TRM lista, se sugiere el valor en dólares del precio del plan; si cambia el día
+  // del pago se recalcula, salvo que la persona ya haya escrito lo que recibió
   useEffect(() => {
-    if (enUSD && !precioUSD && trm.valor && form.precioVenta) setPrecioUSD(pesosAUsd(form.precioVenta, trm.valor))
+    if (enUSD && !usdEscrito && trm.valor && form.precioVenta) setPrecioUSD(pesosAUsd(form.precioVenta, trm.valor))
   }, [enUSD, trm.valor]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
@@ -99,7 +101,7 @@ export function RenovarModal({ row, onClose, onRenovado, onAbrirPagos }) {
       meses: mesesPorPlan(tipoPlan, opciones?.catalogo, pantallas) ?? f.meses,
       precioVenta: precio ?? f.precioVenta,
     }))
-    if (enUSD && precio != null) setPrecioUSD(pesosAUsd(precio, trm.valor)) // el valor en dólares sigue al plan
+    if (enUSD && precio != null) { setPrecioUSD(pesosAUsd(precio, trm.valor)); setUsdEscrito(false) } // el valor en dólares sigue al plan
   }
   // Plan actual y siguiente, con el nombre que usa Pagos para poder elegirlos
   const planes = useMemo(() => {
@@ -196,7 +198,7 @@ export function RenovarModal({ row, onClose, onRenovado, onAbrirPagos }) {
               </Campo>
               {enUSD ? (
                 <Campo label="Precio en dólares (USD)" hint={precioPesos != null ? `Se registra como ${formatCurrency(precioPesos)} COP` : 'Escribe el valor recibido en USD'}>
-                  <CurrencyInput prefix="US$" decimals={2} value={precioUSD} onChange={e => setPrecioUSD(e.target.value)} />
+                  <CurrencyInput prefix="US$" decimals={2} value={precioUSD} onChange={e => { setPrecioUSD(e.target.value); setUsdEscrito(e.target.value !== '') }} />
                 </Campo>
               ) : (
                 <Campo label="Precio">
