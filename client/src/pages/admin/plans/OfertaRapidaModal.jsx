@@ -252,7 +252,8 @@ export function OfertaRapidaModal({ plan, planes = [], trmInicial, onClose }) {
         {/* Plan en dos niveles: familia y pantallas */}
         <div
           className="grid gap-1 p-1 rounded-xl bg-slate-200/70"
-          style={{ gridTemplateColumns: `repeat(${Math.max(familias.length, 1)}, 1fr)` }}
+          // Con muchos planes pasa a otro renglón: en una sola fila no se leían los nombres
+          style={{ gridTemplateColumns: `repeat(auto-fit, minmax(min(100%, ${familias.length > 4 ? 84 : 60}px), 1fr))` }}
         >
           {familias.map(f => (
             <button
