@@ -8,10 +8,11 @@ import { sumaDe, total } from '../../../utils/totales'
 import { EnlaceCliente } from '../../../components/ui/EnlaceCliente'
 import { Panel, SelectorMedida } from '../../../components/ui/Panel'
 import { fmtPesos, nombreMes } from './lecturas'
-import { MEDIDAS, colorDia, diaLargo, lecturaCalendario, moverMes, semanas } from './calendario'
+import { LINEAS } from '../../../config/lineas'
+import { MEDIDAS, colorDia, diaLargo, lecturaCalendario, moverMes, semanas, soloLinea } from './calendario'
 
 const DIAS = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo']
-const nota = { vencen: (x) => [x.plan, x.renovo == null ? 'por renovar' : x.renovo ? 'renovó' : 'no ha renovado'].join(' · '), pagos: (x) => fmtPesos(x.monto), fallas: (x) => x.tipo }
+const nota = { vencen: (x) => [x.plan, x.renovo == null ? 'por renovar' : x.renovo ? 'renovó' : 'no ha renovado'].join(' · '), pagos: (x) => [fmtPesos(x.monto), x.linea === 'equipos' && (x.equipo || 'Equipo')].filter(Boolean).join(' · '), fallas: (x) => x.tipo }
 
 function Flecha({ texto, onClick, children }) {
   return <button type="button" aria-label={texto} onClick={onClick} className="flex h-11 w-11 items-center justify-center rounded-lg border border-ui-border text-slate-600 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary">{children}</button>
@@ -20,8 +21,9 @@ function Flecha({ texto, onClick, children }) {
 export function CalendarioMes() {
   const [mes, setMes] = useState(() => new Date().toLocaleDateString('en-CA').slice(0, 7))
   const [medida, setMedida] = useState('vencen')
+  const [linea, setLinea] = useState('todas')
   const [elegido, setElegido] = useState(null)
-  const [d, setD] = useState(null)
+  const [datos, setD] = useState(null)
   const [error, setError] = useState(false)
   const pedido = useRef(0)
   useEffect(() => {
@@ -30,9 +32,10 @@ export function CalendarioMes() {
       .then(r => { if (n === pedido.current) { setD(r.data); setError(false) } })
       .catch(() => { if (n === pedido.current) setError(true) })
   }, [mes])
-  if (!d) return error ? <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-700">No se pudo cargar el calendario. Recarga la página para intentarlo de nuevo.</p>
+  if (!datos) return error ? <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-700">No se pudo cargar el calendario. Recarga la página para intentarlo de nuevo.</p>
     : <div className="flex justify-center p-16 text-slate-400"><Loader2 className="animate-spin" aria-label="Cargando" /></div>
 
+  const d = soloLinea(datos, linea)
   const m = MEDIDAS[medida], max = Math.max(1, ...d.dias.map(m.de)), suma = d.dias.reduce((s, x) => s + m.de(x), 0)
   const dia = d.dias.find(x => x.fecha === elegido) || d.dias.find(x => x.fecha === d.hoy) || d.dias.find(x => m.de(x) === max)
   const lista = dia?.[medida] || [], renovados = sumaDe(d.dias.map(x => ({ n: x.vencen.filter(y => y.renovo).length })), 'n')
@@ -40,7 +43,10 @@ export function CalendarioMes() {
   return (
     <Panel titulo="Calendario del mes" detalle="Más oscuro es más. Toca un día para ver quiénes son. No usa los filtros de arriba."
       totales={[...total(suma, m.total, 'En el mes'), ...(medida === 'vencen' ? total(renovados, (v) => v.toLocaleString('es-CO'), 'Ya renovados') : [])]}
-      accion={<SelectorMedida opciones={Object.entries(MEDIDAS).map(([k, x]) => [k, x.nombre])} valor={medida} onChange={setMedida} />}>
+      accion={<div className="flex max-w-full flex-wrap gap-2">
+        <SelectorMedida opciones={Object.entries(MEDIDAS).map(([k, x]) => [k, x.nombre])} valor={medida} onChange={setMedida} />
+        {medida === 'pagos' && <SelectorMedida etiqueta="Línea de negocio" opciones={LINEAS} valor={linea} onChange={setLinea} />}
+      </div>}>
       <div className="mb-3 flex items-center justify-between gap-3">
         <Flecha texto="Mes anterior" onClick={() => mover(-1)}><ChevronLeft size={20} /></Flecha>
         <p aria-live="polite" className="text-[17px] font-semibold text-brand-accent first-letter:uppercase">{nombreMes(mes)}</p>

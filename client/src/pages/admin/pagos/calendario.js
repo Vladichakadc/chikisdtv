@@ -8,6 +8,10 @@ export const MEDIDAS = {
   pagos: { nombre: 'Pagos', de: (d) => d.ingresos, corto: fmtCompacto, largo: fmtPesos, total: fmtPesos, rgb: '11,122,85', vacio: 'No hay pagos' },
   fallas: { nombre: 'Fallas', de: (d) => d.fallas.length, corto: String, largo: (v) => plural(v, 'falla', 'fallas'), total: (v) => plural(v, 'falla', 'fallas'), rgb: '185,28,28', vacio: 'No hay fallas' },
 }
+// Los pagos de una sola línea; con "todas" el mes queda como llegó
+export const soloLinea = (d, linea) => (linea === 'todas' ? d : {
+  ...d, dias: d.dias.map(x => { const pagos = x.pagos.filter(p => p.linea === linea); return { ...x, pagos, ingresos: pagos.reduce((s, p) => s + p.monto, 0) } }),
+})
 export const moverMes = (mes, n) => { const [a, m] = mes.split('-').map(Number), d = new Date(a, m - 1 + n, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}` }
 export const diaLargo = (f) => new Date(`${f}T12:00:00`).toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'long' }).replace(',', '')
 

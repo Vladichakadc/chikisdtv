@@ -99,6 +99,9 @@ async function regla(texto, { esCliente = false, ruta } = {}) {
   if (!esCliente && dice(/\b(en )?(que|cual) mes\b.*\b(mejor|peor|mas|menos)\b/) && !dice(/\b(client\w*|bajas?|fallas?|equipos?|recargas?|gast\w*|plan(es)?|que \w+)\b(?!.*\b(vend\w*|fue|gan\w*)\b)/)) return 'mejor_mes';
   if (!esCliente && dice(/\b(que|cual) bancos?\b.*\bmas\b/)) return 'medios_pago';
   if (!esCliente && dice(/\bpag\w* mas (por|con) \w+ (o|que) (por |con )?\w+/)) return 'medios_pago';
+  // "¿por dónde me pagan los equipos?" y "¿cuánto entró por equipos?" preguntan por la plata, no por el inventario
+  if (!esCliente && dice(/\b(por donde|por (que|cual) medio|con que)\b.*\bpag\w*\b.*\bequipos?\b/)) return 'medios_pago';
+  if (!esCliente && dice(/\b(cuanto|cuanta plata|ingresos?|recaudo)\b.*\b(por|de|en|con) (los |la venta de |las ventas de |venta de |ventas de )?(equipos?|dispositivos?)\b/) && dice(/\b(entr\w*|ingres\w*|recaud\w*|factur\w*|hicimos|vendi\w*)\b/) && !dice(/\b(licencias?|por que|inventario|bodega|cost\w*|pais(es)?|ciudad(es)?|canal|medios?|dia(s)?|client\w*|de (colombia|honduras))\b/)) return periodoDe(t).tipo === 'dias' ? 'ventas_dia' : 'ventas_equipos';
   if (!esCliente && dice(/\ba quien(es)? (ya )?se les? (vencio|paso|acabo|termino)\b/) && !periodoDe(t).dicho) return 'vencidas';
   if (!esCliente && dice(/^(y |chiki )?(ponme al dia|que hay de nuevo|que novedades (hay|tienes)|novedades|alertas|que alertas (hay|tienes)|(que es )?lo mas importante( de)? hoy|resumen de hoy|que paso (hoy|esta semana)|hay algo (raro|urgente|importante|fuera de lo normal)( hoy)?)$/)) return 'al_dia';
   if (!esCliente && dice(/\b(mis calificaciones|como he calificado|(has|he) (acertado|fallado)|que tal (tus|han sido tus) respuestas|en que (temas )?(fallas|te equivocas) mas)\b/)) return 'opiniones';

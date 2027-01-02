@@ -7,6 +7,7 @@ const { movimientoClientes } = require('../services/movimientoClientes');
 const { sumarMeses } = require('../services/retencion');
 const { todayStr } = require('../utils/dateUtils');
 const { nombreMes, aniosDe, periodoDe } = require('./entidades');
+const { lineaDe, POR, PAGOS_DE } = require('./linea');
 const { conBarras, columnas } = require('./graficos');
 const { MESES, cop, plano, recortar, ruta } = require('./texto');
 
@@ -30,18 +31,21 @@ function mesPedido(t, futuro) {
   return sumarMeses(hoy, /\b(mes pasado|mes anterior|ultimo mes)\b/.test(t) ? -1 : /\b(proximo mes|mes (que viene|proximo|entrante|siguiente))\b/.test(t) ? 1 : 0);
 }
 const MEDIDA = {
-  vencen: { de: d => d.vencen.length, dice: v => n(v, 'vencimiento', 'vencimientos'), no: 'No vence ningún plan' }, pagos: { de: d => d.ingresos, dice: cop, no: 'No hay pagos de licencias' }, fallas: { de: d => d.fallas.length, dice: v => n(v, 'falla', 'fallas'), no: 'No hay fallas registradas' },
+  vencen: { de: d => d.vencen.length, dice: v => n(v, 'vencimiento', 'vencimientos'), no: 'No vence ningún plan' }, pagos: { de: d => d.ingresos, dice: cop, no: 'No hay pagos' }, fallas: { de: d => d.fallas.length, dice: v => n(v, 'falla', 'fallas'), no: 'No hay fallas registradas' },
 };
 async function calendario(texto) {
   const t = plano(texto), k = /\bfall\w*|\bincidencia/.test(t) ? 'fallas' : /\b(pag\w*|ingres\w*|entr\w*|recaud\w*|vend\w*|ventas?)\b/.test(t) && !/\bvenc\w*/.test(t) ? 'pagos' : 'vencen', m = MEDIDA[k], mes = mesPedido(t, k === 'vencen');
-  const { dias, hoy } = await delMes(mes), enlaces = ir('Calendario', '/admin/analisis-pagos?vista=calendario'), total = dias.reduce((s, d) => s + m.de(d), 0), nombre = nombreMes(mes);
-  if (!total) return { texto: `${m.no} en ${nombre}.`, enlaces };
+  const linea = lineaDe(texto), { dias: todos, hoy } = await delMes(mes);
+  // Los pagos, de la línea que se pidió
+  const dias = k !== 'pagos' || linea === 'todas' ? todos : todos.map(d => ({ ...d, ingresos: d.pagos.reduce((s, p) => s + (p.linea === linea ? p.monto : 0), 0) }));
+  const enlaces = ir('Calendario', '/admin/analisis-pagos?vista=calendario'), total = dias.reduce((s, d) => s + m.de(d), 0), nombre = nombreMes(mes);
+  if (!total) return { texto: `${k === 'pagos' ? `No hay ${PAGOS_DE[linea]}` : m.no} en ${nombre}.`, enlaces };
   // Lo que ya pasó no ayuda a planear: del mes en curso se mira lo que falta
   const faltan = dias.filter(d => d.fecha >= hoy), porVenir = k === 'vencen' && mes === hoy.slice(0, 7) && faltan.some(d => m.de(d)), miro = porVenir ? faltan : dias;
   const con = miro.filter(d => m.de(d)).sort((a, b) => m.de(b) - m.de(a) || a.fecha.localeCompare(b.fecha)), max = m.de(con[0]), picos = con.filter(d => m.de(d) === max), suma = con.reduce((s, d) => s + m.de(d), 0);
   const verbo = k === 'vencen' ? (mes >= hoy.slice(0, 7) ? 'vencen' : 'vencieron') : null;
   return {
-    texto: `${porVenir ? `De hoy al final de ${nombre}` : mayus(`en ${nombre}`)} ${verbo ? `${verbo} ${n(suma, 'plan', 'planes')}` : k === 'pagos' ? `entraron ${m.dice(suma)} por licencias` : `hubo ${m.dice(suma)}`}. ${picos.length === 1 ? `El día con más es el ${diaLargo(picos[0].fecha)}, con ${m.dice(max)}` : `Hay ${picos.length} días empatados con más, con ${m.dice(max)} cada uno`}.`,
+    texto: `${porVenir ? `De hoy al final de ${nombre}` : mayus(`en ${nombre}`)} ${verbo ? `${verbo} ${n(suma, 'plan', 'planes')}` : k === 'pagos' ? `entraron ${m.dice(suma)} ${POR[linea]}` : `hubo ${m.dice(suma)}`}. ${picos.length === 1 ? `El día con más es el ${diaLargo(picos[0].fecha)}, con ${m.dice(max)}` : `Hay ${picos.length} días empatados con más, con ${m.dice(max)} cada uno`}.`,
     ...recortar(con.map(d => fila(mayus(diaLargo(d.fecha)), m.dice(m.de(d))))), enlaces, sugerencias: k === 'vencen' ? ['¿Quién vence esta semana?', 'Calendario de pagos'] : ['Calendario de vencimientos'],
   };
 }

@@ -153,7 +153,7 @@ export default function AnalisisFinancieroPage() {
     <div className="dash-txt max-w-7xl mx-auto">
       <style>{DASH_TIPOS}</style>
       <KpiExplainModal info={explicar} onClose={() => setExplicar(null)} />
-      {porCliente && <IngresoPorClientePanel onClose={() => setPorCliente(false)} />}
+      {porCliente && <IngresoPorClientePanel lineaInicial={filtros.lineas.length !== 1 ? 'todas' : soloEquipos ? 'equipos' : 'licencias'} onClose={() => setPorCliente(false)} />}
       <EncabezadoPagina titulo="Análisis Financiero"
         pestanas={<Pestanas etiqueta="Secciones del análisis financiero" opciones={PESTANAS} activa={pestana} onChange={abrirPestana} />}>
         <FiltrosPagina modulo="analisis-financiero" valores={filtros} vacios={VACIOS} onLimpiar={() => setFiltros(VACIOS)} columnas={3} cargando={cargando} error={error}
@@ -278,7 +278,7 @@ export default function AnalisisFinancieroPage() {
         <div className={cn('grid gap-5 lg:grid-cols-2 transition-opacity', cargando && 'opacity-60')}>
           <Panel titulo="¿De cuántos clientes depende?" detalle={top20 ? `El 20% de los clientes (${top20.clientes} de ${data.concentracion.clientes}) aporta el ${fmtPct(top20.pctIngresos)} del ingreso · ${fmtPesos(data.concentracion.porCliente)} por cliente en promedio` : periodo}
             className="lg:col-span-2"
-            accion={<button type="button" onClick={() => setPorCliente(true)} className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 hover:underline"><Users size={14} /> Ver por cliente (licencias, todo el historial)</button>}>
+            accion={<button type="button" onClick={() => setPorCliente(true)} className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 hover:underline"><Users size={14} /> Ver por cliente (todo el historial)</button>}>
             <Concentracion curva={data.concentracion.curva} />
           </Panel>
         </div>
