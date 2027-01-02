@@ -1,5 +1,17 @@
 import { describe, it, expect } from 'vitest'
-import { FILTROS_VACIOS, aParametros, conPeriodo } from './FiltrosPagos'
+import { FILTROS_VACIOS, aParametros, conLinea, conPeriodo, filtrosActivos } from './FiltrosPagos'
+
+describe('línea de negocio', () => {
+  it('abre con las dos y no manda nada de más', () => {
+    expect(filtrosActivos(FILTROS_VACIOS)).toBe(false)
+    expect(aParametros(FILTROS_VACIOS)).toEqual({})
+  })
+  it('al cambiar de línea suelta el plan y el tipo de pago, y conserva lo demás', () => {
+    const f = conLinea({ ...FILTROS_VACIOS, planes: ['Anual'], tipos: ['renovacion'], medios: ['Nequi'] }, 'equipos')
+    expect(aParametros(f)).toEqual({ linea: 'equipos', medios: 'Nequi' })
+    expect(filtrosActivos(f)).toBe(true)
+  })
+})
 
 describe('período de los filtros de pagos', () => {
   it('elegir un año o un mes pasa a período personalizado', () => {

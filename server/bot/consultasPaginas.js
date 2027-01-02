@@ -29,12 +29,12 @@ const POCOS = 5; // con menos casos es una pista, no un patrón
 const pista = (k) => (k < POCOS ? ' Son pocos casos: tómalo como una pista.' : '');
 
 // ── Pagos: últimos 12 meses con el que va en curso, como abre la página ──
-const reparto = async (campo, que) => {
+const reparto = async (campo, que, de = 'licencias y equipos') => {
   const l = (await analisisPagos({})).distribucion.ultimos12[campo].filter(x => x.ventas);
-  if (!l.length) return { texto: 'No hay pagos de licencias en los últimos 12 meses.', enlaces: PAGOS };
-  return { texto: `${que(l[0])}: ${cop(l[0].ingresos)}, el ${pct(l[0].pct)} de lo que entró por licencias en los últimos 12 meses, hasta hoy.`, ...recortar(l.map(x => fila(x.nombre, `${cop(x.ingresos)} · ${pct(x.pct)} · ${n(x.ventas, 'pago', 'pagos')}`))), enlaces: PAGOS };
+  if (!l.length) return { texto: `No hay pagos de ${de} en los últimos 12 meses.`, enlaces: PAGOS };
+  return { texto: `${que(l[0])}: ${cop(l[0].ingresos)}, el ${pct(l[0].pct)} de lo que entró por ${de} en los últimos 12 meses, hasta hoy.`, ...recortar(l.map(x => fila(x.nombre, `${cop(x.ingresos)} · ${pct(x.pct)} · ${n(x.ventas, 'pago', 'pagos')}`))), enlaces: PAGOS };
 };
-const ingresosPlan = () => reparto('planes', x => `El plan que más ingreso trae es ${x.nombre}`);
+const ingresosPlan = () => reparto('planes', x => `El plan que más ingreso trae es ${x.nombre}`, 'licencias');
 const ingresosTipo = () => reparto('tiposCliente', x => (x.nombre === 'Sin tipo' ? 'La mayor parte viene de clientes sin tipo registrado' : `El tipo de cliente que más paga es ${x.nombre}`));
 
 // ── Retención: todos los que tienen activación registrada ──

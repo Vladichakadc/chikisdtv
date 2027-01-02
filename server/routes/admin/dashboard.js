@@ -4,7 +4,7 @@ const { Op } = require('sequelize');
 const { Client, Plan, Baja, Venta, VentaEquipo, CostoPantalla, Planificador, TablaCliente, CuentaPadre } = require('../../models');
 const { crearExcel, enviarExcel, fechaCorta } = require('../../utils/excelCorporativo');
 const { todayStr } = require('../../utils/dateUtils');
-const { esPago } = require('../../utils/ingresos');
+const { ingresosPorCliente, ventasDelCliente } = require('../../services/ingresosCliente');
 const asyncHandler = require('../../middleware/asyncHandler');
 const { enCache } = require('../../utils/cacheDashboard');
 const { indicadoresOperacion } = require('../../services/dashboardOperacion');
@@ -221,62 +221,16 @@ router.get('/dashboard-bi/arbol-ingresos', asyncHandler(async (req, res) => {
 }));
 
 // ============ INGRESO POR CLIENTE (detalle de ARPU) ============
-async function ingresosPorCliente() {
-  const ventas = await Venta.findAll({
-    attributes: ['customerId', 'nombre', 'apellido', 'nickname', 'precioVenta', 'fecha', 'tipoPago'],
-    raw: true,
-  }).then(l => l.filter(esPago));
-
-  const porCliente = {};
-  for (const v of ventas) {
-    const cid = v.customerId || 'SIN_ID';
-    if (!porCliente[cid]) {
-      porCliente[cid] = { customerId: cid, nombre: '', apellido: '', nickname: '', totalIngresos: 0, numVentas: 0, ultimaCompra: null };
-    }
-    const e = porCliente[cid];
-    e.totalIngresos += Number(v.precioVenta) || 0;
-    e.numVentas += 1;
-    if (!e.ultimaCompra || (v.fecha && v.fecha > e.ultimaCompra)) {
-      e.ultimaCompra = v.fecha || e.ultimaCompra;
-      if (v.nombre) e.nombre = v.nombre;
-      if (v.apellido) e.apellido = v.apellido;
-      if (v.nickname) e.nickname = v.nickname;
-    }
-  }
-
-  const totalIngresos = Object.values(porCliente).reduce((s, e) => s + e.totalIngresos, 0);
-
-  const clientes = Object.values(porCliente)
-    .map(e => ({
-      customerId: e.customerId,
-      cliente: e.customerId === 'SIN_ID' ? 'Sin cliente registrado' : [e.nombre, e.apellido].filter(Boolean).join(' ').trim() || e.nickname || e.customerId,
-      nickname: e.nickname,
-      numVentas: e.numVentas,
-      totalIngresos: Math.round(e.totalIngresos),
-      ticketPromedio: e.numVentas > 0 ? Math.round(e.totalIngresos / e.numVentas) : 0,
-      ultimaCompra: e.ultimaCompra,
-      pctTotal: totalIngresos > 0 ? Number(((e.totalIngresos / totalIngresos) * 100).toFixed(2)) : 0,
-    }))
-    .sort((a, b) => b.totalIngresos - a.totalIngresos);
-
-  // Los pagos sin cliente registrado se listan juntos, pero no son un cliente
-  const conId = clientes.filter(c => c.customerId !== 'SIN_ID');
-  return {
-    totalIngresos: Math.round(totalIngresos),
-    numClientes: conId.length,
-    arpu: conId.length > 0 ? Math.round(conId.reduce((s, c) => s + c.totalIngresos, 0) / conId.length) : 0,
-    clientes,
-  };
-}
-
-router.get('/dashboard-bi/ingresos-por-cliente', asyncHandler(async (_req, res) => {
-  res.json(await ingresosPorCliente());
+// ?linea=todas|licencias|equipos. Cálculo: services/ingresosCliente.js
+router.get('/dashboard-bi/ingresos-por-cliente', asyncHandler(async (req, res) => {
+  res.json(await ingresosPorCliente(req.query.linea));
 }));
 
 // Excel del listado; ?q= aplica la misma búsqueda del panel (IngresoPorClientePanel.jsx)
 router.get('/dashboard-bi/ingresos-por-cliente/export', asyncHandler(async (req, res) => {
   const q = String(req.query.q || '').trim().toLowerCase();
-  const filas = (await ingresosPorCliente()).clientes
+  const { linea, clientes } = await ingresosPorCliente(req.query.linea);
+  const filas = clientes
     .filter(c => !q || [c.cliente, c.customerId, c.nickname].some(t => (t || '').toLowerCase().includes(q)));
   const total = filas.reduce((s, c) => s + c.totalIngresos, 0);
   const ventas = filas.reduce((s, c) => s + c.numVentas, 0);
@@ -284,7 +238,7 @@ router.get('/dashboard-bi/ingresos-por-cliente/export', asyncHandler(async (req,
   const hoy = todayStr();
   const libro = crearExcel({
     hoja: 'Ingreso por cliente', titulo: 'Ingreso por cliente', filas,
-    subtitulo: [`Generado ${fechaCorta(hoy)}`, q && `Búsqueda: ${q}`, `${filas.length} clientes`, `Ingreso total ${pesos(total)}`, `Promedio por cliente ${pesos(filas.length ? total / filas.length : 0)}`].filter(Boolean).join(' · '),
+    subtitulo: [`Generado ${fechaCorta(hoy)}`, { todas: 'Licencias y equipos', licencias: 'Solo licencias', equipos: 'Solo equipos' }[linea], q && `Búsqueda: ${q}`, `${filas.length} clientes`, `Ingreso total ${pesos(total)}`, `Promedio por cliente ${pesos(filas.length ? total / filas.length : 0)}`].filter(Boolean).join(' · '),
     columnas: [
       { titulo: 'Cliente', ancho: 32, valor: c => c.cliente },
       { titulo: 'ID Cliente', ancho: 14, valor: c => c.customerId },
@@ -301,28 +255,7 @@ router.get('/dashboard-bi/ingresos-por-cliente/export', asyncHandler(async (req,
 // ============ DETALLE DE VENTAS DE UN CLIENTE (drill-down de ARPU) ============
 router.get('/dashboard-bi/ingresos-por-cliente/:customerId', asyncHandler(async (req, res) => {
   const { customerId } = req.params;
-  const where = customerId === 'SIN_ID' ? { customerId: null } : { customerId };
-
-  const ventas = await Venta.findAll({
-    where,
-    attributes: ['idVM', 'fecha', 'tipoPago', 'tipoPlan', 'precioVenta', 'nickname', 'cuenta', 'cuentaId', 'medioPago'],
-    order: [['fecha', 'DESC']],
-    raw: true,
-  });
-
-  res.json({
-    customerId,
-    ventas: ventas.map(v => ({
-      idVM: v.idVM,
-      fecha: v.fecha,
-      tipoPago: v.tipoPago,
-      tipoPlan: v.tipoPlan,
-      precioVenta: Math.round(Number(v.precioVenta) || 0),
-      nickname: v.nickname,
-      cuenta: v.cuenta || v.cuentaId || '',
-      medioPago: v.medioPago,
-    })),
-  });
+  res.json({ customerId, ventas: await ventasDelCliente(customerId, req.query.linea) });
 }));
 
 module.exports = router;

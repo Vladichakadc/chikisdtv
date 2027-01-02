@@ -8,6 +8,7 @@
 const { Venta, VentaEquipo, TablaCliente } = require('../models');
 const { claveMes, diaDe } = require('./finanzas');
 const { familiaPlan, medioNormal } = require('./analisisPagos');
+const { leerLinea } = require('./lineas');
 const { sumarMeses } = require('./retencion');
 const { esPago } = require('../utils/ingresos');
 const { nombrador } = require('../utils/lugares');
@@ -36,8 +37,8 @@ function prepararFilas({ ventas, equipos, fichas }) {
     };
   };
   return [
-    ...ventas.filter(esPago).map(v => fila(v, { plan: familiaPlan(v.tipoPlan), pago: /^renov/i.test(v.tipoPago || '') ? 'Renovaciones' : /^activ/i.test(v.tipoPago || '') ? 'Activaciones' : 'Otros pagos' })),
-    ...equipos.map(e => fila(e, { plan: 'Equipos', pago: 'Venta de equipos' })),
+    ...ventas.filter(esPago).map(v => fila(v, { linea: 'licencias', plan: familiaPlan(v.tipoPlan), pago: /^renov/i.test(v.tipoPago || '') ? 'Renovaciones' : /^activ/i.test(v.tipoPago || '') ? 'Activaciones' : 'Otros pagos' })),
+    ...equipos.map(e => fila(e, { linea: 'equipos', plan: 'Equipos', pago: 'Venta de equipos' })),
   ].filter(Boolean);
 }
 
@@ -64,10 +65,11 @@ function porQue({ antes, ahora, pagosAntes, pagosAhora, cambio }) {
   return { porPagos, porValor: cambio - porPagos };
 }
 
+const TODO = { todas: 'Todo el ingreso', licencias: 'Licencias', equipos: 'Equipos' };
 function descomponer(filas, opciones, hoy) {
-  const r = rangos(opciones, hoy), camino = opciones.camino || [];
-  let quedan = filas.filter(f => dentro(f, r.ahora) || dentro(f, r.antes));
-  const niveles = [{ dim: null, valor: 'Todo el ingreso', ...medir(quedan, r) }];
+  const r = rangos(opciones, hoy), camino = opciones.camino || [], linea = leerLinea(opciones.linea);
+  let quedan = filas.filter(f => (linea === 'todas' || f.linea === linea) && (dentro(f, r.ahora) || dentro(f, r.antes)));
+  const niveles = [{ dim: null, valor: TODO[linea], ...medir(quedan, r) }];
   for (const { dim, valor } of camino) {
     quedan = quedan.filter(f => f[dim] === valor);
     niveles.push({ dim, valor, ...medir(quedan, r) });
@@ -89,14 +91,15 @@ function descomponer(filas, opciones, hoy) {
 }
 
 // Lo que llega en la URL; null si no tiene la forma esperada
-function leerOpciones({ periodo, contra, camino }) {
+function leerOpciones({ periodo, contra, camino, linea }) {
   if (periodo && !PERIODOS[periodo]) return null;
   if (contra && !['anterior', 'anio'].includes(contra)) return null;
+  if (linea && !TODO[linea]) return null;
   let pasos = [];
   if (camino) { try { pasos = JSON.parse(camino); } catch { return null; } }
   if (!Array.isArray(pasos) || pasos.length > CLAVES.length) return null;
   if (pasos.some(p => !p || !CLAVES.includes(p.dim) || typeof p.valor !== 'string') || new Set(pasos.map(p => p.dim)).size !== pasos.length) return null;
-  return { periodo: periodo || 'doce', contra: contra || 'anterior', camino: pasos.map(({ dim, valor }) => ({ dim, valor })) };
+  return { periodo: periodo || 'doce', contra: contra || 'anterior', linea: linea || 'todas', camino: pasos.map(({ dim, valor }) => ({ dim, valor })) };
 }
 
 async function arbolIngresos(opciones) {

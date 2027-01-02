@@ -59,6 +59,13 @@ describe('lecturas del análisis de pagos', () => {
     expect(rs.some(r => r.texto.includes('activaciones bajaron'))).toBe(true)
     expect(rs.length).toBeLessThanOrEqual(5)
   })
+  it('los primeros días no proyecta: un pago por 31 no dice nada', () => {
+    const d = datos()
+    Object.assign(d.resumen.enCurso, { dia: 1, ingresos: 230000, proyeccion: 7130000 })
+    const t = tarjetas(d)[0]
+    expect([t.titulo, t.valor]).toEqual(['Lo que va de noviembre', '$230 mil'])
+    expect(recomendaciones(d).some(r => /proyecci|por debajo/.test(r.texto))).toBe(false)
+  })
   it('utilidades', () => {
     expect(fmtPesosCorto(37385733)).toBe('$37,4 M')
     expect(fmtCompacto(2609200)).toBe('2,6M')
@@ -66,5 +73,27 @@ describe('lecturas del análisis de pagos', () => {
     expect(nombreMes('2026-05')).toBe('mayo 2026')
     expect(sumarMesesYm('2026-01', -1)).toBe('2025-12')
     expect(tonoVar(-10)).toBe('mal')
+  })
+})
+
+describe('tarjetas por línea de negocio', () => {
+  const linea = (l, lineas, equipos = []) => {
+    const d = datos()
+    d.filtros = { linea: l }
+    d.seleccion.unidades = 4
+    Object.assign(d.distribucion.seleccion, { lineas, equipos })
+    return tarjetas(d)
+  }
+  it('con las dos, el recaudo dice cuánto es de cada una', () => {
+    const t = linea('todas', [{ nombre: 'licencias', ingresos: 30000000 }, { nombre: 'equipos', ingresos: 10000000 }])
+    expect(t).toHaveLength(8)
+    expect(t.find(x => x.clave === 'recaudo').nota).toBe('$30 M licencias · $10 M equipos')
+  })
+  it('solo equipos: no habla de renovaciones ni de activaciones', () => {
+    const t = linea('equipos', [{ nombre: 'equipos', ingresos: 10000000 }], [{ nombre: 'ONN 4K', pct: 60, ingresos: 6000000 }])
+    expect(t).toHaveLength(8)
+    expect(t.some(x => ['renovacion', 'activaciones'].includes(x.clave))).toBe(false)
+    expect(t.find(x => x.clave === 'unidades').valor).toBe('4')
+    expect(t.find(x => x.clave === 'equipo').valor).toBe('ONN 4K')
   })
 })

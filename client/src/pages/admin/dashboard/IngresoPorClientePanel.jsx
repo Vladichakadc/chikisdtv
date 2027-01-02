@@ -8,6 +8,8 @@ import { Badge } from '../../../components/ui/Badge'
 import { cn } from '../../../utils/cn'
 import { usePorPartes } from '../../../hooks/usePorPartes'
 import { VerMas } from '../../../components/ui/VerMas'
+import { SelectorMedida } from '../../../components/ui/Panel'
+import { LINEAS } from '../../../config/lineas'
 
 // Variante visual del badge según el tipo de pago de la venta.
 function tipoPagoBadgeVariant(tipoPago) {
@@ -21,7 +23,8 @@ function tipoPagoBadgeVariant(tipoPago) {
 // Panel de detalle del ARPU: lista el ingreso histórico acumulado por cliente
 // (a partir de las ventas registradas) y permite exportarlo a Excel con los
 // formatos y colores corporativos de la app.
-export function IngresoPorClientePanel({ onClose }) {
+export function IngresoPorClientePanel({ onClose, lineaInicial = 'todas' }) {
+  const [linea, setLinea] = useState(lineaInicial)
   const [data, setData] = useState(null)
   const [error, setError] = useState(null)
   const [search, setSearch] = useState('')
@@ -31,10 +34,14 @@ export function IngresoPorClientePanel({ onClose }) {
   const [detalles, setDetalles] = useState({})
 
   useEffect(() => {
-    api.get('/admin/dashboard-bi/ingresos-por-cliente')
-      .then(r => setData(r.data))
-      .catch(e => setError(e.response?.data?.error || e.message))
-  }, [])
+    let vigente = true // al cambiar rápido de línea, solo cuenta la última
+    setExpandedId(null)
+    setDetalles({})
+    api.get('/admin/dashboard-bi/ingresos-por-cliente', { params: { linea } })
+      .then(r => { if (vigente) { setData(r.data); setError(null) } })
+      .catch(e => { if (vigente) setError(e.response?.data?.error || e.message) })
+    return () => { vigente = false }
+  }, [linea])
 
   const clientesFiltrados = useMemo(() => {
     if (!data) return []
@@ -56,7 +63,7 @@ export function IngresoPorClientePanel({ onClose }) {
     setExpandedId(customerId)
     if (!detalles[customerId]) {
       setDetalles(prev => ({ ...prev, [customerId]: { loading: true, error: null, ventas: null } }))
-      api.get(`/admin/dashboard-bi/ingresos-por-cliente/${encodeURIComponent(customerId)}`)
+      api.get(`/admin/dashboard-bi/ingresos-por-cliente/${encodeURIComponent(customerId)}`, { params: { linea } })
         .then(r => setDetalles(prev => ({ ...prev, [customerId]: { loading: false, error: null, ventas: r.data.ventas } })))
         .catch(e => setDetalles(prev => ({ ...prev, [customerId]: { loading: false, error: e.response?.data?.error || e.message, ventas: null } })))
     }
@@ -65,7 +72,7 @@ export function IngresoPorClientePanel({ onClose }) {
   const handleExport = async () => {
     setExporting(true)
     try {
-      await descargarExcel('/admin/dashboard-bi/ingresos-por-cliente/export', 'IngresoPorCliente', { params: { q: search.trim() || undefined } })
+      await descargarExcel('/admin/dashboard-bi/ingresos-por-cliente/export', 'IngresoPorCliente', { params: { linea, q: search.trim() || undefined } })
     } catch (e) {
       showToast(e.message, 'error')
     } finally {
@@ -97,8 +104,9 @@ export function IngresoPorClientePanel({ onClose }) {
           <div className="px-6 py-16 text-center text-gray-400">Cargando ingresos por cliente…</div>
         ) : (
           <>
-            <div className="px-6 py-3 border-b border-gray-100">
-              <div className="relative max-w-md">
+            <div className="px-6 py-3 border-b border-gray-100 flex flex-wrap items-center gap-3">
+              <SelectorMedida etiqueta="Línea de negocio" opciones={LINEAS} valor={linea} onChange={setLinea} />
+              <div className="relative w-full max-w-md">
                 <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
                 <input
                   type="text"
@@ -176,7 +184,7 @@ export function IngresoPorClientePanel({ onClose }) {
                                         <tr className="text-left text-[10px] uppercase tracking-wide text-gray-400 border-b border-gray-100">
                                           <th className="px-3 py-2">Fecha</th>
                                           <th className="px-3 py-2">Tipo de pago</th>
-                                          <th className="px-3 py-2">Plan</th>
+                                          <th className="px-3 py-2">Plan o equipo</th>
                                           <th className="px-3 py-2">Cuenta / Pantalla</th>
                                           <th className="px-3 py-2">Nickname</th>
                                           <th className="px-3 py-2">Medio de pago</th>

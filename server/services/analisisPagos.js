@@ -3,11 +3,14 @@
 // plata entra a caja (el "mes facturado" puede ser otro).
 //
 // Reglas:
-//   · Ingreso = todo lo registrado en Pagos con valor (utils/ingresos.js).
+//   · Ingreso = todo lo registrado en Pagos con valor (utils/ingresos.js) y los
+//     equipos vendidos. El filtro `linea` deja solo uno (services/lineas.js).
 //   · Los comparativos usan meses CERRADOS: el mes en curso va aparte, con
 //     proyección a fin de mes por ritmo diario.
 //   · Tipo de pago: Renovación (cliente que ya estaba) · Activación (pantalla
-//     nueva) · Otros.
+//     nueva) · Otros · Equipos.
+//   · Los planes y quién paga dos veces o más se miden solo con licencias: un
+//     equipo no tiene plan ni se renueva.
 //   · Medios en dólares (USD, PayPal, Western Union) ya vienen convertidos a
 //     pesos en la venta.
 const { Venta, TablaCliente } = require('../models');
@@ -15,6 +18,7 @@ const { enCache } = require('../utils/cacheDashboard');
 const { esPago } = require('../utils/ingresos');
 const { unificarTipoCliente } = require('../utils/tipoCliente');
 const { nombrador } = require('../utils/lugares');
+const { conLinea, equiposVendidos, leerLinea, unidadesDe } = require('./lineas');
 
 const ym = (f) => String(f || '').slice(0, 7);
 const hoyISO = () => new Date().toLocaleDateString('en-CA');
@@ -51,6 +55,9 @@ const tipoClienteDe = (t) => {
 };
 const clienteDe = (v) => String(v.customerId || '').trim() || (v.nickname ? `nick:${String(v.nickname).trim().toLowerCase()}` : null);
 
+const TIPOS = ['renovacion', 'activacion', 'otros', 'equipos'];
+const soloLicencias = (l) => l.filter(p => p.linea === 'licencias');
+
 const TRAMOS_DIA = [
   { tramo: '1 al 5', hasta: 5 }, { tramo: '6 al 10', hasta: 10 }, { tramo: '11 al 15', hasta: 15 },
   { tramo: '16 al 20', hasta: 20 }, { tramo: '21 al 25', hasta: 25 }, { tramo: '26 al 31', hasta: 31 },
@@ -62,7 +69,8 @@ function resumenDe(lista) {
 }
 
 // Filtros (todos opcionales):
-//   · variables → medios, tipos (renovacion|activacion|otros), planes, clientes
+//   · linea     → todas | licencias | equipos;
+//   · variables → medios, tipos (renovacion|activacion|otros|equipos), planes, clientes
 //     (tipo de cliente): se
 //     aplican a TODO (tarjetas, serie, comparativos y distribuciones);
 //   · período   → periodo '12m' (por defecto) | 'todo' | 'personalizado' con
@@ -75,21 +83,28 @@ function normalizarFiltros(f = {}) {
   const anios = lista(f.anios).filter(a => /^\d{4}$/.test(a));
   let periodo = ['12m', 'todo', 'personalizado'].includes(f.periodo) ? f.periodo : '12m';
   if ((anios.length || meses.length) && periodo !== 'personalizado') periodo = 'personalizado';
-  return { medios: lista(f.medios), tipos: lista(f.tipos), planes: lista(f.planes), clientes: lista(f.clientes), periodo, anios, meses };
+  return { linea: leerLinea(f.linea), medios: lista(f.medios), tipos: lista(f.tipos), planes: lista(f.planes), clientes: lista(f.clientes), periodo, anios, meses };
+}
+
+// Quién pagó dos veces o más. Comprar un equipo no es volver a pagar el servicio:
+// solo cuenta con el filtro de equipos, donde dice quién compró más de uno
+function recurrencia(lista, linea) {
+  const veces = new Map();
+  for (const p of linea === 'equipos' ? lista : soloLicencias(lista)) if (p.cliente) veces.set(p.cliente, (veces.get(p.cliente) || 0) + 1);
+  const recurrentes = [...veces.values()].filter(n => n >= 2).length;
+  return { recurrentes, pctRecurrentes: pct(recurrentes, veces.size) };
 }
 
 // Cifras de un período para las tarjetas
-function resumirPeriodo(lista, { mesHoy, parteDelMes = 1 } = {}) {
+function resumirPeriodo(lista, { mesHoy, parteDelMes = 1, linea } = {}) {
   const r = resumenDe(lista);
-  const porCliente = new Map();
-  for (const p of lista) if (p.cliente) porCliente.set(p.cliente, (porCliente.get(p.cliente) || 0) + 1);
-  const recurrentes = [...porCliente.values()].filter(n => n >= 2).length;
   const conPagos = new Set(lista.map(p => p.mes)), meses = conPagos.size;
   const equivale = meses - (conPagos.has(mesHoy) ? 1 - parteDelMes : 0);
   return {
     ...r, meses, promedioMensual: meses ? Math.round(r.ingresos / equivale) : 0,
-    clientes: porCliente.size, recurrentes, pctRecurrentes: pct(recurrentes, porCliente.size),
-    porTipo: Object.fromEntries(['renovacion', 'activacion', 'otros'].map(t => {
+    clientes: new Set(lista.map(p => p.cliente).filter(Boolean)).size, ...recurrencia(lista, linea),
+    unidades: lista.reduce((s, p) => s + (p.unidades || 0), 0),
+    porTipo: Object.fromEntries(TIPOS.map(t => {
       const g = resumenDe(lista.filter(p => p.tipo === t));
       return [t, { ...g, pctIngresos: pct(g.ingresos, r.ingresos) }];
     })),
@@ -107,31 +122,34 @@ function porDia(pagos, desde, hasta) {
   return { desde, hasta, dias };
 }
 
-// `fichas`: la Tabla de Clientes, para saber el país de quien paga
-function calcularAnalisisPagos(ventas, { hoy = hoyISO(), filtros: filtrosEntrada, fichas = [] } = {}) {
+// `fichas`: la Tabla de Clientes, para saber el país de quien paga · `equipos`:
+// las ventas de equipos (services/lineas.js)
+function calcularAnalisisPagos(ventas, { hoy = hoyISO(), filtros: filtrosEntrada, fichas = [], equipos = [] } = {}) {
   const filtros = normalizarFiltros(filtrosEntrada);
   const nombrePais = nombrador(fichas.map(f => f.pais)), paisDe = new Map(fichas.map(f => [String(f.customerId ?? '').trim(), nombrePais(f.pais)]));
-  const todos = ventas
-    .filter(v => v.fecha && esPago(v))
-    .map(v => ({
+  const tipoFicha = new Map(fichas.map(f => [String(f.customerId ?? '').trim(), f.tipoCliente]));
+  const fila = (v, propio) => ({
       fecha: String(v.fecha).slice(0, 10), mes: ym(v.fecha), monto: Number(v.precioVenta) || 0,
-      tipo: tipoDe(v.tipoPago), plan: familiaPlan(v.tipoPlan), medio: medioNormal(v.medioPago), tipoCliente: tipoClienteDe(v.tipoPantalla),
-      usd: esUSD(v.medioPago), pais: paisDe.get(String(v.customerId ?? '').trim()) || 'Sin país', cliente: clienteDe(v), nombre: String([v.nombre, v.apellido].filter(Boolean).join(' ') || v.nickname || '').trim(),
-    }))
+      medio: medioNormal(v.medioPago),
+      usd: esUSD(v.medioPago), pais: paisDe.get(String(v.customerId ?? '').trim()) || 'Sin país', cliente: clienteDe(v), nombre: String([v.nombre, v.apellido].filter(Boolean).join(' ') || v.nickname || '').trim(), ...propio,
+  });
+  const todos = conLinea(filtros.linea,
+    ventas.filter(v => v.fecha && esPago(v)).map(v => fila(v, { linea: 'licencias', tipo: tipoDe(v.tipoPago), plan: familiaPlan(v.tipoPlan), tipoCliente: tipoClienteDe(v.tipoPantalla) })),
+    equipos.map(e => fila(e, { linea: 'equipos', tipo: 'equipos', plan: null, equipo: String(e.tipoFire || '').trim() || 'Sin clasificar', unidades: unidadesDe(e), tipoCliente: tipoClienteDe(e.tipoPantalla || tipoFicha.get(String(e.customerId ?? '').trim())) })))
     .filter(v => v.fecha <= hoy);
 
   // Opciones de los filtros (sin filtrar), ordenadas por recaudo
   const ordenarPor = (clave) => {
     const m = new Map();
     for (const p of todos) m.set(p[clave], (m.get(p[clave]) || 0) + p.monto);
-    return [...m.entries()].sort((a, b) => b[1] - a[1]).map(([k]) => k);
+    return [...m.entries()].filter(([k]) => k != null).sort((a, b) => b[1] - a[1]).map(([k]) => k);
   };
   const opciones = {
     anios: [...new Set(todos.map(p => p.fecha.slice(0, 4)))].sort().reverse(),
     medios: ordenarPor('medio'),
     planes: ordenarPor('plan'),
     clientes: ordenarPor('tipoCliente'),
-    tipos: ['renovacion', 'activacion', 'otros'].filter(t => todos.some(p => p.tipo === t)),
+    tipos: TIPOS.filter(t => todos.some(p => p.tipo === t)),
   };
   const pagos = todos.filter(p => (!filtros.medios.length || filtros.medios.includes(p.medio))
     && (!filtros.tipos.length || filtros.tipos.includes(p.tipo))
@@ -159,7 +177,7 @@ function calcularAnalisisPagos(ventas, { hoy = hoyISO(), filtros: filtrosEntrada
     const g = enMes(m);
     const r = resumenDe(g);
     const fila = { mes: m, ...r, parcial: m === mesHoy };
-    for (const t of ['renovacion', 'activacion', 'otros']) fila[t] = Math.round(g.filter(p => p.tipo === t).reduce((s, p) => s + p.monto, 0));
+    for (const t of TIPOS) fila[t] = Math.round(g.filter(p => p.tipo === t).reduce((s, p) => s + p.monto, 0));
     return fila;
   };
   const serie24 = meses.map(filaSerie);
@@ -180,25 +198,22 @@ function calcularAnalisisPagos(ventas, { hoy = hoyISO(), filtros: filtrosEntrada
   // ── 12 meses ──
   const r12 = resumenDe(ult12);
   const rAnt12 = resumenDe(ant12);
-  const porTipo12 = Object.fromEntries(['renovacion', 'activacion', 'otros'].map(t => {
+  const porTipo12 = Object.fromEntries(TIPOS.map(t => {
     const g = ult12.filter(p => p.tipo === t);
     return [t, { ...resumenDe(g), pctIngresos: pct(g.reduce((s, p) => s + p.monto, 0), r12.ingresos) }];
   }));
   const activacionesAnt12 = ant12.filter(p => p.tipo === 'activacion').length;
 
   // Clientes que pagaron y recurrencia (2+ pagos en 12 meses)
-  const pagosPorCliente = new Map();
-  for (const p of ult12) if (p.cliente) pagosPorCliente.set(p.cliente, (pagosPorCliente.get(p.cliente) || 0) + 1);
-  const clientes12 = pagosPorCliente.size;
-  const recurrentes12 = [...pagosPorCliente.values()].filter(n => n >= 2).length;
+  const clientes12 = new Set(ult12.map(p => p.cliente).filter(Boolean)).size;
   const clientesAnt12 = new Set(ant12.map(p => p.cliente).filter(Boolean)).size;
 
   // ── Distribuciones (12 meses e historial) ──
   function distribuciones(lista) {
     const total = lista.reduce((s, p) => s + p.monto, 0);
-    const agrupar = (clave) => {
-      const m = new Map();
-      for (const p of lista) {
+    const agrupar = (clave, de = lista) => {
+      const m = new Map(), total = de.reduce((s, p) => s + p.monto, 0);
+      for (const p of de) {
         const k = p[clave];
         if (!m.has(k)) m.set(k, []);
         m.get(k).push(p);
@@ -230,7 +245,9 @@ function calcularAnalisisPagos(ventas, { hoy = hoyISO(), filtros: filtrosEntrada
     return {
       total: Math.round(total),
       medios: agrupar('medio'),
-      planes: agrupar('plan'),
+      planes: agrupar('plan', soloLicencias(lista)), // su porcentaje es de las licencias
+      equipos: agrupar('equipo', lista.filter(p => p.linea === 'equipos')),
+      lineas: agrupar('linea'),
       tiposCliente: agrupar('tipoCliente'),
       paises: agrupar('pais'),
       dias,
@@ -319,11 +336,13 @@ function calcularAnalisisPagos(ventas, { hoy = hoyISO(), filtros: filtrosEntrada
       doceMeses: { desde: desde12, hasta: mesHoy, ...r12, anterior: rAnt12, vsAnterior: variacion(r12.ingresos, rAnt12.ingresos), ticketVsAnterior: variacion(r12.ticket, rAnt12.ticket), promedioMensual: Math.round(r12.ingresos / (11 + parteDelMes)) },
       porTipo: porTipo12,
       activaciones: { actuales: porTipo12.activacion.ventas, anteriores: activacionesAnt12, vsAnterior: variacion(porTipo12.activacion.ventas, activacionesAnt12) },
-      clientes: { pagaron: clientes12, anteriores: clientesAnt12, vsAnterior: variacion(clientes12, clientesAnt12), recurrentes: recurrentes12, pctRecurrentes: pct(recurrentes12, clientes12) },
+      clientes: { pagaron: clientes12, anteriores: clientesAnt12, vsAnterior: variacion(clientes12, clientesAnt12), ...recurrencia(ult12, filtros.linea) },
+      // Un equipo cuesta más que un plan: el pago promedio de licencias va aparte
+      ticketLicencias: variacion(resumenDe(soloLicencias(ult12)).ticket, resumenDe(soloLicencias(ant12)).ticket),
     },
     serie,
     distribucion: { ultimos12: distribuciones(ult12), seleccion: distribuciones(seleccion) },
-    seleccion: { ...resumirPeriodo(seleccion, { mesHoy, parteDelMes }), anterior: anterior && { texto: anterior.texto, ...resumirPeriodo(anterior.pagos) } },
+    seleccion: { ...resumirPeriodo(seleccion, { mesHoy, parteDelMes, linea: filtros.linea }), anterior: anterior && { texto: anterior.texto, ...resumirPeriodo(anterior.pagos, { linea: filtros.linea }) } },
     filtros,
     opciones,
     estacionalidad,
@@ -338,8 +357,8 @@ async function analisisPagos({ hoy, filtros } = {}) {
       attributes: ['fecha', 'precioVenta', 'tipoPago', 'tipoPlan', 'tipoPantalla', 'medioPago', 'customerId', 'nickname', 'nombre', 'apellido'],
       raw: true,
     });
-    const fichas = await TablaCliente.findAll({ attributes: ['customerId', 'pais'], raw: true });
-    return calcularAnalisisPagos(ventas, { hoy, filtros: f, fichas });
+    const [fichas, equipos] = await Promise.all([TablaCliente.findAll({ attributes: ['customerId', 'pais', 'tipoCliente'], raw: true }), equiposVendidos()]);
+    return calcularAnalisisPagos(ventas, { hoy, filtros: f, fichas, equipos });
   });
 }
 
