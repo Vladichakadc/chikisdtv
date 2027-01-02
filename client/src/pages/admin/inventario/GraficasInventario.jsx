@@ -245,7 +245,8 @@ export function ColumnasApiladas({ datos, campo, total, series, unidad, etiqueta
           </>)} />} />
           {presentes.map((e, i) => (
             <Bar key={e.nombre} dataKey={e.nombre} stackId="serie" fill={e.color} stroke="#fff" strokeWidth={1} maxBarSize={40} isAnimationActive={false}>
-              {i === presentes.length - 1 && <LabelList dataKey={total} content={rotuloArriba(entero)} />}
+              {/* El total va sobre la última serie que tenga algo en esa columna */}
+              <LabelList dataKey={(d) => (d[e.nombre] > 0 && !presentes.slice(i + 1).some(o => d[o.nombre] > 0) ? d[total] : null)} content={rotuloArriba(entero)} />
             </Bar>
           ))}
         </BarChart>
