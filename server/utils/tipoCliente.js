@@ -1,12 +1,11 @@
-// Tipo de cliente. "Individual" y "Final" son lo mismo (decisión del dueño) y se
-// guarda siempre "Final", que es el que ofrece el formulario de Clientes.
-// "Revendedor" y "Familiar" siguen aparte; solo se corrige cómo se escriben.
+// Tipo de cliente. "Individual", "Familiar" y "Final" son lo mismo (decisión del
+// dueño) y se guarda siempre "Final", que es el que ofrece el formulario de
+// Clientes. "Revendedor" sigue aparte; solo se corrige cómo se escribe.
 const { DataTypes } = require('sequelize');
 
 const ALIAS = [
-  { patron: /^(cliente\s+)?(final|finales|individual|individuales)$/i, valor: 'Final' },
+  { patron: /^(cliente\s+)?(final|finales|individual|individuales|familiar|familiares)$/i, valor: 'Final' },
   { patron: /^revendedor(a|es|as)?$/i, valor: 'Revendedor' },
-  { patron: /^familiar(es)?$/i, valor: 'Familiar' },
 ];
 
 // Vacío se queda vacío: no se inventa un tipo. Uno desconocido se respeta.
