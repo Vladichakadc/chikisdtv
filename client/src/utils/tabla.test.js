@@ -11,7 +11,7 @@ const contraste = (a, b) => { const [x, y] = [luz(a), luz(b)].sort((m, n) => n -
 
 describe('el color de las tablas', () => {
   it('cada página del menú toma el de su módulo, y está definido', () => {
-    const rutas = navSections.flatMap(s => s.items).flatMap(i => [i.to, ...(i.subItems || []).map(x => x.to)])
+    const rutas = navSections.flatMap(s => s.items).flatMap(i => [i.to, ...(i.analisis ? [i.analisis.to] : []), ...(i.subItems || []).map(x => x.to)])
     for (const r of rutas) expect(reglas[moduloDe(r)], r).toBeTruthy()
     expect(new Set(rutas.map(moduloDe)).size).toBeGreaterThanOrEqual(12)
     for (const [r, m] of [['/admin/analisis-pagos', 'pagos'], ['/admin/analisis-bajas', 'bajas'], ['/admin/retencion', 'clientes'], ['/admin/analisis-costo-pantalla', 'costos'], ['/admin/analisis-inventario', 'inventario'], ['/admin', 'general']]) expect(moduloDe(r)).toBe(m)
