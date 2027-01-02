@@ -44,7 +44,7 @@ export function MesAMes({ serie, medida, movil, onElegir, metas }) {
   const filas = (movil ? serie.slice(-12) : serie).map(f => (conMetas ? { ...f, meta: metas[f.mes] || null } : f))
   const promedio = promedioDe(filas, medida)
   // Con series apiladas el color dice de qué es la plata: ahí el resultado lo da solo la línea
-  const pinta = (f) => (promedio == null || f.parcial ? (f[medida] < 0 ? COLOR.perdida : COLOR.ganancia) : esMalo(f[medida], promedio, 'abajo') ? RESULTADO.mal : RESULTADO.bien)
+  const pinta = (f) => (promedio == null ? (f[medida] < 0 ? COLOR.perdida : COLOR.ganancia) : f.parcial ? RESULTADO.curso : esMalo(f[medida], promedio, 'abajo') ? RESULTADO.mal : RESULTADO.bien)
   if (!filas.some(f => f[medida])) return <Vacio>Sin movimientos con estos filtros.</Vacio>
   const rotular = espaciados(filas.length, movil ? 6 : 24)
   const rotulo = (p) => (rotular(p.index) ? <RotuloBarra {...p} /> : null)
@@ -67,7 +67,7 @@ export function MesAMes({ serie, medida, movil, onElegir, metas }) {
             </Bar>
           )) : (
             <Bar dataKey={medida} {...alTocar(onElegir, 'mes')} maxBarSize={34} isAnimationActive={false}>
-              {filas.map(f => <Cell key={f.mes} fill={pinta(f)} fillOpacity={f.parcial ? 0.45 : 1} />)}
+              {filas.map(f => <Cell key={f.mes} fill={pinta(f)} fillOpacity={promedio == null && f.parcial ? 0.45 : 1} />)}
               <LabelList dataKey={medida} content={rotulo} />
             </Bar>
           )}
@@ -75,9 +75,9 @@ export function MesAMes({ serie, medida, movil, onElegir, metas }) {
         </ComposedChart>
       </ResponsiveContainer>
       {(apiladas.length > 0 || promedio == null) && <Leyenda items={apiladas.length ? apiladas.map(([, nombre, color]) => ({ nombre, color })) : [{ nombre: 'Ganancia', color: COLOR.ganancia }, ...(filas.some(f => f.ganancia < 0) ? [{ nombre: 'Pérdida', color: COLOR.perdida }] : [])]} />}
-      <LeyendaPromedio valor={promedio} formato={fmtPesos} malo={apiladas.length ? undefined : 'abajo'} peor={filas.some(f => f[medida] < 0) ? 'Bajo el promedio (con pérdida si baja de cero)' : undefined} />
+      <LeyendaPromedio valor={promedio} formato={fmtPesos} colores={!apiladas.length} enCurso={filas.some(f => f.parcial)} peor={filas.some(f => f[medida] < 0) ? 'Peor que el promedio (bajo cero, pérdida)' : undefined} />
       {conMetas && <LeyendaMeta filas={filas} campo="ingresos" />}
-      <p className="text-[11px] text-slate-500 mt-1">M = millones y k = miles.{movil && serie.length > 12 ? ' Los últimos 12 meses del período.' : ''}{filas.some(f => f.parcial) ? ' El mes en curso, incompleto, va en tono claro.' : ''}</p>
+      <p className="text-[11px] text-slate-500 mt-1">M = millones y k = miles.{movil && serie.length > 12 ? ' Los últimos 12 meses del período.' : ''}{filas.some(f => f.parcial) && (apiladas.length || promedio == null) ? ' El mes en curso, incompleto, va en tono claro.' : ''}</p>
     </>
   )
 }

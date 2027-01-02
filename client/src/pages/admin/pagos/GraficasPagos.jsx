@@ -113,7 +113,7 @@ export function EvolucionMensual({ serie, movil, compacto = movil, onMes, tiposA
           ))}
         </ul>
       ) : <Leyenda items={tipos.map(t => ({ nombre: NOMBRE_TIPO[t], color: COLORES_TIPO[t] }))} />}
-      <LeyendaPromedio valor={promedio} formato={fmtPesos} />
+      <LeyendaPromedio valor={promedio} formato={fmtPesos} enCurso={filas.some(f => f.parcial)} />
       <p className="text-[11px] text-slate-400 mt-1">* Mes en curso (incompleto), en tono claro.</p>
     </>
   )

@@ -3,7 +3,7 @@ import { ReferenceLine } from 'recharts'
 // Línea de promedio, color según el resultado y marca de la meta en las gráficas por mes.
 // Cálculos en utils/referencias.js. El color nunca va solo: la línea ya separa las barras
 // de un lado y del otro, y la leyenda dice cuál es cuál.
-export const RESULTADO = { bien: '#0b7a55', mal: '#c2500a', linea: '#334155' }
+export const RESULTADO = { bien: '#0b7a55', mal: '#c2500a', linea: '#334155', curso: '#94a3b8' }
 
 // Recharts reconoce la línea por su tipo: por eso es una función y no un componente
 export const lineaPromedio = (valor) => (valor == null ? null : <ReferenceLine y={valor} stroke={RESULTADO.linea} strokeDasharray="4 3" strokeWidth={1.5} ifOverflow="extendDomain" />)
@@ -13,15 +13,15 @@ export const nombreEje = (value) => ({ value, position: 'insideBottom', offset: 
 
 const Cuadro = ({ color }) => <span aria-hidden="true" className="h-2.5 w-2.5 rounded-sm" style={{ background: color }} />
 
-// `malo` ('abajo' o 'arriba') agrega qué significa cada color; sin él solo va la línea
-export function LeyendaPromedio({ valor, formato, malo, peor }) {
+// `colores` agrega qué significa cada uno; `enCurso`, el mes que aún no se juzga
+export function LeyendaPromedio({ valor, formato, colores, peor = 'Peor que el promedio', enCurso }) {
   if (valor == null) return null
-  const [arriba, abajo] = malo === 'arriba' ? [RESULTADO.mal, RESULTADO.bien] : [RESULTADO.bien, RESULTADO.mal]
   return (
     <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600" aria-label="Línea de promedio">
-      <li className="flex items-center gap-1.5"><span aria-hidden="true" className="w-4 border-t-2 border-dashed" style={{ borderColor: RESULTADO.linea }} />Promedio: <strong className="tabular-nums text-slate-800">{formato(valor)}</strong> al mes, sin contar el que va en curso</li>
-      {malo && <li className="flex items-center gap-1.5"><Cuadro color={arriba} />Sobre el promedio</li>}
-      {malo && <li className="flex items-center gap-1.5"><Cuadro color={abajo} />{peor || 'Bajo el promedio'}</li>}
+      <li><span aria-hidden="true" className="mr-1.5 inline-block w-4 border-t-2 border-dashed align-middle" style={{ borderColor: RESULTADO.linea }} />Promedio: <strong className="tabular-nums text-slate-800">{formato(valor)}</strong> al mes{enCurso ? ', sin el que va en curso' : ''}</li>
+      {colores && <li className="flex items-center gap-1.5"><Cuadro color={RESULTADO.bien} />En el promedio o mejor</li>}
+      {colores && <li className="flex items-center gap-1.5"><Cuadro color={RESULTADO.mal} />{peor}</li>}
+      {colores && enCurso && <li className="flex items-center gap-1.5"><Cuadro color={RESULTADO.curso} />Mes en curso</li>}
     </ul>
   )
 }
@@ -30,7 +30,9 @@ export function LeyendaPromedio({ valor, formato, malo, peor }) {
 export const marcaMeta = (campo) => function MarcaMeta({ cx, cy, payload, index }) {
   if (cx == null || cy == null || !payload?.meta) return null
   const color = payload.parcial ? RESULTADO.linea : payload[campo] >= payload.meta ? RESULTADO.bien : RESULTADO.mal
-  return <line key={index} x1={cx - 15} x2={cx + 15} y1={cy} y2={cy} stroke={color} strokeWidth={3} strokeLinecap="round" />
+  // Borde blanco: se lee también encima de la barra
+  const raya = { x1: cx - 9, x2: cx + 9, y1: cy, y2: cy, strokeLinecap: 'round' }
+  return <g key={index}><line {...raya} stroke="#fff" strokeWidth={6.5} /><line {...raya} stroke={color} strokeWidth={3.5} /></g>
 }
 
 export function LeyendaMeta({ filas, campo }) {
