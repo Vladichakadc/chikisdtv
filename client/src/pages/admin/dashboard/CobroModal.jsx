@@ -62,8 +62,8 @@ export function CobroModal({ tarea, onClose, onRegistrado }) {
   return (
     <div className="fixed inset-0 z-[80] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm overflow-auto"
       onClick={e => { if (e.target === e.currentTarget) onClose() }}>
-      <div role="dialog" aria-modal="true" aria-labelledby="cobro-titulo" className="bg-white rounded-2xl shadow-2xl p-5 my-auto w-full max-w-[440px]">
-        <div className="flex items-center justify-between mb-3">
+      <div role="dialog" aria-modal="true" aria-labelledby="cobro-titulo" className="ventana bg-white rounded-2xl shadow-2xl p-5 my-auto w-full max-w-[440px]">
+        <div className="ventana-cabecera flex items-center justify-between mb-3">
           <h2 id="cobro-titulo" className="text-base font-bold text-slate-800 flex items-center gap-2"><Wallet size={17} className="text-brand-primary" /> Cobrar a {tarea.nombre}</h2>
           <button type="button" onClick={onClose} className="text-slate-400 hover:text-slate-600 p-2 -mr-2 rounded-lg" aria-label="Cerrar"><X size={18} /></button>
         </div>

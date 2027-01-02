@@ -119,7 +119,7 @@ export default function DashboardLayout() {
   const showLabels = open || mobileOpen
 
   return (
-    <div className="h-screen h-dvh bg-ui-background flex overflow-hidden">
+    <div className="h-screen supports-[height:100dvh]:h-dvh bg-ui-background flex overflow-hidden">
       <style>{SHELL_CSS}</style>
 
       {/* Overlay detrás del drawer en mobile */}

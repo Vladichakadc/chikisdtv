@@ -219,8 +219,8 @@ export function OfertaRapidaModal({ plan, planes = [], trmInicial, onClose }) {
       className="fixed inset-0 z-[80] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm overflow-auto"
       onClick={e => { if (e.target === e.currentTarget) onClose() }}
     >
-      <div className="bg-slate-100 rounded-2xl shadow-2xl p-4 sm:p-5 my-auto w-full max-w-[420px]">
-        <div className="flex items-center justify-between mb-3">
+      <div className="ventana bg-slate-100 rounded-2xl shadow-2xl p-4 sm:p-5 my-auto w-full max-w-[420px]">
+        <div className="ventana-cabecera flex items-center justify-between mb-3">
           <p className="text-sm font-bold text-slate-700">Oferta rápida — {MARCA_CLIENTE}</p>
           <button onClick={onClose} className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200 transition-colors">
             <X size={17} />
@@ -252,7 +252,8 @@ export function OfertaRapidaModal({ plan, planes = [], trmInicial, onClose }) {
         {/* Plan en dos niveles: familia y pantallas */}
         <div
           className="grid gap-1 p-1 rounded-xl bg-slate-200/70"
-          style={{ gridTemplateColumns: `repeat(${Math.max(familias.length, 1)}, 1fr)` }}
+          // Con muchos planes pasa a otro renglón: en una sola fila no se leían los nombres
+          style={{ gridTemplateColumns: `repeat(auto-fit, minmax(min(100%, ${familias.length > 4 ? 84 : 60}px), 1fr))` }}
         >
           {familias.map(f => (
             <button
